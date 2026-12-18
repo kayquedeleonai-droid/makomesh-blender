@@ -893,7 +893,12 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
         rr(bx, by, 30 * s, 30 * s, 8 * s, hexc("1fa2e8"))
         text(bx + 15 * s, by + 10.5 * s, "M", 11 * s, (1, 1, 1, 1), 'C', bold=True)
     text(bx + 40 * s, by + 16 * s, "Mako Mesh", 13.5 * s, TXT, bold=True)
-    text(bx + 40 * s, by + 3 * s, f"v{_version()} · hard surface & organic", 9 * s, MUTED)
+    from . import support as SUP
+    upd_state = _update_card_state()
+    if upd_state is None:
+        text(bx + 40 * s, by + 3 * s, f"v{_version()} · hard surface & organic", 9 * s, MUTED)
+    else:
+        _header_update_text(bx + 40 * s, by + 3 * s, s, upd_state)
     gx = x + w - PAD * s - 26 * s
     _header_update_button(c, gx - 3 * 32 * s, by + 2 * s, s)
     for i, (act, glyph) in enumerate(((("gear",), "gear"), (("min",), "min"), (("dock",), "dock"))):
@@ -924,17 +929,12 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
                 rr(ax + 8 * s, by + 14.5 * s, 10 * s, 1.5 * s, 0, col)
     yy = by - 12 * s
     hline(x + 1, x + w - 1, yy, LINE)
-    from . import support as SUP
+    if upd_state is not None:
+        _draw_fin_line(x + 12 * s, x + w - 12 * s, yy, s, upd_state)
     if SUP.update.pop("announce", False):       # the user asked: say what the check found
         toast(f"Mako {SUP.update['version']} is available" if SUP.update["state"] == "available"
               else f"Mako is up to date ({_version()})")
-    upd_card = _update_card_state()
-    if upd_card is not None:
-        ch = 84 * s
-        yy -= 8 * s + ch
-        _draw_update_card(c, x + PAD * s, yy, w - 2 * PAD * s, ch, s, upd_card)
-        yy -= 2 * s
-    elif SUP.update["state"] in {"available"} and not state.get("upd_hide"):
+    if upd_state is None and SUP.update["state"] in {"available"} and not state.get("upd_hide"):
         bh_ = 30 * s
         yy -= 8 * s + bh_
         inst = SUP.update["state"] == "installed"
@@ -2487,6 +2487,83 @@ def _draw_update_card(c, x, y, w, h, s, st):
     tx = cx + R + 30 * s
     text(tx, y + h / 2 + 4 * s, title, 11 * s, TXT, bold=True)
     text(tx, y + h / 2 - 12 * s, sub, 8.5 * s, MUTED)
+
+
+# the Mako fin (logo), facing right: base (0, 0) → (0.92, 0), tip leaning back to the left
+_FIN = None
+
+
+def _fin_pts():
+    global _FIN
+    if _FIN is None:
+        def bez(p0, p1, p2, p3, n=14):
+            out = []
+            for i in range(n + 1):
+                t = i / n
+                a, b, c_, d = (1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t ** 3
+                out.append((a * p0[0] + b * p1[0] + c_ * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c_ * p2[1] + d * p3[1]))
+            return out
+        front = bez((0.92, 0.0), (0.82, 0.45), (0.62, 0.85), (0.30, 1.0))
+        back = bez((0.30, 1.0), (0.34, 0.65), (0.26, 0.25), (0.0, 0.0))
+        _FIN = front + back[1:]
+    return _FIN
+
+
+def _draw_fin(x, y, h, col, tilt=0.0):
+    """The logo's fin with its base centre at (x, y), height h, facing right."""
+    c_, s_ = math.cos(tilt), math.sin(tilt)
+    pts = []
+    for fx, fy in _fin_pts():
+        dx, dy = (fx - 0.46) * h, fy * h
+        pts.append((x + dx * c_ - dy * s_, y + dx * s_ + dy * c_))
+    _poly([(x, y + 0.2 * h)] + pts + [pts[0]], col)
+    _aa_line(pts, col, 1.0)
+
+
+def _header_update_text(tx, ty, s, st):
+    from . import support as SUP
+    cyan = hexc("4fd8ff")
+    ver = SUP.update.get("version", "")
+    if st == "done":
+        frm, to = state.get("updated") or ("", _version())
+        w_ = text(tx, ty, f"Updated to {to}", 9 * s, MUTED)
+        text(tx + tw(f"Updated to {to}", 9 * s) + 5 * s, ty, "✓ settings kept", 9 * s, cyan, bold=True)
+    elif st == "installing":
+        text(tx, ty, f"Installing {ver}…", 9 * s, MUTED)
+    else:
+        lab = f"Updating to {ver}"
+        text(tx, ty, lab, 9 * s, MUTED)
+        text(tx + tw(lab, 9 * s) + 5 * s, ty, f"{int(SUP.update.get('progress', 0) * 100)}%", 9 * s, cyan, bold=True)
+
+
+def _draw_fin_line(x0, x1, y, s, st):
+    """Update concept B: a hairline under the header fills up while the logo's fin skims along it."""
+    from . import support as SUP
+    cyan = hexc("4fd8ff")
+    t = time.time() - _anim_t0
+    if st == "installing":
+        prog = 1.0
+    elif st == "done":
+        prog = 1.0
+    else:
+        prog = max(0.02, SUP.update.get("progress", 0.0))
+    rr(x0, y - 0.75 * s, x1 - x0, 1.5 * s, 0, (1, 1, 1, 0.06))
+    head = x0 + (x1 - x0) * prog
+    if st == "installing":                         # the fin keeps swimming back and forth along a full line
+        head = x0 + (x1 - x0) * (0.5 + 0.45 * math.sin(t * 1.4))
+    n = 24                                          # the filled part fades in from the left
+    seg = (min(head, x1) - x0) / n
+    for i in range(n):
+        rr(x0 + i * seg, y - 0.75 * s, seg + 0.5, 1.5 * s, 0, (*cyan[:3], 0.15 + 0.85 * (i + 1) / n))
+    if st == "done":
+        return
+    for k in range(4):                              # little ripples left behind it
+        ph = (t * 2.2 + k / 4) % 1.0
+        rx = head - 8 * s - ph * 30 * s
+        d_ = (1.2 + ph * 2.0) * s
+        rr(rx - d_ / 2, y - d_ / 2, d_, d_, d_ / 2, (*cyan[:3], 0.6 * (1 - ph)))
+    bob = 0.6 * s * math.sin(t * 9)
+    _draw_fin(head - 2 * s, y + bob, 12 * s, (0.92, 0.97, 1.0, 1.0), 0.06 * math.sin(t * 7))
 
 
 def _header_update_button(c, ax, ay, s):

@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.43.0: A compact update in the header; the logo swims right
+- **Updating takes no extra space:** the big card is gone. While Mako updates, the line under the header fills up from the left in cyan while the logo's fin skims along it, leaving little ripples. The text under "Mako Mesh" says "Updating to 0.43.0 · 42%", then "Installing…", then "Updated to 0.43.0 ✓ settings kept" for a few seconds.
+- **The logo faces right:** the fin's curved leading edge is now on the right and its tip leans back, so the shark swims forward (it looked like it was going in reverse). Same for the panel badge and the store icons (`branding/`).
+
 ## 0.42.0: Quad Draw 2 · strips, relax brush, loops, weld, live symmetry
 - **Ctrl + drag** from a border edge lays a whole strip of quads, one every edge length, each stuck to the surface.
 - **Shift + drag** is a relax brush (falloff to the rim): it evens out the quads under it and sticks them back to the surface. Shift + click still makes a quad from the 4 nearest points. **[ ]** change the brush size; the brush ring shows while Shift is held.
