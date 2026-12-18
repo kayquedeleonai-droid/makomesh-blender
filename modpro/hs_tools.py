@@ -1,0 +1,1069 @@
+"""Ferramentas hard-surface: simetria, cortes, deformadores, frisos, array radial, acabamento."""
+
+from math import radians, pi
+
+import bmesh
+import bpy
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
+from mathutils import Matrix, Vector
+
+from .operators import create_primitive, _object_mode
+from .placement import selection_frame
+
+AXES = [('X', "X", ""), ('Y', "Y", ""), ('Z', "Z", "")]
+AXIS_INDEX = {'X': 0, 'Y': 1, 'Z': 2}
+MIRROR_NAME = "Mirror"
+CUTTER_TAG = "modpro_cutter"
+
+
+def _meshes(context):
+    return [o for o in context.selected_objects if o.type == 'MESH'] or (
+        [context.active_object] if context.active_object and context.active_object.type == 'MESH' else [])
+
+
+def _need_mesh(context):
+    o = context.active_object
+    return o is not None and o.type == 'MESH'
+
+
+def _need_object_mesh(context):
+    return _need_mesh(context) and context.mode == 'OBJECT'
+
+
+def _parent_keep(child, parent):
+    mw = child.matrix_world.copy()
+    child.parent = parent
+    child.matrix_parent_inverse = parent.matrix_world.inverted()
+    child.matrix_world = mw
+
+
+# ---------------------------------------------------------------------------
+# Simetria
+# ---------------------------------------------------------------------------
+
+def find_mirror(obj):
+    m = obj.modifiers.get(MIRROR_NAME)
+    return m if m and m.type == 'MIRROR' else None
+
+
+class MODPRO_OT_mirror(bpy.types.Operator):
+    """Toggle symmetry on this axis (live, non-destructive mirror)"""
+    bl_idname = "modpro.mirror"
+    bl_label = "Symmetry"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    axis: EnumProperty(items=AXES)
+
+    @classmethod
+    def poll(cls, context):
+        return _need_mesh(context)
+
+    def execute(self, context):
+        ui = context.window_manager.modpro_ui
+        i = AXIS_INDEX[self.axis]
+        active = context.active_object
+        if ui.mirror_pivot == 'ACTIVE':
+            targets = [o for o in _meshes(context) if o != active]
+            if not targets:
+                self.report({'WARNING'}, "Select the parts, then the center object last")
+                return {'CANCELLED'}
+            center = active
+        else:
+            targets = _meshes(context)
+            center = None
+            if ui.mirror_pivot == 'WORLD':
+                center = world_mirror_center(context)
+            if ui.mirror_pivot == 'CURSOR':
+                center = bpy.data.objects.new("Mirror Center", None)
+                center.empty_display_type = 'ARROWS'
+                center.empty_display_size = 0.5
+                context.collection.objects.link(center)
+                center.matrix_world = context.scene.cursor.matrix
+
+        for o in targets:
+            m = find_mirror(o)
+            if m is None:
+                m = o.modifiers.new(MIRROR_NAME, 'MIRROR')
+                m.use_axis[0] = False
+                m.use_clip = True
+                m.use_mirror_merge = True
+                # espelho vem antes do bevel/subdivisao para o acabamento ficar continuo
+                idx = len(o.modifiers) - 1
+                first_finish = next((k for k, mm in enumerate(o.modifiers)
+                                     if mm.type in {'BEVEL', 'SUBSURF', 'WEIGHTED_NORMAL'}), idx)
+                if first_finish < idx:
+                    o.modifiers.move(idx, first_finish)
+            turn_on = not m.use_axis[i] or (center is not None and m.mirror_object != center)
+            m.use_axis[i] = turn_on
+            m.use_bisect_axis[i] = turn_on and ui.mirror_bisect
+            if center is not None:
+                m.mirror_object = center
+            if not any(m.use_axis):
+                o.modifiers.remove(m)
+        return {'FINISHED'}
+
+
+WORLD_CENTER = "ModPro Mirror World"
+
+
+def world_mirror_center(context):
+    """One shared empty at the world origin, on the world axes (Mirror: World)."""
+    c = bpy.data.objects.get(WORLD_CENTER)
+    if c is None or c.type != 'EMPTY':
+        c = bpy.data.objects.new(WORLD_CENTER, None)
+        c.empty_display_type = 'ARROWS'
+        c.empty_display_size = 0.5
+        c.hide_render = True
+    if context.scene not in c.users_scene:
+        context.scene.collection.objects.link(c)
+    c.parent = None
+    c.matrix_world.identity()
+    c.hide_set(True)
+    return c
+
+
+class MODPRO_OT_symmetrize(bpy.types.Operator):
+    """Copy one side of the mesh to the other"""
+    bl_idname = "modpro.symmetrize"
+    bl_label = "Symmetrize"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    axis: EnumProperty(items=AXES)
+    positive: BoolProperty(name="From + to -", default=True)
+
+    @classmethod
+    def description(cls, context, props):
+        a = props.axis
+        return f"Copy side {'+' if props.positive else '-'}{a} to side {'-' if props.positive else '+'}{a}"
+
+    @classmethod
+    def poll(cls, context):
+        return _need_mesh(context)
+
+    def execute(self, context):
+        from . import history
+        st = history.add_step(context, 'SYMMETRIZE', sym_axis=self.axis, sym_positive=self.positive)
+        return {'FINISHED'} if st else {'CANCELLED'}
+
+
+# ---------------------------------------------------------------------------
+# Deformadores
+# ---------------------------------------------------------------------------
+
+DEFORMS = [
+    ('BEND', "Bend", "Bends the part (needs segments along its length)", 'MOD_SIMPLEDEFORM', 0),
+    ('TAPER', "Taper", "Tapers one end of the part", 'MESH_CONE', 1),
+    ('TWIST', "Twist", "Twists the part around the axis", 'FORCE_VORTEX', 2),
+    ('STRETCH', "Stretch", "Stretches/squashes keeping volume", 'EMPTY_SINGLE_ARROW', 3),
+]
+
+
+class MODPRO_OT_deform(bpy.types.Operator):
+    """Add a simple deformer"""
+    bl_idname = "modpro.deform"
+    bl_label = "Deform"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    method: EnumProperty(items=DEFORMS)
+
+    @classmethod
+    def description(cls, context, props):
+        return next(d[2] for d in DEFORMS if d[0] == props.method)
+
+    @classmethod
+    def poll(cls, context):
+        o = context.active_object
+        return o and o.type in {'MESH', 'CURVE'}
+
+    def execute(self, context):
+        obj = context.active_object
+        name = next(d[1] for d in DEFORMS if d[0] == self.method)
+        m = obj.modifiers.new(name, 'SIMPLE_DEFORM')
+        m.deform_method = self.method
+        m.deform_axis = 'Z'
+        if self.method in {'BEND', 'TWIST'}:
+            m.angle = radians(45)
+        else:
+            m.factor = 0.5 if self.method == 'TAPER' else 0.2
+        if self.method in {'BEND', 'TWIST'} and obj.type == 'MESH' and len(obj.data.vertices) < 64:
+            self.report({'INFO'}, "Tip: add more segments to the part for a smooth bend")
+        return {'FINISHED'}
+
+
+class MODPRO_OT_lattice(bpy.types.Operator):
+    """Create a cage (lattice) around the part: move its points to deform"""
+    bl_idname = "modpro.lattice"
+    bl_label = "Cage"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    resolution: IntProperty(name="Points", default=3, min=2, max=16)
+
+    @classmethod
+    def poll(cls, context):
+        o = context.active_object
+        return o and o.type in {'MESH', 'CURVE'} and context.mode == 'OBJECT'
+
+    def execute(self, context):
+        obj = context.active_object
+        bb = [Vector(c) for c in obj.bound_box]
+        lo = Vector((min(v.x for v in bb), min(v.y for v in bb), min(v.z for v in bb)))
+        hi = Vector((max(v.x for v in bb), max(v.y for v in bb), max(v.z for v in bb)))
+        size = hi - lo
+        biggest = max(size) or 1.0
+        size = Vector([max(c, biggest * 0.02) * 1.02 for c in size])
+        center = (lo + hi) / 2
+
+        lat = bpy.data.lattices.new("Cage")
+        lat.points_u = lat.points_v = lat.points_w = self.resolution
+        lat.interpolation_type_u = lat.interpolation_type_v = lat.interpolation_type_w = 'KEY_BSPLINE'
+        lob = bpy.data.objects.new(f"Cage {obj.name}", lat)
+        context.collection.objects.link(lob)
+        lob.matrix_world = obj.matrix_world @ Matrix.Translation(center) @ Matrix.Diagonal(size).to_4x4()
+        _parent_keep(lob, obj)
+
+        m = obj.modifiers.new("Cage", 'LATTICE')
+        m.object = lob
+
+        for o in context.selected_objects:
+            o.select_set(False)
+        lob.select_set(True)
+        context.view_layer.objects.active = lob
+        bpy.ops.object.mode_set(mode='EDIT')
+        self.report({'INFO'}, "Move the cage points. Tab to exit.")
+        return {'FINISHED'}
+
+
+# ---------------------------------------------------------------------------
+# Cortes booleanos
+# ---------------------------------------------------------------------------
+
+CUTTERS = [
+    ('CUBE', "Box", 'MESH_CUBE'),
+    ('CYLINDER', "Cylinder", 'MESH_CYLINDER'),
+    ('SLOT', "Slot", 'MESH_CAPSULE'),
+    ('SPHERE', "Sphere", 'MESH_UVSPHERE'),
+]
+
+
+SEAM_PREFIX = "Seam · "
+SEAM_BEVEL = "Seam Bevel"
+SEAM_ATTR = "modpro_seam"
+
+
+def seam_info(m):
+    """(cutter, operation) of a seam cut modifier, else None."""
+    if m.type != 'NODES' or m.node_group is None or not m.node_group.get("modpro_seam"):
+        return None
+    info = m.node_group.nodes.get("Cutter")
+    boo = m.node_group.nodes.get("Boolean")
+    if info is None or boo is None:
+        return None
+    return info.inputs["Object"].default_value, boo.operation
+
+
+def cut_mods(target):
+    """[(modifier, cutter, operation)] for plain boolean cuts and seam cuts."""
+    out = []
+    for m in target.modifiers:
+        if m.type == 'BOOLEAN' and m.operand_type == 'OBJECT' and m.object is not None:
+            out.append((m, m.object, m.operation))
+        else:
+            si = seam_info(m)
+            if si is not None and si[0] is not None:
+                out.append((m, si[0], si[1]))
+    return out
+
+
+def _seam_group(cutter, operation):
+    g = bpy.data.node_groups.new(f"ModPro Seam {cutter.name}", 'GeometryNodeTree')
+    g["modpro_seam"] = True
+    g.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
+    g.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    n = g.nodes
+    gi = n.new('NodeGroupInput')
+    go = n.new('NodeGroupOutput')
+    info = n.new('GeometryNodeObjectInfo')
+    info.name = "Cutter"
+    info.transform_space = 'RELATIVE'
+    info.inputs["Object"].default_value = cutter
+    boo = n.new('GeometryNodeMeshBoolean')
+    boo.name = "Boolean"
+    boo.operation = operation
+    boo.solver = 'EXACT'
+    old = n.new('GeometryNodeInputNamedAttribute')
+    old.data_type = 'FLOAT'
+    old.inputs["Name"].default_value = SEAM_ATTR
+    mx = n.new('ShaderNodeMath')
+    mx.operation = 'MAXIMUM'
+    store = n.new('GeometryNodeStoreNamedAttribute')
+    store.data_type = 'FLOAT'
+    store.domain = 'EDGE'
+    store.inputs["Name"].default_value = SEAM_ATTR
+    L = g.links.new
+    if operation == 'DIFFERENCE':
+        L(gi.outputs[0], boo.inputs[0])                 # Mesh 1
+        L(info.outputs["Geometry"], boo.inputs[1])      # Mesh 2
+    else:                                               # union / intersect: one multi-input socket
+        L(gi.outputs[0], boo.inputs[1])
+        L(info.outputs["Geometry"], boo.inputs[1])
+    L(boo.outputs["Mesh"], store.inputs["Geometry"])
+    L(old.outputs["Attribute"], mx.inputs[0])
+    L(boo.outputs["Intersecting Edges"], mx.inputs[1])
+    L(mx.outputs[0], store.inputs["Value"])
+    L(store.outputs[0], go.inputs[0])
+    return g
+
+
+def _place_cut(target, m):
+    """Cuts go first in the stack, in the order they were made (before the Seam Bevel and the rest)."""
+    idx = list(target.modifiers).index(m)
+    cuts = {x for x, _c, _o in cut_mods(target)}
+    first = next((k for k, mm in enumerate(target.modifiers) if mm not in cuts), idx)
+    if first < idx:
+        target.modifiers.move(idx, first)
+
+
+def ensure_seam_bevel(target, context=None):
+    bev = target.modifiers.get(SEAM_BEVEL)
+    if bev is None:
+        bev = target.modifiers.new(SEAM_BEVEL, 'BEVEL')
+        from .measure import real_unit, part_factor
+        ctx = context or bpy.context
+        k = part_factor(target) if real_unit(ctx.scene) else max(min(target.dimensions) / 2, 0.05)
+        bev.width = 0.06 * k
+        bev.segments = 6
+        bev.limit_method = 'WEIGHT'
+        bev.edge_weight = SEAM_ATTR
+        bev.use_clamp_overlap = True
+        from .corners import setup_bevel
+        setup_bevel(bev)
+        bev.harden_normals = False
+    # right after the last cut
+    cuts = [x for x, _c, _o in cut_mods(target)]
+    idx = list(target.modifiers).index(bev)
+    last = max((list(target.modifiers).index(x) for x in cuts), default=-1)
+    want = last + 1 if last < idx else last
+    if want != idx:
+        target.modifiers.move(idx, want)
+    return bev
+
+
+def _seam_mod(target, cutter, operation, name=None):
+    m = target.modifiers.new(name or f"{SEAM_PREFIX}{cutter.name}", 'NODES')
+    m.node_group = _seam_group(cutter, operation)
+    return m
+
+
+def _is_closed(obj):
+    """Every edge has exactly two faces: the mesh is a closed solid (what the Manifold solver needs)."""
+    if obj is None or obj.type != 'MESH' or not len(obj.data.polygons):
+        return False
+    me = obj.data
+    import numpy as np
+    loops = np.empty(len(me.loops), dtype=np.int32)
+    me.loops.foreach_get("edge_index", loops)
+    per_edge = np.bincount(loops, minlength=len(me.edges))
+    return bool(len(per_edge)) and bool((per_edge == 2).all())
+
+
+def best_solver(target, cutter):
+    """'EXACT' by default. Preferences → Fast booleans uses 'MANIFOLD' when Blender has it and both meshes are
+    closed: 2-8x faster in the robot-arm stress test, but on curved parts (a hatch on a cylinder) it left long
+    sliver faces that Exact doesn't, so it is opt-in."""
+    try:
+        fast = bpy.context.preferences.addons[__package__].preferences.fast_booleans
+    except (KeyError, AttributeError):
+        fast = False
+    items = {i.identifier for i in bpy.types.BooleanModifier.bl_rna.properties["solver"].enum_items}
+    if fast and "MANIFOLD" in items and _is_closed(target) and _is_closed(cutter):
+        return 'MANIFOLD'
+    return 'EXACT'
+
+
+# ---------------------------------------------------------------------------- clean shading
+# Cuts on a curved, smooth-shaded part leave long thin faces, and smooth shading turns them into dark shards (found
+# in the robot-arm stress test: a hatch on a cylinder). The fix pros use: shade the cut surface with the normals
+# the part had before the cut. "MP Shade Capture" (first in the stack) stores those normals per face corner; the
+# cuts carry them onto the faces they make from the part; "MP Shade Restore" (last) sets them as custom normals.
+# Faces that come from a cutter (the walls of a hole) have none stored and keep their own normals.
+SHADE_ATTR = "mp_srf_n"
+SHADE_CAP, SHADE_RES = "MP Shade Capture", "MP Shade Restore"
+
+
+def _shade_groups():
+    cap = bpy.data.node_groups.get(SHADE_CAP)
+    if cap is None:
+        cap = bpy.data.node_groups.new(SHADE_CAP, 'GeometryNodeTree')
+        cap.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
+        cap.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+        N, L = cap.nodes, cap.links
+        gi, go = N.new('NodeGroupInput'), N.new('NodeGroupOutput')
+        st = N.new('GeometryNodeStoreNamedAttribute')
+        st.data_type = 'FLOAT_VECTOR'
+        st.domain = 'CORNER'
+        st.inputs["Name"].default_value = SHADE_ATTR
+        nrm = N.new('GeometryNodeInputNormal')
+        L.new(gi.outputs[0], st.inputs["Geometry"])
+        L.new(nrm.outputs[0], st.inputs["Value"])
+        L.new(st.outputs[0], go.inputs[0])
+    res = bpy.data.node_groups.get(SHADE_RES)
+    if res is None:
+        res = bpy.data.node_groups.new(SHADE_RES, 'GeometryNodeTree')
+        res.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
+        res.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+        N, L = res.nodes, res.links
+        gi, go = N.new('NodeGroupInput'), N.new('NodeGroupOutput')
+        att = N.new('GeometryNodeInputNamedAttribute')
+        att.data_type = 'FLOAT_VECTOR'
+        att.inputs["Name"].default_value = SHADE_ATTR
+        ln = N.new('ShaderNodeVectorMath'); ln.operation = 'LENGTH'
+        L.new(att.outputs["Attribute"], ln.inputs[0])
+        has = N.new('ShaderNodeMath'); has.operation = 'GREATER_THAN'
+        L.new(ln.outputs["Value"], has.inputs[0]); has.inputs[1].default_value = 0.5
+        nrm = N.new('GeometryNodeInputNormal')
+        unit = N.new('ShaderNodeVectorMath'); unit.operation = 'NORMALIZE'
+        L.new(att.outputs["Attribute"], unit.inputs[0])
+        sw = N.new('GeometryNodeSwitch'); sw.input_type = 'VECTOR'
+        L.new(has.outputs[0], sw.inputs["Switch"])
+        L.new(nrm.outputs[0], sw.inputs["False"])
+        L.new(unit.outputs["Vector"], sw.inputs["True"])
+        sm = N.new('GeometryNodeSetMeshNormal')
+        sm.mode = 'FREE'
+        sm.domain = 'CORNER'
+        L.new(gi.outputs[0], sm.inputs["Mesh"])
+        L.new(sw.outputs[0], sm.inputs["Custom Normal"])
+        L.new(sm.outputs[0], go.inputs[0])
+    return cap, res
+
+
+def _curved(obj):
+    """Smooth-shaded faces that aren't all flat: the case where cuts spoil the shading."""
+    me = obj.data
+    if not any(p.use_smooth for p in me.polygons):
+        return False
+    n0 = None
+    for p in me.polygons:
+        if n0 is None:
+            n0 = p.normal.copy()
+        elif abs(p.normal.dot(n0)) < 0.999 and p.use_smooth:
+            return True
+    return False
+
+
+def ensure_clean_shading(target):
+    """Keep the part's surface shading clean around its cuts (curved parts only). Idempotent: keeps the capture
+    first and the restore last in the modifier stack."""
+    if target is None or target.type != 'MESH':
+        return
+    try:
+        if not _curved(target):
+            return
+        cap_g, res_g = _shade_groups()
+    except (RuntimeError, KeyError, AttributeError, TypeError):
+        return            # an older Blender without free custom normals in nodes: leave the part as it is
+    cap = target.modifiers.get(SHADE_CAP)
+    if cap is None:
+        cap = target.modifiers.new(SHADE_CAP, 'NODES')
+        cap.node_group = cap_g
+        cap.show_expanded = False
+    if target.modifiers.find(SHADE_CAP) != 0:
+        target.modifiers.move(target.modifiers.find(SHADE_CAP), 0)
+    res = target.modifiers.get(SHADE_RES)
+    if res is None:
+        res = target.modifiers.new(SHADE_RES, 'NODES')
+        res.node_group = res_g
+        res.show_expanded = False
+    last = len(target.modifiers) - 1
+    if target.modifiers.find(SHADE_RES) != last:
+        target.modifiers.move(target.modifiers.find(SHADE_RES), last)
+
+
+def refresh_solver(target, cutter):
+    """Pick the solver again once the cutter has its geometry (tools that fill the cutter after adding the cut)."""
+    for m in target.modifiers:
+        if m.type == 'BOOLEAN' and m.object is cutter:
+            want = best_solver(target, cutter)
+            if m.solver != want:
+                m.solver = want
+
+
+def _add_boolean(target, cutter, operation):
+    if target.get("modpro_seam"):
+        m = _seam_mod(target, cutter, operation)
+        _place_cut(target, m)
+        ensure_seam_bevel(target)
+        ensure_clean_shading(target)
+        return m
+    m = target.modifiers.new(f"Cut {cutter.name}", 'BOOLEAN')
+    m.object = cutter
+    m.operation = operation
+    m.solver = best_solver(target, cutter)
+    _place_cut(target, m)
+    ensure_clean_shading(target)
+    return m
+
+
+def set_seam(target, on):
+    """Turn every cut of the part into a seam cut (rounded seam) or back to a plain boolean."""
+    if on:
+        target["modpro_seam"] = True
+        for m, cutter, op in list(cut_mods(target)):
+            if m.type != 'BOOLEAN':
+                continue
+            idx = list(target.modifiers).index(m)
+            show = (m.show_viewport, m.show_render)
+            name = m.name
+            target.modifiers.remove(m)
+            sm = _seam_mod(target, cutter, op, f"{SEAM_PREFIX}{cutter.name}")
+            sm.show_viewport, sm.show_render = show
+            target.modifiers.move(len(target.modifiers) - 1, idx)
+        ensure_seam_bevel(target)
+        return
+    if "modpro_seam" in target:
+        del target["modpro_seam"]
+    for m, cutter, op in list(cut_mods(target)):
+        if m.type != 'NODES':
+            continue
+        idx = list(target.modifiers).index(m)
+        show = (m.show_viewport, m.show_render)
+        group = m.node_group
+        target.modifiers.remove(m)
+        if group is not None and group.users == 0:
+            bpy.data.node_groups.remove(group)
+        b = target.modifiers.new(f"Cut {cutter.name}", 'BOOLEAN')
+        b.object = cutter
+        b.operation = op
+        b.solver = best_solver(target, cutter)
+        b.show_viewport, b.show_render = show
+        target.modifiers.move(len(target.modifiers) - 1, idx)
+    bev = target.modifiers.get(SEAM_BEVEL)
+    if bev is not None:
+        target.modifiers.remove(bev)
+
+
+def _style_cutter(cutter, target):
+    cutter.display_type = 'WIRE'
+    cutter.hide_render = True
+    cutter.visible_shadow = False
+    cutter[CUTTER_TAG] = target.name
+    _parent_keep(cutter, target)
+
+
+def cutters_of(target):
+    return [c for _m, c, _o in cut_mods(target) if c.get(CUTTER_TAG) is not None]
+
+
+def _duplicate_part(context, target, suffix):
+    dup = target.copy()
+    dup.data = target.data.copy()
+    dup.name = f"{target.name} {suffix}"
+    for coll in target.users_collection:
+        coll.objects.link(dup)
+    # o pedaco nao herda os cortes "de fora": so fica com o que interessa
+    for m, _c, _o in cut_mods(dup):
+        dup.modifiers.remove(m)
+    bev = dup.modifiers.get(SEAM_BEVEL)
+    if bev is not None:
+        dup.modifiers.remove(bev)
+    if "modpro_seam" in dup:
+        del dup["modpro_seam"]
+    return dup
+
+
+def apply_cut_mode(context, target, cutter, mode, gap=0.02):
+    """Cut / Union / Intersect, or Slice (two parts) or Panel (hole + panel with a gap)."""
+    if mode in {'DIFFERENCE', 'UNION', 'INTERSECT'}:
+        _add_boolean(target, cutter, mode)
+        return None
+    _add_boolean(target, cutter, 'DIFFERENCE')
+    if mode == 'SLICE':
+        piece = _duplicate_part(context, target, "Slice")
+        _add_boolean(piece, cutter, 'INTERSECT')
+        return piece
+    # PANEL: um segundo cortador, menor pelo vao, filho do principal
+    from .props import sync_panel_cutters
+    inner = bpy.data.objects.new(f"{cutter.name} Panel", bpy.data.meshes.new(f"{cutter.name} Panel"))
+    for coll in cutter.users_collection:
+        coll.objects.link(inner)
+    inner.parent = cutter
+    inner.matrix_parent_inverse = Matrix.Identity(4)
+    inner["modpro_gap"] = gap
+    inner.display_type = 'WIRE'
+    inner.hide_render = True
+    inner.hide_set(True)
+    sync_panel_cutters(cutter)
+    piece = _duplicate_part(context, target, "Panel")
+    _add_boolean(piece, inner, 'INTERSECT')
+    return piece
+
+
+class MODPRO_OT_cutter_array(bpy.types.Operator):
+    """Repeat the active cutter: a row of cuts (linear) or a ring of cuts (radial, around the 3D cursor)"""
+    bl_idname = "modpro.cutter_array"
+    bl_label = "Array Cuts"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    kind: EnumProperty(items=[('LINEAR', "Row", ""), ('RADIAL', "Ring", "")])
+    count: IntProperty(name="Count", default=4, min=2, max=256)
+    spacing: FloatProperty(name="Spacing", default=1.5, min=0.0, description="Relative distance between cuts")
+    axis: EnumProperty(items=AXES, default='X')
+
+    @classmethod
+    def poll(cls, context):
+        o = context.active_object
+        return o is not None and o.get(CUTTER_TAG) is not None and context.mode == 'OBJECT'
+
+    def execute(self, context):
+        cutter = context.active_object
+        if self.kind == 'LINEAR':
+            m = cutter.modifiers.get("Cut Row") or cutter.modifiers.new("Cut Row", 'ARRAY')
+            m.count = self.count
+            m.use_relative_offset = True
+            m.relative_offset_displace = [self.spacing if i == AXIS_INDEX[self.axis] else 0 for i in range(3)]
+            return {'FINISHED'}
+        return bpy.ops.modpro.radial_array(count=self.count, axis='Z', pivot='CURSOR')
+
+
+class MODPRO_OT_curve_cutter(bpy.types.Operator):
+    """Turn the selected closed curve into a cutter for the other selected part (or the active one)"""
+    bl_idname = "modpro.curve_cutter"
+    bl_label = "Curve to Cutter"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    depth: FloatProperty(name="Depth", default=0.0, min=0.0, subtype='DISTANCE', description="0 = automatic")
+
+    @classmethod
+    def poll(cls, context):
+        sel = context.selected_objects
+        return context.mode == 'OBJECT' and any(o.type == 'CURVE' for o in sel) and any(o.type == 'MESH' for o in sel)
+
+    def execute(self, context):
+        from . import geometry as geo
+        curve = next((o for o in context.selected_objects if o.type == 'CURVE'), None)
+        meshes = [o for o in context.selected_objects if o.type == 'MESH']
+        target = context.active_object if context.active_object in meshes else meshes[0]
+        pts = []
+        for sp in curve.data.splines:
+            if sp.type == 'BEZIER':
+                pts += [(p.co.x, p.co.y) for p in sp.bezier_points]
+            else:
+                pts += [(p.co.x, p.co.y) for p in sp.points]
+            break
+        if len(pts) < 3:
+            self.report({'WARNING'}, "The curve needs at least 3 points")
+            return {'CANCELLED'}
+        area = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1]
+                   for i in range(len(pts)))
+        if area < 0:
+            pts.reverse()
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        depth = self.depth or max(max(xs) - min(xs), max(ys) - min(ys)) * 0.6
+        verts, faces, _sharp = geo.prism(pts, -depth / 2, depth / 2)
+        me = bpy.data.meshes.new(f"{curve.name} Cutter")
+        me.from_pydata(verts, [], faces)
+        me.validate()
+        me.update()
+        cutter = bpy.data.objects.new(f"{curve.name} Cutter", me)
+        for coll in curve.users_collection:
+            coll.objects.link(cutter)
+        cutter.matrix_world = curve.matrix_world.copy()
+        _style_cutter(cutter, target)
+        ui = context.window_manager.modpro_ui
+        apply_cut_mode(context, target, cutter, ui.cut_operation, ui.cut_gap)
+        curve.hide_set(True)
+        for o in context.selected_objects:
+            o.select_set(False)
+        cutter.select_set(True)
+        context.view_layer.objects.active = cutter
+        return {'FINISHED'}
+
+
+class MODPRO_OT_add_cutter(bpy.types.Operator):
+    """Create a cutter. In Edit Mode it spawns centered on the selection, through the surface"""
+    bl_idname = "modpro.add_cutter"
+    bl_label = "Cutter"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    kind: EnumProperty(items=[(k, n, "", i, x) for x, (k, n, i) in enumerate(CUTTERS)])
+    fit: FloatProperty(name="Size on Selection", default=0.5, min=0.05, max=3.0, subtype='FACTOR')
+
+    @classmethod
+    def poll(cls, context):
+        return _need_mesh(context)
+
+    def invoke(self, context, event):
+        self.fit = context.window_manager.modpro_ui.fit
+        return self.execute(context)
+
+    def execute(self, context):
+        target = context.active_object
+        if target.get(CUTTER_TAG) is not None:
+            self.report({'WARNING'}, "Select the part to be cut, not a cutter")
+            return {'CANCELLED'}
+        frame = selection_frame(target) if context.mode == 'EDIT_MESH' else None
+        _object_mode(context)
+        if frame:
+            m, w, d = frame
+            cutter = create_primitive(context, self.kind, m, w, d, self.fit, on_surface=False, name="Cutter")
+        else:
+            # sem selecao: nasce no topo da peca (ou no cursor, se ele foi movido), meio tamanho
+            loc, rot, _scale = target.matrix_world.decompose()
+            dims = target.dimensions
+            m = rot.to_matrix().to_4x4()
+            cur = context.scene.cursor.location
+            if cur.length > 1e-6:
+                m.translation = cur
+            else:
+                bb = [target.matrix_world @ Vector(c) for c in target.bound_box]
+                center = sum(bb, Vector()) / 8
+                up = m.col[2].xyz
+                m.translation = center + up * dims.z / 2
+            side = max(min(d for d in (dims.x, dims.y) if d > 1e-6) if any(d > 1e-6 for d in (dims.x, dims.y)) else 1.0, 1e-3)
+            cutter = create_primitive(context, self.kind, m, side, side, self.fit, on_surface=False, name="Cutter")
+        _style_cutter(cutter, target)
+        ui = context.window_manager.modpro_ui
+        apply_cut_mode(context, target, cutter, ui.cut_operation, ui.cut_gap)
+        for o in context.selected_objects:
+            o.select_set(False)
+        cutter.select_set(True)
+        context.view_layer.objects.active = cutter
+        return {'FINISHED'}
+
+
+class MODPRO_OT_selected_to_cutters(bpy.types.Operator):
+    """Selected parts become cutters of the active object (select the target last)"""
+    bl_idname = "modpro.selected_to_cutters"
+    bl_label = "Selected to Cutters"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return _need_object_mesh(context) and len(context.selected_objects) > 1
+
+    def execute(self, context):
+        target = context.active_object
+        ui = context.window_manager.modpro_ui
+        for o in context.selected_objects:
+            if o != target and o.type == 'MESH':
+                _style_cutter(o, target)
+                apply_cut_mode(context, target, o, ui.cut_operation, ui.cut_gap)
+        return {'FINISHED'}
+
+
+class MODPRO_OT_seam_bevel(bpy.types.Operator):
+    """Round the seams where the cuts meet the part (live: move a cutter and the rounding follows)"""
+    bl_idname = "modpro.seam_bevel"
+    bl_label = "Seam Bevel"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return _need_mesh(context)
+
+    def execute(self, context):
+        target = context.active_object
+        if target.get(CUTTER_TAG) is not None and target.parent:
+            target = target.parent
+        on = not bool(target.get("modpro_seam"))
+        if on and not cut_mods(target):
+            self.report({'INFO'}, "Seam Bevel is on: the next cuts on this part get rounded seams")
+        set_seam(target, on)
+        return {'FINISHED'}
+
+
+class MODPRO_OT_toggle_cutters(bpy.types.Operator):
+    """Show/hide the active part's cutters"""
+    bl_idname = "modpro.toggle_cutters"
+    bl_label = "Show/Hide Cuts"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return _need_mesh(context)
+
+    def execute(self, context):
+        target = context.active_object
+        if target.get(CUTTER_TAG) is not None and target.parent:
+            target = target.parent
+        cs = cutters_of(target)
+        if not cs:
+            self.report({'INFO'}, "This part has no cutters")
+            return {'CANCELLED'}
+        hide = not cs[0].hide_get()
+        for c in cs:
+            c.hide_set(hide)
+        return {'FINISHED'}
+
+
+class MODPRO_OT_apply_cutters(bpy.types.Operator):
+    """Apply all cuts to the mesh and delete the cutters"""
+    bl_idname = "modpro.apply_cutters"
+    bl_label = "Apply Cuts"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return _need_object_mesh(context)
+
+    def execute(self, context):
+        target = context.active_object
+        cuts = [(m, c) for m, c, _o in cut_mods(target) if c.get(CUTTER_TAG) is not None]
+        if not cuts:
+            self.report({'INFO'}, "No cuts to apply")
+            return {'CANCELLED'}
+        target.modpro.live = False
+        cutters = [c for _m, c in cuts]
+        names = [m.name for m, _c in cuts]
+        seam = target.modifiers.get(SEAM_BEVEL)
+        if seam is not None:
+            names.append(seam.name)
+        groups = [m.node_group for m, _c in cuts if m.type == 'NODES']
+        for name in names:
+            with context.temp_override(object=target, active_object=target):
+                bpy.ops.object.modifier_apply(modifier=name)
+        for g in groups:
+            if g is not None and g.users == 0:
+                bpy.data.node_groups.remove(g)
+        if "modpro_seam" in target:
+            del target["modpro_seam"]
+        from . import crease
+        crease.reapply(target)
+        # limpeza: cortes empilhados no mesmo plano podem deixar sobras finas
+        bm = bmesh.new()
+        bm.from_mesh(target.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
+        bad = [f for f in bm.faces if f.calc_area() < 1e-10]
+        if bad:
+            bmesh.ops.delete(bm, geom=bad, context='FACES')
+        bm.to_mesh(target.data)
+        bm.free()
+        target.data.update()
+        for c in cutters:
+            if c.users_collection and not any(cc == c for o in bpy.data.objects for _m, cc, _o in cut_mods(o)):
+                bpy.data.objects.remove(c)
+        return {'FINISHED'}
+
+
+# ---------------------------------------------------------------------------
+# Edicao: frisos e arestas
+# ---------------------------------------------------------------------------
+
+class MODPRO_OT_panel_line(bpy.types.Operator):
+    """Create a panel line (recessed groove) along the selected edges"""
+    bl_idname = "modpro.panel_line"
+    bl_label = "Panel Line"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    width: FloatProperty(name="Width", default=0.03, min=1e-4, subtype='DISTANCE', precision=3, step=0.1)
+    depth: FloatProperty(name="Depth", default=0.03, min=1e-4, subtype='DISTANCE', precision=3, step=0.1)
+
+    @classmethod
+    def poll(cls, context):
+        return _need_mesh(context) and context.mode == 'EDIT_MESH'
+
+    def execute(self, context):
+        bm = bmesh.from_edit_mesh(context.active_object.data)
+        if not any(e.select for e in bm.edges):
+            self.report({'WARNING'}, "Select the edges for the panel line")
+            return {'CANCELLED'}
+        from . import tweak
+        st = tweak.start(context, 'PANEL_LINE', pl_width=self.width, pl_depth=self.depth)
+        if st is None:
+            self.report({'WARNING'}, "The current selection doesn't work for this action")
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class MODPRO_OT_mark_edges(bpy.types.Operator):
+    """Mark/clear the selected edges"""
+    bl_idname = "modpro.mark_edges"
+    bl_label = "Mark Edges"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    kind: EnumProperty(items=[
+        ('SHARP', "Sharp", "Corner with hard shading"),
+        ('CREASE', "Crease", "Subdivision won't round this edge"),
+        ('SEAM', "Seam", "UV seam"),
+    ])
+    clear: BoolProperty(name="Clear", default=False)
+    value: FloatProperty(name="Crease Strength", default=1.0, min=0.0, max=1.0, subtype='FACTOR')
+
+    @classmethod
+    def description(cls, context, props):
+        n = {'SHARP': "sharp edge", 'CREASE': "crease (subdivision won't round it)", 'SEAM': "UV seam"}
+        return ("Clear " if props.clear else "Mark ") + n[props.kind]
+
+    @classmethod
+    def poll(cls, context):
+        return _need_mesh(context) and context.mode == 'EDIT_MESH'
+
+    def execute(self, context):
+        from . import history
+        st = history.add_step(context, 'MARK', mark_kind=self.kind, mark_clear=self.clear, mark_value=self.value)
+        if st is None:
+            self.report({'WARNING'}, "Select edges")
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class MODPRO_OT_select_sharp(bpy.types.Operator):
+    """Select corners sharper than the angle and mark them sharp"""
+    bl_idname = "modpro.select_sharp"
+    bl_label = "Sharp by Angle"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    angle: FloatProperty(name="Angle", default=radians(30), min=radians(1), max=radians(180), subtype='ANGLE')
+    mark: BoolProperty(name="Mark as Sharp", default=True)
+
+    @classmethod
+    def poll(cls, context):
+        return _need_mesh(context) and context.mode == 'EDIT_MESH'
+
+    def execute(self, context):
+        bpy.ops.mesh.select_mode(type='EDGE')
+        bpy.ops.mesh.select_all(action='DESELECT')
+        bpy.ops.mesh.edges_select_sharp(sharpness=self.angle)
+        if self.mark:
+            from . import history
+            history.add_step(context, 'MARK', mark_kind='SHARP', mark_clear=False)
+        return {'FINISHED'}
+
+
+# ---------------------------------------------------------------------------
+# Array radial
+# ---------------------------------------------------------------------------
+
+RADIAL_NAME = "Radial Array"
+
+
+class MODPRO_OT_radial_array(bpy.types.Operator):
+    """Repeat the part in a circle (e.g. bolts around a wheel)"""
+    bl_idname = "modpro.radial_array"
+    bl_label = "Radial Array"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    count: IntProperty(name="Copies", default=6, min=2, max=256)
+    axis: EnumProperty(name="Axis", items=AXES, default='Z')
+    pivot: EnumProperty(name="Center", default='CURSOR', items=[
+        ('CURSOR', "Cursor 3D", ""), ('ORIGIN', "Origin", "")])
+
+    @classmethod
+    def poll(cls, context):
+        return _need_object_mesh(context)
+
+    def invoke(self, context, event):
+        ui = context.window_manager.modpro_ui
+        self.count, self.axis, self.pivot = ui.radial_count, ui.radial_axis, ui.radial_pivot
+        return self.execute(context)
+
+    def execute(self, context):
+        obj = context.active_object
+        if obj.modifiers.get(RADIAL_NAME):
+            self.report({'WARNING'}, "This part already has a radial array: adjust the copies in the modifier")
+            return {'CANCELLED'}
+        if self.pivot == 'CURSOR' and (obj.matrix_world.translation - context.scene.cursor.location).length > 1e-6:
+            obj.modpro.live = False  # a origem vai mudar de lugar
+            for o in context.selected_objects:
+                if o != obj:
+                    o.select_set(False)
+            obj.select_set(True)
+            bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+
+        empty = bpy.data.objects.new(f"Radial Center {obj.name}", None)
+        empty.empty_display_type = 'SPHERE'
+        empty.empty_display_size = 0.2
+        context.collection.objects.link(empty)
+        empty.parent = obj
+        empty.matrix_parent_inverse = Matrix.Identity(4)
+        empty.location = (0, 0, 0)
+        empty.hide_render = True
+
+        m = obj.modifiers.new(RADIAL_NAME, 'ARRAY')
+        m.count = self.count
+        m.use_relative_offset = False
+        m.use_object_offset = True
+        m.offset_object = empty
+
+        fc = empty.driver_add("rotation_euler", AXIS_INDEX[self.axis])
+        drv = fc.driver
+        drv.type = 'SCRIPTED'
+        var = drv.variables.new()
+        var.name = "c"
+        var.type = 'SINGLE_PROP'
+        var.targets[0].id_type = 'OBJECT'
+        var.targets[0].id = obj
+        var.targets[0].data_path = f'modifiers["{RADIAL_NAME}"].count'
+        drv.expression = "2*pi/c"
+        return {'FINISHED'}
+
+
+# ---------------------------------------------------------------------------
+# Acabamento
+# ---------------------------------------------------------------------------
+
+class MODPRO_OT_finish(bpy.types.Operator):
+    """One-click hard-surface finish: angle bevel + weighted normals + smooth shading"""
+    bl_idname = "modpro.finish"
+    bl_label = "Hard-Surface Finish"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    width: FloatProperty(name="Bevel size (% of the part)", default=2.0, min=0.01, max=25, subtype='PERCENTAGE')
+    segments: IntProperty(name="Segments", default=3, min=1, max=12)
+    angle: FloatProperty(name="Angle", default=radians(30), min=radians(1), max=radians(180), subtype='ANGLE')
+
+    @classmethod
+    def poll(cls, context):
+        return _need_object_mesh(context)
+
+    def execute(self, context):
+        for obj in _meshes(context):
+            if obj.get(CUTTER_TAG) is not None:
+                continue
+            dims = [d for d in obj.dimensions if d > 1e-6] or [1.0]
+            w_local = min(dims) * self.width / 100 / max(max(obj.scale), 1e-6)
+            bev = obj.modifiers.get("Finish")
+            if bev is None or bev.type != 'BEVEL':
+                bev = obj.modifiers.new("Finish", 'BEVEL')
+            bev.width = w_local
+            bev.segments = self.segments
+            bev.limit_method = 'ANGLE'
+            bev.angle_limit = self.angle
+            bev.use_clamp_overlap = True
+            bev.harden_normals = True
+            from .corners import setup_bevel
+            setup_bevel(bev)
+            wn = obj.modifiers.get("Normals")
+            if wn is None or wn.type != 'WEIGHTED_NORMAL':
+                wn = obj.modifiers.new("Normals", 'WEIGHTED_NORMAL')
+            wn.keep_sharp = True
+            # normais sempre por ultimo (only the clean-shading restore goes after them)
+            obj.modifiers.move(list(obj.modifiers).index(wn), len(obj.modifiers) - 1)
+            if obj.modifiers.get(SHADE_CAP) is not None:
+                ensure_clean_shading(obj)
+            if obj.modpro.live:
+                obj.modpro.smooth = True
+            for p in obj.data.polygons:
+                p.use_smooth = True
+            obj.data.update()
+        return {'FINISHED'}
+
+
+classes = (MODPRO_OT_seam_bevel, 
+    MODPRO_OT_mirror, MODPRO_OT_symmetrize,
+    MODPRO_OT_deform, MODPRO_OT_lattice,
+    MODPRO_OT_add_cutter, MODPRO_OT_cutter_array, MODPRO_OT_curve_cutter, MODPRO_OT_selected_to_cutters, MODPRO_OT_toggle_cutters, MODPRO_OT_apply_cutters,
+    MODPRO_OT_panel_line, MODPRO_OT_mark_edges, MODPRO_OT_select_sharp,
+    MODPRO_OT_radial_array, MODPRO_OT_finish,
+)
+
+
+def register():
+    for c in classes:
+        bpy.utils.register_class(c)
+
+
+def unregister():
+    for c in reversed(classes):
+        bpy.utils.unregister_class(c)

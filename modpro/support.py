@@ -1,0 +1,571 @@
+"""Support: bug report, update check / install, shortcuts screen.
+
+- Bug report: system info + Mako's last errors, saved to a text file and copied to the clipboard,
+  then the user's mail app opens (when a support e-mail is set) or the file's folder.
+- Updates: the add-on reads a Blender extension repository index (index.json, made by tools/make_repo.py)
+  or a tiny {"version", "url", "notes"} file. Only when Blender's "Allow Online Access" is on.
+  A banner appears in the Mako panel; "Update" downloads the zip and installs it.
+- Shortcuts: every Mako key in one list in the preferences, editable, plus the keys inside the tools.
+"""
+import os
+import sys
+import json
+import time
+import platform
+import tempfile
+import threading
+import traceback
+import urllib.request
+import bpy
+from bpy.props import StringProperty, BoolProperty
+
+SUPPORT_EMAIL_DEFAULT = ""          # filled in when the product has a support address
+UPDATE_URL_DEFAULT = "https://kayquedeleonai-droid.github.io/makomesh-blender/index.json"   # GitHub Pages (built by Actions)
+SETTINGS_FILE = "mako_settings.json"
+
+# ------------------------------------------------------------------ error log
+_LOG = []
+
+
+def log_error(where, exc=None):
+    """Keep the last Mako errors for the bug report."""
+    msg = f"[{time.strftime('%H:%M:%S')}] {where}: {exc!r}" if exc is not None else f"[{time.strftime('%H:%M:%S')}] {where}"
+    if exc is not None and exc.__traceback__ is not None:
+        tb = "".join(traceback.format_tb(exc.__traceback__)[-3:])
+        msg += "\n" + tb
+    _LOG.append(msg)
+    del _LOG[:-40]
+
+
+def version_str():
+    from . import panel
+    return panel._version()
+
+
+def vtuple(v):
+    out = []
+    for p in str(v).strip().lstrip("v").split("."):
+        num = "".join(ch for ch in p if ch.isdigit())
+        out.append(int(num) if num else 0)
+    return tuple(out + [0] * (3 - len(out)))
+
+
+# ------------------------------------------------------------------ bug report
+def system_report(context):
+    import gpu
+    lines = ["Mako bug report", "=" * 40,
+             f"Mako: {version_str()}",
+             f"Blender: {bpy.app.version_string} ({bpy.app.build_hash.decode() if isinstance(bpy.app.build_hash, bytes) else bpy.app.build_hash})",
+             f"System: {platform.system()} {platform.release()} · {platform.machine()}",
+             f"Python: {sys.version.split()[0]}"]
+    try:
+        lines.append(f"GPU: {gpu.platform.renderer_get()} · {gpu.platform.version_get()} · {gpu.platform.backend_type_get()}")
+    except Exception:
+        lines.append("GPU: (not available)")
+    prefs = context.preferences
+    lines.append(f"UI scale: {prefs.system.ui_scale:.2f} · region overlap: {prefs.system.use_region_overlap}")
+    lines.append(f"Mode: {context.mode} · engine: {context.scene.render.engine}")
+    o = context.active_object
+    if o is not None:
+        lines.append(f"Active: {o.name} ({o.type})")
+        if o.type == 'MESH':
+            me = o.data
+            lines.append(f"  mesh: {len(me.vertices)} verts, {len(me.polygons)} faces")
+        mods = [f"{m.name} [{m.type}]" + ("" if m.show_viewport else " (off)") for m in o.modifiers]
+        if mods:
+            lines.append("  modifiers: " + ", ".join(mods))
+        if hasattr(o, "modpro_hist") and len(o.modpro_hist.steps):
+            lines.append("  history: " + ", ".join(st.name for st in o.modpro_hist.steps))
+    lines.append(f"Scene: {len(context.scene.objects)} objects")
+    addons = sorted(a.module for a in prefs.addons)
+    lines.append("Add-ons: " + ", ".join(addons))
+    lines.append("")
+    lines.append("Last Mako errors:")
+    lines += _LOG[-15:] if _LOG else ["(none)"]
+    lines += ["", "What happened (steps to reproduce):", ""]
+    return "\n".join(lines)
+
+
+def report_path():
+    return os.path.join(tempfile.gettempdir(), "Mako-bug-report.txt")
+
+
+class MODPRO_OT_bug_report(bpy.types.Operator):
+    """Collect your system info and Mako's last errors into a report, copied to the clipboard.
+Your mail app opens so you can paste it and describe what happened"""
+    bl_idname = "modpro.bug_report"
+    bl_label = "Report a Bug"
+    bl_options = {'REGISTER'}
+
+    open_mail: BoolProperty(default=True, options={'SKIP_SAVE', 'HIDDEN'})
+
+    def execute(self, context):
+        txt = system_report(context)
+        path = report_path()
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(txt)
+        try:
+            context.window_manager.clipboard = txt
+        except Exception:
+            pass
+        if self.open_mail:
+            from .marking import get_prefs
+            p = get_prefs(context)
+            email = (getattr(p, "support_email", "") or SUPPORT_EMAIL_DEFAULT).strip()
+            import urllib.parse
+            if email:
+                subject = urllib.parse.quote(f"Mako {version_str()} bug report")
+                body = urllib.parse.quote("Paste the report here (it is in your clipboard), then tell what happened.\n\n")
+                bpy.ops.wm.url_open(url=f"mailto:{email}?subject={subject}&body={body}")
+            else:
+                bpy.ops.wm.path_open(filepath=os.path.dirname(path))
+        self.report({'INFO'}, "Bug report copied to the clipboard · saved as " + path)
+        return {'FINISHED'}
+
+
+# ------------------------------------------------------------------ updates
+update = {"state": "idle", "version": "", "url": "", "notes": "", "error": "", "checked": 0.0}
+
+
+def parse_index(data, current=None):
+    """index.json of an extension repository, or {"version", "url", "notes"} -> (version, url, notes)."""
+    if isinstance(data, dict) and "data" in data:
+        best = None
+        for e in data["data"]:
+            if e.get("id") != "modpro":
+                continue
+            if best is None or vtuple(e.get("version", "0")) > vtuple(best.get("version", "0")):
+                best = e
+        if best is None:
+            return None
+        return best.get("version", ""), best.get("archive_url", ""), best.get("notes") or best.get("tagline", "")
+    if isinstance(data, dict) and "version" in data:
+        return data["version"], data.get("url", ""), data.get("notes", "")
+    return None
+
+
+def _resolve(url, archive):
+    if not archive:
+        return ""
+    if archive.startswith("./") or "://" not in archive:
+        base = url.rsplit("/", 1)[0]
+        return base + "/" + archive.lstrip("./")
+    return archive
+
+
+def _fetch(url):
+    try:
+        with urllib.request.urlopen(url, timeout=8) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        got = parse_index(data)
+        if got is None:
+            update.update(state="error", error="no Mako entry in the update file")
+            return
+        ver, archive, notes = got
+        if vtuple(ver) > vtuple(version_str()):
+            update.update(state="available", version=ver, url=_resolve(url, archive), notes=notes or "")
+        else:
+            update.update(state="latest", version=ver)
+    except Exception as ex:      # offline, bad URL: never bother the user
+        update.update(state="error", error=str(ex)[:120])
+    finally:
+        update["checked"] = time.time()
+        bpy.app.timers.register(_redraw, first_interval=0.05)
+
+
+def _redraw():
+    try:
+        from . import hud
+        hud.tag_redraw()
+    except Exception:
+        pass
+    return None
+
+
+def update_url(context=None):
+    from .marking import get_prefs
+    p = get_prefs(context)
+    return ((getattr(p, "update_url", "") if p else "") or UPDATE_URL_DEFAULT).strip()
+
+
+def online_ok():
+    return bool(getattr(bpy.app, "online_access", True))
+
+
+def check(context=None, force=False):
+    url = update_url(context)
+    if not url or not online_ok():
+        update["state"] = "off"
+        return False
+    if update["state"] == "checking":
+        return False
+    if not force and time.time() - update["checked"] < 6 * 3600:
+        return False
+    update["state"] = "checking"
+    threading.Thread(target=_fetch, args=(url,), daemon=True).start()
+    return True
+
+
+def _startup_check():
+    from .marking import get_prefs
+    p = get_prefs()
+    if p is not None and p.check_updates:
+        check()
+    return None
+
+
+# ------------------------------------------------------------------ settings backup (survives updates)
+# Blender forgets an add-on's preferences when it is removed or reinstalled. Mako keeps a copy of them (favorites,
+# section order, theme, keys, everything in its preferences) in its own user folder, which updates don't touch,
+# and puts them back when it starts with preferences that are not the ones it saved last.
+_SKIP_PREFS = {"rna_type", "bl_idname", "settings_stamp"}
+_last_saved = None
+
+
+def _settings_paths():
+    out = []
+    try:
+        out.append(os.path.join(bpy.utils.extension_path_user(__package__, path="", create=True), SETTINGS_FILE))
+    except Exception:
+        pass
+    try:
+        out.append(os.path.join(bpy.utils.user_resource('CONFIG', path="mako", create=True), SETTINGS_FILE))
+    except Exception:
+        pass
+    return out
+
+
+def _prefs_values(p):
+    vals = {}
+    for prop in p.bl_rna.properties:
+        n = prop.identifier
+        if n in _SKIP_PREFS or prop.type in {'POINTER', 'COLLECTION'}:
+            continue
+        v = getattr(p, n, None)
+        if hasattr(v, "__len__") and not isinstance(v, str):
+            v = list(v)
+        if isinstance(v, set):
+            v = sorted(v)
+        vals[n] = v
+    return vals
+
+
+def save_settings(context=None, force=False):
+    """Writes the preferences to the backup file(s). Returns the path or None."""
+    global _last_saved
+    from .marking import get_prefs
+    p = get_prefs(context)
+    if p is None:
+        return None
+    vals = _prefs_values(p)
+    if not force and vals == _last_saved:
+        return None
+    stamp = f"{time.time():.3f}"
+    data = {"mako_settings": 1, "version": version_str(), "stamp": stamp, "prefs": vals}
+    written = None
+    for path in _settings_paths():
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=1)
+            written = written or path
+        except OSError:
+            pass
+    if written:
+        _last_saved = vals
+        try:
+            p.settings_stamp = stamp
+        except AttributeError:
+            pass
+    return written
+
+
+def load_settings_file():
+    for path in _settings_paths():
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and isinstance(data.get("prefs"), dict):
+                return data
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def restore_settings(context=None, force=False):
+    """Puts the saved preferences back when the current ones aren't the ones saved last (a fresh install)."""
+    global _last_saved
+    from .marking import get_prefs
+    p = get_prefs(context)
+    data = load_settings_file()
+    if p is None or data is None:
+        return False
+    if not force and getattr(p, "settings_stamp", "") == data.get("stamp"):
+        _last_saved = _prefs_values(p)
+        return False
+    n = 0
+    for k, v in data["prefs"].items():
+        if k in _SKIP_PREFS or not hasattr(p, k):
+            continue
+        try:
+            cur = getattr(p, k)
+            if isinstance(cur, set):
+                v = set(v)
+            setattr(p, k, v)
+            n += 1
+        except (TypeError, ValueError, AttributeError):
+            pass
+    try:
+        p.settings_stamp = data.get("stamp", "")
+    except AttributeError:
+        pass
+    _last_saved = _prefs_values(p)
+    try:
+        from . import themes as TH, panel as P
+        key = TH.saved_theme(context)
+        P.set_palette(TH.panel_palette(key))
+    except Exception:
+        pass
+    print(f"Mako: {n} settings restored from {data.get('version', '?')}")
+    return True
+
+
+def _settings_tick():
+    try:
+        save_settings()
+    except Exception as e:
+        log_error("settings backup", e)
+    return 30.0
+
+
+def _settings_start():
+    try:
+        restore_settings()
+    except Exception as e:
+        log_error("settings restore", e)
+    bpy.app.timers.register(_settings_tick, first_interval=5.0, persistent=True)
+    return None
+
+
+class MODPRO_OT_check_update(bpy.types.Operator):
+    """Look for a newer Mako now (needs Blender's Allow Online Access)"""
+    bl_idname = "modpro.check_update"
+    bl_label = "Check for Updates"
+
+    def execute(self, context):
+        if not update_url(context):
+            self.report({'WARNING'}, "No update address set (Preferences → Mako → Support)")
+            return {'CANCELLED'}
+        if not online_ok():
+            self.report({'WARNING'}, "Turn on Allow Online Access (Preferences → System → Network)")
+            return {'CANCELLED'}
+        check(context, force=True)
+        self.report({'INFO'}, "Checking for updates…")
+        return {'FINISHED'}
+
+
+class MODPRO_OT_update_install(bpy.types.Operator):
+    """Download the new Mako and install it over this one. Your settings and kits are kept"""
+    bl_idname = "modpro.update_install"
+    bl_label = "Update Mako"
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_confirm(
+            self, event, title=f"Update Mako to {update['version']}?",
+            message="It downloads and installs the new version. Save your file first.", confirm_text="Update")
+
+    def execute(self, context):
+        url = update.get("url", "")
+        if not url:
+            self.report({'ERROR'}, "No download address in the update file")
+            return {'CANCELLED'}
+        if not url.lower().endswith(".zip"):
+            bpy.ops.wm.url_open(url=url)       # a product page: let the user download it
+            return {'FINISHED'}
+        save_settings(context, force=True)     # the new version puts them back when it starts
+        path = os.path.join(tempfile.gettempdir(), f"Mako-{update['version']}.zip")
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r, open(path, "wb") as f:
+                f.write(r.read())
+        except Exception as ex:
+            self.report({'ERROR'}, f"Download failed: {ex}")
+            return {'CANCELLED'}
+        try:
+            bpy.ops.extensions.package_install_files(filepath=path, repo='user_default', enable_on_install=True,
+                                                     overwrite=True)
+        except Exception as ex:
+            self.report({'ERROR'}, f"Install failed: {ex} · the zip is at {path}")
+            return {'CANCELLED'}
+        update["state"] = "installed"
+        self.report({'INFO'}, f"Mako {update['version']} installed · your settings were kept")
+        return {'FINISHED'}
+
+
+# ------------------------------------------------------------------ shortcuts
+MODAL_KEYS = [
+    ("Draw Shape", "P R C N E S D G A L H F T shape · O curve/solid · X cut · M mirror · Ctrl grid · "
+                   "Shift 15° · numbers + Enter = exact size · Backspace undo"),
+    ("Edge Cutter", "drag = width · wheel = segments · C round/chamfer · Tab what to cut · Shift fine"),
+    ("Modal Seam", "S seam · H sharp · C crease · B bevel weight · 1–4 / Tab mode · Shift+click clear"),
+    ("Bend Face", "drag = angle · Ctrl 15° steps · Shift fine"),
+    ("Resample", "wheel or + / − = segments · Enter apply · Esc cancel"),
+    ("Quick Loops", "wheel = number of loops · drag = spread · click apply"),
+    ("Slide Merge", "drag a vertex onto another · release merges"),
+    ("Attach", "click places · wheel turns · Shift+click keeps placing copies · Esc cancel"),
+    ("Multi-Cut", "click edges · Ctrl+click edge loop · Shift steps"),
+    ("Balloons", "H hide/show · drag title to move · double-click title to dock"),
+    ("Panel", "keys 1–8 run favorites while the mouse is over the panel · Ctrl Shift Space search · "
+              "Ctrl Shift Alt Space show/hide"),
+]
+
+
+def _keymap_modules():
+    from . import hud, interactive, marking, pie, smooth, panel
+    out = []
+    for m in (marking, interactive, smooth, hud, pie, panel):
+        out += list(getattr(m, "addon_keymaps", []) or getattr(m, "_keymaps", []))
+    return out
+
+
+def _user_kmi(kc, km_addon, kmi_addon):
+    km = kc.keymaps.get(km_addon.name)
+    if km is None:
+        return None, None
+    for kmi in km.keymap_items:
+        if kmi.idname != kmi_addon.idname:
+            continue
+        ok = True
+        pa, pu = kmi_addon.properties, kmi.properties
+        if pa is not None and pu is not None:
+            for prop in pa.bl_rna.properties:
+                k = prop.identifier
+                if k == "rna_type":
+                    continue
+                try:
+                    if getattr(pu, k) != getattr(pa, k):
+                        ok = False
+                        break
+                except (AttributeError, TypeError):
+                    pass
+        if ok:
+            return km, kmi
+    return km, None
+
+
+def draw_shortcuts(layout, context):
+    import rna_keymap_ui
+    kc = context.window_manager.keyconfigs.user
+    col = layout.column()
+    col.label(text="Change any Mako key here (click the key, press the new one). The X turns it off.",
+              icon='INFO')
+    shown = set()
+    box = col.box()
+    for km_a, kmi_a in _keymap_modules():
+        try:
+            key = (km_a.name, kmi_a.idname, kmi_a.type, kmi_a.ctrl, kmi_a.shift, kmi_a.alt)
+        except ReferenceError:
+            continue
+        if key in shown:
+            continue
+        shown.add(key)
+        if kc is None:
+            box.label(text=f"{kmi_a.name or kmi_a.idname}: {kmi_a.to_string()}")
+            continue
+        try:
+            km, kmi = _user_kmi(kc, km_a, kmi_a)
+            if kmi is not None:
+                box.context_pointer_set("keymap", km)
+                rna_keymap_ui.draw_kmi([], kc, km, kmi, box, 0)
+        except Exception as ex:
+            log_error("shortcuts", ex)
+    col.separator()
+    col.label(text="Keys inside the tools", icon='MOUSE_LMB_DRAG')
+    box = col.box()
+    for tool, keys in MODAL_KEYS:
+        row = box.row()
+        split = row.split(factor=0.22)
+        split.label(text=tool)
+        split.label(text=keys)
+
+
+def all_shortcuts():
+    """[(name, keys)] for tests and the panel."""
+    out = []
+    for km_a, kmi_a in _keymap_modules():
+        try:
+            out.append((kmi_a.name or kmi_a.idname, kmi_a.to_string()))
+        except ReferenceError:
+            pass
+    return out
+
+
+class MODPRO_OT_shortcuts(bpy.types.Operator):
+    """See and change every Mako shortcut"""
+    bl_idname = "modpro.shortcuts"
+    bl_label = "Shortcuts"
+
+    def execute(self, context):
+        from .marking import get_prefs
+        p = get_prefs(context)
+        if p is not None:
+            p.prefs_tab = 'KEYS'
+        try:
+            bpy.ops.screen.userpref_show(section='EXTENSIONS' if hasattr(context.preferences, "extensions") else 'ADDONS')
+            context.window_manager.extension_search = "Mako"
+        except Exception:
+            try:
+                context.window_manager.addon_search = "Mako"
+            except Exception:
+                pass
+        try:
+            bpy.ops.preferences.addon_expand(module=__package__)
+        except Exception:
+            pass
+        return {'FINISHED'}
+
+
+def draw_support(layout, prefs, context):
+    col = layout.column()
+    box = col.box()
+    box.label(text="Updates", icon='FILE_REFRESH')
+    box.prop(prefs, "check_updates")
+    box.prop(prefs, "update_url")
+    row = box.row(align=True)
+    row.operator("modpro.check_update", icon='FILE_REFRESH')
+    st = update["state"]
+    msg = {"idle": "Not checked yet", "off": "Off (no address, or online access is off)",
+           "checking": "Checking…", "latest": f"You have the latest ({version_str()})",
+           "available": f"Mako {update['version']} is available", "installed": "Installed · restart Blender",
+           "error": "Could not check: " + update.get("error", "")}.get(st, st)
+    row.label(text=msg)
+    if st == "available":
+        box.operator("modpro.update_install", text=f"Update to {update['version']}", icon='IMPORT')
+    if not online_ok():
+        box.label(text="Blender's online access is off (Preferences → System → Network)", icon='ERROR')
+    box = col.box()
+    box.label(text="Help", icon='HELP')
+    box.prop(prefs, "support_email")
+    box.operator("modpro.bug_report", icon='URL')
+
+
+classes = (MODPRO_OT_bug_report, MODPRO_OT_check_update, MODPRO_OT_update_install, MODPRO_OT_shortcuts)
+
+
+def register():
+    for c in classes:
+        bpy.utils.register_class(c)
+    bpy.app.timers.register(_startup_check, first_interval=4.0)
+    bpy.app.timers.register(_settings_start, first_interval=0.5)
+
+
+def unregister():
+    try:
+        save_settings(force=True)
+    except Exception:
+        pass
+    for t in (_settings_tick, _settings_start):
+        if bpy.app.timers.is_registered(t):
+            bpy.app.timers.unregister(t)
+    if bpy.app.timers.is_registered(_startup_check):
+        bpy.app.timers.unregister(_startup_check)
+    for c in reversed(classes):
+        bpy.utils.unregister_class(c)

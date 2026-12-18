@@ -1,0 +1,91 @@
+# Publishes Mako Mesh every time the add-on changes on main:
+#  1. builds the zip from modpro/ (version from modpro/blender_manifest.toml)
+#  2. makes a GitHub Release for that version (once) with the zip
+#  3. publishes index.json + zip on GitHub Pages, the address the add-on checks:
+#     https://kayquedeleonai-droid.github.io/makomesh-blender/index.json
+# To release: raise `version` in modpro/blender_manifest.toml and push.
+name: Publish Mako Mesh
+
+on:
+  push:
+    branches: [main]
+    paths: ["modpro/**", "tools/make_repo.py", ".github/workflows/publish.yml", "CHANGELOG.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Version
+        id: v
+        run: |
+          V=$(python -c "import tomllib; print(tomllib.load(open('modpro/blender_manifest.toml','rb'))['version'])")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Mako Mesh $V"
+
+      - name: Build zip and index.json
+        run: |
+          V=${{ steps.v.outputs.version }}
+          mkdir -p site build
+          (cd modpro && zip -qr ../build/Mako-Mesh-$V.zip . -x '*__pycache__*' -x '*.pyc')
+          python tools/make_repo.py site build/Mako-Mesh-$V.zip
+          # the add-on's banner shows these notes: the newest section of CHANGELOG.md
+          python - <<'PY'
+          import json, re, pathlib
+          idx = pathlib.Path("site/index.json")
+          data = json.loads(idx.read_text())
+          notes = ""
+          ch = pathlib.Path("CHANGELOG.md")
+          if ch.exists():
+              parts = re.split(r"\n## ", "\n" + ch.read_text(encoding="utf-8"))
+              if len(parts) > 1:
+                  head = parts[1].splitlines()[0]
+                  notes = head.split(":", 1)[-1].strip()
+          for e in data["data"]:
+              e["notes"] = notes
+          idx.write_text(json.dumps(data, indent=2))
+          PY
+          cp build/Mako-Mesh-$V.zip site/Mako-Mesh-latest.zip
+          ls -la site
+
+      - name: GitHub Release (once per version)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.v.outputs.version }}
+          if gh release view "v$V" >/dev/null 2>&1; then
+            echo "Release v$V already exists"
+          else
+            gh release create "v$V" "build/Mako-Mesh-$V.zip" --title "Mako Mesh $V" --notes "$(jq -r '.data[0].notes' site/index.json)"
+          fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

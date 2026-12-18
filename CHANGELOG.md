@@ -1,0 +1,28 @@
+# Mako Mesh: what each version added
+
+The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
+
+## 0.37.0: Automatic updates from GitHub, settings kept across updates
+- **Updates from GitHub, built in.** Mako checks `https://kayquedeleonai-droid.github.io/makomesh-blender/index.json` when Blender starts (Blender's Allow Online Access must be on). When a newer version is there, a green banner appears in the panel: one click on **Update** downloads it, installs it and loads it in the same session, so Blender doesn't need a restart.
+- **Your settings survive updates.** Favorites, section order, theme, shortcut choices and every preference are saved to `mako_settings.json` in Mako's own user folder, which updates don't touch. Mako saves them every 30 s when something changed, before each update and when it is turned off. When it starts with preferences that aren't the ones it saved last (a fresh install, or a reinstall after removing it), it puts them back.
+- **Publishing is automatic.** In this repository, raising `version` in `modpro/blender_manifest.toml` and pushing to `main` builds the zip, creates the GitHub Release and publishes `index.json` on GitHub Pages (`.github/workflows/publish.yml`).
+- The same address also works as a Blender extension repository: Preferences → Get Extensions → Repositories → + → Add Remote Repository.
+
+## 0.36.1: Readable Pivot bar labels
+- The Pivot bar's row labels and unselected options use the same grey as the tool names.
+
+## 0.36.0: Mako themes, Smooth Subdivide in the History, Symmetry in the Pivot bar
+- 6 dark monochrome themes for the whole of Blender (Mako Mono, Obsidian, Graphite, Smoke, Steel, Ink); the Mako panel follows the chosen theme.
+- Smooth Subdivide (Catmull-Clark) as a History step: Levels, Smoothness, Keep Sharp Edges, Shade Smooth, editable per part.
+- Symmetry moved into the Pivot bar (Mirror X/Y/Z, Bisect, Flip, Around: Local / World / Cursor / Active).
+
+## 0.35.x: Favorites
+- Drag any tool onto Favorites, reorder them by dragging, save and load them to a file.
+- Remove a favorite with its ×, a right-click, dragging it off the row, or Ctrl+click. Messages are cyan.
+
+## 0.34.0: Section tabs in a column on the side
+
+## 0.33.x: Pick your sections, reorder them, float them; Pivot bar (Origin, Cursor, Mirror, Apply, View)
+
+## 0.32.x and earlier
+- Fast GPU-drawn panel with frame cache, G2 corners everywhere, Panel Lines, History balloons, booleans, rig, nature, simulation, library and much more. The full history is kept in the project notes.

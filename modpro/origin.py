@@ -1,0 +1,419 @@
+"""Origem exata e alinhamento.
+
+Nas pecas procedurais a origem fica presa num ponto da caixa da peca (ancora)
+ou num deslocamento fixo, entao ela continua certa quando os parametros mudam.
+"""
+
+import bmesh
+import bpy
+from bpy.props import EnumProperty
+from mathutils import Matrix, Vector
+
+from .placement import selection_frame
+from .props import rebuild, ANCHOR_INDEX
+
+BOX_KINDS = {'CUBE', 'PLANE', 'VENT', 'SLOT', 'C_RECT'}
+UNIFORM_PROPS = ('radius', 'radius_top', 'minor_radius', 'height', 'corner_radius', 'shaft_length', 'frame')
+
+
+# ---------------------------------------------------------------------------
+# Leitura da geometria em coordenadas locais
+# ---------------------------------------------------------------------------
+
+def local_points(obj):
+    if obj.type == 'MESH':
+        if obj.mode == 'EDIT':
+            return [v.co.copy() for v in bmesh.from_edit_mesh(obj.data).verts]
+        return [v.co.copy() for v in obj.data.vertices]
+    if obj.type == 'CURVE':
+        pts = []
+        for sp in obj.data.splines:
+            if sp.type == 'BEZIER':
+                pts += [p.co.copy() for p in sp.bezier_points]
+            else:
+                pts += [p.co.xyz.copy() for p in sp.points]
+        return pts
+    return [Vector(c) for c in obj.bound_box]
+
+
+def bounds(pts):
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    return lo, hi
+
+
+def anchor_point(pts, ax, ay, az):
+    lo, hi = bounds(pts)
+    out = Vector()
+    for i, mode in enumerate((ax, ay, az)):
+        out[i] = (lo[i], (lo[i] + hi[i]) / 2, hi[i])[ANCHOR_INDEX[mode]]
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Mover a origem sem mexer na peca no mundo
+# ---------------------------------------------------------------------------
+
+def _compensate(obj, local_matrix):
+    """Muda a matriz do objeto por M (no espaco local) mantendo os filhos parados no mundo."""
+    obj.matrix_world = obj.matrix_world @ local_matrix
+    inv = local_matrix.inverted()
+    for c in obj.children:
+        c.matrix_parent_inverse = inv @ c.matrix_parent_inverse
+
+
+def _transform_data(obj, m):
+    if obj.type == 'MESH' and obj.mode == 'EDIT':
+        bm = bmesh.from_edit_mesh(obj.data)
+        bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
+        bmesh.update_edit_mesh(obj.data)
+    else:
+        obj.data.transform(m)
+        obj.data.update()
+
+
+def set_origin(obj, p=None, anchor=None, keep=True):
+    """p: ponto local (coordenadas atuais) que vira a origem.
+    anchor: (x, y, z) em MIN/CENTER/MAX; com keep numa peca procedural, fica fixo."""
+    pts = local_points(obj)
+    if not pts:
+        return False
+    if anchor is not None and p is None:
+        p = anchor_point(pts, *anchor)
+    s = obj.modpro
+    live = s.live and s.kind != 'NONE' and obj.mode == 'OBJECT'
+    h = getattr(obj, "modpro_hist", None) if obj.type == 'MESH' else None
+
+    if h is not None and len(h.steps) and (not live or obj.mode == 'EDIT'):
+        # peca com historico: desloca a base e as edicoes de topologia, e refaz
+        from . import history
+        history.record_manual(obj)
+        m = Matrix.Translation(-p)
+        h.base_shift = Vector(h.base_shift) - p
+        for st in h.steps:
+            if st.mesh is not None:
+                st.mesh.transform(m)
+        history.replay(obj, check_manual=False)
+        _compensate(obj, Matrix.Translation(p))
+        return True
+
+    if not live:
+        if obj.type in {'MESH', 'CURVE'}:
+            _transform_data(obj, Matrix.Translation(-p))
+            _compensate(obj, Matrix.Translation(p))
+            return True
+        return False
+
+    lo_before, _ = bounds(pts)
+    if anchor is not None and keep:
+        s.origin_offset = (0, 0, 0)
+        s.anchor_x, s.anchor_y, s.anchor_z = anchor
+        s.anchor_on = True
+    else:
+        # volta para a geometria "crua", mede quanto ela estava deslocada e grava o novo deslocamento
+        s.anchor_on = False
+        s.origin_offset = (0, 0, 0)
+        rebuild(obj)
+        lo_gen, _ = bounds(local_points(obj))
+        shift_old = lo_gen - lo_before
+        s.origin_offset = shift_old + p
+    rebuild(obj)
+    lo_after, _ = bounds(local_points(obj))
+    _compensate(obj, Matrix.Translation(lo_before - lo_after))
+    return True
+
+
+ORIGIN_MODES = [
+    ('CENTER', "Center", "Center of the part's bounding box"),
+    ('BASE', "Base", "Center of the base (bottom)"),
+    ('TOP', "Top", "Center of the top"),
+    ('POINT', "Chosen Point", "Use the X/Y/Z point chosen in the panel"),
+    ('CURSOR', "Cursor 3D", "Origin exactly at the 3D cursor"),
+    ('SELECTION', "Selection", "Center of the selection (Edit Mode)"),
+    ('WORLD', "World Origin", "Origin at point 0,0,0"),
+]
+
+
+class MODPRO_OT_origin(bpy.types.Operator):
+    """Place the origin at an exact point without moving the part"""
+    bl_idname = "modpro.origin"
+    bl_label = "Origin"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    mode: EnumProperty(items=ORIGIN_MODES)
+
+    @classmethod
+    def description(cls, context, props):
+        return next(m[2] for m in ORIGIN_MODES if m[0] == props.mode)
+
+    @classmethod
+    def poll(cls, context):
+        o = context.active_object
+        return o is not None and o.type in {'MESH', 'CURVE'}
+
+    def execute(self, context):
+        ui = context.window_manager.modpro_ui
+        active = context.active_object
+        if self.mode == 'SELECTION':
+            if context.mode != 'EDIT_MESH':
+                self.report({'WARNING'}, "Enter Edit Mode and select where the origin goes")
+                return {'CANCELLED'}
+            bm = bmesh.from_edit_mesh(active.data)
+            sel = [v.co.copy() for v in bm.verts if v.select]
+            if not sel:
+                self.report({'WARNING'}, "Nothing selected")
+                return {'CANCELLED'}
+            if not len(active.modpro_hist.steps):
+                active.modpro.live = False
+            lo, hi = bounds(sel)
+            set_origin(active, p=(lo + hi) / 2)
+            return {'FINISHED'}
+
+        objs = [o for o in context.selected_objects if o.type in {'MESH', 'CURVE'}] or [active]
+        for o in objs:
+            if o.get("modpro_cutter") is not None and o != active:
+                continue
+            mw_inv = o.matrix_world.inverted()
+            if self.mode == 'CENTER':
+                set_origin(o, anchor=('CENTER', 'CENTER', 'CENTER'), keep=ui.origin_keep)
+            elif self.mode == 'BASE':
+                set_origin(o, anchor=('CENTER', 'CENTER', 'MIN'), keep=ui.origin_keep)
+            elif self.mode == 'TOP':
+                set_origin(o, anchor=('CENTER', 'CENTER', 'MAX'), keep=ui.origin_keep)
+            elif self.mode == 'POINT':
+                set_origin(o, anchor=(ui.origin_x, ui.origin_y, ui.origin_z), keep=ui.origin_keep)
+            elif self.mode == 'CURSOR':
+                set_origin(o, p=mw_inv @ context.scene.cursor.location)
+            elif self.mode == 'WORLD':
+                set_origin(o, p=mw_inv @ Vector((0, 0, 0)))
+        return {'FINISHED'}
+
+
+# ---------------------------------------------------------------------------
+# Alinhar
+# ---------------------------------------------------------------------------
+
+def _bake_if_history(obj):
+    if obj.type == 'MESH' and len(obj.modpro_hist.steps):
+        from . import history
+        history.record_manual(obj)
+        history.bake(obj)
+
+
+def _apply_scale(obj):
+    sc = obj.scale.copy()
+    if all(abs(c - 1) < 1e-9 for c in sc):
+        return
+    _bake_if_history(obj)
+    s = obj.modpro
+    uniform = abs(sc.x - sc.y) < 1e-6 and abs(sc.y - sc.z) < 1e-6
+    if s.live and s.kind != 'NONE' and (s.kind in BOX_KINDS or uniform):
+        live_ok = True
+        if s.kind in BOX_KINDS:
+            s.size_x *= sc.x
+            s.size_y *= sc.y
+            if s.kind == 'CUBE':
+                s.size_z *= sc.z
+            else:
+                s.height *= sc.z
+                if s.kind in {'VENT'}:
+                    s.frame *= min(sc.x, sc.y)
+                if s.kind == 'C_RECT':
+                    s.corner_radius *= min(sc.x, sc.y)
+        else:
+            for prop in UNIFORM_PROPS:
+                setattr(s, prop, getattr(s, prop) * sc.x)
+            if s.kind.startswith('C_') and obj.type == 'CURVE':
+                obj.data.bevel_depth *= sc.x
+        s.origin_offset = Vector(s.origin_offset) * sc.x if uniform else Vector(
+            (s.origin_offset[0] * sc.x, s.origin_offset[1] * sc.y, s.origin_offset[2] * sc.z))
+        m = Matrix.Diagonal(sc).to_4x4()
+        mw = obj.matrix_world.copy()
+        loc, rot, _ = mw.decompose()
+        obj.matrix_world = Matrix.Translation(loc) @ rot.to_matrix().to_4x4()
+        for c in obj.children:
+            c.matrix_parent_inverse = m @ c.matrix_parent_inverse
+        rebuild(obj)
+        return live_ok
+    s.live = False
+    m = Matrix.Diagonal(sc).to_4x4()
+    _transform_data(obj, m)
+    loc, rot, _ = obj.matrix_world.decompose()
+    obj.matrix_world = Matrix.Translation(loc) @ rot.to_matrix().to_4x4()
+    for c in obj.children:
+        c.matrix_parent_inverse = m @ c.matrix_parent_inverse
+
+
+def _rebase(obj, new_mw):
+    """Troca a matriz do objeto mantendo a geometria e os filhos parados no mundo."""
+    _bake_if_history(obj)
+    delta = new_mw.inverted() @ obj.matrix_world
+    _transform_data(obj, delta)
+    obj.matrix_world = new_mw
+    for c in obj.children:
+        c.matrix_parent_inverse = delta @ c.matrix_parent_inverse
+
+
+ALIGN_ACTIONS = [
+    ('TO_CURSOR', "Part to Cursor", "Move the part (by its origin) to the 3D cursor"),
+    ('DROP', "Drop to Floor", "Rest the lowest point of the part on the ground (Z = 0)"),
+    ('ORIENT', "Orient to Selection", "Rotate the part's axes to follow the selected face (Z = normal)"),
+    ('APPLY_SCALE', "Apply Scale", "Reset scale without changing size (bevel and thickness stay correct)"),
+    ('APPLY_ROT', "Apply Rotation", "Reset rotation without rotating the part"),
+    ('RESET_ROT', "Straighten Up", "Reset object rotation (the part rotates with it)"),
+]
+
+
+class MODPRO_OT_align(bpy.types.Operator):
+    """Align the part"""
+    bl_idname = "modpro.align"
+    bl_label = "Align"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    action: EnumProperty(items=ALIGN_ACTIONS)
+
+    @classmethod
+    def description(cls, context, props):
+        return next(a[2] for a in ALIGN_ACTIONS if a[0] == props.action)
+
+    @classmethod
+    def poll(cls, context):
+        o = context.active_object
+        return o is not None and o.type in {'MESH', 'CURVE'}
+
+    def execute(self, context):
+        active = context.active_object
+        objs = [o for o in context.selected_objects if o.type in {'MESH', 'CURVE'}] or [active]
+        a = self.action
+        if a == 'ORIENT':
+            if context.mode != 'EDIT_MESH':
+                self.report({'WARNING'}, "Enter Edit Mode and select the reference face")
+                return {'CANCELLED'}
+            fr = selection_frame(active)
+            if fr is None:
+                self.report({'WARNING'}, "Nothing selected")
+                return {'CANCELLED'}
+            active.modpro.live = False
+            m, _w, _d = fr
+            loc, _rot, sc = active.matrix_world.decompose()
+            rot = m.to_3x3().normalized()
+            _rebase(active, Matrix.Translation(loc) @ rot.to_4x4() @ Matrix.Diagonal(sc).to_4x4())
+            return {'FINISHED'}
+        if context.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        for o in objs:
+            if a == 'TO_CURSOR':
+                o.matrix_world.translation = context.scene.cursor.location
+            elif a == 'DROP':
+                zs = [(o.matrix_world @ Vector(c)).z for c in o.bound_box]
+                o.matrix_world.translation.z -= min(zs)
+            elif a == 'APPLY_SCALE':
+                _apply_scale(o)
+            elif a == 'APPLY_ROT':
+                o.modpro.live = False
+                loc, _rot, sc = o.matrix_world.decompose()
+                _rebase(o, Matrix.Translation(loc) @ Matrix.Diagonal(sc).to_4x4())
+            elif a == 'RESET_ROT':
+                o.rotation_euler = (0, 0, 0)
+                o.rotation_quaternion = (1, 0, 0, 0)
+        return {'FINISHED'}
+
+
+CURSOR_MODES = [
+    ('CENTER', "Center", "Center of the part's bounding box"),
+    ('BASE', "Base", "Center of the base (bottom)"),
+    ('TOP', "Top", "Center of the top"),
+    ('POINT', "Chosen Point", "Use the X/Y/Z point chosen in the panel"),
+    ('ORIGIN', "Part Origin", "Exactly at the part's origin"),
+    ('SELECTION', "Selection", "Center of the selection (Edit Mode); aligns to the face normal"),
+    ('WORLD', "World Origin", "Back to 0,0,0"),
+]
+
+
+def _objects_world_bounds(objs):
+    pts = []
+    for o in objs:
+        pts += [o.matrix_world @ p for p in local_points(o)] or [o.matrix_world @ Vector(c) for c in o.bound_box]
+    return bounds(pts) if pts else (Vector(), Vector())
+
+
+class MODPRO_OT_cursor(bpy.types.Operator):
+    """Place the 3D cursor at an exact point of the part"""
+    bl_idname = "modpro.cursor"
+    bl_label = "3D Cursor"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    mode: EnumProperty(items=CURSOR_MODES)
+    align: bpy.props.BoolProperty(name="Align Rotation", default=False)
+
+    @classmethod
+    def description(cls, context, props):
+        return "3D cursor: " + next(m[2] for m in CURSOR_MODES if m[0] == props.mode)
+
+    def invoke(self, context, event):
+        self.align = context.window_manager.modpro_ui.cursor_align
+        return self.execute(context)
+
+    def execute(self, context):
+        ui = context.window_manager.modpro_ui
+        cur = context.scene.cursor
+        obj = context.active_object
+        if self.mode == 'WORLD':
+            cur.location = (0, 0, 0)
+            if self.align:
+                cur.rotation_euler = (0, 0, 0)
+            return {'FINISHED'}
+        if obj is None:
+            self.report({'WARNING'}, "No active object")
+            return {'CANCELLED'}
+        rot = obj.matrix_world.to_quaternion()
+        if self.mode == 'ORIGIN':
+            loc = obj.matrix_world.translation.copy()
+        elif self.mode == 'SELECTION':
+            if context.mode != 'EDIT_MESH':
+                self.report({'WARNING'}, "Enter Edit Mode and select where the cursor goes")
+                return {'CANCELLED'}
+            fr = selection_frame(obj)
+            if fr is None:
+                self.report({'WARNING'}, "Nothing selected")
+                return {'CANCELLED'}
+            bm = bmesh.from_edit_mesh(obj.data)
+            sel = [v.co.copy() for v in bm.verts if v.select]
+            lo, hi = bounds(sel)
+            loc = obj.matrix_world @ ((lo + hi) / 2)
+            rot = fr[0].to_quaternion()
+        else:
+            anchor = {'CENTER': ('CENTER', 'CENTER', 'CENTER'), 'BASE': ('CENTER', 'CENTER', 'MIN'),
+                      'TOP': ('CENTER', 'CENTER', 'MAX'),
+                      'POINT': (ui.cursor_x, ui.cursor_y, ui.cursor_z)}[self.mode]
+            others = [o for o in context.selected_objects if o.type in {'MESH', 'CURVE'}]
+            if len(others) > 1 and context.mode == 'OBJECT':
+                # varias pecas: usa a caixa de todas juntas (eixos do mundo)
+                lo, hi = _objects_world_bounds(others)
+                loc = Vector([(lo[i], (lo[i] + hi[i]) / 2, hi[i])[ANCHOR_INDEX[anchor[i]]] for i in range(3)])
+                rot = None
+            else:
+                pts = local_points(obj)
+                if not pts:
+                    return {'CANCELLED'}
+                loc = obj.matrix_world @ anchor_point(pts, *anchor)
+        cur.location = loc
+        if self.align and rot is not None:
+            mode = cur.rotation_mode
+            cur.rotation_mode = 'QUATERNION'
+            cur.rotation_quaternion = rot
+            cur.rotation_mode = mode
+        return {'FINISHED'}
+
+
+classes = (MODPRO_OT_origin, MODPRO_OT_align, MODPRO_OT_cursor)
+
+
+def register():
+    for c in classes:
+        bpy.utils.register_class(c)
+
+
+def unregister():
+    for c in reversed(classes):
+        bpy.utils.unregister_class(c)

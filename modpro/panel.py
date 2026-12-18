@@ -1,0 +1,3226 @@
+"""Mako Panel: the add-on's own panel, drawn in the 3D view exactly like the interface design
+(black cards, section tabs, search, favourites 1-8, tool tiles with the icon above the name, Library).
+
+The tools come from the Blender sidebar sections themselves: each section's draw() is run on a recording
+layout, so every button that exists there shows up here as a tile (nothing to keep in sync by hand)."""
+
+import inspect
+import os
+import time
+import types
+
+import blf
+import bpy
+import gpu
+from mathutils import Matrix
+from gpu_extras.batch import batch_for_shader
+
+from . import hud
+from .icons import SECTIONS
+
+PW = 352            # panel width (design px, times the UI scale): room for the tab names
+RAIL = 62           # the column of section tabs on the panel's edge (Section Tabs on the Side)
+PW_RAIL = 390       # panel width with the column: the sections keep about the old width
+PAD = 12
+
+SEC_HEX = {"criar": "4fd8ff", "curvas": "2dd4bf", "origem": "94a3b8", "editar": "fbbf24", "simetria": "a78bfa",
+           "cortes": "f87171", "deformar": "f472b6", "acabamento": "4ade80", "sculpt": "fb923c", "sim": "a3e635",
+           "rig": "818cf8", "natureza": "d4a24c", "medida": "cbd5e1", "visual": "22d3ee", "biblioteca": "e879f9"}
+
+
+def hexc(h, a=1.0):
+    h = h.lstrip("#")
+    return (int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, a)
+
+
+PANEL, CARD, CARD2, LINE = hexc("0d0e10", 0.97), hexc("141518"), hexc("101114"), hexc("22252a")
+TXT, MUTED, DIM, ACC = hexc("ececee"), hexc("9ea4ad"), hexc("62676f"), hexc("3b82f6")
+HOVER, CARD_HI, LINE_HI, CHIP = hexc("1c1e22"), hexc("1a1c20"), hexc("3a3e45"), hexc("2a2d33")
+_DEFAULT_PAL = (PANEL, CARD, CARD2, LINE, TXT, MUTED, DIM, ACC, HOVER, CARD_HI, LINE_HI, CHIP)
+
+
+def set_palette(pal):
+    """The panel's neutral colours follow the Mako theme (None: the original look). Section colours stay."""
+    global PANEL, CARD, CARD2, LINE, TXT, MUTED, DIM, ACC, HOVER, CARD_HI, LINE_HI, CHIP
+    if not pal:
+        (PANEL, CARD, CARD2, LINE, TXT, MUTED, DIM, ACC, HOVER, CARD_HI, LINE_HI, CHIP) = _DEFAULT_PAL
+    else:
+        PANEL, CARD, CARD2 = hexc(pal["panel"], 0.97), hexc(pal["card"]), hexc(pal["bg"])
+        LINE, TXT, MUTED, DIM = hexc(pal["line"]), hexc(pal["text"]), hexc(pal["muted"]), hexc(pal["dim"])
+        ACC, HOVER, CARD_HI = hexc(pal["accent"]), hexc(pal["hover"]), hexc(pal["hover"])
+        LINE_HI, CHIP = _mix(hexc(pal["muted"]), hexc(pal["line"]), 0.25), hexc(pal["sel"])
+    invalidate()
+ORANGE = hexc("f97316")
+AMBER = hexc("fbbf24", 0.9)
+
+LIB_DIR = os.path.join(os.path.dirname(__file__), "library")
+ICON_DIR = os.path.join(os.path.dirname(__file__), "icons")
+
+# what the user did with the panel (kept while Blender runs)
+state = {"open": set(), "active": "", "scroll": {}, "mouse": {}, "hover": None, "hover_t": 0.0,
+         "toast": ("", 0.0), "chip": 'ALL', "min": False,
+         "collapsed": set(),     # shown sections folded to their title
+         "float": {}}            # section -> (x, top) of its floating window, in region coordinates
+_layout = {}        # region pointer -> {"rect", "hits", "clip", "win"}
+_draw_handle = None
+_running = False
+_start_pending = False
+
+
+# ---------------------------------------------------------------------------
+# textures (icons and library thumbnails)
+# ---------------------------------------------------------------------------
+
+_tex = {}
+_load_pending = False
+
+
+def _img_name(key):
+    return ".MP " + key
+
+
+def _path_of(key):
+    if key.startswith("kit:"):
+        from . import library
+        return os.path.join(library.kit_dir(), key[4:] + ".png")
+    if key.startswith(("mat_", "part_")):
+        return os.path.join(LIB_DIR, key + ".png")
+    if key.startswith("exp:"):
+        from . import explainers as EX
+        return os.path.join(EX.DIR, key[4:] + ".png")
+    return os.path.join(ICON_DIR, key + ".png")
+
+
+def _load_images(keys):
+    """Image datablocks can't be made while drawing: a timer makes them, the next redraw uses them."""
+    global _load_pending
+    _load_pending = False
+    for key in keys:
+        name = _img_name(key)
+        if bpy.data.images.get(name) is not None:
+            continue
+        path = _path_of(key)
+        if not os.path.isfile(path):
+            continue
+        try:
+            img = bpy.data.images.load(path)
+            img.name = name
+            img.alpha_mode = 'STRAIGHT'
+        except RuntimeError:
+            continue
+    invalidate()
+    hud.tag_redraw()
+    return None
+
+
+_wanted = set()
+_preload_queue = []
+
+
+def _preload_step():
+    """Load the icons in the background right after start, a few per tick, so opening a section never waits
+    for its pictures (before, each icon loaded the first time it was shown and appeared a frame late)."""
+    if not _preload_queue:
+        return None
+    batch = [_preload_queue.pop() for _ in range(min(24, len(_preload_queue)))]
+    try:
+        _load_images(batch)
+    except Exception:
+        _preload_queue.clear()
+        return None
+    return 0.02 if _preload_queue else None
+
+
+def preload_icons():
+    try:
+        names = [f[:-4] for f in os.listdir(ICON_DIR) if f.endswith(".png")]
+    except OSError:
+        return
+    first = [n for n in names if n.startswith("sec_") or n == "mako_badge"]
+    _preload_queue[:] = [n for n in names if n not in first] + first     # popped from the end: tabs first
+    if not bpy.app.timers.is_registered(_preload_step):
+        bpy.app.timers.register(_preload_step, first_interval=0.3)
+
+
+def tex(key):
+    img = bpy.data.images.get(_img_name(key))
+    if img is None:
+        global _load_pending
+        _wanted.add(key)
+        if not _load_pending:
+            _load_pending = True
+            keys = list(_wanted)
+            bpy.app.timers.register(lambda: _load_images(keys), first_interval=0.01)
+        return None
+    c = _tex.get(key)
+    if c is not None and c[0] == img.as_pointer():
+        return c[1]
+    try:
+        t = gpu.texture.from_image(img)
+    except Exception:
+        return None
+    _tex[key] = (img.as_pointer(), t)
+    return t
+
+
+def forget_texture(key):
+    _tex.pop(key, None)
+    img = bpy.data.images.get(_img_name(key))
+    if img is not None:
+        bpy.data.images.remove(img)
+
+
+# ---------------------------------------------------------------------------
+# drawing primitives
+# ---------------------------------------------------------------------------
+
+_img_sh = None
+
+
+def rr(x, y, w, h, r, col):
+    if w > 0 and h > 0:
+        hud.rrect(x, y, w, h, r, col)
+
+
+def card(x, y, w, h, r, fill, border, b=1.0):
+    rr(x, y, w, h, r, border)
+    rr(x + b, y + b, w - 2 * b, h - 2 * b, max(r - b, 0), fill)
+
+
+def _aa_shader():
+    """Image shader with real antialiasing: each screen pixel averages a 4x4 grid of texture samples over its own
+    footprint (premultiplied, so edges don't get dark fringes). Blender's IMAGE_COLOR takes one sample, so an icon
+    drawn smaller than its PNG gets stair-stepped edges."""
+    info = gpu.types.GPUShaderCreateInfo()
+    info.push_constant('MAT4', "ModelViewProjectionMatrix")
+    info.push_constant('VEC4', "color")
+    info.sampler(0, 'FLOAT_2D', "image")
+    iface = gpu.types.GPUStageInterfaceInfo("mako_aa_iface")
+    iface.smooth('VEC2', "uvInterp")
+    info.vertex_in(0, 'VEC2', "pos")
+    info.vertex_in(1, 'VEC2', "texCoord")
+    info.vertex_out(iface)
+    info.fragment_out(0, 'VEC4', "fragColor")
+    info.vertex_source(
+        "void main() { uvInterp = texCoord; gl_Position = ModelViewProjectionMatrix * vec4(pos, 0.0, 1.0); }")
+    info.fragment_source("""
+void main() {
+    vec2 dx = dFdx(uvInterp);
+    vec2 dy = dFdy(uvInterp);
+    vec3 rgb = vec3(0.0);
+    float a = 0.0;
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 4; j++) {
+            vec2 o = dx * ((float(i) + 0.5) / 4.0 - 0.5) + dy * ((float(j) + 0.5) / 4.0 - 0.5);
+            vec4 c = texture(image, uvInterp + o);
+            rgb += c.rgb * c.a;
+            a += c.a;
+        }
+    }
+    vec3 col = a > 1e-5 ? rgb / a : vec3(0.0);
+    a /= 16.0;
+    // thin strokes lose coverage when averaged: a gentle curve keeps them as bright as the PNG
+    a = clamp(a * 1.25, 0.0, 1.0);
+    fragColor = vec4(col, a) * color;
+}
+""")
+    return gpu.shader.create_from_info(info)
+
+
+def image(key, x, y, w, h, alpha=1.0, uv=(0.0, 1.0)):
+    global _img_sh
+    t = tex(key)
+    if t is None:
+        return False
+    if _img_sh is None:
+        try:
+            _img_sh = _aa_shader()
+        except Exception as e:          # an old GPU backend: fall back to Blender's own (1 sample)
+            print("Mako icons: antialiased shader unavailable,", e)
+            _img_sh = gpu.shader.from_builtin('IMAGE_COLOR')
+    gpu.state.blend_set('ALPHA')
+    u0, u1 = uv
+    b = batch_for_shader(_img_sh, 'TRI_FAN', {"pos": [(x, y), (x + w, y), (x + w, y + h), (x, y + h)],
+                                              "texCoord": [(u0, 0), (u1, 0), (u1, 1), (u0, 1)]})
+    _img_sh.bind()
+    _img_sh.uniform_sampler("image", t)
+    _img_sh.uniform_float("color", (1, 1, 1, alpha))
+    b.draw(_img_sh)
+    return True
+
+
+def tw(s, size):
+    blf.size(0, size)
+    return blf.dimensions(0, s)[0]
+
+
+def text(x, y, s, size, col, align='L', bold=False, spacing=0.0):
+    blf.size(0, size)
+    if spacing:
+        w = sum(blf.dimensions(0, c)[0] for c in s) + spacing * (len(s) - 1)
+    else:
+        w = blf.dimensions(0, s)[0]
+    if align == 'C':
+        x -= w / 2
+    elif align == 'R':
+        x -= w
+    blf.color(0, *col)
+    if spacing:
+        cx = x
+        for c in s:
+            blf.position(0, cx, y, 0)
+            blf.draw(0, c)
+            if bold:
+                blf.position(0, cx + 0.45, y, 0)
+                blf.draw(0, c)
+            cx += blf.dimensions(0, c)[0] + spacing
+        return w
+    blf.position(0, x, y, 0)
+    blf.draw(0, s)
+    if bold:
+        blf.position(0, x + 0.45, y, 0)
+        blf.draw(0, s)
+    return w
+
+
+def wrap(s, size, width, lines=2):
+    words, out, cur = s.split(), [], ""
+    for wd in words:
+        t = (cur + " " + wd).strip()
+        if tw(t, size) <= width or not cur:
+            cur = t
+        else:
+            out.append(cur)
+            cur = wd
+    if cur:
+        out.append(cur)
+    if len(out) > lines:
+        out = out[:lines]
+        while out[-1] and tw(out[-1] + "…", size) > width:
+            out[-1] = out[-1][:-1]
+        out[-1] += "…"
+    return out
+
+
+def _lines(segs, col, width=1.5):
+    sh = hud._sh()
+    gpu.state.blend_set('ALPHA')
+    gpu.state.line_width_set(width)
+    b = batch_for_shader(sh, 'LINES', {"pos": [p for seg in segs for p in seg]})
+    sh.bind()
+    sh.uniform_float("color", col)
+    b.draw(sh)
+    gpu.state.line_width_set(1.0)
+
+
+def _xmark(cx, cy, d, col, wd):
+    """A clean, antialiased ×: each stroke is a thin quad with a one-pixel soft edge."""
+    import math
+    for sx in (1, -1):
+        ax, ay, bx, by = cx - d * sx, cy - d, cx + d * sx, cy + d
+        L = math.hypot(bx - ax, by - ay)
+        nx, ny = -(by - ay) / L, (bx - ax) / L
+        for half, alpha in ((wd / 2, col[3]), (wd / 2 + 0.9, col[3] * 0.35)):
+            pts = [(ax + nx * half, ay + ny * half), (bx + nx * half, by + ny * half),
+                   (bx - nx * half, by - ny * half), (ax - nx * half, ay - ny * half)]
+            _poly(pts, (*col[:3], alpha))
+
+
+def _poly(pts, col):
+    sh = gpu.shader.from_builtin('UNIFORM_COLOR')
+    b = batch_for_shader(sh, 'TRI_FAN', {"pos": pts})
+    sh.bind()
+    sh.uniform_float("color", col)
+    b.draw(sh)
+
+
+def _box_outline(x, y, w, h, col):
+    _lines([((x, y), (x + w, y)), ((x + w, y), (x + w, y + h)), ((x + w, y + h), (x, y + h)), ((x, y + h), (x, y))],
+           col, 1.3)
+
+
+def chevron(x, y, size, col, down):
+    sh = hud._sh()
+    s = size
+    pts = [(x - s, y + s / 2), (x, y - s / 2), (x + s, y + s / 2)] if down else \
+        [(x - s / 2, y + s), (x + s / 2, y), (x - s / 2, y - s)]
+    gpu.state.blend_set('ALPHA')
+    gpu.state.line_width_set(1.5)
+    b = batch_for_shader(sh, 'LINE_STRIP', {"pos": pts})
+    sh.bind()
+    sh.uniform_float("color", col)
+    b.draw(sh)
+    gpu.state.line_width_set(1.0)
+
+
+def hline(x0, x1, y, col):
+    rr(x0, y, x1 - x0, 1, 0, col)
+
+
+# ---------------------------------------------------------------------------
+# recording the sidebar sections
+# ---------------------------------------------------------------------------
+
+class _Props:
+    def __init__(self):
+        object.__setattr__(self, "_d", {})
+
+    def __setattr__(self, k, v):
+        self._d[k] = v
+
+    def __getattr__(self, k):
+        return self._d.get(k)
+
+
+class _Sink:
+    def __init__(self):
+        self.groups = [["", None, []]]
+        self.notes = []
+        self.nprop = 0
+        self.seen = set()
+
+    def label(self, text, icon, icon_value):
+        if isinstance(icon_value, str) and text:
+            self.groups.append([text, icon_value[1:], []])
+        elif text and icon in {'INFO', 'ERROR'}:
+            self.notes.append((text, icon == 'ERROR'))
+
+    def op(self, idname, text, icon_value, props, enabled):
+        self.groups[-1][2].append({"idname": idname, "text": text, "icon": icon_value[1:] if isinstance(icon_value, str) else None,
+                                   "props": props._d, "enabled": enabled})
+
+
+class _Rec:
+    def __init__(self, sink, parent=None):
+        object.__setattr__(self, "_sink", sink)
+        object.__setattr__(self, "_parent", parent)
+        object.__setattr__(self, "_on", True)
+
+    def __setattr__(self, k, v):
+        if k in {"enabled", "active"} and not v:
+            object.__setattr__(self, "_on", False)
+
+    def _eff(self):
+        return self._on and (self._parent is None or self._parent._eff())
+
+    def _child(self, *a, **kw):
+        return _Rec(self._sink, self)
+
+    row = column = box = split = grid_flow = column_flow = _child
+
+    def __getattr__(self, k):
+        return self._child
+
+    def label(self, text="", icon='NONE', icon_value=0, **kw):
+        self._sink.label(text, icon, icon_value)
+
+    def operator(self, idname, text=None, icon='NONE', icon_value=0, **kw):
+        p = _Props()
+        self._sink.op(idname, text, icon_value, p, self._eff())
+        return p
+
+    def prop(self, *a, **kw):
+        self._sink.nprop += 1
+
+    def panel(self, *a, **kw):
+        return _Rec(self._sink, self), _Rec(self._sink, self)
+
+    panel_prop = panel
+
+    def template_list(self, *a, **kw):
+        return None
+
+    def template_icon(self, *a, **kw):
+        return None
+
+    def separator(self, *a, **kw):
+        return None
+
+
+class _Proxy:
+    def __init__(self, cls, layout):
+        object.__setattr__(self, "_cls", cls)
+        object.__setattr__(self, "layout", layout)
+
+    def __getattr__(self, k):
+        v = getattr(self._cls, k)
+        return types.MethodType(v, self) if inspect.isfunction(v) else v
+
+    def __setattr__(self, k, v):
+        object.__setattr__(self, k, v)
+
+
+SKIP_PANELS = {"VIEW3D_PT_modpro_history", "VIEW3D_PT_modpro_params", "VIEW3D_PT_modpro_library"}
+SKIP_OPS = {"modpro.focus_section", "modpro.tool_search", "modpro.fav_run", "modpro.hud_reset",
+            "modpro.panel_toggle"}
+
+
+def section_panels(sec):
+    from . import ui as UI
+    return [c for c in UI.classes if isinstance(c, type) and issubclass(c, UI.ModProPanel)
+            and getattr(c, "section", "") == sec and c.__name__ not in SKIP_PANELS]
+
+
+def _panel_poll(cls, context):
+    orig = cls.__dict__.get("_mp_orig_poll")
+    if orig is None:
+        return True
+    try:
+        return bool(orig.__func__(cls, context))
+    except Exception:
+        return False
+
+
+def _op_label(idname):
+    mod, fn = idname.split(".")
+    try:
+        return getattr(getattr(bpy.ops, mod), fn).get_rna_type().name
+    except (AttributeError, KeyError):
+        return fn.replace("_", " ").title()
+
+
+def record(context, sec):
+    """{'groups': [(title, icon, [tile])], 'notes': [...], 'settings': n, 'ready': bool}"""
+    from . import ui as UI
+    sink = _Sink()
+    ready = False
+    real_icon = UI.icon
+    UI.icon = lambda n: "@" + n         # tokens instead of icon ids, so a tile knows its icon by name
+    try:
+        for cls in section_panels(sec):
+            if not _panel_poll(cls, context):
+                continue
+            ready = True
+            sink.groups.append([cls.bl_label, None, []]) if len(section_panels(sec)) > 1 else None
+            try:
+                cls.draw(_Proxy(cls, _Rec(sink)), context)
+            except Exception as e:      # one broken section must not break the panel
+                print("Mako panel:", cls.__name__, e)
+                _log(cls.__name__, e)
+    finally:
+        UI.icon = real_icon
+    groups, seen = [], set()
+    for title, ic, tiles in sink.groups:
+        keep = []
+        for t in tiles:
+            if t["idname"] in SKIP_OPS:
+                continue
+            k = (t["idname"], tuple(sorted((a, str(b)) for a, b in t["props"].items())))
+            if k in seen:
+                continue
+            seen.add(k)
+            if not t["text"]:
+                t["text"] = _op_label(t["idname"])
+            keep.append(t)
+        if keep:
+            groups.append((title, ic, keep))
+        elif groups and title == "" and not tiles:
+            pass
+    return {"groups": groups, "notes": sink.notes, "settings": sink.nprop, "ready": ready}
+
+
+def count_tools(sec, context):
+    if sec == "biblioteca":
+        from . import library as L
+        return f"{len(L.MATERIALS) + len(L.PARTS)} items"
+    if sec == "editar" and context.mode != 'EDIT_MESH':
+        n = state.get("edit_count")       # the real number, remembered from the last time in Edit Mode
+        return (f"{n} tools · " if n else "") + "Edit Mode (Tab)"
+    r = _cache_rec(context, sec)
+    n = sum(len(g[2]) for g in r["groups"])
+    if sec == "editar":
+        state["edit_count"] = n
+    return f"{n} tool{'s' if n != 1 else ''}" if r["ready"] else "select a part"
+
+
+def split_title(title):
+    """'Weld (select 2-4 parts that touch)' -> ('Weld', 'select 2-4 parts that touch')"""
+    t = title or ""
+    if t.endswith(")") and " (" in t:
+        head, hint = t[:-1].split(" (", 1)
+        return head, hint[:1].upper() + hint[1:]
+    return t, ""
+
+
+def _group_hint(title, tiles):
+    """The group's hint, shown only while one of its tools can't run."""
+    _head, hint = split_title(title)
+    if not hint:
+        return ""
+    return hint if any(not (t["enabled"] and _poll(t["idname"])) for t in tiles) else ""
+
+
+_rec_cache = {}
+
+
+def _cache_rec(context, sec):
+    """Recorded once per redraw cycle (several sections may ask)."""
+    stamp = _frame_stamp
+    c = _rec_cache.get(sec)
+    if c is None or c[0] != stamp:
+        c = (stamp, record(context, sec))
+        _rec_cache[sec] = c
+    return c[1]
+
+
+_frame_stamp = 0
+
+
+# ---------------------------------------------------------------------------
+# geometry of the panel in a 3D view
+# ---------------------------------------------------------------------------
+
+def scale():
+    s = bpy.context.preferences.system.ui_scale
+    return s if s > 0.1 else 1.0        # 0 when Blender runs without a window
+
+
+_focus_clear_pending = False
+_jump_pending = False
+
+
+def _jump_now():
+    """Go to the Mako panel: turn it on, leave any sidebar that shows the Mako tab (on Item) and close it."""
+    global _jump_pending
+    _jump_pending = False
+    wm = bpy.context.window_manager
+    ui = wm.modpro_ui
+    ui.panel_show = True
+    ui.focus = ""
+    for win in wm.windows:
+        for area in win.screen.areas:
+            if area.type != 'VIEW_3D':
+                continue
+            for r in area.regions:
+                if r.type == 'UI' and r.width > 1 and getattr(r, "active_panel_category", "") == "Mako":
+                    for cat in ("Item", "Tool", "View"):
+                        try:
+                            r.active_panel_category = cat
+                            break
+                        except (AttributeError, TypeError, ValueError):
+                            continue
+                    area.spaces.active.show_region_ui = False
+                    area.tag_redraw()
+    request_sync(close_sidebar=ui.panel_dock == 'RIGHT')
+    hud.tag_redraw()
+    return None
+
+
+def jump_from_sidebar():
+    """The user clicked the Mako tab of the sidebar (N): go straight to the Mako panel. The sidebar closes and
+    is left on the Item tab, so the next N shows Blender's tabs instead of bouncing back here.
+    (Called from the sidebar panel's draw, where nothing may change: a timer does it right after.)"""
+    global _jump_pending
+    if _jump_pending:
+        return
+    _jump_pending = True
+    bpy.app.timers.register(_jump_now, first_interval=0.01)
+
+
+def _clear_focus_later():
+    """The sidebar's "More settings" view ends once the panel is back; props can't change while drawing."""
+    global _focus_clear_pending
+    if _focus_clear_pending:
+        return
+
+    def _do():
+        global _focus_clear_pending
+        _focus_clear_pending = False
+        try:
+            bpy.context.window_manager.modpro_ui.focus = ""
+        except Exception:
+            pass
+        return None
+    _focus_clear_pending = True
+    bpy.app.timers.register(_do, first_interval=0.05)
+
+
+def panel_box(context, region, area=None):
+    """(x, y, w, h) of the panel in region coordinates, or None when hidden."""
+    ui = context.window_manager.modpro_ui
+    if not ui.panel_show or region is None:
+        return None
+    s = scale()
+    area = area or context.area
+    docked = ui.panel_dock == 'RIGHT'
+    if docked and area is not None and any(r.type == 'UI' and r.width > 1 for r in area.regions):
+        return None     # docked, the panel takes the sidebar's place: open sidebar (N) = panel hidden
+    if ui.focus and docked:
+        _clear_focus_later()   # the sidebar is closed and the panel shows again: "More settings" is over
+    m = 0.0 if docked else 8 * s
+    top_off, right_off = m, m
+    if area is not None:
+        for r in area.regions:
+            if r.type in {'HEADER', 'TOOL_HEADER'} and r.height > 1 and region.y <= r.y < region.y + region.height:
+                top_off += r.height
+            if r.type == 'UI' and r.width > 1 and context.preferences.system.use_region_overlap:
+                right_off += r.width
+        space = area.spaces.active
+        if not docked and getattr(space, "show_gizmo", True) and getattr(space, "show_gizmo_navigate", True) and \
+                context.preferences.view.mini_axis_type == 'GIZMO':
+            right_off += 74 * s         # floating: keep the navigation gizmo and its buttons free
+    w = _panel_w(s)
+    x = region.width - right_off - w
+    if x < 8 * s:
+        return None
+    h = region.height - top_off - m
+    if state["min"]:
+        h = min(h, _fixed_height(s))
+    return (x, region.height - top_off - h, w, h)
+
+
+# docked on the right edge, the panel takes the place of the navigation gizmo: it is hidden while docked
+# (and given back when the panel is hidden or floats). The flag lives on the window manager, saved in the file.
+_sync_pending = False
+
+
+_close_sidebar = False
+
+
+def request_sync(close_sidebar=False):
+    """close_sidebar: the panel was just turned on / docked, so it takes the sidebar's place."""
+    global _sync_pending, _close_sidebar
+    _close_sidebar = _close_sidebar or close_sidebar
+    if not _sync_pending:
+        _sync_pending = True
+        bpy.app.timers.register(_sync_nav, first_interval=0.01)
+
+
+def _restore_blender_gizmo():
+    """Mako had its own Edit Mode gizmo and hid Blender's tool gizmo while it was on. That gizmo is retired:
+    give Blender's back once per file (a file saved with it hidden by Mako would otherwise keep it hidden)."""
+    try:
+        wm = bpy.context.window_manager
+        if wm.get("mako_gizmo_restored"):
+            return None
+        for win in wm.windows:
+            for area in win.screen.areas:
+                if area.type == 'VIEW_3D':
+                    for sp in area.spaces:
+                        if sp.type == 'VIEW_3D':
+                            sp.show_gizmo_tool = True
+        wm["mako_gizmo_restored"] = 1
+        wm.modpro_ui.gizmo_on = False
+    except (AttributeError, ReferenceError, RuntimeError):
+        pass
+    return None
+
+
+def _sync_nav():
+    global _sync_pending, _close_sidebar
+    _sync_pending = False
+    close, _close_sidebar = _close_sidebar, False
+    wm = bpy.context.window_manager
+    ui = wm.modpro_ui
+    hide = ui.panel_show and ui.panel_dock == 'RIGHT'
+    for win in wm.windows:
+        for area in win.screen.areas:
+            if area.type != 'VIEW_3D':
+                continue
+            sp = area.spaces.active
+            if hide and close and sp.show_region_ui:
+                sp.show_region_ui = False
+            if hide and sp.show_gizmo_navigate:
+                sp.show_gizmo_navigate = False
+                wm["modpro_nav_hidden"] = 1
+            elif not hide and wm.get("modpro_nav_hidden") and not sp.show_gizmo_navigate:
+                sp.show_gizmo_navigate = True
+    if not hide and "modpro_nav_hidden" in wm:
+        del wm["modpro_nav_hidden"]
+    hud.tag_redraw()
+    return None
+
+
+def _rail_on():
+    try:
+        return bpy.context.window_manager.modpro_ui.tab_rail
+    except Exception:
+        return False
+
+
+def _panel_w(s):
+    return (PW_RAIL if _rail_on() else PW) * s
+
+
+def _content_w(s):
+    """Width of the part of the panel the sections are drawn in."""
+    return (PW_RAIL - RAIL if _rail_on() else PW) * s
+
+
+def _fixed_height(s):
+    if _rail_on():
+        return (PAD + 30 + 12) * s + 1
+    t = _tab_size(s)
+    return (PAD + 30 + 12) * s + 1 + (10 * s + 2 * t + 5 * s) + 10 * s
+
+
+TAB_NAMES = {"sim": "Sim", "medida": "Measure", "acabamento": "Finish", "biblioteca": "Library"}
+
+
+def _tab_size(s):
+    return (PW * s - 2 * PAD * s - 7 * 5 * s) / 8
+
+
+# ---------------------------------------------------------------------------
+# draw
+# ---------------------------------------------------------------------------
+
+class Ctx:
+    """What a draw pass needs: hit boxes, mouse, clip, scale."""
+
+    def __init__(self, s, mouse, clip):
+        self.s, self.mouse, self.clip, self.hits = s, mouse, clip, []
+
+    def hit(self, x, y, w, h, action, clipped=True):
+        if clipped and self.clip is not None:
+            cx, cy, cw, ch = self.clip
+            x0, y0, x1, y1 = max(x, cx), max(y, cy), min(x + w, cx + cw), min(y + h, cy + ch)
+            if x1 <= x0 or y1 <= y0:
+                return False
+            self.hits.append((x0, y0, x1 - x0, y1 - y0, action))
+        else:
+            self.hits.append((x, y, w, h, action))
+        return self.over(x, y, w, h)
+
+    def over(self, x, y, w, h):
+        m = self.mouse
+        if m is None:
+            return False
+        if self.clip is not None:
+            cx, cy, cw, ch = self.clip
+            if not (cx <= m[0] <= cx + cw and cy <= m[1] <= cy + ch):
+                return False
+        return x <= m[0] <= x + w and y <= m[1] <= y + h
+
+
+def _draw_tab_rows(c, order, x, yy, s):
+    """The section tabs as two rows of 8 under the header (Section Tabs on the Side off)."""
+    t = _tab_size(s)
+    lab_h = 13 * s
+    yy -= 10 * s
+    for i, (sec, (_n, title, _c)) in enumerate(order):
+
+        col, row = i % 8, i // 8
+        tx = x + PAD * s + col * (t + 5 * s)
+        ty = yy - (row + 1) * t - row * (5 * s + lab_h)
+        on = sec in state["open"] or sec in state["float"]
+        hov = c.hit(tx, ty - lab_h, t, t + lab_h, ("tab", sec), clipped=False)
+        hx = SEC_HEX[sec]
+        if on:
+            card(tx, ty, t, t, 8 * s, _mix(hexc(hx, 1), CARD, 0.18), hexc(hx, 0.9), 1.3 * s)
+        else:
+            card(tx, ty, t, t, 8 * s, CARD_HI if hov else CARD, hexc(hx, 0.5) if hov else LINE)
+        image("sec_" + sec, tx + t * 0.24, ty + t * 0.24, t * 0.52, t * 0.52)
+        name = TAB_NAMES.get(sec, title)
+        size = 7.2 * s
+        while tw(name, size) > t + 4 * s and size > 5.5 * s:
+            size -= 0.3 * s
+        text(tx + t / 2, ty - lab_h + 3 * s, name, size, hexc(hx) if on else (TXT if hov else MUTED), 'C')
+        if hov:
+            state["tip"] = (title, "Click: show only this · Shift+click: add / remove", tx, ty)
+            state["tip_fast"] = True
+    return yy - (2 * t + 5 * s + 2 * lab_h)
+
+
+def _draw_tab(c, sec, title, tx, ty, t, lab_h, s, label=True):
+    on = sec in state["open"] or sec in state["float"]
+    hov = c.hit(tx - 3 * s, ty - lab_h, t + 6 * s, t + lab_h, ("tab", sec), clipped=False)
+    hx = SEC_HEX[sec]
+    if on:
+        card(tx, ty, t, t, 8 * s, _mix(hexc(hx, 1), CARD, 0.18), hexc(hx, 0.9), 1.3 * s)
+    else:
+        card(tx, ty, t, t, 8 * s, CARD_HI if hov else CARD, hexc(hx, 0.5) if hov else LINE)
+    image("sec_" + sec, tx + t * 0.24, ty + t * 0.24, t * 0.52, t * 0.52)
+    if label:
+        name = TAB_NAMES.get(sec, title)
+        size = 7.2 * s
+        while tw(name, size) > t + 10 * s and size > 5.5 * s:
+            size -= 0.3 * s
+        text(tx + t / 2, ty - lab_h + 3 * s, name, size, hexc(hx) if on else (TXT if hov else MUTED), 'C')
+    if hov:
+        state["tip"] = (title, "Click: show only this · Shift+click: add / remove", tx, ty)
+        state["tip_fast"] = True
+    return on
+
+
+def _draw_rail(c, order, rx, y, rw, top, s):
+    """The section tabs in a column on the panel's right edge, one below the other."""
+    rr(rx, y, rw, top - y, 0, CARD2)
+    rr(rx, y, 1, top - y, 0, LINE)
+    avail = top - y - 14 * s
+    n = len(order)
+    step = min(54 * s, avail / max(n, 1))
+    label = step >= 44 * s
+    lab_h = 13 * s if label else 0
+    t = min(36 * s, step - lab_h - 5 * s)
+    yy = top - 8 * s
+    for sec, (_n, title, _c) in order:
+        tx = rx + (rw - t) / 2
+        ty = yy - t
+        on = _draw_tab(c, sec, title, tx, ty, t, lab_h, s, label)
+        if on:          # a bar on the inner edge marks the sections shown
+            rr(rx + 1, ty + 4 * s, 2.5 * s, t - 8 * s, 1.2 * s, hexc(SEC_HEX[sec]))
+        yy -= step
+
+
+def draw_panel(context, region, area=None, mouse=None, tip=True):
+    """Draws the whole panel; returns its layout (rect + hit boxes) or None."""
+    global _frame_stamp
+    box = panel_box(context, region, area)
+    if box is None:
+        return None
+    _frame_stamp += 1
+    s = scale()
+    ui = context.window_manager.modpro_ui
+    x, y, w, h = box
+    key = region.as_pointer() if hasattr(region, "as_pointer") else 0
+    c = Ctx(s, mouse, None)
+    gpu.state.blend_set('ALPHA')
+    docked = ui.panel_dock == 'RIGHT'
+    if docked:
+        rr(x, y, w, h, 0, (*PANEL[:3], 1.0))        # flush with the right edge, like a sidebar
+        rr(x, y, 1, h, 0, LINE)
+        if state["min"]:
+            rr(x, y, w, 1, 0, LINE)
+    else:
+        card(x, y, w, h, 12 * s, PANEL, LINE)
+    top = y + h
+
+    # header: badge, name, version, minimise, settings
+    bx, by = x + PAD * s, top - PAD * s - 30 * s
+    if not image("mako_badge", bx, by, 30 * s, 30 * s):     # the shark logo; a plain badge until it loads
+        rr(bx, by, 30 * s, 30 * s, 8 * s, hexc("1fa2e8"))
+        text(bx + 15 * s, by + 10.5 * s, "M", 11 * s, (1, 1, 1, 1), 'C', bold=True)
+    text(bx + 40 * s, by + 16 * s, "Mako Mesh", 13.5 * s, TXT, bold=True)
+    text(bx + 40 * s, by + 3 * s, f"v{_version()} · hard surface & organic", 9 * s, MUTED)
+    gx = x + w - PAD * s - 26 * s
+    for i, (act, glyph) in enumerate(((("gear",), "gear"), (("min",), "min"), (("dock",), "dock"))):
+        ax = gx - i * 32 * s
+        hov = c.hit(ax, by + 2 * s, 26 * s, 26 * s, act, clipped=False)
+        card(ax, by + 2 * s, 26 * s, 26 * s, 7 * s, HOVER if hov else CARD, LINE)
+        if hov:
+            state["tip"] = {"gear": ("Preferences", "Mako add-on preferences"),
+                            "min": ("Minimise", "Keep only the top of the panel"),
+                            "dock": ("Float" if docked else "Dock right",
+                                     "Let the panel float next to the navigation gizmo" if docked else
+                                     "Fix the panel to the right edge, full height")}[glyph] + (ax, by)
+        if glyph == "dock":
+            col = TXT if hov else MUTED
+            ox, oy = ax + 7 * s, by + 9 * s
+            card(ox, oy, 12 * s, 12 * s, 2 * s, CARD if not hov else HOVER, col, 1.2 * s)
+            rr(ox + 7 * s, oy, 5 * s, 12 * s, 2 * s, col if docked else hexc("ffffff", 0.0))
+            if not docked:
+                rr(ox + 7 * s, oy + 1.2 * s, 1.2 * s, 9.6 * s, 0, col)
+            continue
+        if glyph == "gear":
+            _gear(ax + 13 * s, by + 15 * s, 6 * s, MUTED if not hov else TXT)
+        else:
+            col = MUTED if not hov else TXT
+            if state["min"]:
+                chevron(ax + 13 * s, by + 15 * s, 4 * s, col, True)
+            else:
+                rr(ax + 8 * s, by + 14.5 * s, 10 * s, 1.5 * s, 0, col)
+    yy = by - 12 * s
+    hline(x + 1, x + w - 1, yy, LINE)
+    from . import support as SUP
+    if SUP.update["state"] in {"available", "installed"} and not state.get("upd_hide"):
+        bh_ = 30 * s
+        yy -= 8 * s + bh_
+        inst = SUP.update["state"] == "installed"
+        card(x + PAD * s, yy, w - 2 * PAD * s, bh_, 8 * s, hexc("10241a"), hexc("34d399", 0.7))
+        text(x + PAD * s + 12 * s, yy + 11 * s,
+             "Restart Blender to finish the update" if inst else f"Mako {SUP.update['version']} is available",
+             9.5 * s, TXT, bold=True)
+        if not inst:
+            ux = x + w - PAD * s - 92 * s
+            uh = c.hit(ux, yy + 5 * s, 64 * s, 20 * s, ("update",), clipped=False)
+            card(ux, yy + 5 * s, 64 * s, 20 * s, 6 * s, hexc("34d399") if uh else hexc("1f6b4a"), hexc("34d399"))
+            text(ux + 32 * s, yy + 11 * s, "Update", 9 * s, (1, 1, 1, 1), 'C', bold=True)
+            if uh:
+                state["tip"] = ("Update Mako", SUP.update.get("notes") or "Download and install the new version",
+                                ux, yy)
+        xh = c.hit(x + w - PAD * s - 22 * s, yy + 7 * s, 16 * s, 16 * s, ("update_hide",), clipped=False)
+        text(x + w - PAD * s - 14 * s, yy + 10 * s, "×", 11 * s, TXT if xh else MUTED, 'C')
+        yy -= 2 * s
+
+    # section tabs, with their names: click shows that section below, Shift+click adds or removes one
+    order = section_order()
+    if ui.tab_rail:
+        if state["min"]:
+            _layout_store(key, region, box, c, None)
+            if tip:
+                _draw_tip(c, x, s)
+            return _layout.get(key)
+        _draw_rail(c, order, x + w - RAIL * s, y, RAIL * s, yy, s)
+        w = w - RAIL * s
+        t = (w - 2 * PAD * s - 7 * 5 * s) / 8      # favourite slots
+    else:
+        yy = _draw_tab_rows(c, order, x, yy, s)
+        t = _tab_size(s)
+    if state["min"]:
+        _layout_store(key, region, box, c, None)
+        if tip:
+            _draw_tip(c, x, s)
+        return _layout.get(key)
+
+    # search
+    yy -= 10 * s
+    sh_ = 32 * s
+    hov = c.hit(x + PAD * s, yy - sh_, w - 2 * PAD * s, sh_, ("search",), clipped=False)
+    card(x + PAD * s, yy - sh_, w - 2 * PAD * s, sh_, 8 * s, CARD_HI if hov else CARD, LINE_HI if hov else LINE)
+    image("search", x + PAD * s + 10 * s, yy - sh_ + 9 * s, 14 * s, 14 * s, 0.8)
+    text(x + PAD * s + 32 * s, yy - sh_ + 11 * s, "Search tools…", 10.5 * s, MUTED)
+    kx = x + w - PAD * s - 8 * s
+    kw_ = tw("Ctrl Shift Space", 8 * s) + 12 * s
+    card(kx - kw_, yy - sh_ + 8 * s, kw_, 16 * s, 4 * s, PANEL, LINE)
+    text(kx - kw_ / 2, yy - sh_ + 12.5 * s, "Ctrl Shift Space", 8 * s, DIM, 'C')
+    yy -= sh_ + 14 * s
+
+    # favourites
+    from . import library as L
+    favs = L.favourites(context)
+    if not favs:
+        fh = 26 * s
+        state["_has_favs"] = False
+        dragging = bool(state.get("drag_tool"))
+        lw_ = tw("Load…", 8 * s) + 14 * s
+        if dragging:
+            _drop_glow(x + PAD * s, yy - fh, w - 2 * PAD * s, fh, s)
+        hov = _dashed_button(c, x + PAD * s, yy - fh, w - 2 * PAD * s - (0 if dragging else lw_), fh, "", ("favadd",), s)
+        text(x + PAD * s + (w - 2 * PAD * s - (0 if dragging else lw_)) / 2, yy - fh + 9 * s,
+             "Drop it here to make it a favorite" if dragging else "+  Add favorites · or drag a tool here", 9 * s,
+             TXT if hov or dragging else DIM, 'C')
+        if not dragging:
+            _fav_file_buttons(c, x + w - PAD * s + 2 * s, yy - fh + 9 * s, s)
+        yy -= fh + 12 * s
+        favs = None
+    if favs is not None:
+        yy = _draw_favs(c, favs, x, yy, w, t, s)
+    hline(x + 1, x + w - 1, yy, LINE)
+
+    # scrolling sections
+    return _draw_scroll(context, c, region, box, key, x, y, w, yy, order, s, tip)
+
+
+def _drop_index(places, sec, y):
+    """Where a dragged section lands: the number of other sections whose middle is above the mouse."""
+    return sum(1 for k, top, bot in places if k != sec and (top + bot) / 2 > y)
+
+
+def _fav_file_buttons(c, x_right, y, s):
+    """Small Save… / Load… links, right-aligned at x_right."""
+    for name, act, tipt in (("Load…", ("fav_load",), ("Load Favorites", "Favorites from a file saved with Save…")),
+                            ("Save…", ("fav_save",), ("Save Favorites", "Your favorites to a file: another computer, or sets per job"))):
+        if name == "Save…" and not state.get("_has_favs"):
+            continue
+        wd = tw(name, 8 * s) + 8 * s
+        hov = c.hit(x_right - wd, y - 3 * s, wd, 13 * s, act, clipped=False)
+        text(x_right - 4 * s, y, name, 8 * s, TXT if hov else MUTED, 'R')
+        if hov:
+            state["tip"] = tipt + (x_right - wd, y - 3 * s)
+            state["tip_fast"] = True
+        x_right -= wd + 2 * s
+
+
+def _drop_glow(x, y, w, h, s):
+    """Dashed-looking highlight of where a dragged tool can be dropped."""
+    rr(x - 3 * s, y - 3 * s, w + 6 * s, h + 6 * s, 10 * s, (*ACC[:3], 0.10))
+    _box_outline(x - 3 * s, y - 3 * s, w + 6 * s, h + 6 * s, (*ACC[:3], 0.9))
+
+
+def _draw_favs(c, favs, x, yy, w, t, s):
+    state["_has_favs"] = True
+    text(x + PAD * s, yy, "FAVORITES · KEYS 1–8", 8 * s, DIM, spacing=1.2 * s)
+    _fav_file_buttons(c, x + w - PAD * s, yy, s)
+    yy -= 8 * s
+    if state.get("drag_tool"):
+        _drop_glow(x + PAD * s, yy - t, 8 * t + 35 * s, t, s)
+    for i in range(8):
+        fx = x + PAD * s + i * (t + 5 * s)
+        fy = yy - t
+        if i < len(favs):
+            e = favs[i]
+            hov = c.hit(fx, fy, t, t, ("fav", i), clipped=False)
+            card(fx, fy, t, t, 8 * s, CARD_HI if hov else CARD, LINE_HI if hov else LINE)
+            if not (e[3] and image(e[3], fx + t * 0.24, fy + t * 0.26, t * 0.52, t * 0.52)):
+                word = e[1].split()[-1][:5]      # a tool with no icon (Apply Scale…): its word
+                text(fx + t / 2, fy + t / 2 - 3 * s, word, 7.5 * s, TXT, 'C', bold=True)
+            if state.get("drag_tool") and hov:
+                rr(fx, fy, t, t, 8 * s, (*ACC[:3], 0.35))
+            if hov and not state.get("drag_tool"):
+                state["tip"] = (e[1], f"{e[2]} · key {i + 1} · × or right-click: remove · drag to reorder",
+                                fx, fy, (e[4], e[5]))
+                xr = 6.5 * s                     # the remove button, on the top right corner (away from the middle)
+                xcx, xcy = fx + t - 2 * s, fy + t - 2 * s
+                xh = c.hit(xcx - xr, xcy - xr, 2 * xr, 2 * xr, ("fav_del", i), clipped=False)
+                card(xcx - xr, xcy - xr, 2 * xr, 2 * xr, xr, hexc("e5484d") if xh else CARD2,
+                     hexc("e5484d") if xh else LINE, 1.0 * s)
+                _xmark(xcx, xcy, 2.4 * s, (1, 1, 1, 1) if xh else MUTED, 1.25 * s)
+                if xh:
+                    state["tip"] = ("Remove from favorites", e[1], fx, fy)
+        else:
+            hov = c.hit(fx, fy, t, t, ("favadd", i), clipped=False)
+            card(fx, fy, t, t, 8 * s, (*ACC[:3], 0.3) if hov and state.get("drag_tool") else PANEL,
+                 LINE_HI if hov else LINE)
+            text(fx + t / 2, fy + t / 2 - 5 * s, "+", 13 * s, MUTED if hov else DIM, 'C')
+        text(fx + t - 4 * s, fy + 3 * s, str(i + 1), 7 * s, DIM, 'R')
+    return yy - t - 12 * s
+
+
+# ---------------------------------------------------------------------------
+# Pivot: origin, 3D cursor and mirror together, always at hand (they are used together: set the origin,
+# then mirror around it)
+# ---------------------------------------------------------------------------
+PIVOT_ROWS = (
+    ("ORIGIN", [("origem", "modpro.origin", m) for m in ("CENTER", "BASE", "TOP", "CURSOR", "SELECTION", "WORLD")]),
+    ("CURSOR", [("origem", "modpro.cursor", m) for m in ("CENTER", "ORIGIN", "SELECTION", "WORLD")]),
+)
+PIVOT_MIRROR = [("simetria", "modpro.mirror", a) for a in ("X", "Y", "Z")]
+
+
+def _pivot_on(context):
+    ui = context.window_manager.modpro_ui
+    return getattr(ui, "pivot_bar", True) and context.active_object is not None
+
+
+MIRROR_SPACES = (("SELF", "Local", "Mirror around the part's own origin and axes"),
+                 ("WORLD", "World", "Mirror around the world origin, on the world axes"),
+                 ("CURSOR", "Cursor", "Mirror around the 3D cursor"),
+                 ("ACTIVE", "Active", "Mirror the selected parts around the active one (select it last)"))
+
+
+APPLY_BTNS = (("Loc", "Apply Location", "Origin goes to the world origin; the part stays where it is", dict(location=True, rotation=False, scale=False)),
+              ("Rot", "Apply Rotation", "Rotation becomes 0; the part keeps its look", dict(location=False, rotation=True, scale=False)),
+              ("Scale", "Apply Scale", "Scale becomes 1 (bevels and modifiers then behave evenly)", dict(location=False, rotation=False, scale=True)),
+              ("All", "Apply All Transforms", "Location, rotation and scale at once", dict(location=True, rotation=True, scale=True)))
+SHADE_BTNS = (("WIREFRAME", "Wire", "Wireframe shading"), ("SOLID", "Solid", "Solid shading"),
+              ("MATERIAL", "Mat", "Material preview"), ("RENDERED", "Render", "Rendered shading"))
+
+
+def _view_space(context, key=None):
+    area = None
+    if key is not None:
+        area, _r = _area_region(context, key)
+    if area is None:
+        area = context.area
+    if area is None or area.type != 'VIEW_3D':
+        return None
+    return area.spaces.active
+
+
+def _view_state(context):
+    sp = _view_space(context)
+    if sp is None:
+        return None
+    return sp.shading.type, sp.overlay.show_wireframes, sp.shading.show_xray
+
+
+def _pivot_height(s):
+    return 6 * 30 * s + 14 * s
+
+
+def _pivot_tile(context, sec, idname, val):
+    rec = _cache_rec(context, sec)
+    if not rec or not rec.get("ready"):
+        return None
+    for g in rec["groups"]:
+        for t in g[-1]:
+            p = t.get("props", {})
+            if t.get("idname") == idname and val in (p.get("mode"), p.get("axis")):
+                return t
+    return None
+
+
+def _draw_pivot(context, c, x, top, w, s):
+    h = _pivot_height(s)
+    y = top - h
+    card(x, y, w, h, 10 * s, CARD2, LINE)
+    bw, gap, lab = 26 * s, 4 * s, 52 * s
+    ry = top - 8 * s - bw
+    for r, (label, items) in enumerate(PIVOT_ROWS):
+        rowy = ry - r * (bw + 4 * s)
+        text(x + 10 * s, rowy + 9 * s, label, 7.5 * s, MUTED, spacing=0.8 * s)
+        bx = x + 10 * s + lab
+        for sec_, idn, v in items:
+            bx = _pivot_button(c, _pivot_tile(context, sec_, idn, v), bx, rowy, bw, s) + gap
+    # third row: mirror X Y Z and where it mirrors around
+    rowy = ry - 2 * (bw + 4 * s)
+    text(x + 10 * s, rowy + 9 * s, "MIRROR", 7.5 * s, MUTED, spacing=0.8 * s)
+    bx = x + 10 * s + lab
+    from .hs_tools import find_mirror
+    ob = context.active_object
+    mm = find_mirror(ob) if ob is not None else None
+    for i_, (sec_, idn, v) in enumerate(PIVOT_MIRROR):
+        on_ = bool(mm and mm.use_axis[i_])
+        if on_:
+            card(bx, rowy, bw, bw, 6 * s, hexc(SEC_HEX["simetria"], 0.22), hexc(SEC_HEX["simetria"], 0.9), 1.3 * s)
+        bx = _pivot_button(c, _pivot_tile(context, sec_, idn, v), bx, rowy, bw, s, letter=v, on=on_) + gap
+    ui = context.window_manager.modpro_ui
+    # Bisect / Flip Side, as on/off chips
+    bx += 6 * s
+    tw2 = (x + w - 10 * s - bx - gap) / 2
+    for name_, key_, on_, desc_ in (("Bisect", "bisect", ui.mirror_bisect, "Cut away what crosses the mirror plane"),
+                                    ("Flip", "flip", bool(mm and any(mm.use_bisect_flip_axis)),
+                                     "Keep the other side of the part (the mirror copies it instead)")):
+        hov = c.hit(bx, rowy, tw2, bw, ("mirror_opt", key_))
+        col_ = hexc(SEC_HEX["simetria"])
+        card(bx, rowy, tw2, bw, 6 * s, (*col_[:3], 0.22) if on_ else (HOVER if hov else CARD),
+             (*col_[:3], 0.8) if on_ else LINE)
+        text(bx + tw2 / 2, rowy + bw / 2 - 3.5 * s, name_, 8.5 * s, (1, 1, 1, 1) if on_ else (TXT if hov else MUTED), 'C', bold=on_)
+        if hov:
+            state["tip"] = (name_ + (" (on)" if on_ else " (off)"), desc_, bx, rowy)
+            state["tip_fast"] = True
+        bx += tw2 + gap
+    # around what it mirrors
+    rowy = ry - 3 * (bw + 4 * s)
+    text(x + 10 * s, rowy + 9 * s, "AROUND", 7.5 * s, MUTED, spacing=0.8 * s)
+    cur = ui.mirror_pivot
+    sx = x + 10 * s + lab
+    sw = x + w - 10 * s - sx
+    card(sx, rowy, sw, bw, 6 * s, CARD, LINE)
+    seg = sw / len(MIRROR_SPACES)
+    col = hexc(SEC_HEX["simetria"])
+    for k, (val, name, desc) in enumerate(MIRROR_SPACES):
+        gx = sx + k * seg
+        hov = c.hit(gx, rowy, seg, bw, ("mirror_space", val))
+        on = cur == val
+        if on:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, hexc(SEC_HEX["simetria"], 0.22), hexc(SEC_HEX["simetria"], 0.7))
+        elif hov:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, HOVER, LINE)
+        text(gx + seg / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, (1, 1, 1, 1) if on else (TXT if hov else MUTED), "C", bold=on)
+        if hov:
+            state["tip"] = (f"Mirror: {name}", desc, gx, rowy)
+            state["tip_fast"] = True
+    # apply transforms
+    rowy = ry - 4 * (bw + 4 * s)
+    text(x + 10 * s, rowy + 9 * s, "APPLY", 7.5 * s, MUTED, spacing=0.8 * s)
+    bx = x + 10 * s + lab
+    aw = (x + w - 10 * s - bx - 3 * gap) / len(APPLY_BTNS)
+    ok = context.mode == 'OBJECT'
+    for lab_, title, desc, props in APPLY_BTNS:
+        hov = c.hit(bx, rowy, aw, bw, ("op", "object.transform_apply", props, ok, title))
+        card(bx, rowy, aw, bw, 6 * s, HOVER if hov and ok else CARD, hexc(SEC_HEX["origem"], 0.6) if hov and ok else LINE)
+        text(bx + aw / 2, rowy + bw / 2 - 3.5 * s, lab_, 9 * s, (TXT if hov else MUTED) if ok else DIM, 'C', bold=lab_ == "All")
+        if hov:
+            state["tip"] = (title, desc if ok else "Object Mode only", bx, rowy)
+            state["tip_fast"] = True
+        bx += aw + gap
+    # how the viewport shows the geometry
+    rowy = ry - 5 * (bw + 4 * s)
+    text(x + 10 * s, rowy + 9 * s, "VIEW", 7.5 * s, MUTED, spacing=0.8 * s)
+    vs = _view_state(context) or ("SOLID", False, False)
+    bx = x + 10 * s + lab
+    tgw = 46 * s
+    sw = x + w - 10 * s - bx - 2 * (tgw + gap)
+    card(bx, rowy, sw, bw, 6 * s, CARD, LINE)
+    seg = sw / len(SHADE_BTNS)
+    vcol = hexc(SEC_HEX["visual"])
+    for k, (val, name, desc) in enumerate(SHADE_BTNS):
+        gx = bx + k * seg
+        hov = c.hit(gx, rowy, seg, bw, ("shade", val))
+        on = vs[0] == val
+        if on:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, (*vcol[:3], 0.25), (*vcol[:3], 0.8))
+        elif hov:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, HOVER, LINE)
+        text(gx + seg / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, (1, 1, 1, 1) if on else (TXT if hov else MUTED), 'C', bold=on)
+        if hov:
+            state["tip"] = (desc, "Z also switches it", gx, rowy)
+            state["tip_fast"] = True
+    bx += sw + gap
+    for flag, name, title, desc, on in (("wire", "Edges", "Wireframe Overlay", "Shows the edges of every part on top of the shading", vs[1]),
+                                         ("xray", "X-Ray", "X-Ray", "See and select through the parts (Alt+Z)", vs[2])):
+        hov = c.hit(bx, rowy, tgw, bw, ("view_toggle", flag))
+        card(bx, rowy, tgw, bw, 6 * s, (*vcol[:3], 0.25) if on else (HOVER if hov else CARD),
+             (*vcol[:3], 0.8) if on else LINE)
+        text(bx + tgw / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, (1, 1, 1, 1) if on else (TXT if hov else MUTED), 'C', bold=on)
+        if hov:
+            state["tip"] = (title, desc, bx, rowy)
+            state["tip_fast"] = True
+        bx += tgw + gap
+    return y
+
+
+def _pivot_button(c, t, bx, by, bw, s, letter=None, on=False):
+    if t is None:
+        return bx + bw
+    ok = t.get("enabled", True)
+    hov = c.hit(bx, by, bw, bw, ("op", t["idname"], t["props"], ok,
+                                 t["text"] if not letter else f"Mirror {letter}", t.get("icon"), "simetria" if letter else "origem"))
+    sec_col = SEC_HEX["simetria" if letter else "origem"]
+    if not on:
+        card(bx, by, bw, bw, 6 * s, HOVER if hov and ok else CARD, hexc(sec_col, 0.6) if hov and ok else LINE)
+    a = 1.0 if ok else 0.3
+    if letter:
+        text(bx + bw / 2, by + bw / 2 - 4 * s, letter, 10 * s, (*hexc(sec_col)[:3], a), 'C', bold=True)
+    else:
+        image(t["icon"], bx + 5 * s, by + 5 * s, bw - 10 * s, bw - 10 * s, a)
+    if hov:
+        name = t["text"] if not letter else f"Mirror {letter}"
+        group = "Origin to" if t["idname"] == "modpro.origin" else ("3D Cursor to" if t["idname"] == "modpro.cursor" else "")
+        state["tip"] = (f"{group} {name}".strip(), "" if ok else "Not available now (needs a selection in Edit Mode)",
+                        bx, by, (t["idname"], t["props"]))
+        state["tip_fast"] = True
+    return bx + bw
+
+
+def _draw_scroll(context, c, region, box, key, x, y, w, yy, order, s, tip=True):
+    # pinned: the part you're editing (its Settings and History) stays at the top; only the tools below scroll
+    has_live = live_settings(context.active_object) is not None
+    has_hist = _hist_obj(context) is not None
+    has_pivot = _pivot_on(context)
+    live_h = (_live_height(context, s) + 8 * s) if has_live else 0
+    hist_h = (40 * s + _history_height(context, w - 2 * PAD * s, s) + 8 * s) if has_hist else 0
+    piv_h = (_pivot_height(s) + 8 * s) if has_pivot else 0
+    hud_off = context.active_object is not None and not context.window_manager.modpro_ui.hud_enabled
+    piv_h += (26 * s + 6 * s) if hud_off else 0
+    avail = yy - y
+    pin_live = has_live and live_h + hist_h + piv_h <= avail * 0.6     # a tall Settings card scrolls instead
+    if pin_live or has_hist or has_pivot or hud_off:
+        c.clip = None
+        py = yy - 10 * s
+        if hud_off:     # balloons hidden: say so, one click brings them back
+            bx_, bw_ = x + PAD * s, w - 2 * PAD * s
+            hov = c.hit(bx_, py - 26 * s, bw_, 26 * s, ("hud_on",))
+            amber = hexc("f5a524")
+            card(bx_, py - 26 * s, bw_, 26 * s, 8 * s, hexc("f5a524", 0.16) if hov else hexc("f5a524", 0.08), hexc("f5a524", 0.5))
+            text(bx_ + 12 * s, py - 17 * s, "Balloons are hidden", 9 * s, amber, bold=True)
+            text(bx_ + bw_ - 12 * s, py - 17 * s, "Show them", 9 * s, TXT if hov else amber, 'R')
+            if hov:
+                state["tip"] = ("Show the balloons", "The boxes with the parameters (size, segments…) of what you just made", bx_, py - 26 * s)
+                state["tip_fast"] = True
+            py -= 26 * s + 6 * s
+        if has_pivot:
+            py = _draw_pivot(context, c, x + PAD * s, py, w - 2 * PAD * s, s) - 8 * s
+        if pin_live:
+            py = _draw_live(context, c, x + PAD * s, py, w - 2 * PAD * s, s) - 8 * s
+        if has_hist:
+            py = _draw_history(context, c, x + PAD * s, py, w - 2 * PAD * s, s) - 8 * s
+        yy = py + 2 * s
+        hline(x + 1, x + w - 1, yy, LINE)
+    clip = (x + 1, y + 1, w - 2, yy - y - 2)
+    c.clip = clip
+    gpu.state.scissor_test_set(True)
+    gpu.state.scissor_set(int(region.x * 0 + clip[0]), int(clip[1]), int(clip[2]), int(clip[3]))
+    scroll = state["scroll"].get(key, 0.0)
+    cy = yy - 10 * s + scroll
+    start = cy
+    if has_live and not pin_live:
+        cy = _draw_live(context, c, x + PAD * s, cy, w - 2 * PAD * s, s) - 8 * s
+    _pinned_shadow = (pin_live or has_hist or has_pivot or hud_off) and scroll > 0.5
+    tops, places = {}, []
+    drag = state.get("drag_sec")
+    shown = [(k, v) for k, v in order if k in state["open"] and k not in state["float"]]
+    if not shown:
+        text(x + w / 2, cy - 22 * s, "Pick a section on the right" if context.window_manager.modpro_ui.tab_rail
+             else "Pick a section above", 9.5 * s, MUTED, 'C')
+        text(x + w / 2, cy - 38 * s, "Shift+click to show more than one", 8 * s, DIM, 'C')
+        cy -= 56 * s
+    for sec, (_n, title, _c) in shown:
+        tops[sec] = start - cy
+        top_y = cy
+        cy = _draw_section(context, c, sec, title, x + PAD * s, cy, w - 2 * PAD * s, s) - 8 * s
+        places.append((sec, top_y, cy + 8 * s))
+        if drag and drag[0] == sec:       # the card being moved: dimmed in place
+            rr(x + PAD * s, cy + 8 * s, w - 2 * PAD * s, top_y - cy - 8 * s, 10 * s, (0.04, 0.045, 0.05, 0.55))
+    state.setdefault("sec_tops", {})[key] = tops
+    state.setdefault("sec_places", {})[key] = places
+    if drag:
+        idx = _drop_index(places, drag[0], drag[1])
+        others = [p for p in places if p[0] != drag[0]]
+        ly_ = others[idx][1] + 4 * s if idx < len(others) else (others[-1][2] - 4 * s if others else yy)
+        hx_ = SEC_HEX[drag[0]]
+        rr(x + PAD * s, ly_ - 1.5 * s, w - 2 * PAD * s, 3 * s, 1.5 * s, hexc(hx_))
+        rr(x + PAD * s - 3 * s, ly_ - 4 * s, 8 * s, 8 * s, 4 * s, hexc(hx_))
+    if _pinned_shadow:
+        # the tools slide under the pinned part: a soft shadow under the line says so
+        for i in range(8):
+            rr(x + 1, yy - 2 - (i + 1) * 1.5 * s, w - 2, 1.5 * s, 0, (0.0, 0.0, 0.0, 0.22 * (1 - i / 8) ** 2))
+    content_h = start - cy
+    view_h = clip[3]
+    max_scroll = max(0.0, content_h - view_h + 10 * s)
+    if scroll > max_scroll:
+        state["scroll"][key] = max_scroll
+    pend = state.pop("scroll_to_sec", None)
+    if pend in tops:
+        state["scroll"][key] = min(tops[pend], max_scroll)
+        invalidate()
+        hud.tag_redraw()
+    # toast
+    msg, t0 = state["toast"]
+    if msg and time.time() - t0 < 3.5:
+        tw_ = min(tw(msg, 9.5 * s) + 24 * s, w - 2 * PAD * s)
+        card(x + (w - tw_) / 2, y + 10 * s, tw_, 24 * s, 8 * s, hexc("0b1f25", 0.97), hexc("4fd8ff", 0.85))
+        text(x + w / 2, y + 18 * s, msg, 9.5 * s, TXT, 'C')
+    gpu.state.scissor_test_set(False)
+    # scroll bar
+    if max_scroll > 0:
+        frac = view_h / (content_h + 10 * s)
+        bh = max(30 * s, view_h * frac)
+        pos = min(scroll / max_scroll, 1.0)
+        rr(x + w - 5 * s, clip[1] + (view_h - bh) * (1 - pos), 3 * s, bh, 1.5 * s, hexc("ffffff", 0.12))
+    floats = _draw_floats(context, c, region, s)
+    _layout_store(key, region, box, c, (clip, max_scroll))
+    _layout[key]["floats"] = floats
+    if tip:
+        _draw_tip(c, x, s)
+        _draw_ghost(s)
+    return _layout.get(key)
+
+
+def _draw_floats(context, c, region, s):
+    """Sections popped out of the panel: windows anywhere in the viewport (drag the title, dock to return)."""
+    rects = []
+    c.clip = None
+    w = _content_w(s) - 2 * PAD * s
+    for sec, (fx, ftop) in list(state["float"].items()):
+        if sec not in SECTIONS:
+            state["float"].pop(sec, None)
+            continue
+        # keep the window's title inside the viewport
+        fx = max(4 * s, min(fx, region.width - w - 4 * s))
+        ftop = max(48 * s, min(ftop, region.height - 4 * s))
+        state["float"][sec] = (fx, ftop)
+        bottom = _draw_section(context, c, sec, SECTIONS[sec][1], fx, ftop, w, s, floating=True)
+        rects.append((fx, bottom, w, ftop - bottom))
+    return rects
+
+
+_tutorials = None
+
+
+def tutorial_url(sec):
+    """A tutorial link for the section (tutorials.json next to the add-on; empty = no button)."""
+    global _tutorials
+    if _tutorials is None:
+        import json
+        try:
+            with open(os.path.join(os.path.dirname(__file__), "tutorials.json"), encoding="utf-8") as f:
+                _tutorials = json.load(f)
+        except (OSError, ValueError):
+            _tutorials = {}
+    return (_tutorials.get(sec) or "").strip()
+
+
+def _version():
+    try:
+        import tomllib
+        with open(os.path.join(os.path.dirname(__file__), "blender_manifest.toml"), "rb") as f:
+            return tomllib.load(f).get("version", "")
+    except Exception:
+        return ""
+
+
+def _mix(a, b, f):
+    return tuple(a[i] * f + b[i] * (1 - f) for i in range(3)) + (1.0,)
+
+
+def _gear(cx, cy, r, col):
+    import math
+    sh = hud._sh()
+    pts = []
+    for k in range(48):
+        a = 2 * math.pi * k / 48
+        rad = r if (k // 3) % 2 == 0 else r * 0.75
+        pts.append((cx + rad * math.cos(a), cy + rad * math.sin(a)))
+    pts.append(pts[0])
+    gpu.state.line_width_set(1.4)
+    b = batch_for_shader(sh, 'LINE_STRIP', {"pos": pts})
+    sh.bind()
+    sh.uniform_float("color", col)
+    b.draw(sh)
+    circ = [(cx + r * 0.33 * math.cos(2 * math.pi * k / 20), cy + r * 0.33 * math.sin(2 * math.pi * k / 20)) for k in range(21)]
+    b = batch_for_shader(sh, 'LINE_STRIP', {"pos": circ})
+    b.draw(sh)
+    gpu.state.line_width_set(1.0)
+
+
+def _layout_store(key, region, box, c, scroll_info):
+    _layout[key] = {"rect": box, "hits": c.hits, "region": (region.x, region.y, region.width, region.height),
+                    "scroll": scroll_info}
+
+
+def _draw_tip(c, panel_x, s):
+    tip = state.pop("tip", None)
+    if tip is None or c.mouse is None:
+        state["hover"] = None
+        return
+    title, desc, tx, ty = tip[:4]
+    tool = tip[4] if len(tip) > 4 else None
+    fast = state.pop("tip_fast", False)
+    if state.get("hover") != title:
+        state["hover"], state["hover_t"] = title, time.time()
+        if not fast:
+            return
+    if not fast and time.time() - state["hover_t"] < 0.45:
+        return
+    anim = None
+    if tool is not None:
+        from . import explainers as EX
+        if EX.enabled(bpy.context):
+            k = EX.find(tool[0], tool[1])
+            if k is not None and tex("exp:" + k) is not None:
+                anim = "exp:" + k
+    desc = (desc or "").split("\n")[0]
+    lines = wrap(desc, 9 * s, 220 * s, 3) if desc else []
+    aw, ah = (220 * s, 220 * s / 1.6) if anim else (0, 0)
+    w = max([tw(title, 10.5 * s), aw] + [tw(l, 9 * s) for l in lines]) + 20 * s
+    h = 22 * s + 13 * s * len(lines) + (ah + 8 * s if anim else 0)
+    x = panel_x - w - 8 * s
+    y = max(4 * s, min(ty, bpy.context.region.height - h - 4 * s) if bpy.context.region else ty)
+    card(x, y, w, h, 8 * s, hexc("0b0c0e", 0.98), LINE_HI)
+    if anim:
+        t = tex(anim)
+        n = max(int(round(t.width / (t.height * 1.6))), 1) if t is not None else 1
+        frame = int((time.time() - state["hover_t"]) * 8.0) % n
+        ax, ay = x + (w - aw) / 2, y + h - 10 * s - ah
+        rr(ax - 1, ay - 1, aw + 2, ah + 2, 6 * s, LINE_HI)
+        image(anim, ax, ay, aw, ah, 1.0, (frame / n, (frame + 1) / n))
+        top = ay - 6 * s
+    else:
+        top = y + h - 6 * s
+    text(x + 10 * s, top - 10 * s, title, 10.5 * s, TXT, bold=True)
+    for i, l in enumerate(lines):
+        text(x + 10 * s, top - 24 * s - 13 * s * i, l, 9 * s, MUTED)
+
+
+# ----- History (the active part's construction steps) -------------------------
+
+def _hist_obj(context):
+    o = context.active_object
+    if o is None or o.type != 'MESH' or not hasattr(o, "modpro_hist"):
+        return None
+    if any(k in o for k in ("modpro_weld", "modpro_sdf", "modpro_sweep", "modpro_edgecut_data")):
+        return None          # generated objects have no construction history
+    return o
+
+
+HROW = 26
+HIST_BTNS = (('UP', "Up"), ('DOWN', "Down"), ('DUPLICATE', "Copy"), ('DELETE', "Delete"),
+             ('RECORD', "Record edit"), ('BAKE', "Bake"))
+
+
+HIST_MAX_ROWS = 5      # pinned History shows this many rows; the wheel over them scrolls the rest
+
+
+def _hist_window(h):
+    """(first row, rows shown) of the History list (row 0 = Base, row i+1 = step i). Keeps the selected step
+    in view when the selection changes, otherwise keeps the user's wheel position."""
+    total = len(h.steps) + 1
+    k = min(total, HIST_MAX_ROWS)
+    start = state.get("hist_scroll", 0)
+    act_row = h.active + 1 if 0 <= h.active < len(h.steps) else None
+    if act_row is not None and state.get("hist_last_active") != (h.id_data.name, h.active):
+        state["hist_last_active"] = (h.id_data.name, h.active)
+        if act_row < start:
+            start = act_row
+        elif act_row >= start + k:
+            start = act_row - k + 1
+    start = max(0, min(start, total - k))
+    state["hist_scroll"] = start
+    return start, k
+
+
+def _history_height(context, w, s):
+    o = _hist_obj(context)
+    if o is None or not state.get("hist_open", True):
+        return 0
+    h = o.modpro_hist
+    n = len(h.steps)
+    if n == 0:
+        return 0        # header only: "no steps yet"
+    from . import history
+    extra = 0
+    if 0 <= h.active < n and (history.is_locked(h, h.active) or h.steps[h.active].broken):
+        extra = 30 * s
+    k = min(n + 1, HIST_MAX_ROWS)
+    more = 14 * s if n + 1 > HIST_MAX_ROWS else 0
+    return 6 * s + k * HROW * s + more + 8 * s + extra + 30 * s + 22 * s + 6 * s
+
+
+def _draw_history(context, c, x, top, w, s):
+    from . import geomops as G
+    from . import history
+    o = _hist_obj(context)
+    h = o.modpro_hist
+    n = len(h.steps)
+    open_ = state.get("hist_open", True)
+    hh = 40 * s
+    body = _history_height(context, w, s)
+    y = top - hh - body
+    hx = SEC_HEX["editar"]
+    card(x, y, w, hh + body, 10 * s, CARD2, LINE)
+    hov = c.hit(x, top - hh, w, hh, ("hist_toggle",))
+    if hov:
+        rr(x + 1, top - hh + 1, w - 2, hh - 2, 9 * s, hexc("ffffff", 0.025))
+    ix, iy = x + 10 * s, top - hh / 2 - 12 * s
+    card(ix, iy, 24 * s, 24 * s, 6 * s, _mix(hexc(hx), CARD2, 0.16), hexc(hx, 0.35))
+    image("sec_editar", ix + 4 * s, iy + 4 * s, 16 * s, 16 * s)
+    text(ix + 34 * s, top - hh / 2 - 4 * s, "HISTORY", 10 * s, TXT, bold=True, spacing=0.6 * s)
+    text(ix + 34 * s + tw("HISTORY", 10 * s) + 18 * s, top - hh / 2 - 4 * s, o.name, 9 * s, DIM)
+    chevron(x + w - 14 * s, top - hh / 2, 3.5 * s, MUTED, open_)
+    label = f"{n} step{'s' if n != 1 else ''}" if n else "no steps yet"
+    if not open_ and 0 <= h.active < n:
+        label += " · " + wrap(h.steps[h.active].name, 8 * s, 90 * s, 1)[0]      # collapsed: which step is active
+    text(x + w - 26 * s, top - hh / 2 - 3.5 * s, label, 8 * s, DIM, 'R')
+    if hov and n == 0:
+        state["tip"] = ("History", "Every Mako edit on this part becomes a step here, editable later", x, top - hh)
+    if not open_:
+        return y
+    yy = top - hh - 6 * s
+    if n == 0:
+        return y
+    rows = [(-1, "Base: " + (o.modpro.kind.title() if h.base_mesh is None and o.modpro.kind != 'NONE' else "original mesh"),
+             "proc", True, False, False)]
+    for i, st in enumerate(h.steps):
+        rows.append((i, st.name, G.ICONS.get(st.op, "proc"), st.enabled, history.is_locked(h, i), st.broken))
+    first, k = _hist_window(h)
+    above, below = first, len(rows) - first - k
+    # the wheel over the rows scrolls the History alone (registered first, so the rows' own clicks win)
+    c.hit(x, yy - k * HROW * s - (14 * s if len(rows) > HIST_MAX_ROWS else 0), w, k * HROW * s + 6 * s, ("hist_rows",))
+    rows = rows[first:first + k]
+    for idx, name, ic, enabled, locked, broken in rows:
+        yy -= HROW * s
+        rx, rw = x + 8 * s, w - 16 * s
+        sel = h.active == idx
+        hov = c.hit(rx, yy, rw - (26 * s if idx >= 0 else 0), HROW * s - 2 * s, ("hstep", idx))
+        if sel:
+            card(rx, yy, rw, HROW * s - 2 * s, 6 * s, _mix(hexc(hx), CARD2, 0.14), hexc(hx, 0.7))
+        elif hov:
+            rr(rx, yy, rw, HROW * s - 2 * s, 6 * s, hexc("ffffff", 0.04))
+        a = 1.0 if enabled and not locked else 0.35
+        if idx >= 0:
+            text(rx + 8 * s, yy + 8 * s, f"{idx + 1}", 8.5 * s, DIM)
+        image(ic, rx + 24 * s, yy + 4 * s, 16 * s, 16 * s, a)
+        col = TXT if sel else MUTED
+        text(rx + 46 * s, yy + 8 * s, wrap(name, 9.5 * s, rw - 110 * s, 1)[0], 9.5 * s,
+             col if a == 1.0 else DIM)
+        tag = "locked" if locked else ("not found" if broken and enabled else "")
+        if tag:
+            text(rx + rw - 32 * s, yy + 8.5 * s, tag, 7.5 * s, hexc("f87171") if broken else DIM, 'R')
+        if idx >= 0:
+            ex = rx + rw - 24 * s
+            eh = c.hit(ex, yy, 22 * s, HROW * s - 2 * s, ("heye", idx))
+            _eye(ex + 11 * s, yy + 12 * s, 6 * s, (TXT if eh else MUTED) if enabled else DIM, enabled)
+    if above or below:
+        yy -= 14 * s
+        hint = "  ·  ".join(t_ for t_ in (f"↑ {above} more" if above else "", f"↓ {below} more" if below else "") if t_)
+        text(x + w / 2, yy + 3 * s, hint + "  (wheel here)", 7.5 * s, DIM, 'C')
+    yy -= 8 * s
+    if 0 <= h.active < n:
+        if history.is_locked(h, h.active):
+            yy -= 26 * s
+            _chip(c, x + 10 * s, yy, w - 20 * s, 24 * s, "Locked by a Blender edit · Unlock (drop that edit)",
+                  ("hist", 'UNLOCK'), s, hexc("f87171"))
+            yy -= 4 * s
+        elif h.steps[h.active].broken:
+            yy -= 26 * s
+            text(x + w / 2, yy + 8 * s, "Couldn't find where to apply this step", 9 * s, hexc("f87171"), 'C')
+            yy -= 4 * s
+    # buttons
+    yy -= 26 * s
+    bw = (w - 20 * s - 5 * 4 * s) / 6
+    for i, (act, label) in enumerate(HIST_BTNS):
+        bx = x + 10 * s + i * (bw + 4 * s)
+        _chip(c, bx, yy, bw, 24 * s, label, ("hist", act), s)
+    yy -= 22 * s
+    text(x + w / 2, yy + 7 * s, "The selected step's values are in its balloon", 8 * s, DIM, 'C')
+    return y
+
+
+def _chip(c, x, y, w, h, label, action, s, col=None):
+    hov = c.hit(x, y, w, h, action)
+    card(x, y, w, h, 6 * s, HOVER if hov else CARD, (col or LINE_HI) if hov else LINE)
+    size = 8.5 * s
+    while tw(label, size) > w - 6 * s and size > 6 * s:
+        size -= 0.5 * s
+    text(x + w / 2, y + h / 2 - 3 * s, label, size, (col or TXT) if hov else MUTED, 'C')
+
+
+def _eye(cx, cy, r, col, open_):
+    import math
+    sh = hud._sh()
+    top = [(cx + r * math.cos(a), cy + r * 0.62 * math.sin(a)) for a in [math.pi * k / 10 for k in range(11)]]
+    bot = [(cx + r * math.cos(a), cy - r * 0.62 * math.sin(a)) for a in [math.pi * k / 10 for k in range(11)]]
+    gpu.state.line_width_set(1.3)
+    sh.bind()
+    sh.uniform_float("color", col)
+    batch_for_shader(sh, 'LINE_STRIP', {"pos": top}).draw(sh)
+    batch_for_shader(sh, 'LINE_STRIP', {"pos": bot}).draw(sh)
+    if open_:
+        rr(cx - r * 0.3, cy - r * 0.3, r * 0.6, r * 0.6, r * 0.3, col)
+    else:
+        batch_for_shader(sh, 'LINES', {"pos": [(cx - r, cy - r * 0.8), (cx + r, cy + r * 0.8)]}).draw(sh)
+    gpu.state.line_width_set(1.0)
+
+
+# ----- Settings card: live features of the active object (Weld, Sweep, SDF, Conform, Edge Cut) ----------
+
+def _gn_row(m, name, label=None, kind=None, items=None):
+    from .nature import input_ref
+    data, prop = input_ref(m, name)
+    if data is None:
+        return None
+    if kind is None:
+        v = getattr(data, prop)
+        kind = 'BOOL' if isinstance(v, bool) else ('INT' if isinstance(v, int) else 'FLOAT')
+    return (label or name, data, prop, kind, items)
+
+
+def live_settings(obj):
+    """-> (title, icon, rows, owner) for the active object's live feature, or None.
+    row = (label, data, prop, kind FLOAT/DIST/ANGLE/INT/BOOL/ENUM, items)"""
+    if obj is None:
+        return None
+    from . import weld as WL, sweep as SW, sdf as SD, section as SC
+    # weld: the weld itself, or a part that is welded
+    w = obj if WL.weld_mod(obj) is not None else None
+    if w is None and obj.type == 'MESH':
+        for o in bpy.data.objects:
+            m = WL.weld_mod(o)
+            if m is not None and any(WL.get_input(m, f"Part {i}") is obj for i in range(1, WL.SLOTS + 1)):
+                w = o
+                break
+    if w is not None:
+        m = WL.weld_mod(w)
+        rows = [_gn_row(m, "Bead Size", "Bead Size", 'DIST'),
+                _gn_row(m, "Style", "Style", 'ENUM', ["Beads", "Smooth", "Square"]),
+                _gn_row(m, "Ripple", "Ripple Spacing"), _gn_row(m, "Ripple Depth"),
+                _gn_row(m, "Detail", "Bead Sides"), _gn_row(m, "Heat Marks"),
+                _gn_row(m, "Heat Width", "Heat Width")]
+        return ("Weld", "weld", [r for r in rows if r], w)
+    h = SW.holder_of(obj) if obj.type in {'CURVE', 'MESH'} else None
+    if h is not None and SW.sweep_mod(h) is not None:
+        m = SW.sweep_mod(h)
+        rows = [_gn_row(m, "Size", kind='DIST'), _gn_row(m, "Width Scale"), _gn_row(m, "Rotation", kind='ANGLE'),
+                _gn_row(m, "Twist", kind='ANGLE'), _gn_row(m, "Taper End"), _gn_row(m, "Offset X", kind='DIST'),
+                _gn_row(m, "Offset Y", kind='DIST'), _gn_row(m, "Corner Radius", kind='DIST'),
+                _gn_row(m, "Corner Segments"), _gn_row(m, "Fill Caps")]
+        return ("Sweep", "sweep_beam", [r for r in rows if r], h)
+    h = SD.holder_of(obj)
+    if h is not None:
+        m = SD.sdf_mod(h)
+        rows = [_gn_row(m, "Blend", kind='DIST'), _gn_row(m, "Voxel Size", "Detail (voxel)", 'DIST'),
+                _gn_row(m, "Fillet Passes"), _gn_row(m, "Smooth"), _gn_row(m, "Grow", kind='DIST'),
+                _gn_row(m, "Adaptivity")]
+        return ("SDF Blend", "sdf_blend", [r for r in rows if r], h)
+    m = SC.conform_mod(obj)
+    if m is not None:
+        rows = [_gn_row(m, "Offset", kind='DIST'), _gn_row(m, "Subdivide"), _gn_row(m, "Keep Thickness"),
+                _gn_row(m, "Reach", kind='DIST')]
+        return ("Conform", "conform", [r for r in rows if r], obj)
+    from . import vfillet as VF, extras as EX, blenddetail as BD, panellines as PL
+    pc = PL.owner_of(obj)
+    if pc is not None:
+        p = pc.modpro_pline
+        rows = []
+        if p.closed:
+            rows.append(("Hatch", p, "hatch", 'BOOL', None))
+        rows.append(("Width", p, "width", 'DIST', None))
+        rows.append(("Corner Radius (G2)", p, "corner", 'DIST', None))
+        if p.hatch and p.closed:
+            rows.append(("Hatch Thickness", p, "hatch_depth", 'DIST', None))
+        else:
+            rows += [("Depth", p, "depth", 'DIST', None),
+                     ("Profile", p, "profile", 'ENUM_STR', [("U", "Round"), ("V", "V"), ("SQUARE", "Square")])]
+        rows.append(("Rivets", p, "rivets", 'BOOL', None))
+        if p.rivets:
+            rows += [("Rivet Size", p, "rivet_size", 'DIST', None), ("Spacing", p, "rivet_spacing", 'DIST', None),
+                     ("Distance", p, "rivet_offset", 'DIST', None),
+                     ("Sides", p, "rivet_sides", 'ENUM_STR', [("BOTH", "Both"), ("LEFT", "Left"), ("RIGHT", "Right"),
+                                                             ("NONE", "Centre")]),
+                     ("Style", p, "rivet_style", 'ENUM_STR', [("DOME", "Dome"), ("FLAT", "Flat"), ("FLUSH", "Flush")])]
+        return ("Panel Line", "panel_line", rows, pc)
+    if BD.is_blended(obj):
+        b = obj.modpro_blend
+        return ("Blend Detail", "blend_detail", [
+            ("Blend Height", b, "height", 'DIST', None), ("Stick", b, "strength", 'FLOAT', None),
+            ("Smooth Shading", b, "normals", 'FLOAT', None), ("Offset", b, "offset", 'DIST', None),
+            ("Follow Surface", b, "stick", 'BOOL', None)], obj)
+    if VF.fillet_mod(obj) is not None:
+        v = obj.modpro_vfillet
+        return ("Variable Fillet", "vfillet", [
+            ("Start Radius", v, "radius_start", 'DIST', None), ("End Radius", v, "radius_end", 'DIST', None),
+            ("Change", v, "profile", 'ENUM_STR', [("LINEAR", "Linear"), ("SMOOTH", "Smooth"), ("MIDDLE", "Middle")]),
+            ("Segments", v, "segments", 'INT', None), ("Shape", v, "shape", 'FLOAT', None),
+            ("Flip", v, "flip", 'BOOL', None), ("Harden Normals", v, "harden", 'BOOL', None)], obj)
+    if EX.carray_mods(obj)[0] is not None:
+        c = obj.modpro_carray
+        rows = [("Along", c, "axis", 'ENUM_STR', [("X", "X"), ("Y", "Y"), ("Z", "Z")]),
+                ("Fill", c, "fit", 'ENUM_STR', [("CURVE", "Whole Curve"), ("COUNT", "Count")])]
+        if c.fit == 'COUNT':
+            rows.append(("Count", c, "count", 'INT', None))
+        rows += [("Gap", c, "gap", 'DIST', None), ("Merge", c, "merge", 'BOOL', None),
+                 ("Alternate Twist", c, "alternate", 'ANGLE', None)]
+        return ("Curve Array", "curve_array", rows, obj)
+    if obj.get("modpro_edgecut_data"):
+        e = obj.modpro_edgecut
+        return ("Edge Cut", "edge_cutter", [("Shape", e, "mode", 'ENUM_STR', [("CONTINUOUS", "G2"), ("ROUND", "Round"), ("CHAMFER", "Chamfer")]),
+                                            ("Width", e, "width", 'DIST', None),
+                                            ("Segments", e, "segments", 'INT', None)], obj)
+    return None
+
+
+LROW = 26
+
+
+def _live_height(context, s):
+    ls = live_settings(context.active_object)
+    if ls is None:
+        return None
+    return 40 * s + (len(ls[2]) * LROW + 10) * s if state.get("live_open", True) else 40 * s
+
+
+def _fmt_val(context, v, kind):
+    from math import degrees
+    if kind == 'DIST':
+        a = abs(v)
+        if a < 0.1:
+            return f"{v * 1000:.1f} mm"
+        if a < 1.0:
+            return f"{v * 100:.1f} cm"
+        return f"{v:.3f} m"
+    if kind == 'ANGLE':
+        return f"{degrees(v):.1f}°"
+    if kind == 'INT':
+        return str(int(v))
+    return f"{v:.3g}"
+
+
+def _draw_live(context, c, x, top, w, s):
+    ls = live_settings(context.active_object)
+    title, ic, rows, owner = ls
+    hh = 40 * s
+    h = _live_height(context, s)
+    y = top - h
+    hx = "e879f9"
+    card(x, y, w, h, 10 * s, CARD2, hexc(hx, 0.45))
+    hov = c.hit(x, top - hh, w, hh, ("live_toggle",))
+    if hov:
+        rr(x + 1, top - hh + 1, w - 2, hh - 2, 9 * s, hexc("ffffff", 0.025))
+    ix, iy = x + 10 * s, top - hh / 2 - 12 * s
+    card(ix, iy, 24 * s, 24 * s, 6 * s, _mix(hexc(hx), CARD2, 0.16), hexc(hx, 0.35))
+    image(ic, ix + 4 * s, iy + 4 * s, 16 * s, 16 * s)
+    text(ix + 34 * s, top - hh / 2 - 4 * s, f"{title.upper()} SETTINGS", 10 * s, TXT, bold=True, spacing=0.6 * s)
+    text(x + w - 26 * s, top - hh / 2 - 3.5 * s, owner.name[:18], 8 * s, DIM, 'R')
+    chevron(x + w - 14 * s, top - hh / 2, 3.5 * s, MUTED, state.get("live_open", True))
+    if not state.get("live_open", True):
+        return y
+    yy = top - hh - 4 * s
+    lw = 104 * s
+    for i, (label, data, prop, kind, items) in enumerate(rows):
+        ry = yy - (i + 1) * LROW * s
+        text(x + 12 * s, ry + 8 * s, label, 9 * s, MUTED)
+        fx, fw = x + 12 * s + lw, w - 24 * s - lw
+        v = getattr(data, prop)
+        if kind in {'ENUM', 'ENUM_STR'}:
+            n = len(items)
+            sw = fw / n
+            for j, it in enumerate(items):
+                val = it[0] if kind == 'ENUM_STR' else j
+                lab = it[1] if kind == 'ENUM_STR' else it
+                bx = fx + j * sw
+                on = v == val
+                bh = c.hit(bx, ry + 2 * s, sw - 2 * s, 20 * s, ("live_set", i, val))
+                card(bx, ry + 2 * s, sw - 2 * s, 20 * s, 5 * s, ACC if on else (HOVER if bh else CARD),
+                     ACC if on else LINE)
+                text(bx + (sw - 2 * s) / 2, ry + 8.5 * s, lab, 8.5 * s, (1, 1, 1, 1) if on else MUTED, 'C')
+            continue
+        if kind == 'BOOL':
+            bh = c.hit(fx, ry + 2 * s, 40 * s, 20 * s, ("live_set", i, not v))
+            card(fx, ry + 4 * s, 34 * s, 16 * s, 8 * s, ACC if v else CHIP, ACC if v else LINE)
+            rr(fx + (20 * s if v else 3 * s), ry + 7 * s, 11 * s, 10 * s, 5 * s, (1, 1, 1, 1))
+            continue
+        bh = c.hit(fx, ry + 2 * s, fw, 20 * s, ("live_num", i))
+        card(fx, ry + 2 * s, fw, 20 * s, 5 * s, HOVER if bh else CARD, LINE_HI if bh else LINE)
+        text(fx + 8 * s, ry + 8.5 * s, "‹", 9 * s, DIM)
+        text(fx + fw - 8 * s, ry + 8.5 * s, "›", 9 * s, DIM, 'R')
+        text(fx + fw / 2, ry + 8 * s, _fmt_val(context, v, kind), 9.5 * s, TXT, 'C')
+        if bh:
+            state["tip"] = (label, "Drag left/right to change · Shift: fine · Ctrl: steps", fx, ry)
+    return y
+
+
+# ----- one section card -----------------------------------------------------
+
+def _draw_section(context, c, sec, title, x, top, w, s, floating=False):
+    hx = SEC_HEX[sec]
+    open_ = sec not in state["collapsed"]
+    hh = 40 * s
+    if sec == "biblioteca":
+        body_h = _library_height(context, w, s) if open_ else 0
+    else:
+        rec = _cache_rec(context, sec) if open_ else None
+        body_h = _body_height(rec, w, s) if open_ else 0
+    h = hh + body_h
+    y = top - h
+    visible = c.clip is None or (y < c.clip[1] + c.clip[3] and top > c.clip[1])
+    if visible:
+        if floating:        # a soft shadow lifts the window off the viewport
+            for i in range(6):
+                rr(x - i * 1.5 * s, y - i * 2 * s, w + i * 3 * s, h + i * 2 * s, (10 + i * 2) * s,
+                   (0, 0, 0, 0.07 * (1 - i / 6)))
+        card(x, y, w, h, 10 * s, CARD2 if not floating else PANEL, LINE if not floating else hexc(hx, 0.55))
+        hov = c.hit(x, top - hh, w - 54 * s, hh, ("float_head" if floating else "toggle", sec))
+        # right side: pop out / dock, and close
+        bx = x + w - 50 * s
+        for j, name_ in enumerate(("sec_dock" if floating else "sec_float", "sec_close")):
+            gx = bx + j * 24 * s
+            gh = c.hit(gx, top - hh / 2 - 10 * s, 20 * s, 20 * s, (name_, sec))
+            if gh:
+                rr(gx, top - hh / 2 - 10 * s, 20 * s, 20 * s, 5 * s, hexc("ffffff", 0.06))
+                state["tip"] = ({"sec_float": "Float", "sec_dock": "Dock", "sec_close": "Close"}[name_],
+                                {"sec_float": "Pop this section out into its own window",
+                                 "sec_dock": "Put it back into the Mako panel",
+                                 "sec_close": "Hide this section"}[name_], gx, top - hh)
+                state["tip_fast"] = True
+            gc = TXT if gh else DIM
+            cx_, cy_ = gx + 10 * s, top - hh / 2
+            if name_ == "sec_close":          # ×
+                d = 4 * s
+                _lines([((cx_ - d, cy_ - d), (cx_ + d, cy_ + d)), ((cx_ - d, cy_ + d), (cx_ + d, cy_ - d))], gc)
+            elif name_ == "sec_float":        # pop out: a window with an arrow leaving it
+                _box_outline(cx_ - 6 * s, cy_ - 5 * s, 9 * s, 9 * s, gc)
+                _lines([((cx_ - 1 * s, cy_ + 0 * s), (cx_ + 6 * s, cy_ + 7 * s)),
+                        ((cx_ + 2 * s, cy_ + 7 * s), (cx_ + 6 * s, cy_ + 7 * s)),
+                        ((cx_ + 6 * s, cy_ + 3 * s), (cx_ + 6 * s, cy_ + 7 * s))], gc)
+            else:                               # dock: a window with its right side filled (the panel)
+                _box_outline(cx_ - 6 * s, cy_ - 5 * s, 12 * s, 10 * s, gc)
+                rr(cx_ + 2 * s, cy_ - 5 * s, 4 * s, 10 * s, 0, gc)
+        ix, iy = x + 10 * s, top - hh / 2 - 12 * s
+        card(ix, iy, 24 * s, 24 * s, 6 * s, _mix(hexc(hx), CARD2, 0.16), hexc(hx, 0.35))
+        image("sec_" + sec, ix + 4 * s, iy + 4 * s, 16 * s, 16 * s)
+        text(ix + 34 * s, top - hh / 2 - 4 * s, title.upper(), 10 * s, TXT, bold=True, spacing=0.6 * s)
+        chevron(x + w - 64 * s, top - hh / 2, 3.5 * s, MUTED, open_)
+        cnt = count_tools(sec, context)
+        text(x + w - 76 * s, top - hh / 2 - 3.5 * s, cnt, 8 * s, DIM, 'R')
+        url = tutorial_url(sec)
+        if url:
+            bx = x + w - 84 * s - tw(cnt, 8 * s) - 20 * s
+            th = c.hit(bx, top - hh / 2 - 9 * s, 18 * s, 18 * s, ("tutorial", url))
+            card(bx, top - hh / 2 - 9 * s, 18 * s, 18 * s, 5 * s, hexc("2a1416") if th else CARD,
+                 hexc("f87171", 0.8 if th else 0.45))
+            sh = hud._sh()
+            tri = [(bx + 6.5 * s, top - hh / 2 - 4.5 * s), (bx + 6.5 * s, top - hh / 2 + 4.5 * s),
+                   (bx + 13 * s, top - hh / 2)]
+            sh.bind()
+            sh.uniform_float("color", hexc("f87171"))
+            batch_for_shader(sh, 'TRIS', {"pos": tri}).draw(sh)
+            if th:
+                state["tip"] = ("Tutorial", url, bx, top - hh)
+    if open_:
+        if sec == "biblioteca":
+            _draw_library(context, c, x, top - hh, w, s)
+        else:
+            _draw_body(context, c, sec, rec, x, top - hh, w, s)
+    return y
+
+
+COLS = 6
+
+
+def _tile_geom(w, s):
+    tw_ = (w - 2 * 10 * s - (COLS - 1) * 4 * s) / COLS
+    return tw_, 34 * s, 62 * s
+
+
+def _body_height(rec, w, s):
+    if rec is None:
+        return 0
+    h = 6 * s
+    if not rec["ready"]:
+        return 40 * s
+    _tw, _ib, th = _tile_geom(w, s)
+    for title, ic, tiles in rec["groups"]:
+        if title:
+            h += 22 * s
+            if _group_hint(title, tiles):
+                h += 13 * s
+        rows = (len(tiles) + COLS - 1) // COLS
+        h += rows * th + 4 * s
+    h += 16 * s * sum(len(wrap(n, 9 * s, w - 40 * s, 3)) for n, _e in rec["notes"])
+    if rec["settings"]:
+        h += 28 * s
+    return h + 8 * s
+
+
+def _poll(idname):
+    mod, fn = idname.split(".")
+    try:
+        return getattr(getattr(bpy.ops, mod), fn).poll()
+    except Exception:
+        return False
+
+
+def _why_not(context, idname):
+    """A best guess at why a tool can't run, from its description and the current state."""
+    d = _op_desc(idname).lower()
+    o = context.active_object
+    if "edit mode" in d and context.mode != 'EDIT_MESH':
+        return "go to Edit Mode (Tab)"
+    if "object mode" in d and context.mode != 'OBJECT':
+        return "go back to Object Mode (Tab)"
+    if o is None:
+        return "select a part"
+    n = len(context.selected_objects)
+    if ("then" in d or "two" in d or "2" in d) and n < 2:
+        return "select two parts (the active one last)"
+    return "check the selection or the mode"
+
+
+def _op_desc(idname):
+    mod, fn = idname.split(".")
+    try:
+        return getattr(getattr(bpy.ops, mod), fn).get_rna_type().description
+    except Exception:
+        return ""
+
+
+def _draw_body(context, c, sec, rec, x, top, w, s):
+    yy = top - 6 * s
+    if not rec["ready"]:
+        text(x + w / 2, yy - 22 * s, "Select a part to use these tools", 9.5 * s, DIM, 'C')
+        return
+    tw_, ib, th = _tile_geom(w, s)
+    hx = SEC_HEX[sec]
+    for gi, (title, ic, tiles) in enumerate(rec["groups"]):
+        head, hint_all = split_title(title)
+        hint = _group_hint(title, tiles) if title else ""
+        if title:
+            yy -= 22 * s
+            lw = text(x + w / 2, yy + 7 * s, head.upper(), 7.5 * s, DIM, 'C', spacing=1.3 * s)
+            hline(x + 14 * s, x + w / 2 - lw / 2 - 8 * s, yy + 10 * s, LINE)
+            hline(x + w / 2 + lw / 2 + 8 * s, x + w - 14 * s, yy + 10 * s, LINE)
+            if hint:
+                yy -= 13 * s
+                text(x + w / 2, yy + 8 * s, "› " + hint, 8 * s, AMBER, 'C')
+        for i, t in enumerate(tiles):
+            col, row = i % COLS, i // COLS
+            tx = x + 10 * s + col * (tw_ + 4 * s)
+            ty = yy - (row + 1) * th
+            if c.clip is not None and (ty > c.clip[1] + c.clip[3] or ty + th < c.clip[1]):
+                continue
+            ok = t["enabled"] and _poll(t["idname"])
+            hov = c.hit(tx, ty, tw_, th, ("op", t["idname"], t["props"], ok, t["text"], t.get("icon"), sec))
+            bx = tx + (tw_ - ib) / 2
+            by = ty + th - ib - 2 * s
+            if hov and ok:
+                card(bx, by, ib, ib, 8 * s, _mix(hexc(hx), CARD, 0.14), hexc(hx, 0.75))
+            else:
+                card(bx, by, ib, ib, 8 * s, CARD, LINE)
+            if not image(t["icon"] or ("sec_" + sec), bx + ib * 0.22, by + ib * 0.22, ib * 0.56, ib * 0.56,
+                         1.0 if ok else 0.3):
+                pass
+            for li, line in enumerate(wrap(t["text"], 8 * s, tw_ + 2 * s, 2)):
+                text(tx + tw_ / 2, by - 11 * s - li * 10 * s, line, 8 * s, MUTED if ok else DIM, 'C')
+            if hov:
+                why = hint_all or _why_not(context, t["idname"])
+                state["tip"] = (t["text"], _op_desc(t["idname"]) if ok else "Not available now: " + why, tx, ty,
+                                (t["idname"], t["props"]))
+        rows = (len(tiles) + COLS - 1) // COLS
+        yy -= rows * th + 4 * s
+    for n, err in rec["notes"]:
+        for line in wrap(n, 9 * s, w - 40 * s, 3):
+            yy -= 16 * s
+            text(x + 14 * s, yy + 4 * s, line, 9 * s, hexc("f87171") if err else DIM)
+    if rec["settings"]:
+        yy -= 28 * s
+        lbl = "More settings in the sidebar  ›"
+        lw = tw(lbl, 8.5 * s)
+        hov = c.hit(x + w / 2 - lw / 2 - 8 * s, yy + 2 * s, lw + 16 * s, 20 * s, ("settings", sec))
+        text(x + w / 2, yy + 9 * s, lbl, 8.5 * s, TXT if hov else hexc("8ab4ff"), 'C')
+
+
+# ----- Library -------------------------------------------------------------
+
+LIB_GROUPS = (('SIMPLE', "Simple"), ('PLASTIC', "Plastic"), ('METAL', "Metal"), ('GLASS', "Glass"))
+PART_GROUPS = (('FASTENERS', "Screws & bolts"), ('DETAILS', "Fasteners & details"), ('SHAPES', "Base shapes"))
+PART_SUB = {"bolt_hex": "{m} · head", "bolt_long": "{m} × {l}", "bolt_round": "{m}", "nut": "{m}", "rivet": "Ø {d} mm",
+            "vent": "5 bars", "slot": "40 mm", "spring": "8 turns", "cube": "bevelled", "cylinder": "32 sides",
+            "torus": "torus"}
+
+
+def _mat_rows(ui, L):
+    groups = []
+    for g, title in LIB_GROUPS:
+        if ui.lib_mat_group not in {'ALL', g}:
+            continue
+        items = [k for k, v in L.MATERIALS.items() if v[1] == g]
+        if items:
+            groups.append((title, items))
+    return groups
+
+
+def _active_libmat(context):
+    from . import library as L
+    o = context.active_object
+    m = o.active_material if o is not None else None
+    return m if L.library_material(m) else None
+
+
+def _library_height(context, w, s):
+    from . import library as L
+    ui = context.window_manager.modpro_ui
+    h = 10 * s + 30 * s + 10 * s
+    if ui.lib_tab == 'MATERIALS':
+        h += 28 * s + 6 * s
+        for _t, items in _mat_rows(ui, L):
+            h += 22 * s + ((len(items) + 4) // 5) * 66 * s
+        if _active_libmat(context) is not None:
+            h += 92 * s
+    elif ui.lib_tab == 'PARTS':
+        h += 44 * s
+        for g, _t in PART_GROUPS:
+            n = sum(1 for v in L.PARTS.values() if v[4] == g)
+            h += 22 * s + ((n + 3) // 4) * 98 * s
+        h += 46 * s
+    else:
+        n = len(L.list_kits())
+        h += 46 * s + ((n + 2) // 3) * 104 * s + (30 * s if n == 0 else 0) + 24 * s
+    return h + 8 * s
+
+
+def _segmented(c, x, y, w, h, items, current, action, s):
+    card(x, y, w, h, 9 * s, CARD, LINE)
+    sw = (w - 8 * s) / len(items)
+    for i, (k, label) in enumerate(items):
+        sx = x + 4 * s + i * sw
+        hov = c.hit(sx, y + 4 * s, sw, h - 8 * s, (action, k))
+        if k == current:
+            rr(sx, y + 4 * s, sw, h - 8 * s, 6 * s, ACC)
+        elif hov:
+            rr(sx, y + 4 * s, sw, h - 8 * s, 6 * s, hexc("ffffff", 0.05))
+        text(sx + sw / 2, y + h / 2 - 3.5 * s, label, 9.5 * s, (1, 1, 1, 1) if k == current else MUTED, 'C',
+             bold=k == current)
+
+
+def _slider(c, x, y, w, label, value, action, s, col=ORANGE, show=None):
+    text(x, y + 1 * s, label, 9 * s, MUTED)
+    lx = x + 92 * s
+    bw = w - 92 * s - 44 * s
+    c.hit(lx - 4 * s, y - 6 * s, bw + 8 * s, 18 * s, ("slider", action, lx, bw))
+    rr(lx, y + 3 * s, bw, 4 * s, 2 * s, CHIP)
+    rr(lx, y + 3 * s, bw * max(0.0, min(value, 1.0)), 4 * s, 2 * s, col)
+    text(x + w, y + 1 * s, show if show is not None else f"{value:.2f}", 9 * s, TXT, 'R')
+
+
+def _draw_library(context, c, x, top, w, s):
+    from . import library as L
+    from .measure import real_unit
+    ui = context.window_manager.modpro_ui
+    yy = top - 10 * s
+    _segmented(c, x + 10 * s, yy - 30 * s, w - 20 * s, 30 * s,
+               [('MATERIALS', "Materials"), ('PARTS', "Parts"), ('KITS', "My Kits")], ui.lib_tab, "libtab", s)
+    yy -= 40 * s
+    if ui.lib_tab == 'MATERIALS':
+        cx = x + 10 * s
+        for k, label in (('ALL', "All"), ('SIMPLE', "Simple"), ('PLASTIC', "Plastic"), ('METAL', "Metal"), ('GLASS', "Glass")):
+            cw = tw(label, 9 * s) + 18 * s
+            hov = c.hit(cx, yy - 24 * s, cw, 24 * s, ("chip", k))
+            on = ui.lib_mat_group == k
+            card(cx, yy - 24 * s, cw, 24 * s, 12 * s, hexc("102040") if on else CARD,
+                 ACC if on else (LINE_HI if hov else LINE))
+            text(cx + cw / 2, yy - 16 * s, label, 9 * s, TXT if on else MUTED, 'C')
+            cx += cw + 5 * s
+        yy -= 34 * s
+        cur = _active_libmat(context)
+        cell = (w - 20 * s) / 5
+        for title, items in _mat_rows(ui, L):
+            yy -= 22 * s
+            lw = text(x + w / 2, yy + 7 * s, title.upper(), 7.5 * s, DIM, 'C', spacing=1.3 * s)
+            hline(x + 14 * s, x + w / 2 - lw / 2 - 8 * s, yy + 10 * s, LINE)
+            hline(x + w / 2 + lw / 2 + 8 * s, x + w - 14 * s, yy + 10 * s, LINE)
+            for i, k in enumerate(items):
+                col, row = i % 5, i // 5
+                cxx = x + 10 * s + col * cell
+                cyy = yy - (row + 1) * 66 * s
+                label = L.MATERIALS[k][0].replace(" Glass", "").replace("Light Gray", "Light")
+                hov = c.hit(cxx, cyy, cell, 66 * s, ("mat", k))
+                sz = 44 * s
+                sx, sy = cxx + (cell - sz) / 2, cyy + 20 * s
+                if cur is not None and cur.name == "MP " + L.MATERIALS[k][0]:
+                    card(sx - 4 * s, sy - 4 * s, sz + 8 * s, sz + 8 * s, (sz + 8 * s) / 2, CARD2, ACC, 1.6 * s)
+                elif hov:
+                    card(sx - 4 * s, sy - 4 * s, sz + 8 * s, sz + 8 * s, (sz + 8 * s) / 2, CARD2, LINE_HI, 1.2 * s)
+                image("mat_" + k, sx - 4 * s, sy - 4 * s, sz + 8 * s, sz + 8 * s)
+                text(cxx + cell / 2, cyy + 6 * s, label, 8 * s, TXT if hov else MUTED, 'C')
+                if hov:
+                    state["tip"] = (L.MATERIALS[k][0], "Click: apply to the selected parts · Ctrl: new slot / selected faces", cxx, cyy)
+            yy -= ((len(items) + 4) // 5) * 66 * s
+        if cur is not None:
+            yy -= 8 * s
+            card(x + 10 * s, yy - 80 * s, w - 20 * s, 80 * s, 9 * s, CARD, LINE)
+            bc = cur.diffuse_color
+            rr(x + 22 * s, yy - 30 * s, 16 * s, 16 * s, 8 * s, (bc[0] ** (1 / 2.2), bc[1] ** (1 / 2.2), bc[2] ** (1 / 2.2), 1))
+            text(x + 46 * s, yy - 26 * s, cur.name[3:], 10.5 * s, TXT, bold=True)
+            n = sum(1 for o in context.scene.objects if o.type == 'MESH' and any(sl.material == cur for sl in o.material_slots))
+            text(x + w - 22 * s, yy - 26 * s, f"on {n} part{'s' if n != 1 else ''}", 8.5 * s, DIM, 'R')
+            nt = cur.node_tree
+            _slider(c, x + 22 * s, yy - 52 * s, w - 44 * s, "Edge wear",
+                    nt.nodes[L.WEAR_NODE].outputs[0].default_value, "wear", s)
+            _slider(c, x + 22 * s, yy - 70 * s, w - 44 * s, "Dirt in corners",
+                    nt.nodes[L.DIRT_NODE].outputs[0].default_value, "dirt", s)
+    elif ui.lib_tab == 'PARTS':
+        card(x + 10 * s, yy - 36 * s, w - 20 * s, 36 * s, 9 * s, CARD, LINE)
+        image("real_scale", x + 20 * s, yy - 27 * s, 18 * s, 18 * s)
+        text(x + 46 * s, yy - 22 * s, "Size", 10 * s, TXT, bold=True)
+        sizes = [i[0] for i in L.M_SIZES]
+        idx = sizes.index(ui.lib_m_size) if ui.lib_m_size in sizes else 4
+        lx, bw = x + 84 * s, w - 84 * s - 56 * s
+        c.hit(lx - 4 * s, yy - 28 * s, bw + 8 * s, 20 * s, ("slider", "msize", lx, bw))
+        rr(lx, yy - 20 * s, bw, 4 * s, 2 * s, CHIP)
+        rr(lx, yy - 20 * s, bw * idx / (len(sizes) - 1), 4 * s, 2 * s, ACC)
+        text(x + w - 20 * s, yy - 22 * s, ui.lib_m_size if real_unit(context.scene) else "auto", 10 * s, TXT, 'R', bold=True)
+        yy -= 44 * s
+        cell = (w - 20 * s - 3 * 5 * s) / 4
+        m = int(ui.lib_m_size[1:])
+        for g, title in PART_GROUPS:
+            keys = [k for k, v in L.PARTS.items() if v[4] == g]
+            yy -= 22 * s
+            lw = text(x + w / 2, yy + 7 * s, title.upper(), 7.5 * s, DIM, 'C', spacing=1.3 * s)
+            hline(x + 14 * s, x + w / 2 - lw / 2 - 8 * s, yy + 10 * s, LINE)
+            hline(x + w / 2 + lw / 2 + 8 * s, x + w - 14 * s, yy + 10 * s, LINE)
+            for i, k in enumerate(keys):
+                col, row = i % 4, i // 4
+                px_ = x + 10 * s + col * (cell + 5 * s)
+                py_ = yy - (row + 1) * 98 * s + 6 * s
+                hov = c.hit(px_, py_, cell, 92 * s, ("part", k))
+                card(px_, py_, cell, 92 * s, 9 * s, CARD_HI if hov else CARD, ACC if hov else LINE, 1.4 * s if hov else 1)
+                image("part_" + k, px_ + (cell - 54 * s) / 2, py_ + 34 * s, 54 * s, 54 * s)
+                text(px_ + cell / 2, py_ + 20 * s, L.PARTS[k][0].replace(" (shaft)", ""), 8.5 * s, TXT, 'C', bold=True)
+                sub = PART_SUB.get(k, "").format(m=ui.lib_m_size, l=int(m * 2.5), d=m) if L.PARTS[k][3] or "{" not in PART_SUB.get(k, "") else ""
+                text(px_ + cell / 2, py_ + 8 * s, sub, 7.5 * s, DIM, 'C')
+                if hov:
+                    state["tip"] = (L.PARTS[k][0], "Click: add it on the selection / 3D cursor", px_, py_)
+            yy -= ((len(keys) + 3) // 4) * 98 * s
+        _dashed_button(c, x + 10 * s, yy - 40 * s, w - 20 * s, 34 * s, "+   Save selected as a kit part (your own library)", ("kitsave",), s)
+    else:
+        kits = L.list_kits()
+        _dashed_button(c, x + 10 * s, yy - 36 * s, w - 20 * s, 34 * s, "+   Save selected as a kit", ("kitsave",), s)
+        yy -= 46 * s
+        if not kits:
+            text(x + w / 2, yy - 16 * s, "Your kits appear here, in every project", 9 * s, DIM, 'C')
+            yy -= 30 * s
+        cell = (w - 20 * s - 2 * 5 * s) / 3
+        for i, name in enumerate(kits):
+            col, row = i % 3, i // 3
+            kx = x + 10 * s + col * (cell + 5 * s)
+            ky = yy - (row + 1) * 104 * s + 6 * s
+            hov = c.hit(kx, ky, cell, 98 * s, ("kit", name))
+            card(kx, ky, cell, 98 * s, 9 * s, CARD_HI if hov else CARD, ACC if hov else LINE)
+            if not image("kit:" + name, kx + (cell - 66 * s) / 2, ky + 26 * s, 66 * s, 66 * s):
+                image("lib_kits", kx + (cell - 30 * s) / 2, ky + 44 * s, 30 * s, 30 * s, 0.6)
+            text(kx + cell / 2, ky + 10 * s, wrap(name, 8.5 * s, cell - 8 * s, 1)[0], 8.5 * s, TXT, 'C')
+            if hov:
+                dx = kx + cell - 20 * s
+                dh = c.hit(dx, ky + 98 * s - 20 * s, 16 * s, 16 * s, ("kitdel", name))
+                card(dx, ky + 98 * s - 20 * s, 16 * s, 16 * s, 8 * s, hexc("3a1416") if dh else CARD2, hexc("f87171", 0.7))
+                text(dx + 8 * s, ky + 98 * s - 16 * s, "×", 10 * s, TXT, 'C')
+                state["tip"] = (name, "Click: add at the 3D cursor · × deletes the kit", kx, ky)
+        yy -= ((len(kits) + 2) // 3) * 104 * s
+        lbl = "Open kits folder  ›"
+        lw = tw(lbl, 8.5 * s)
+        hov = c.hit(x + w / 2 - lw / 2, yy - 18 * s, lw, 16 * s, ("kitfolder",))
+        text(x + w / 2, yy - 14 * s, lbl, 8.5 * s, TXT if hov else hexc("8ab4ff"), 'C')
+
+
+def _dashed_button(c, x, y, w, h, label, action, s):
+    hov = c.hit(x, y, w, h, action)
+    rr(x, y, w, h, 9 * s, LINE_HI if hov else LINE)
+    rr(x + 1, y + 1, w - 2, h - 2, 8 * s, hexc("101216") if hov else CARD2)
+    # dashes over the border
+    step = 9 * s
+    k = x + 10 * s
+    while k < x + w - 10 * s:
+        rr(k + 4 * s, y, 5 * s, 1.2, 0, CARD2)
+        rr(k + 4 * s, y + h - 1.2, 5 * s, 1.2, 0, CARD2)
+        k += step
+    if label:
+        text(x + w / 2, y + h / 2 - 3.5 * s, label, 9.5 * s, TXT if hov else MUTED, 'C')
+    return hov
+
+
+# ---------------------------------------------------------------------------
+# draw handler
+# ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# frame cache: the panel is drawn once into an offscreen image and only copied to the screen on later frames.
+# It is drawn again only when something it shows changes (see _signature). A full draw costs tens of ms in
+# Python; the copy costs well under one. Tooltips are drawn live on top, so their animations keep playing.
+# ---------------------------------------------------------------------------
+
+_epoch = 0
+_frames = {}            # region pointer -> {"off", "size", "sig", "t", "tip", "fast"}
+_cache_ok = True        # turned off for the session if the GPU refuses offscreen drawing
+_blit_sh = None
+
+
+def invalidate(*_args):
+    """Something the panel shows has changed: draw it again on the next frame."""
+    global _epoch
+    _epoch += 1
+
+
+@bpy.app.handlers.persistent
+def _on_depsgraph(_scene, _depsgraph=None):
+    invalidate()
+
+
+def _hovered(lay, mouse):
+    if lay is None or mouse is None:
+        return None
+    mx, my = mouse
+    for i, (hx, hy, hw, hh, act) in enumerate(reversed(lay["hits"])):
+        if hx <= mx <= hx + hw and hy <= my <= hy + hh:
+            return (i, repr(act))
+    return None
+
+
+def _signature(context, region, box, mouse, key):
+    from . import support as SUP
+    ui = context.window_manager.modpro_ui
+    uiv = []
+    for p in ui.bl_rna.properties:
+        if p.identifier != "rna_type" and p.type not in {'POINTER', 'COLLECTION'}:
+            v = getattr(ui, p.identifier, None)
+            uiv.append(tuple(v) if hasattr(v, "__len__") and not isinstance(v, str) else v)
+    ob = context.active_object
+    msg, t0 = state["toast"]
+    return (tuple(round(v, 1) for v in box), region.width, region.height, round(scale(), 3),
+            _hovered(_layout.get(key), mouse), tuple(uiv), _epoch,
+            frozenset(state["open"]), state.get("active"), tuple(sorted(state["scroll"].items())),
+            state.get("chip"), state["min"], state.get("upd_hide"), msg if msg and time.time() - t0 < 3.5 else "",
+            ob.name if ob is not None else "", context.mode, len(context.selected_objects),
+            SUP.update.get("state"), len(_tex), tuple(sorted(state["float"].items())),
+            frozenset(state["collapsed"]), state.get("drag_sec"), _view_state(context),
+            bool(state.get("drag_tool")))
+
+
+def _draw_ghost(s):
+    """The tool being dragged toward the favourites, under the mouse."""
+    g = state.get("drag_tool")
+    if not g or g.get("pos") is None:
+        return
+    gx, gy = g["pos"]
+    sz = 34 * s
+    x, y = gx + 10 * s, gy - sz - 6 * s
+    card(x, y, sz, sz, 8 * s, (*CARD_HI[:3], 0.95), (*ACC[:3], 0.9), 1.3 * s)
+    if not (g.get("icon") and image(g["icon"], x + sz * 0.22, y + sz * 0.22, sz * 0.56, sz * 0.56)):
+        text(x + sz / 2, y + sz / 2 - 4 * s, (g.get("label") or "?")[:2], 10 * s, TXT, 'C', bold=True)
+    lab = g.get("label") or ""
+    lw = tw(lab, 8.5 * s) + 12 * s
+    card(x + sz + 4 * s, y + sz / 2 - 9 * s, lw, 18 * s, 6 * s, (*CARD_HI[:3], 0.95), LINE)
+    text(x + sz + 10 * s, y + sz / 2 - 3.5 * s, lab, 8.5 * s, TXT)
+
+
+def _blit(tex, box, rw, rh):
+    global _blit_sh
+    if _blit_sh is None:
+        _blit_sh = gpu.shader.from_builtin('IMAGE_COLOR')
+    x, y, w, h = box
+    u0, v0, u1, v1 = x / rw, y / rh, (x + w) / rw, (y + h) / rh
+    b = batch_for_shader(_blit_sh, 'TRI_FAN', {"pos": [(x, y), (x + w, y), (x + w, y + h), (x, y + h)],
+                                               "texCoord": [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]})
+    gpu.state.blend_set('ALPHA_PREMULT')     # the offscreen holds premultiplied colour
+    _blit_sh.bind()
+    _blit_sh.uniform_sampler("image", tex)
+    _blit_sh.uniform_float("color", (1, 1, 1, 1))
+    b.draw(_blit_sh)
+    gpu.state.blend_set('ALPHA')
+
+
+def draw_cached(context, region, area, mouse):
+    """draw_panel through the frame cache. Returns the layout like draw_panel."""
+    global _cache_ok
+    try:
+        fast = context.preferences.addons[__package__].preferences.fast_panel
+    except (KeyError, AttributeError):
+        fast = True
+    if not _cache_ok or not fast:
+        return draw_panel(context, region, area, mouse)
+    box = panel_box(context, region, area)
+    if box is None:
+        return None
+    key = region.as_pointer()
+    rw, rh = int(region.width), int(region.height)
+    fr = _frames.get(key)
+    sig = _signature(context, region, box, mouse, key)
+    now = time.time()
+    try:
+        if fr is None or fr["size"] != (rw, rh):
+            if fr is not None:
+                fr["off"].free()
+            fr = _frames[key] = {"off": gpu.types.GPUOffScreen(rw, rh), "size": (rw, rh), "sig": None, "t": 0.0}
+        if fr["sig"] != sig or now - fr["t"] > 5.0:
+            off = fr["off"]
+            with off.bind():
+                fb = gpu.state.active_framebuffer_get()
+                fb.clear(color=(0.0, 0.0, 0.0, 0.0))
+                with gpu.matrix.push_pop():
+                    gpu.matrix.load_matrix(Matrix.Identity(4))
+                    gpu.matrix.load_projection_matrix(Matrix(((2 / rw, 0, 0, -1), (0, 2 / rh, 0, -1),
+                                                              (0, 0, 1, 0), (0, 0, 0, 1))))
+                    lay = draw_panel(context, region, area, mouse, tip=False)
+                gpu.state.scissor_test_set(False)
+            fr["tip"], fr["fast"] = state.pop("tip", None), state.pop("tip_fast", False)
+            # drawing may itself change what it shows (a loaded record, a clamped scroll): sign the result
+            fr["sig"], fr["t"] = _signature(context, region, box, mouse, key), now
+        else:
+            lay = _layout.get(key)
+        _blit(fr["off"].texture_color, (0, 0, rw, rh) if state["float"] else box, rw, rh)
+    except Exception as e:      # offscreen drawing refused: draw directly from now on
+        print("Mako panel: frame cache off,", e)
+        _cache_ok = False
+        for f in _frames.values():
+            try:
+                f["off"].free()
+            except Exception:
+                pass
+        _frames.clear()
+        return draw_panel(context, region, area, mouse)
+    # tooltip, live on top
+    if fr.get("tip") is not None:
+        state["tip"], state["tip_fast"] = fr["tip"], fr["fast"]
+    _draw_tip(Ctx(scale(), mouse, None), box[0], scale())
+    _draw_ghost(scale())
+    return lay
+
+
+def free_frames():
+    for f in _frames.values():
+        try:
+            f["off"].free()
+        except Exception:
+            pass
+    _frames.clear()
+
+
+def draw_callback():
+    context = bpy.context
+    region = context.region
+    if region is None or region.type != 'WINDOW':
+        return
+    key = region.as_pointer()
+    try:
+        ui = context.window_manager.modpro_ui
+        if not ui.panel_show:
+            _layout.pop(key, None)
+            return
+        sp = context.space_data
+        if ui.panel_dock == 'RIGHT' and getattr(sp, "show_gizmo_navigate", False):
+            request_sync()
+        lay = draw_cached(context, region, context.area, state["mouse"].get(key))
+        if lay is None:
+            _layout.pop(key, None)
+            return
+        ensure_running()
+    except (ReferenceError, AttributeError, KeyError, ValueError, TypeError) as e:
+        _layout.pop(key, None)
+        print("Mako panel:", e)
+    finally:
+        gpu.state.scissor_test_set(False)
+
+
+def panel_left(region):
+    """x of the panel's left edge in region coordinates (balloons dock to its left)."""
+    lay = _layout.get(region.as_pointer() if hasattr(region, "as_pointer") else 0)
+    if lay is None or not bpy.context.window_manager.modpro_ui.panel_show:
+        return None
+    return lay["rect"][0]
+
+
+# ---------------------------------------------------------------------------
+# interaction
+# ---------------------------------------------------------------------------
+
+def _find(mx, my):
+    for key, lay in _layout.items():
+        rx, ry, rw, rh = lay["region"]
+        if not (rx <= mx < rx + rw and ry <= my < ry + rh):
+            continue
+        x, y, w, h = lay["rect"]
+        lx, ly = mx - rx, my - ry
+        if x <= lx <= x + w and y <= ly <= y + h:
+            return key, lay, lx, ly
+        for fx, fy, fw, fh in lay.get("floats", ()):
+            if fx <= lx <= fx + fw and fy <= ly <= fy + fh:
+                return key, lay, lx, ly
+        return key, None, lx, ly
+    return None, None, 0, 0
+
+
+def _area_region(context, key):
+    for area in context.window.screen.areas:
+        if area.type != 'VIEW_3D':
+            continue
+        for r in area.regions:
+            if r.as_pointer() == key:
+                return area, r
+    return None, None
+
+
+def _log(where, e=None):
+    try:
+        from . import support
+        support.log_error(where, e)
+    except Exception:
+        pass
+
+
+def toast(msg):
+    state["toast"] = (msg, time.time())
+    _log("toast: " + str(msg))
+
+
+def run_op(context, key, idname, props, label=""):
+    area, region = _area_region(context, key)
+    mod, fn = idname.split(".")
+    op = getattr(getattr(bpy.ops, mod), fn)
+    try:
+        if area is not None:
+            with context.temp_override(area=area, region=region):
+                return op('INVOKE_DEFAULT', **props)
+        return op('INVOKE_DEFAULT', **props)
+    except (RuntimeError, TypeError) as e:
+        toast(f"{label or idname}: {str(e).splitlines()[-1].replace('Error: ', '')[:60]}")
+        return {'CANCELLED'}
+
+
+def do_action(context, key, act, event=None):
+    from . import library as L
+    ui = context.window_manager.modpro_ui
+    kind = act[0]
+    if kind == "tab":
+        sec = act[1]
+        if sec in state["float"]:                     # it's floating: bring its window to attention, no change
+            state["collapsed"].discard(sec)
+        elif event is not None and event.shift:       # Shift+click: add or remove this one
+            if sec in state["open"]:
+                state["open"].discard(sec)
+            else:
+                state["open"].add(sec)
+                state["collapsed"].discard(sec)
+                state["scroll_to_sec"] = sec          # scrolled to once it has been drawn in its place
+        elif state["open"] == {sec}:                  # click the only one shown: hide it
+            state["open"] = set()
+        else:                                         # click: show only this one
+            state["open"] = {sec}
+            state["collapsed"].discard(sec)
+            state["scroll"][key] = 0.0
+        state["active"] = sec
+    elif kind == "toggle":                            # a shown card's title: fold / unfold
+        sec = act[1]
+        if sec in state["collapsed"]:
+            state["collapsed"].discard(sec)
+        else:
+            state["collapsed"].add(sec)
+    elif kind in ("shade", "view_toggle"):
+        sp = _view_space(context, key)
+        if sp is not None:
+            if kind == "shade":
+                sp.shading.type = act[1]
+            elif act[1] == "wire":
+                sp.overlay.show_wireframes = not sp.overlay.show_wireframes
+            else:
+                sp.shading.show_xray = not sp.shading.show_xray
+        invalidate()
+    elif kind == "hud_on":
+        context.window_manager.modpro_ui.hud_enabled = True
+        toast("Balloons shown")
+        invalidate()
+    elif kind == "mirror_opt":
+        from .hs_tools import find_mirror
+        ob = context.active_object
+        mm = find_mirror(ob) if ob is not None else None
+        if act[1] == "bisect":
+            ui.mirror_bisect = not ui.mirror_bisect
+            if mm is not None:
+                mm.use_bisect_axis = tuple(ui.mirror_bisect and a for a in mm.use_axis)
+            toast("Bisect " + ("on" if ui.mirror_bisect else "off"))
+        elif mm is not None:
+            flip = not any(mm.use_bisect_flip_axis)
+            mm.use_bisect_flip_axis = tuple(flip and a for a in mm.use_axis)
+            toast("Flip Side " + ("on" if flip else "off"))
+        else:
+            toast("Mirror an axis first")
+        invalidate()
+    elif kind == "mirror_space":
+        context.window_manager.modpro_ui.mirror_pivot = act[1]
+        toast(f"Mirror: {dict((v, n) for v, n, _d in MIRROR_SPACES)[act[1]]}")
+        invalidate()
+    elif kind == "sec_close":
+        state["open"].discard(act[1])
+        state["float"].pop(act[1], None)
+    elif kind == "sec_float":                         # pop the section out into its own window
+        sec = act[1]
+        lay = _layout.get(key)
+        rx = lay["rect"][0] if lay else 400
+        n = len(state["float"])
+        state["float"][sec] = (max(10.0, rx - _panel_w(scale()) - 16 * scale() - n * 24 * scale()),
+                               (lay["rect"][1] + lay["rect"][3] - 40 * scale() - n * 24 * scale()) if lay else 600.0)
+        state["open"].discard(sec)
+        state["collapsed"].discard(sec)
+    elif kind == "sec_dock":                          # back into the panel
+        sec = act[1]
+        state["float"].pop(sec, None)
+        state["open"].add(sec)
+    elif kind == "search":
+        run_op(context, key, "modpro.tool_search", {"mode": 'RUN'}, "Search")
+    elif kind == "favadd":
+        run_op(context, key, "modpro.tool_search", {"mode": 'FAV'}, "Favorite")
+    elif kind == "fav_del":
+        favs = L.favourites(context)
+        i = act[1]
+        if 0 <= i < len(favs):
+            keys = [e[0] for e in favs]
+            keys.pop(i)
+            L._save_favs(context, keys)
+            toast(f"{favs[i][1]} removed from favorites")
+    elif kind == "fav_save":
+        run_op(context, key, "modpro.fav_save", {}, "Save Favorites")
+    elif kind == "fav_load":
+        run_op(context, key, "modpro.fav_load", {}, "Load Favorites")
+    elif kind == "fav":
+        favs = L.favourites(context)
+        i = act[1]
+        if i < len(favs):
+            if event is not None and event.ctrl:
+                return do_action(context, key, ("fav_del", i), None)
+            else:
+                e = favs[i]
+                run_op(context, key, e[4], e[5], e[1])
+    elif kind == "op":
+        _k, idname, props, ok, label = act[:5]
+        if not ok:
+            toast(f"{label}: not available now")
+        else:
+            run_op(context, key, idname, props, label)
+    elif kind == "gear":
+        try:
+            bpy.ops.preferences.addon_show(module=__package__)
+        except RuntimeError:
+            pass
+    elif kind == "update":
+        run_op(context, key, "modpro.update_install", {})
+    elif kind == "update_hide":
+        state["upd_hide"] = True
+    elif kind == "live_toggle":
+        state["live_open"] = not state.get("live_open", True)
+    elif kind == "live_set":
+        ls = live_settings(context.active_object)
+        if ls is not None and act[1] < len(ls[2]):
+            _l, data, prop, _k, _it = ls[2][act[1]]
+            setattr(data, prop, act[2])
+            ls[3].update_tag()
+    elif kind == "live_num":
+        return "drag_num"
+    elif kind == "hist_toggle":
+        state["hist_open"] = not state.get("hist_open", True)
+    elif kind == "hstep":
+        o = _hist_obj(context)
+        if o is not None:
+            o.modpro_hist.active = act[1]
+    elif kind == "heye":
+        o = _hist_obj(context)
+        if o is not None and act[1] < len(o.modpro_hist.steps):
+            st = o.modpro_hist.steps[act[1]]
+            st.enabled = not st.enabled
+    elif kind == "hist":
+        run_op(context, key, "modpro.hist", {"action": act[1]}, "History")
+    elif kind == "tutorial":
+        try:
+            bpy.ops.wm.url_open(url=act[1])
+        except RuntimeError:
+            toast("Couldn't open the tutorial link")
+    elif kind == "min":
+        state["min"] = not state["min"]
+    elif kind == "dock":
+        ui.panel_dock = 'FLOAT' if ui.panel_dock == 'RIGHT' else 'RIGHT'
+        state["scroll"].clear()
+        request_sync(close_sidebar=True)
+    elif kind == "settings":
+        ui.focus = act[1]
+        area, _r = _area_region(context, key)
+        if area is not None:
+            area.spaces.active.show_region_ui = True
+            for r in area.regions:
+                if r.type == 'UI':
+                    try:
+                        r.active_panel_category = "Mako"
+                    except (AttributeError, TypeError):
+                        pass
+    elif kind == "libtab":
+        ui.lib_tab = act[1]
+    elif kind == "chip":
+        ui.lib_mat_group = act[1]
+    elif kind == "mat":
+        run_op(context, key, "modpro.lib_material", {"key": act[1]}, "Material")
+    elif kind == "part":
+        run_op(context, key, "modpro.lib_part", {"key": act[1]}, "Part")
+    elif kind == "kitsave":
+        run_op(context, key, "modpro.kit_save", {}, "Save Kit")
+    elif kind == "kit":
+        run_op(context, key, "modpro.kit_add", {"name": act[1]}, "Kit")
+    elif kind == "kitdel":
+        forget_texture("kit:" + act[1])
+        run_op(context, key, "modpro.kit_remove", {"name": act[1]}, "Kit")
+    elif kind == "kitfolder":
+        run_op(context, key, "modpro.kit_folder", {}, "Kits")
+    elif kind == "slider":
+        return "drag"
+    hud.tag_redraw()
+    return None
+
+
+def set_slider(context, act, lx):
+    from . import library as L
+    _k, which, x0, w = act
+    f = max(0.0, min(1.0, (lx - x0) / max(w, 1)))
+    ui = context.window_manager.modpro_ui
+    if which == "msize":
+        sizes = [i[0] for i in L.M_SIZES]
+        ui.lib_m_size = sizes[round(f * (len(sizes) - 1))]
+        return
+    m = _active_libmat(context)
+    if m is not None:
+        m.node_tree.nodes[L.WEAR_NODE if which == "wear" else L.DIRT_NODE].outputs[0].default_value = round(f, 2)
+
+
+_NAME_OF = {"Ripple Spacing": "Ripple", "Bead Sides": "Detail", "Detail (voxel)": "Voxel Size"}
+
+
+def _limits(owner, label, data, prop):
+    """Min/max of a value: the node group socket's limits, else the RNA property's."""
+    name = _NAME_OF.get(label, label)
+    for m in getattr(owner, "modifiers", []):
+        ng = getattr(m, "node_group", None)
+        if m.type != 'NODES' or ng is None:
+            continue
+        for it in ng.interface.items_tree:
+            if getattr(it, "in_out", "") == 'INPUT' and it.name == name and hasattr(it, "min_value"):
+                return it.min_value, it.max_value
+    try:
+        rna = data.bl_rna.properties[prop]
+        return getattr(rna, "hard_min", None), getattr(rna, "hard_max", None)
+    except (KeyError, AttributeError):
+        return None, None
+
+
+def live_drag(context, i, v0, dx, event):
+    """Drag a Settings value: dx pixels from where the press started."""
+    ls = live_settings(context.active_object)
+    if ls is None or i >= len(ls[2]):
+        return
+    _l, data, prop, kind, _it = ls[2][i]
+    sc = scale()
+    px = dx / sc
+    if kind == 'INT':
+        step = 0.05 if event.shift else 0.12
+        val = int(round(v0 + px * step))
+    else:
+        from math import radians
+        if kind == 'ANGLE':
+            val = v0 + radians(px * (0.1 if event.shift else 0.5))
+            if event.ctrl:
+                val = round(val / radians(5)) * radians(5)
+        else:
+            obj = ls[3]
+            ref = max(abs(v0), max(obj.dimensions) * 0.002 if hasattr(obj, "dimensions") else 0.01, 1e-4)
+            val = v0 + px * ref * (0.001 if event.shift else 0.008)
+            if event.ctrl:
+                stp = 10 ** round(__import__("math").log10(max(ref, 1e-6)) - 1)
+                val = round(val / stp) * stp
+    lo, hi = _limits(ls[3], _l, data, prop)
+    if lo is not None:
+        val = max(lo, val)
+    if hi is not None:
+        val = min(hi, val)
+    try:
+        setattr(data, prop, val)
+    except (TypeError, ValueError):
+        return
+    ls[3].update_tag()
+
+
+HIDDEN_SECTIONS = {"simetria"}      # Symmetry lives in the Pivot bar (Mirror X/Y/Z, Bisect, Flip, Around)
+
+
+def section_order():
+    """Sections in the user's order (Preferences → section order; drag a card's title to change it). Sections the
+    list doesn't name (new in an update) go at the end."""
+    default = [k for k, _v in sorted(SECTIONS.items(), key=lambda kv: kv[1][0])]
+    try:
+        saved = bpy.context.preferences.addons[__package__].preferences.section_order
+    except (KeyError, AttributeError):
+        saved = state.get("section_order", "")
+    names = [n for n in saved.split(",") if n in SECTIONS] if saved else []
+    names = list(dict.fromkeys(names))
+    names += [k for k in default if k not in names]       # sections the list doesn't know go at the end
+    return [(k, SECTIONS[k]) for k in names if k not in HIDDEN_SECTIONS]
+
+
+def save_section_order(names):
+    txt = ",".join(names)
+    state["section_order"] = txt
+    try:
+        bpy.context.preferences.addons[__package__].preferences.section_order = txt
+    except (KeyError, AttributeError):
+        pass
+    invalidate()
+
+
+def _scroll_to(context, key, sec):
+    """Scroll so that the section's card is at the top (its real place, measured while drawing)."""
+    tops = state.get("sec_tops", {}).get(key)
+    if tops and sec in tops:
+        return tops[sec]
+    s = scale()
+    order = section_order()
+    off = 0.0
+    lay = _layout.get(key)
+    w = _content_w(s) - 2 * PAD * s
+    lh = _live_height(context, s)
+    if lh is not None:
+        off += lh + 8 * s
+    if _hist_obj(context) is not None:
+        off += 40 * s + _history_height(context, w, s) + 8 * s
+    for k, _v in order:
+        if k == sec:
+            return off
+        off += 40 * s + 8 * s
+        if k in state["open"]:
+            off += _library_height(context, w, s) if k == "biblioteca" else _body_height(_cache_rec(context, k), w, s)
+    return 0.0
+
+
+KEYS = {'ONE': 0, 'TWO': 1, 'THREE': 2, 'FOUR': 3, 'FIVE': 4, 'SIX': 5, 'SEVEN': 6, 'EIGHT': 7}
+
+
+class MODPRO_OT_panel_modal(bpy.types.Operator):
+    """Keeps the Mako panel clickable"""
+    bl_idname = "modpro.panel_modal"
+    bl_label = "Mako Panel"
+    bl_options = {'INTERNAL'}
+
+    def invoke(self, context, event):
+        global _running, _start_pending
+        _start_pending = False
+        if _running:
+            return {'CANCELLED'}
+        _running = True
+        self.drag = None
+        self.secdrag = None
+        self.tooldrag = None
+        self.floatdrag = None
+        self.timer = context.window_manager.event_timer_add(0.12, window=context.window)
+        context.window_manager.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    def _stop(self, context):
+        global _running
+        _running = False
+        try:
+            context.window_manager.event_timer_remove(self.timer)
+        except Exception:
+            pass
+
+    def _tooldrag_event(self, context, event, mx, my):
+        from . import library as L
+        dkey, act, x0, y0, moved, ctrl = self.tooldrag
+        reg = _layout.get(dkey, {}).get("region", (0, 0, 0, 0))
+        rlx, rly = mx - reg[0], my - reg[1]
+        if event.type == 'MOUSEMOVE':
+            if not moved and (abs(rlx - x0) > 6 * scale() or abs(rly - y0) > 6 * scale()):
+                moved = True
+            if moved:
+                if act[0] == "op":
+                    icon, label = (act[5] if len(act) > 5 else None), act[4]
+                else:
+                    favs = L.favourites(context)
+                    e = favs[act[1]] if act[1] < len(favs) else None
+                    icon, label = (e[3], e[1]) if e else (None, "")
+                state["drag_tool"] = {"icon": icon, "label": label, "pos": (rlx, rly)}
+                state["mouse"] = {dkey: (rlx, rly)}
+                invalidate()
+                hud.tag_redraw()
+            self.tooldrag = (dkey, act, x0, y0, moved, ctrl)
+            return {'RUNNING_MODAL'}
+        if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+            self.tooldrag = None
+            state.pop("drag_tool", None)
+            if not moved:
+                do_action(context, dkey, act, event)
+            else:
+                target = None
+                key2, lay2, lx2, ly2 = _find(mx, my)
+                if lay2 is not None:
+                    for hx, hy, hw, hh, a in reversed(lay2["hits"]):
+                        if hx <= lx2 <= hx + hw and hy <= ly2 <= hy + hh and a[0] in ("fav", "favadd"):
+                            target = a
+                            break
+                if target is None and act[0] == "fav":
+                    do_action(context, dkey, ("fav_del", act[1]), None)     # dragged off the row: removed
+                elif target is None:
+                    toast("Drop it on the favorites row to keep it")
+                else:
+                    idx = target[1] if len(target) > 1 else None
+                    if act[0] == "op":
+                        sec = act[6] if len(act) > 6 else ""
+                        msg = L.add_favourite(context, act[1], act[2], act[4], (act[5] if len(act) > 5 else "") or "",
+                                              SECTIONS[sec][1] if sec in SECTIONS else "Mako", idx)
+                    else:
+                        n = len(L.favourites(context))
+                        msg = L.move_favourite(context, act[1], n - 1 if idx is None or idx >= n else idx)
+                    if msg:
+                        toast(msg)
+            invalidate()
+            hud.tag_redraw()
+            return {'RUNNING_MODAL'}
+        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+            self.tooldrag = None
+            state.pop("drag_tool", None)
+            invalidate()
+            hud.tag_redraw()
+            return {'RUNNING_MODAL'}
+        return None
+
+    def modal(self, context, event):
+        try:
+            return self._modal(context, event)
+        except ReferenceError:
+            self.drag = None
+            return {'PASS_THROUGH'}
+        except Exception as e:      # never lock the interface
+            print("Mako panel:", e)
+            self.drag = None
+            return {'PASS_THROUGH'}
+
+    def _modal(self, context, event):
+        ui = context.window_manager.modpro_ui
+        if not ui.panel_show:
+            self._stop(context)
+            state["mouse"].clear()
+            hud.tag_redraw()
+            return {'FINISHED'}
+        if event.type == 'TIMER':
+            if state.get("hover") is not None or time.time() - state["toast"][1] < 4:
+                hud.tag_redraw()
+            return {'PASS_THROUGH'}
+        mx, my = event.mouse_x, event.mouse_y
+        key, lay, lx, ly = _find(mx, my)
+        if getattr(self, "floatdrag", None) is not None:
+            dkey, sec, ox, oy, moved = self.floatdrag
+            reg = _layout.get(dkey, {}).get("region", (0, 0, 0, 0))
+            rlx, rly = mx - reg[0], my - reg[1]
+            if event.type == 'MOUSEMOVE':
+                if moved or abs(rlx - ox - state["float"].get(sec, (0, 0))[0]) > 4 or \
+                        abs(rly - oy - state["float"].get(sec, (0, 0))[1]) > 4:
+                    moved = True
+                    state["float"][sec] = (rlx - ox, rly - oy)
+                    invalidate()
+                    hud.tag_redraw()
+                self.floatdrag = (dkey, sec, ox, oy, moved)
+                return {'RUNNING_MODAL'}
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+                self.floatdrag = None
+                if not moved:
+                    do_action(context, dkey, ("toggle", sec), event)
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
+        if getattr(self, "tooldrag", None) is not None:
+            r = self._tooldrag_event(context, event, mx, my)
+            if r is not None:
+                return r
+        if getattr(self, "secdrag", None) is not None:
+            dkey, sec, y0, moved = self.secdrag
+            if event.type == 'MOUSEMOVE':
+                rly = my - _layout.get(dkey, {}).get("region", (0, 0, 0, 0))[1]
+                if not moved and abs(rly - y0) > 6 * scale():
+                    moved = True
+                if moved:
+                    state["drag_sec"] = (sec, rly)
+                    info = (_layout.get(dkey) or {}).get("scroll")
+                    if info is not None:             # near the edges: scroll so any place can be reached
+                        clip, mx_scroll = info
+                        edge = 28 * scale()
+                        v = state["scroll"].get(dkey, 0.0)
+                        if rly < clip[1] + edge:
+                            v += 14 * scale()
+                        elif rly > clip[1] + clip[3] - edge:
+                            v -= 14 * scale()
+                        state["scroll"][dkey] = max(0.0, min(mx_scroll, v))
+                    invalidate()
+                    hud.tag_redraw()
+                self.secdrag = (dkey, sec, y0, moved)
+                return {'RUNNING_MODAL'}
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+                self.secdrag = None
+                drag = state.pop("drag_sec", None)
+                if moved and drag is not None:
+                    places = state.get("sec_places", {}).get(dkey, [])
+                    names = [k for k, _v in section_order()]
+                    others = [k for k, _t, _b in places if k != sec]
+                    idx = _drop_index(places, sec, drag[1])
+                    new = [k for k in names if k != sec]
+                    anchor = others[idx] if idx < len(others) else None
+                    if anchor in new:
+                        new.insert(new.index(anchor), sec)
+                    elif others:
+                        new.insert(new.index(others[-1]) + 1, sec)
+                    else:
+                        new.append(sec)
+                    if new != names:
+                        save_section_order(new)
+                        toast(f"{SECTIONS[sec][1]} moved")
+                else:
+                    do_action(context, dkey, ("toggle", sec), event)
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
+            if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+                self.secdrag = None
+                state.pop("drag_sec", None)
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
+        if self.drag is not None:
+            dkey, act = self.drag
+            if event.type in {'MOUSEMOVE', 'LEFT_SHIFT', 'RIGHT_SHIFT', 'LEFT_CTRL', 'RIGHT_CTRL'}:
+                invalidate()
+                if act[0] == "num":
+                    live_drag(context, act[1], act[3], mx - act[2], event)
+                else:
+                    rx = _layout.get(dkey, {}).get("region", (0, 0, 0, 0))[0]
+                    set_slider(context, act, mx - rx)
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+                self.drag = None
+                return {'RUNNING_MODAL'}
+            if event.type in {'ESC', 'RIGHTMOUSE'}:
+                self.drag = None
+                return {'RUNNING_MODAL'}
+        # hover
+        new_mouse = {key: (lx, ly)} if lay is not None else {}
+        if new_mouse != state["mouse"]:
+            state["mouse"] = new_mouse
+            hud.tag_redraw()
+        if lay is None:
+            return {'PASS_THROUGH'}
+        if event.type == 'MOUSEMOVE':
+            return {'PASS_THROUGH'}
+        invalidate()        # a click, wheel or key over the panel: it will look different
+        if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and any(
+                act == ("hist_rows",) and hx <= lx <= hx + hw and hy <= ly <= hy + hh
+                for hx, hy, hw, hh, act in lay["hits"]):
+            state["hist_scroll"] = max(0, state.get("hist_scroll", 0) + (1 if event.type == 'WHEELDOWNMOUSE' else -1))
+            hud.tag_redraw()
+            return {'RUNNING_MODAL'}
+        if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'TRACKPADPAN'}:
+            info = lay.get("scroll")
+            if info is not None:
+                _clip, mx_scroll = info
+                d = 48 * scale()
+                if event.type == 'TRACKPADPAN':
+                    dy = event.mouse_y - event.mouse_prev_y
+                    v = state["scroll"].get(key, 0.0) - dy
+                else:
+                    v = state["scroll"].get(key, 0.0) + (d if event.type == 'WHEELDOWNMOUSE' else -d)
+                state["scroll"][key] = max(0.0, min(mx_scroll, v))
+                hud.tag_redraw()
+            return {'RUNNING_MODAL'}
+        if event.type == 'LEFTMOUSE':
+            if event.value in {'PRESS', 'DOUBLE_CLICK'}:
+                for hx, hy, hw, hh, act in reversed(lay["hits"]):
+                    if hx <= lx <= hx + hw and hy <= ly <= hy + hh:
+                        if act[0] == "toggle":
+                            # a section title: a click opens/closes it, a drag moves it (decided on release)
+                            self.secdrag = (key, act[1], ly, False)
+                            break
+                        if act[0] in ("op", "fav"):
+                            # a tool or favourite: a click runs it, a drag takes it to the favourites (on release)
+                            self.tooldrag = (key, act, lx, ly, False, event.ctrl)
+                            break
+                        if act[0] == "float_head":
+                            fx, ftop = state["float"].get(act[1], (lx, ly))
+                            self.floatdrag = (key, act[1], lx - fx, ly - ftop, False)
+                            break
+                        res = do_action(context, key, act, event)
+                        if res == "drag":
+                            self.drag = (key, act)
+                            set_slider(context, act, lx)
+                            hud.tag_redraw()
+                        elif res == "drag_num":
+                            ls = live_settings(context.active_object)
+                            if ls is not None:
+                                _l, data, prop, _k, _it = ls[2][act[1]]
+                                self.drag = (key, ("num", act[1], event.mouse_x, getattr(data, prop)))
+                        break
+            return {'RUNNING_MODAL'}
+        if event.type in KEYS and event.value == 'PRESS' and not (event.ctrl or event.alt or event.shift):
+            do_action(context, key, ("fav", KEYS[event.type]), event)
+            return {'RUNNING_MODAL'}
+        if event.type == 'RIGHTMOUSE' and event.value == 'PRESS':
+            for hx, hy, hw, hh, act in reversed(lay["hits"]):
+                if hx <= lx <= hx + hw and hy <= ly <= hy + hh:
+                    if act[0] in ("fav", "fav_del"):
+                        do_action(context, key, ("fav_del", act[1]), event)
+                        hud.tag_redraw()
+                    break
+            return {'RUNNING_MODAL'}
+        if event.type == 'MIDDLEMOUSE' and event.value == 'PRESS':
+            return {'RUNNING_MODAL'}
+        return {'PASS_THROUGH'}
+
+
+def ensure_running():
+    global _start_pending
+    if _running or _start_pending:
+        return
+    _start_pending = True
+
+    def _start():
+        global _start_pending
+        wm = bpy.context.window_manager
+        for win in wm.windows:
+            for area in win.screen.areas:
+                if area.type != 'VIEW_3D':
+                    continue
+                region = next((r for r in area.regions if r.type == 'WINDOW'), None)
+                if region is None:
+                    continue
+                try:
+                    with bpy.context.temp_override(window=win, area=area, region=region):
+                        bpy.ops.modpro.panel_modal('INVOKE_DEFAULT')
+                    return None
+                except RuntimeError as e:
+                    print("Mako panel:", e)
+        _start_pending = False
+        return None
+
+    bpy.app.timers.register(_start, first_interval=0.05)
+
+
+class MODPRO_OT_panel_toggle(bpy.types.Operator):
+    """Show or hide the Mako panel in the 3D view (Ctrl Shift Alt Space)"""
+    bl_idname = "modpro.panel_toggle"
+    bl_label = "Mako Panel"
+
+    def execute(self, context):
+        ui = context.window_manager.modpro_ui
+        ui.panel_show = not ui.panel_show
+        request_sync(close_sidebar=True)
+        hud.tag_redraw()
+        return {'FINISHED'}
+
+
+class MODPRO_OT_reset_section_order(bpy.types.Operator):
+    """Put the Mako panel's sections back in their original order"""
+    bl_idname = "modpro.reset_section_order"
+    bl_label = "Reset Section Order"
+
+    def execute(self, context):
+        save_section_order([k for k, _v in sorted(SECTIONS.items(), key=lambda kv: kv[1][0])])
+        hud.tag_redraw()
+        return {'FINISHED'}
+
+
+class MODPRO_OT_panel_open(bpy.types.Operator):
+    """Close this sidebar and go to the Mako panel (turns it on if it was off)"""
+    bl_idname = "modpro.panel_open"
+    bl_label = "Open Mako Panel"
+
+    def execute(self, context):
+        ui = context.window_manager.modpro_ui
+        ui.panel_show = True
+        ui.focus = ""
+        request_sync(close_sidebar=True)
+        hud.tag_redraw()
+        return {'FINISHED'}
+
+
+_keymaps = []
+
+
+def _palette_from_prefs():
+    try:
+        from . import themes as TH
+        set_palette(TH.panel_palette(TH.saved_theme()))
+    except Exception:
+        pass
+    return None
+
+
+def register():
+    global _draw_handle
+    bpy.app.timers.register(_palette_from_prefs, first_interval=0.3)
+    for c in (MODPRO_OT_panel_modal, MODPRO_OT_panel_toggle, MODPRO_OT_panel_open, MODPRO_OT_reset_section_order):
+        bpy.utils.register_class(c)
+    _draw_handle = bpy.types.SpaceView3D.draw_handler_add(draw_callback, (), 'WINDOW', 'POST_PIXEL')
+    bpy.app.handlers.load_post.append(_on_load)
+    for hl in (bpy.app.handlers.depsgraph_update_post, bpy.app.handlers.undo_post, bpy.app.handlers.redo_post):
+        hl.append(_on_depsgraph)
+    request_sync(close_sidebar=True)
+    preload_icons()
+    bpy.app.timers.register(_restore_blender_gizmo, first_interval=0.2)
+    kc = bpy.context.window_manager.keyconfigs.addon
+    if kc is not None:
+        km = kc.keymaps.new(name="3D View", space_type='VIEW_3D')
+        kmi = km.keymap_items.new("modpro.tool_search", 'SPACE', 'PRESS', ctrl=True, shift=True)
+        kmi.properties.mode = 'RUN'
+        _keymaps.append((km, kmi))
+        kmi = km.keymap_items.new("modpro.panel_toggle", 'SPACE', 'PRESS', ctrl=True, shift=True, alt=True)
+        _keymaps.append((km, kmi))
+
+
+@bpy.app.handlers.persistent
+def _on_load(_dummy):
+    global _running, _start_pending
+    _running = False
+    _start_pending = False
+    request_sync(close_sidebar=True)
+    _tex.clear()
+    _layout.clear()
+    free_frames()
+    invalidate()
+    preload_icons()
+    bpy.app.timers.register(_restore_blender_gizmo, first_interval=0.2)
+
+
+def unregister():
+    global _draw_handle, _running
+    try:                                    # give the navigation gizmo back
+        wm = bpy.context.window_manager
+        if wm.get("modpro_nav_hidden"):
+            for win in wm.windows:
+                for area in win.screen.areas:
+                    if area.type == 'VIEW_3D':
+                        area.spaces.active.show_gizmo_navigate = True
+            del wm["modpro_nav_hidden"]
+    except (AttributeError, ReferenceError, RuntimeError):
+        pass
+    for km, kmi in _keymaps:
+        try:
+            km.keymap_items.remove(kmi)
+        except (ReferenceError, RuntimeError):
+            pass
+    _keymaps.clear()
+    if _on_load in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(_on_load)
+    for hl in (bpy.app.handlers.depsgraph_update_post, bpy.app.handlers.undo_post, bpy.app.handlers.redo_post):
+        if _on_depsgraph in hl:
+            hl.remove(_on_depsgraph)
+    free_frames()
+    if _draw_handle is not None:
+        bpy.types.SpaceView3D.draw_handler_remove(_draw_handle, 'WINDOW')
+        _draw_handle = None
+    _layout.clear()
+    _tex.clear()
+    _running = False
+    for name in [i.name for i in bpy.data.images if i.name.startswith(".MP ")]:
+        bpy.data.images.remove(bpy.data.images[name])
+    for c in (MODPRO_OT_reset_section_order, MODPRO_OT_panel_open, MODPRO_OT_panel_toggle, MODPRO_OT_panel_modal):
+        bpy.utils.unregister_class(c)
