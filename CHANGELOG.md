@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.40.0: Balloons that confirm with ✓ or a click away
+- **Part balloon (Cube, Cylinder…): ✓ button** next to minimise. A click on ✓, or a click anywhere in the 3D view outside the balloons, confirms the size and segments and hides the balloon. A click on the part brings it back.
+- **Size and segments only until the first History step:** once a part has an Extrude, Inset, Bevel…, its balloon no longer offers size and segments (other settings, like its modifiers, stay).
+- **Step balloon (Extrude…): a click away confirms.** Clicking in the 3D view outside the balloons lets the selected step go and its balloon closes. Clicking the step in the History brings it back.
+
 ## 0.39.0: Update button in the header, a swimming mako while it updates
 - **Update button in the panel's header** (arrow into a tray, left of the dock button):
   - When a new Mako is out, the button lights up in cyan with a dot, and a click updates.

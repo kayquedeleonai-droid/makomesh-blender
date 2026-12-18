@@ -82,6 +82,21 @@ def _bbox_corners(pts):
     return [Vector((x, y, z)) for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)], (hi - lo).length
 
 
+_dismissed = set()        # parts whose balloon was confirmed (✓ or a click away)
+
+
+def dismiss(obj):
+    if obj is not None:
+        _dismissed.add(obj.name)
+        tag_redraw()
+
+
+def undismiss(obj):
+    if obj is not None and obj.name in _dismissed:
+        _dismissed.discard(obj.name)
+        tag_redraw()
+
+
 def content(context, include_step=True):
     """(titulo, cor, linhas, pontos_mundo, tamanho_ref) ou None."""
     obj = context.active_object
@@ -106,9 +121,12 @@ def content(context, include_step=True):
 
     if context.mode != 'OBJECT':
         return None
+    if obj.name in _dismissed:                     # confirmed with ✓ or a click away: back when the part is clicked
+        return None
     rows, title, color = [], None, SECTIONS["acabamento"][2]
     s = obj.modpro
-    if s.live and s.kind in PROC_FIELDS:
+    has_steps = obj.type == 'MESH' and len(obj.modpro_hist.steps) > 0
+    if s.live and s.kind in PROC_FIELDS and not has_steps:   # size / segments only until the first History step
         rows += [(s, p, l) for p, l in PROC_FIELDS[s.kind]]
         title = KIND_TITLES.get(s.kind, "Part")
         color = SECTIONS["curvas" if s.kind.startswith("C_") else "criar"][2]
@@ -761,6 +779,9 @@ def _draw_box(context, region, key, title, color, rows, corners, ref, ui):
     bx, by, bs = x + w - pad - 18 * s, y + h - head_h + 4 * s, 18 * s
     rrect(bx, by, bs, bs, 5 * s, (1, 1, 1, 0.18))
     rrect(bx + 4 * s, by + bs / 2 - 1 * s, bs - 8 * s, 2 * s, 0, (1, 1, 1, 1))
+    okx = bx - bs - 4 * s                           # ✓ = done with these settings (a click away does the same)
+    rrect(okx, by, bs, bs, 5 * s, (1, 1, 1, 0.92))
+    _check_mark(okx + bs / 2, by + bs / 2, 4.2 * s, color, 1.8 * s)
 
     recs = []
     ry = y + h - head_h - pad
@@ -792,10 +813,26 @@ def _draw_box(context, region, key, title, color, rows, corners, ref, ui):
             else:
                 text(vx + vw - 7 * s, cy + 5.5 * s, fmt(data, prop), fs, (1, 1, 1, 1), right=True)
         recs.append(((vx - (w * 0.47 - pad) + ox, ry + oy, w - 2 * pad, row_h), data, prop))
-    text(x + pad + 2 * s, y + 6 * s, "Drag title to move  |  Double-click = back", 8.5 * s, (0.5, 0.52, 0.56, 1))
+    text(x + pad + 2 * s, y + 6 * s, "✓ or a click away = done  |  Drag title to move", 8.5 * s, (0.5, 0.52, 0.56, 1))
     gpu.state.blend_set('NONE')
     return dict(box=(x + ox, y + oy, w, h), header=(x + ox, y + h - head_h + oy, w, head_h),
-                btn=(bx + ox, by + oy, bs, bs), rows=recs, collapsed=False, ref=ref, kind='BASE')
+                btn=(bx + ox, by + oy, bs, bs), ok=(okx + ox, by + oy, bs, bs), rows=recs, collapsed=False, ref=ref,
+                kind='BASE')
+
+
+def _check_mark(cx, cy, d, col, wd):
+    """A ✓ as two thick strokes (quads), drawn in the balloon's colour."""
+    import math
+    pts = [(cx - d, cy), (cx - d * 0.3, cy - d * 0.7), (cx + d, cy + d * 0.75)]
+    sh = _sh()
+    for (ax, ay), (bx_, by_) in zip(pts, pts[1:]):
+        L = math.hypot(bx_ - ax, by_ - ay) or 1
+        nx, ny = -(by_ - ay) / L * wd / 2, (bx_ - ax) / L * wd / 2
+        quad = [(ax + nx, ay + ny), (bx_ + nx, by_ + ny), (bx_ - nx, by_ - ny), (ax - nx, ay - ny)]
+        b = batch_for_shader(sh, 'TRI_FAN', {"pos": quad})
+        sh.bind()
+        sh.uniform_float("color", (*col[:3], 1.0))
+        b.draw(sh)
 
 
 def tag_redraw():
@@ -938,6 +975,8 @@ class MODPRO_OT_hud_modal(bpy.types.Operator):
 
         lay = _hit(context, mx, my)
         if lay is None:
+            if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
+                _click_away(context, mx, my)
             return {'PASS_THROUGH'}
 
         if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'}:
@@ -963,6 +1002,9 @@ class MODPRO_OT_hud_modal(bpy.types.Operator):
                 self.drag = dict(kind='MOVE', x=mx, y=my, target=target, lay=lay, expand=True,
                                  dx0=getattr(target[0], target[1]), dy0=getattr(target[0], target[2]),
                                  **_pin_info(context, ui, lay))
+                return {'RUNNING_MODAL'}
+            if _inside(lay.get("ok"), mx, my):
+                dismiss(context.active_object)
                 return {'RUNNING_MODAL'}
             if _inside(lay["btn"], mx, my):
                 _set_open(ui, lay, False)
@@ -996,6 +1038,45 @@ class MODPRO_OT_hud_modal(bpy.types.Operator):
         if event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE'}:
             return {'RUNNING_MODAL'}  # clique dentro do balao nao seleciona nada atras
         return {'PASS_THROUGH'}
+
+
+def _click_away(context, mx, my):
+    """A click in the 3D view outside every balloon confirms: the selected History step is let go (its balloon
+    closes) and the part's balloon hides. Clicking a part brings its balloon back (until it has History steps)."""
+    try:
+        from . import panel as P
+        if P._find(mx, my)[1] is not None:           # on the Mako panel: that's the panel's business
+            return
+    except Exception:
+        pass
+    area = region = None
+    for a in context.window.screen.areas:
+        if a.type != 'VIEW_3D':
+            continue
+        for r in a.regions:
+            if r.type == 'WINDOW' and r.x <= mx < r.x + r.width and r.y <= my < r.y + r.height:
+                area, region = a, r
+    if region is None:
+        return
+    hit = None
+    try:
+        from bpy_extras import view3d_utils
+        rv3d = area.spaces.active.region_3d
+        co = (mx - region.x, my - region.y)
+        origin = view3d_utils.region_2d_to_origin_3d(region, rv3d, co)
+        direction = view3d_utils.region_2d_to_vector_3d(region, rv3d, co)
+        ok, _loc, _n, _i, hit, _m = context.scene.ray_cast(context.evaluated_depsgraph_get(), origin, direction)
+        hit = hit.original if (ok and hit is not None) else None
+    except Exception:
+        hit = None
+    obj = context.active_object
+    if obj is not None and obj.type == 'MESH' and obj.modpro_hist.active >= 0:
+        obj.modpro_hist.active = -1                   # confirm the step: its balloon closes
+    if hit is not None:
+        undismiss(hit)
+    elif obj is not None:
+        dismiss(obj)
+    tag_redraw()
 
 
 def _pin_info(context, ui, lay):
