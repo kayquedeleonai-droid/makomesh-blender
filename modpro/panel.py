@@ -6,6 +6,7 @@ layout, so every button that exists there shows up here as a tile (nothing to ke
 
 import inspect
 import os
+import math
 import time
 import types
 
@@ -894,6 +895,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     text(bx + 40 * s, by + 16 * s, "Mako Mesh", 13.5 * s, TXT, bold=True)
     text(bx + 40 * s, by + 3 * s, f"v{_version()} · hard surface & organic", 9 * s, MUTED)
     gx = x + w - PAD * s - 26 * s
+    _header_update_button(c, gx - 3 * 32 * s, by + 2 * s, s)
     for i, (act, glyph) in enumerate(((("gear",), "gear"), (("min",), "min"), (("dock",), "dock"))):
         ax = gx - i * 32 * s
         hov = c.hit(ax, by + 2 * s, 26 * s, 26 * s, act, clipped=False)
@@ -923,7 +925,16 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     yy = by - 12 * s
     hline(x + 1, x + w - 1, yy, LINE)
     from . import support as SUP
-    if SUP.update["state"] in {"available", "installed"} and not state.get("upd_hide"):
+    if SUP.update.pop("announce", False):       # the user asked: say what the check found
+        toast(f"Mako {SUP.update['version']} is available" if SUP.update["state"] == "available"
+              else f"Mako is up to date ({_version()})")
+    upd_card = _update_card_state()
+    if upd_card is not None:
+        ch = 72 * s
+        yy -= 8 * s + ch
+        _draw_update_card(c, x + PAD * s, yy, w - 2 * PAD * s, ch, s, upd_card)
+        yy -= 2 * s
+    elif SUP.update["state"] in {"available"} and not state.get("upd_hide"):
         bh_ = 30 * s
         yy -= 8 * s + bh_
         inst = SUP.update["state"] == "installed"
@@ -1248,7 +1259,7 @@ def _pivot_button(c, t, bx, by, bw, s, letter=None, on=False):
     ok = t.get("enabled", True)
     hov = c.hit(bx, by, bw, bw, ("op", t["idname"], t["props"], ok,
                                  t["text"] if not letter else f"Mirror {letter}", t.get("icon"), "simetria" if letter else "origem"))
-    sec_col = SEC_HEX["simetria" if letter else "origem"]
+    sec_col = SEC_HEX["simetria"]
     if not on:
         card(bx, by, bw, bw, 6 * s, HOVER if hov and ok else CARD, hexc(sec_col, 0.6) if hov and ok else LINE)
     a = 1.0 if ok else 0.4
@@ -1940,8 +1951,6 @@ def _body_height(rec, w, s):
         rows = (len(tiles) + COLS - 1) // COLS
         h += rows * th + 4 * s
     h += 16 * s * sum(len(wrap(n, 9 * s, w - 40 * s, 3)) for n, _e in rec["notes"])
-    if rec["settings"]:
-        h += 28 * s
     return h + 8 * s
 
 
@@ -2024,12 +2033,6 @@ def _draw_body(context, c, sec, rec, x, top, w, s):
         for line in wrap(n, 9 * s, w - 40 * s, 3):
             yy -= 16 * s
             text(x + 14 * s, yy + 4 * s, line, 9 * s, hexc("f87171") if err else DIM)
-    if rec["settings"]:
-        yy -= 28 * s
-        lbl = "More settings in the sidebar  ›"
-        lw = tw(lbl, 8.5 * s)
-        hov = c.hit(x + w / 2 - lw / 2 - 8 * s, yy + 2 * s, lw + 16 * s, 20 * s, ("settings", sec))
-        text(x + w / 2, yy + 9 * s, lbl, 8.5 * s, TXT if hov else hexc("8ab4ff"), 'C')
 
 
 # ----- Library -------------------------------------------------------------
@@ -2295,7 +2298,190 @@ def _signature(context, region, box, mouse, key):
             ob.name if ob is not None else "", context.mode, len(context.selected_objects),
             SUP.update.get("state"), len(_tex), tuple(sorted(state["float"].items())),
             frozenset(state["collapsed"]), state.get("drag_sec"), _view_state(context),
-            bool(state.get("drag_tool")))
+            bool(state.get("drag_tool")), _anim_sig())
+
+
+# ---------------------------------------------------------------------------
+# updates: the small button in the header, and the card with the swimming mako while it updates
+# ---------------------------------------------------------------------------
+_anim_t0 = time.time()
+
+
+def start_anim(seconds=None):
+    """Redraw the panel ~30 times a second while the update card is shown."""
+    if seconds:
+        state["updated_until"] = time.time() + seconds
+    if not bpy.app.timers.is_registered(_anim_tick):
+        bpy.app.timers.register(_anim_tick, first_interval=0.03)
+
+
+def _anim_tick():
+    from . import support as SUP
+    if _update_card_state() is None and not SUP.busy():
+        invalidate()
+        hud.tag_redraw()
+        return None
+    invalidate()
+    hud.tag_redraw()
+    return 1 / 30
+
+
+def _update_card_state():
+    from . import support as SUP
+    st = SUP.update.get("state")
+    if st in {"downloading", "installing"}:
+        return st
+    if state.get("updated") and time.time() < state.get("updated_until", 0):
+        return "done"
+    return None
+
+
+def _check_updated_flag():
+    """Right after an update, the new version shows the card once: 'Mako updated · settings kept'."""
+    try:
+        from . import support as SUP
+        got = SUP.take_updated_flag()
+    except Exception:
+        got = None
+    if got:
+        state["updated"] = got
+        start_anim(4.5)
+    return None
+
+
+def _poly_c(pts, col):
+    """Filled outline (fan from its centre)."""
+    if len(pts) < 3:
+        return
+    cx = sum(q[0] for q in pts) / len(pts)
+    cy = sum(q[1] for q in pts) / len(pts)
+    _poly([(cx, cy)] + list(pts) + [pts[0]], col)
+
+
+_pl_sh = None
+
+
+def _aa_line(pts, col, width=1.0, closed=True, cols=None):
+    """Antialiased polyline (Blender's smooth polyline shader); cols: a colour per point (gradients)."""
+    global _pl_sh
+    if len(pts) < 2:
+        return
+    try:
+        if closed:
+            pts = list(pts) + [pts[0]]
+        vp = gpu.state.viewport_get()
+        if cols is not None:
+            sh = gpu.shader.from_builtin('POLYLINE_SMOOTH_COLOR')
+            b = batch_for_shader(sh, 'LINE_STRIP', {"pos": pts, "color": cols + ([cols[0]] if closed else [])})
+        else:
+            sh = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
+            b = batch_for_shader(sh, 'LINE_STRIP', {"pos": pts})
+        sh.bind()
+        sh.uniform_float("viewportSize", (vp[2], vp[3]))
+        sh.uniform_float("lineWidth", width)
+        if cols is None:
+            sh.uniform_float("color", col)
+        b.draw(sh)
+    except Exception:
+        _lines([(pts[i], pts[i + 1]) for i in range(len(pts) - 1)], col, width)
+
+
+def _draw_shark(cx, cy, sc, t, area, s):
+    """The mako swimming in place over speed lines (sharkanim geometry). area = (x, y, w, h) it may use."""
+    from . import sharkanim as SA
+    ax, ay, aw, ah = area
+    cyan = hexc("4fd8ff")
+    gpu.state.scissor_test_set(True)
+    gpu.state.scissor_set(int(ax), int(ay), int(aw), int(ah))
+    for x0, x1, y, a, th in SA.streaks(t, width=aw / sc + 1.0):
+        X0, X1, Y = cx + x0 * sc, cx + x1 * sc, cy + y * sc
+        _aa_line([(X1, Y), (X0, Y)], cyan, max(1.0, th * sc), closed=False,
+                 cols=[(*cyan[:3], 0.0), (*cyan[:3], a)])
+    for ghost, ga in ((0.22, 0.10), (0.11, 0.18)):          # a soft trail: it's fast
+        sh = SA.shark(t - 0.04)
+        for k in ("body", "tail", "dorsal", "pectoral"):
+            _poly_c(SA.fit(sh[k], cx - ghost * sc, cy, sc), (*cyan[:3], ga))
+    sh = SA.shark(t)
+    fin = (0.86, 0.92, 0.96, 1.0)
+    for k, col in (("tail", fin), ("pectoral", (0.80, 0.87, 0.92, 1.0)), ("second", fin), ("anal", fin),
+                   ("body", (0.90, 0.95, 0.98, 1.0)), ("belly", (1, 1, 1, 1)), ("dorsal", fin)):
+        pts = SA.fit(sh[k], cx, cy, sc)
+        _poly_c(pts, col)
+        _aa_line(pts, col, 1.0)                                  # soft edge
+    for gl in sh["gills"]:
+        _aa_line(SA.fit(gl, cx, cy, sc), (0.55, 0.62, 0.68, 1.0), 1.0 * s, closed=False)
+    ex, ey, er = sh["eye"]
+    rr(cx + ex * sc - er * sc, cy + ey * sc - er * sc, 2 * er * sc, 2 * er * sc, er * sc, (0.06, 0.07, 0.08, 1))
+    gpu.state.scissor_test_set(False)
+
+
+def _draw_update_card(c, x, y, w, h, s, st):
+    from . import support as SUP
+    cyan = hexc("4fd8ff")
+    card(x, y, w, h, 12 * s, hexc("0b1a1f"), (*cyan[:3], 0.55))
+    t = time.time() - _anim_t0
+    sa_w = w * 0.5
+    _draw_shark(x + sa_w * 0.55, y + h / 2 + 2 * s, 27 * s, t, (x + 2 * s, y + 2 * s, sa_w, h - 4 * s), s)
+    tx = x + sa_w + 8 * s
+    if st == "done":
+        frm, to = state.get("updated") or ("", _version())
+        title, sub, prog = "Mako updated", f"{to} · your settings were kept", 1.0
+    elif st == "installing":
+        title, sub, prog = "Installing…", SUP.update.get("version", ""), 1.0
+    elif st == "installed":
+        title, sub, prog = "Mako updated", SUP.update.get("version", ""), 1.0
+    else:
+        pr = SUP.update.get("progress", 0.0)
+        title, sub, prog = "Updating Mako", f"{SUP.update.get('version', '')} · {int(pr * 100)} %", pr
+    text(tx, y + h - 26 * s, title, 11 * s, TXT, bold=True)
+    text(tx, y + h - 42 * s, sub, 8.5 * s, MUTED)
+    bw = x + w - 12 * s - tx
+    rr(tx, y + 16 * s, bw, 3 * s, 1.5 * s, (1, 1, 1, 0.08))
+    if st == "installing":                    # indeterminate: a highlight sweeping along the bar
+        k = (t * 0.9) % 1.0
+        rr(tx + bw * max(0.0, k - 0.25), y + 16 * s, bw * 0.25, 3 * s, 1.5 * s, cyan)
+    else:
+        rr(tx, y + 16 * s, max(3 * s, bw * prog), 3 * s, 1.5 * s, cyan)
+
+
+def _header_update_button(c, ax, ay, s):
+    """Small cloud-arrow button: lights up when a new Mako is out; a click checks or updates."""
+    from . import support as SUP
+    st = SUP.update.get("state")
+    avail = st == "available"
+    busy = SUP.busy()
+    hov = c.hit(ax, ay, 26 * s, 26 * s, ("upd_btn",), clipped=False)
+    cyan = hexc("4fd8ff")
+    if avail:
+        card(ax, ay, 26 * s, 26 * s, 7 * s, hexc("12323b") if hov else hexc("0c2228"), (*cyan[:3], 0.9), 1.2 * s)
+    else:
+        card(ax, ay, 26 * s, 26 * s, 7 * s, HOVER if hov else CARD, LINE)
+    col = cyan if (avail or busy) else (TXT if hov else MUTED)
+    cx_, cy_ = ax + 13 * s, ay + 13 * s
+    if busy:                                   # a spinning arc
+        a0 = (time.time() * 5.0) % (2 * math.pi)
+        pts = [(cx_ + 6 * s * math.cos(a0 + k * 0.2), cy_ + 6 * s * math.sin(a0 + k * 0.2)) for k in range(22)]
+        _aa_line(pts, col, 1.6 * s, closed=False)
+    else:                                       # an arrow down into a tray
+        _aa_line([(cx_, cy_ + 6 * s), (cx_, cy_ - 2.5 * s)], col, 1.6 * s, closed=False)
+        _aa_line([(cx_ - 3.5 * s, cy_ + 0.5 * s), (cx_, cy_ - 3 * s), (cx_ + 3.5 * s, cy_ + 0.5 * s)], col, 1.6 * s,
+                 closed=False)
+        _aa_line([(cx_ - 6 * s, cy_ - 2 * s), (cx_ - 6 * s, cy_ - 6 * s), (cx_ + 6 * s, cy_ - 6 * s),
+                  (cx_ + 6 * s, cy_ - 2 * s)], col, 1.6 * s, closed=False)
+    if avail:                                   # a pulsing dot
+        rr(ax + 19 * s, ay + 18 * s, 7 * s, 7 * s, 3.5 * s, cyan)
+    if hov:
+        if avail:
+            state["tip"] = (f"Update to Mako {SUP.update['version']}",
+                            (SUP.update.get("notes") or "Download and install it") + " · your settings are kept",
+                            ax, ay)
+        elif busy:
+            state["tip"] = ("Updating Mako…", f"{int(SUP.update.get('progress', 0) * 100)} %", ax, ay)
+        elif st == "latest":
+            state["tip"] = ("Mako is up to date", f"{_version()} · click to check again", ax, ay)
+        else:
+            state["tip"] = ("Check for updates", "Looks for a newer Mako on GitHub", ax, ay)
+        state["tip_fast"] = True
 
 
 def _draw_ghost(s):
@@ -2313,6 +2499,14 @@ def _draw_ghost(s):
     lw = tw(lab, 8.5 * s) + 12 * s
     card(x + sz + 4 * s, y + sz / 2 - 9 * s, lw, 18 * s, 6 * s, (*CARD_HI[:3], 0.95), LINE)
     text(x + sz + 10 * s, y + sz / 2 - 3.5 * s, lab, 8.5 * s, TXT)
+
+
+def _anim_sig():
+    """While the update card or a busy button animates, every frame is new."""
+    from . import support as SUP
+    if _update_card_state() is not None or SUP.busy():
+        return round(time.time() * 30)
+    return 0
 
 
 def _blit(tex, box, rw, rh):
@@ -2530,6 +2724,19 @@ def do_action(context, key, act, event=None):
         context.window_manager.modpro_ui.hud_enabled = True
         toast("Balloons shown")
         invalidate()
+    elif kind == "upd_btn":
+        from . import support as SUP
+        if SUP.busy():
+            pass
+        elif SUP.update.get("state") == "available":
+            run_op(context, key, "modpro.update_install", {}, "Update")
+        else:
+            if not SUP.online_ok():
+                toast("Turn on Allow Online Access (Preferences → System → Network)")
+            else:
+                SUP.update["asked"] = True
+                SUP.check(context, force=True)
+                toast("Checking for updates…")
     elif kind == "mirror_opt":
         from .hs_tools import find_mirror
         ob = context.active_object
@@ -3157,6 +3364,7 @@ def _palette_from_prefs():
 def register():
     global _draw_handle
     bpy.app.timers.register(_palette_from_prefs, first_interval=0.3)
+    bpy.app.timers.register(_check_updated_flag, first_interval=0.8)
     for c in (MODPRO_OT_panel_modal, MODPRO_OT_panel_toggle, MODPRO_OT_panel_open, MODPRO_OT_reset_section_order):
         bpy.utils.register_class(c)
     _draw_handle = bpy.types.SpaceView3D.draw_handler_add(draw_callback, (), 'WINDOW', 'POST_PIXEL')

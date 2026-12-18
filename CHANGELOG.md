@@ -2,6 +2,18 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.39.0: Update button in the header, a swimming mako while it updates
+- **Update button in the panel's header** (arrow into a tray, left of the dock button):
+  - When a new Mako is out, the button lights up in cyan with a dot, and a click updates.
+  - Otherwise a click checks now and says what it found ("Mako is up to date" or "… is available").
+- **Updating doesn't freeze Blender:**
+  - The download runs in the background with its progress.
+  - Meanwhile a card shows a mako shark swimming in place, with speed lines rushing past and a soft trail.
+  - Then it installs, and the new version loads without a restart.
+- **Right after an update**, the new version shows the card once more: "Mako updated · <version> · your settings were kept".
+- The Origin / Cursor icons of the Pivot bar are lilac, like the rest of the bar.
+- "More settings in the sidebar ›" is gone from the section cards.
+
 ## 0.38.1: Origin and Cursor icons you can see
 - The Origin / 3D Cursor icons (Pivot bar and Origin section) were thin, dark blue glyphs that almost vanished on the black panel. They are now bolder and a light ice blue, and the ones that can't run right now are a little less faded.
 

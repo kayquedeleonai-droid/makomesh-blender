@@ -124,7 +124,7 @@ Your mail app opens so you can paste it and describe what happened"""
 
 
 # ------------------------------------------------------------------ updates
-update = {"state": "idle", "version": "", "url": "", "notes": "", "error": "", "checked": 0.0}
+update = {"state": "idle", "version": "", "url": "", "notes": "", "error": "", "checked": 0.0, "progress": 0.0}
 
 
 def parse_index(data, current=None):
@@ -166,6 +166,7 @@ def _fetch(url):
             update.update(state="available", version=ver, url=_resolve(url, archive), notes=notes or "")
         else:
             update.update(state="latest", version=ver)
+        update["announce"] = update.pop("asked", False)
     except Exception as ex:      # offline, bad URL: never bother the user
         update.update(state="error", error=str(ex)[:120])
     finally:
@@ -262,6 +263,10 @@ def save_settings(context=None, force=False):
         return None
     stamp = f"{time.time():.3f}"
     data = {"mako_settings": 1, "version": version_str(), "stamp": stamp, "prefs": vals}
+    old = load_settings_file() or {}
+    for k in ("updated_from", "updated_to"):        # an update in progress: keep its note for the new version
+        if old.get(k):
+            data[k] = old[k]
     written = None
     for path in _settings_paths():
         try:
@@ -358,23 +363,115 @@ class MODPRO_OT_check_update(bpy.types.Operator):
         if not online_ok():
             self.report({'WARNING'}, "Turn on Allow Online Access (Preferences → System → Network)")
             return {'CANCELLED'}
+        update["asked"] = True
         check(context, force=True)
         self.report({'INFO'}, "Checking for updates…")
         return {'FINISHED'}
 
 
+_dl = {"thread": None, "path": "", "error": "", "done": False}
+
+
+def _download(url, path):
+    try:
+        with urllib.request.urlopen(url, timeout=60) as r, open(path, "wb") as f:
+            total = int(r.headers.get("Content-Length") or 0)
+            got = 0
+            while True:
+                chunk = r.read(65536)
+                if not chunk:
+                    break
+                f.write(chunk)
+                got += len(chunk)
+                if total:
+                    update["progress"] = min(0.97, got / total)
+        update["progress"] = 1.0
+    except Exception as ex:
+        _dl["error"] = str(ex)[:160]
+    finally:
+        _dl["done"] = True
+
+
+def _install_step():
+    """Main-thread follow-up of the download: install once the zip is here (Blender's API isn't thread safe)."""
+    if not _dl["done"]:
+        return 0.1
+    if _dl["error"]:
+        update.update(state="available", error=_dl["error"])
+        _note(f"Download failed: {_dl['error']}")
+        return None
+    if update.get("state") != "installing":
+        update["state"] = "installing"          # one more frame so the card can say "Installing…"
+        _redraw()
+        return 0.25
+    path = _dl["path"]
+    _mark_updated(version_str(), update.get("version", ""))
+    try:
+        bpy.ops.extensions.package_install_files(filepath=path, repo='user_default', enable_on_install=True,
+                                                 overwrite=True)
+    except Exception as ex:
+        update.update(state="available", error=str(ex)[:160])
+        _mark_updated("", "")
+        _note(f"Install failed: {ex} · the zip is at {path}")
+        return None
+    # the new version is now loaded (this module is the old one): it shows the "updated" card itself
+    update["state"] = "installed"
+    _redraw()
+    return None
+
+
+def _note(msg):
+    try:
+        from . import panel as P
+        P.toast(msg)
+        P.invalidate()
+    except Exception:
+        pass
+    print("Mako update:", msg)
+
+
+def _mark_updated(old, new):
+    """Tells the new version (through the settings file) that it was just installed by an update."""
+    data = load_settings_file() or {"mako_settings": 1, "prefs": {}}
+    data["updated_from"], data["updated_to"] = old, new
+    for p in _settings_paths():
+        try:
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=1)
+        except OSError:
+            pass
+
+
+def take_updated_flag():
+    """(from, to) when this version starts right after an update; cleared once read."""
+    data = load_settings_file()
+    if not data or not data.get("updated_to"):
+        return None
+    if vtuple(data["updated_to"]) != vtuple(version_str()):
+        return None
+    got = (data.get("updated_from", ""), data["updated_to"])
+    _mark_updated("", "")
+    return got
+
+
+def busy():
+    return update.get("state") in {"downloading", "installing"}
+
+
 class MODPRO_OT_update_install(bpy.types.Operator):
-    """Download the new Mako and install it over this one. Your settings and kits are kept"""
+    """Download the new Mako and install it over this one. Your favorites, theme and settings are kept"""
     bl_idname = "modpro.update_install"
     bl_label = "Update Mako"
 
     def invoke(self, context, event):
         return context.window_manager.invoke_confirm(
             self, event, title=f"Update Mako to {update['version']}?",
-            message="It downloads and installs the new version. Save your file first.", confirm_text="Update")
+            message="It downloads and installs the new version. Your settings are kept.", confirm_text="Update")
 
     def execute(self, context):
         url = update.get("url", "")
+        if busy():
+            return {'CANCELLED'}
         if not url:
             self.report({'ERROR'}, "No download address in the update file")
             return {'CANCELLED'}
@@ -383,20 +480,17 @@ class MODPRO_OT_update_install(bpy.types.Operator):
             return {'FINISHED'}
         save_settings(context, force=True)     # the new version puts them back when it starts
         path = os.path.join(tempfile.gettempdir(), f"Mako-{update['version']}.zip")
+        _dl.update(path=path, error="", done=False)
+        update.update(state="downloading", progress=0.0, error="")
+        th = threading.Thread(target=_download, args=(url, path), daemon=True)
+        _dl["thread"] = th
+        th.start()
+        bpy.app.timers.register(_install_step, first_interval=0.1)
         try:
-            with urllib.request.urlopen(url, timeout=60) as r, open(path, "wb") as f:
-                f.write(r.read())
-        except Exception as ex:
-            self.report({'ERROR'}, f"Download failed: {ex}")
-            return {'CANCELLED'}
-        try:
-            bpy.ops.extensions.package_install_files(filepath=path, repo='user_default', enable_on_install=True,
-                                                     overwrite=True)
-        except Exception as ex:
-            self.report({'ERROR'}, f"Install failed: {ex} · the zip is at {path}")
-            return {'CANCELLED'}
-        update["state"] = "installed"
-        self.report({'INFO'}, f"Mako {update['version']} installed · your settings were kept")
+            from . import panel as P
+            P.start_anim()
+        except Exception:
+            pass
         return {'FINISHED'}
 
 
