@@ -1,10 +1,14 @@
 """Quad Draw: retopology drawn on the live surface (like Maya's Quad Draw).
 
-Click          : drop a dot on the live surface (or drag an existing vertex over it)
-Shift + click  : fill a quad from the 4 nearest open points (3 makes a triangle)
-Ctrl + click   : extend the nearest border edge toward the mouse (draws strips fast)
-Ctrl+Shift+click: delete the face (or loose dot) under the mouse
-R              : relax the retopo over the surface
+Click             : drop a dot on the live surface (or drag an existing vertex over it; let go on another
+                    vertex and they weld)
+Shift + click     : fill a quad from the 4 nearest open points (3 makes a triangle); the quad is previewed
+Shift + drag      : relax brush, evens out the quads under the brush and sticks them to the surface
+Ctrl + click/drag : extend the nearest border edge toward the mouse; keep dragging to lay a whole strip
+Ctrl+Shift+click  : delete the face (or loose dot) under the mouse
+L                 : insert an edge loop through the edge under the mouse
+X                 : live symmetry on X (a mirror with clipping: draw one half, the other follows)
+R                 : relax everything ·  [ ] : brush size
 Right click / Esc / Enter: done
 """
 
@@ -178,8 +182,158 @@ def ensure_retopo(context):
     return obj
 
 
+WELD_PX = 10          # let go of a vertex this close to another and they become one
+
+
+def edges_near(bm, to2d, mouse, obj, maxdist=30):
+    """The edge closest to the mouse on screen (distance to the segment), or None."""
+    best, bd = None, maxdist
+    m = Vector(mouse)
+    for e in bm.edges:
+        a, b = to2d(_world(obj, e.verts[0].co)), to2d(_world(obj, e.verts[1].co))
+        if a is None or b is None:
+            continue
+        a, b = Vector(a), Vector(b)
+        ab = b - a
+        t = 0.0 if ab.length_squared == 0 else max(0.0, min(1.0, (m - a).dot(ab) / ab.length_squared))
+        d = (a + ab * t - m).length
+        if d < bd:
+            best, bd = e, d
+    return best
+
+
+def edge_ring(e):
+    """The edges across a strip of quads through e (both ways), like Blender's Select Edge Ring."""
+    ring = [e]
+    seen = {e}
+    for start in list(e.link_loops):
+        lp = start
+        while True:
+            f = lp.face
+            if len(f.verts) != 4:
+                break
+            opp = lp.link_loop_next.link_loop_next
+            nxt = opp.edge
+            if nxt in seen:
+                break
+            seen.add(nxt)
+            ring.append(nxt)
+            twin = opp.link_loop_radial_next
+            if twin == opp:
+                break
+            lp = twin
+    return ring
+
+
+def insert_loop(context, obj, bm, edge):
+    """An edge loop across the quads through edge, laid back onto the surface."""
+    ring = edge_ring(edge)
+    res = bmesh.ops.subdivide_edges(bm, edges=ring, cuts=1, use_grid_fill=True)
+    new = [g for g in res.get("geom_inner", []) + res.get("geom_split", []) if isinstance(g, bmesh.types.BMVert)]
+    for v in new:
+        hit = L.closest_live(context, _world(obj, v.co))
+        if hit is not None:
+            v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj))
+    bm.normal_update()
+    return len(ring)
+
+
+def weld(bm, v, to2d, obj, px=WELD_PX):
+    """Merges v into the nearest other vertex closer than px on screen. Returns the vertex kept or None."""
+    if not v.is_valid:
+        return None
+    pv = to2d(_world(obj, v.co))
+    if pv is None:
+        return None
+    best, bd = None, px
+    for o in bm.verts:
+        if o is v:
+            continue
+        po = to2d(_world(obj, o.co))
+        if po is None:
+            continue
+        d = (Vector(po) - Vector(pv)).length
+        if d < bd:
+            best, bd = o, d
+    if best is None:
+        return None
+    bmesh.ops.pointmerge(bm, verts=[v, best], merge_co=best.co.copy())
+    return best
+
+
+def relax_brush(context, obj, bm, to2d, mouse, radius_px, strength=0.5):
+    """Relaxes the vertices under a screen-space brush (falloff to the rim) and sticks them to the surface."""
+    m = Vector(mouse)
+    hits = []
+    for v in bm.verts:
+        if not v.link_faces or any(e.is_boundary for e in v.link_edges):
+            continue
+        p = to2d(_world(obj, v.co))
+        if p is None:
+            continue
+        d = (Vector(p) - m).length
+        if d < radius_px:
+            hits.append((v, 1 - (d / radius_px) ** 2))
+    if not hits:
+        return 0
+    targets = []
+    for v, w in hits:
+        ring = [e.other_vert(v).co for e in v.link_edges]
+        avg = sum(ring, Vector()) / len(ring)
+        targets.append((v, v.co.lerp(avg, strength * w)))
+    for v, co in targets:
+        hit = L.closest_live(context, _world(obj, co))
+        v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj)) if hit is not None else co
+    return len(targets)
+
+
+MIRROR = "Quad Draw Symmetry"
+
+
+def symmetry_on(obj):
+    return obj.modifiers.get(MIRROR) is not None
+
+
+def set_symmetry(obj, on, live=None):
+    """Live symmetry on X: a Mirror with clipping and merge, around the live part when there is one."""
+    m = obj.modifiers.get(MIRROR)
+    if on and m is None:
+        m = obj.modifiers.new(MIRROR, 'MIRROR')
+        m.use_clip = True
+        m.use_mirror_merge = True
+        m.merge_threshold = 1e-3 * max(1.0, _scale(obj))
+        m.show_on_cage = True
+        m.show_in_editmode = True
+        if live is not None:
+            m.mirror_object = live
+        # keep the mirror before the shrinkwrap so both halves stick to the surface
+        try:
+            obj.modifiers.move(len(obj.modifiers) - 1, 0)
+        except (AttributeError, RuntimeError):
+            pass
+    elif not on and m is not None:
+        obj.modifiers.remove(m)
+    return on
+
+
+def snap_center(context, obj, bm, live=None):
+    """With symmetry on, points that land near the middle go exactly onto it (so the halves join)."""
+    if not symmetry_on(obj):
+        return
+    live = live or L.live_object(context)
+    mw_l = live.matrix_world if live is not None else obj.matrix_world
+    tol = 0.015 * _scale(obj)
+    to_l = mw_l.inverted() @ obj.matrix_world
+    back = to_l.inverted()
+    for v in bm.verts:
+        p = to_l @ v.co
+        if abs(p.x) < tol and p.x != 0.0:
+            p.x = 0.0
+            v.co = back @ p
+
+
 class MODPRO_OT_quad_draw(bpy.types.Operator):
-    """Draw retopology on the live surface: click dots, Shift+click to make quads, Ctrl+click to extend"""
+    """Draw retopology on the live surface: click dots, Shift+click quads, Shift+drag relax, Ctrl+drag strips, L loop, X symmetry"""
     bl_idname = "modpro.quad_draw"
     bl_label = "Quad Draw"
     bl_options = {'REGISTER', 'UNDO'}
@@ -195,12 +349,21 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         self.mouse = (event.mouse_region_x, event.mouse_region_y)
         self.drag = None
         self.shift = self.ctrl = False
+        self.press = None           # (x, y, shift, ctrl) of a press that may become a drag
+        self.brushing = False       # Shift+drag: relax brush
+        self.strip = None           # Ctrl+drag: the border edge the strip grows from
+        self.radius = 40.0
         self._handle = bpy.types.SpaceView3D.draw_handler_add(self._draw, (), 'WINDOW', 'POST_PIXEL')
         context.window_manager.modal_handler_add(self)
-        context.workspace.status_text_set(
-            "Quad Draw:  Click dot / drag vertex  |  Shift+Click quad  |  Ctrl+Click extend  |  "
-            "Ctrl+Shift+Click delete  |  R relax  |  Right click / Esc done")
+        self._status(context)
         return {'RUNNING_MODAL'}
+
+    def _status(self, context):
+        sym = "on" if symmetry_on(self.obj) else "off"
+        context.workspace.status_text_set(
+            f"Quad Draw:  Click dot / drag vertex (weld)  |  Shift+Click quad  |  Shift+Drag relax  |  "
+            f"Ctrl+Drag strip  |  L loop  |  X symmetry ({sym})  |  Ctrl+Shift+Click delete  |  [ ] brush  |  "
+            f"R relax all  |  Right click / Esc done")
 
     def to2d(self, p):
         r = location_3d_to_region_2d(self.region, self.rv3d, p)
@@ -230,52 +393,171 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             self._finish(context)
             return {'FINISHED'}
         if event.type == 'MOUSEMOVE':
-            if self.drag is not None:
-                hit = self._hit(context)
-                if hit is not None and self.drag.is_valid:
-                    self.drag.co = _local(self.obj, hit[0] + hit[1] * OFFSET * _scale(self.obj))
-                    self._update()
+            self._move(context)
             self.region.tag_redraw()
             return {'RUNNING_MODAL'}
-        if event.type == 'LEFTMOUSE' and event.value == 'RELEASE' and self.drag is not None:
-            self.drag = None
-            bpy.ops.ed.undo_push(message="Quad Draw")
-            return {'RUNNING_MODAL'}
-        if event.type == 'R' and event.value == 'PRESS':
-            relax(context, self.obj, self._bm())
-            self._update()
-            bpy.ops.ed.undo_push(message="Quad Draw relax")
-            return {'RUNNING_MODAL'}
+        if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+            return self._release(context)
+        if event.value == 'PRESS' and event.type in {'R', 'L', 'X', 'LEFT_BRACKET', 'RIGHT_BRACKET'}:
+            return self._key(context, event.type)
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
+            return self._press(context, event)
+        return {'PASS_THROUGH'}
+
+    # ------------------------------------------------------------ keys
+    def _key(self, context, k):
+        bm = self._bm()
+        if k == 'R':
+            relax(context, self.obj, bm)
+            msg = "Quad Draw relax"
+        elif k == 'L':
+            e = edges_near(bm, self.to2d, self.mouse, self.obj)
+            if e is None:
+                return {'RUNNING_MODAL'}
+            insert_loop(context, self.obj, bm, e)
+            msg = "Quad Draw loop"
+        elif k == 'X':
+            set_symmetry(self.obj, not symmetry_on(self.obj), L.live_object(context))
+            snap_center(context, self.obj, bm)
+            self._status(context)
+            msg = "Quad Draw symmetry"
+        else:
+            self.radius = max(10.0, min(300.0, self.radius * (1.2 if k == 'RIGHT_BRACKET' else 1 / 1.2)))
+            self.region.tag_redraw()
+            return {'RUNNING_MODAL'}
+        self._update()
+        bpy.ops.ed.undo_push(message=msg)
+        return {'RUNNING_MODAL'}
+
+    # ------------------------------------------------------------ mouse
+    def _press(self, context, event):
+        bm = self._bm()
+        obj = self.obj
+        self.press = (self.mouse[0], self.mouse[1], event.shift, event.ctrl)
+        if event.ctrl and event.shift:
+            delete_at(bm, self.to2d, self.mouse, obj)
+            self.press = None
+            self._update()
+            bpy.ops.ed.undo_push(message="Quad Draw")
+        elif event.shift:
+            pass                                   # quad on release, relax brush if it drags
+        elif event.ctrl:
+            hit = self._hit(context)
+            es = nearest(border_edges(bm), self.to2d, self.mouse,
+                         lambda e: _world(obj, (e.verts[0].co + e.verts[1].co) / 2), 1, 400)
+            if hit is not None and es:
+                f = extend(context, obj, bm, es[0], hit[0])
+                self.strip = self._eref(bm, self._far_edge(f, es[0])) if f is not None else None
+                snap_center(context, obj, bm)
+                self._update()
+        else:
+            near = nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(obj, v.co), 1, 12)
+            if near:
+                bm.verts.index_update()
+                for x in bm.verts:
+                    x.select = False
+                near[0].select = True
+                self.drag = near[0].index
+            else:
+                hit = self._hit(context)
+                if hit is not None:
+                    add_dot(obj, bm, hit[0], hit[1])
+                    snap_center(context, obj, bm)
+                self._update()
+                bpy.ops.ed.undo_push(message="Quad Draw")
+        return {'RUNNING_MODAL'}
+
+    def _vget(self, i):
+        bm = self._bm()
+        bm.verts.ensure_lookup_table()
+        return bm.verts[i] if i is not None and 0 <= i < len(bm.verts) else None
+
+    def _eget(self, pair, bm=None):
+        if pair is None:
+            return None
+        bm = bm or self._bm()
+        bm.verts.ensure_lookup_table()
+        if not all(0 <= i < len(bm.verts) for i in pair):
+            return None
+        return bm.edges.get((bm.verts[pair[0]], bm.verts[pair[1]]))
+
+    @staticmethod
+    def _eref(bm, e):
+        if e is None:
+            return None
+        bm.verts.index_update()
+        return (e.verts[0].index, e.verts[1].index)
+
+    @staticmethod
+    def _far_edge(face, from_edge):
+        """The edge of a new strip quad opposite the one it grew from (the next strip grows from it)."""
+        for e in face.edges:
+            if not set(e.verts) & set(from_edge.verts):
+                return e
+        return None
+
+    def _move(self, context):
+        obj = self.obj
+        if self.drag is not None:
+            hit = self._hit(context)
+            v = self._vget(self.drag)
+            if hit is not None and v is not None:
+                v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj))
+                self._update()
+            return
+        if self.press is None:
+            return
+        px, py, sh, ct = self.press
+        moved = abs(self.mouse[0] - px) > 6 or abs(self.mouse[1] - py) > 6
+        if sh and not ct and moved:
+            self.brushing = True
+            relax_brush(context, obj, self._bm(), self.to2d, self.mouse, self.radius)
+            self._update()
+        elif ct and not sh and self.strip is not None:
             bm = self._bm()
-            obj = self.obj
-            if event.ctrl and event.shift:
-                delete_at(bm, self.to2d, self.mouse, obj)
-            elif event.shift:
+            edge = self._eget(self.strip, bm)
+            if edge is None:
+                return
+            a, b = edge.verts
+            mid = self.to2d(_world(obj, (a.co + b.co) / 2))
+            la, lb = self.to2d(_world(obj, a.co)), self.to2d(_world(obj, b.co))
+            if mid is None or la is None or lb is None:
+                return
+            step = max(8.0, (Vector(la) - Vector(lb)).length)          # square-ish quads
+            if (Vector(self.mouse) - Vector(mid)).length > step:
+                hit = self._hit(context)
+                if hit is not None:
+                    f = extend(context, obj, bm, edge, hit[0])
+                    self.strip = self._eref(bm, self._far_edge(f, edge)) if f is not None else None
+                    snap_center(context, obj, bm)
+                    self._update()
+
+    def _release(self, context):
+        bm = self._bm()
+        obj = self.obj
+        changed = False
+        if self.drag is not None:
+            bm = self._bm()
+            bm.verts.ensure_lookup_table()
+            v = bm.verts[self.drag] if self.drag < len(bm.verts) else None
+            if v is not None and weld(bm, v, self.to2d, obj) is not None:
+                bm.normal_update()
+            snap_center(context, obj, bm)
+            self.drag = None
+            changed = True
+        elif self.press is not None:
+            px, py, sh, ct = self.press
+            if sh and not ct and not self.brushing:
                 vs = nearest(open_verts(bm), self.to2d, self.mouse, lambda v: _world(obj, v.co), 4, 400)
                 fill(context, obj, bm, vs, self.to2d)
-            elif event.ctrl:
-                hit = self._hit(context)
-                es = nearest(border_edges(bm), self.to2d, self.mouse,
-                             lambda e: _world(obj, (e.verts[0].co + e.verts[1].co) / 2), 1, 400)
-                if hit is not None and es:
-                    extend(context, obj, bm, es[0], hit[0])
-            else:
-                near = nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(obj, v.co), 1, 12)
-                if near:
-                    self.drag = near[0]
-                    for x in bm.verts:
-                        x.select = False
-                    self.drag.select = True
-                else:
-                    hit = self._hit(context)
-                    if hit is not None:
-                        add_dot(obj, bm, hit[0], hit[1])
+            changed = True
+        self.press = None
+        self.brushing = False
+        self.strip = None
+        if changed:
             self._update()
-            if self.drag is None:
-                bpy.ops.ed.undo_push(message="Quad Draw")
-            return {'RUNNING_MODAL'}
-        return {'PASS_THROUGH'}
+            bpy.ops.ed.undo_push(message="Quad Draw")
+        return {'RUNNING_MODAL'}
 
     def _draw(self):
         if bpy.context.region != self.region:
@@ -306,6 +588,16 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                         line(*a, *b, 4 * s, (1, 0.8, 0.2, 0.95))
                         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
                         line(*mid, mx, my, 1.5 * s, (1, 0.8, 0.2, 0.7))
+            if self.shift and not self.ctrl:
+                ring(mx, my, self.radius, 1.2 * s, (0.24, 0.55, 0.99, 0.55 if not self.brushing else 0.9))
+            if symmetry_on(obj):
+                from .marking import line as _ln
+                live = L.live_object(bpy.context)
+                mwl = live.matrix_world if live is not None else obj.matrix_world
+                a = self.to2d(mwl @ Vector((0, 0, -1)))
+                b = self.to2d(mwl @ Vector((0, 0, 1)))
+                if a and b:
+                    _ln(*a, *b, 1.2 * s, (0.65, 0.55, 0.99, 0.5))      # the mirror plane, edge-on hint
             ring(mx, my, 7 * s, 1.8 * s, col)
             for v in bm.verts:
                 if not v.link_edges:

@@ -2,6 +2,14 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.42.0: Quad Draw 2 · strips, relax brush, loops, weld, live symmetry
+- **Ctrl + drag** from a border edge lays a whole strip of quads, one every edge length, each stuck to the surface.
+- **Shift + drag** is a relax brush (falloff to the rim): it evens out the quads under it and sticks them back to the surface. Shift + click still makes a quad from the 4 nearest points. **[ ]** change the brush size; the brush ring shows while Shift is held.
+- **L** inserts an edge loop through the edge under the mouse, across the whole strip of quads, laid onto the surface.
+- **Weld:** let go of a dragged vertex near another one and they become one.
+- **X: live symmetry.** A mirror with clipping around the live part: draw one half and the other follows. Points near the middle snap exactly onto it so the halves join.
+- The status bar lists every key. Vertices and edges are kept by index while dragging, so long drags keep working after each update.
+
 ## 0.41.0: Orbit, the new update animation
 - While Mako updates, its card now shows **Orbit** (chosen from 5 concepts): a progress ring fills with the percentage in the middle, while a mako circles it clockwise, bent along the ring, leaving a cyan wake of soft dots.
 - While installing, a bright arc runs round the ring. After the update, the ring is full with a ✓: "Mako updated · your settings were kept".
