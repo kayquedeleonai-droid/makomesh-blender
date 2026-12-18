@@ -30,9 +30,12 @@ def arrow(cr, x0, y0, x1, y1, head=9):
         cr.line_to(x1 - head * math.cos(a + s * 0.55), y1 - head * math.sin(a + s * 0.55))
 
 
+STROKE_SCALE = 1.4      # bolder than the concept sheet, so they read at the panel's 24 px
+
+
 def stroke(cr, col, w=6.0, alpha=1.0, dash=None):
     cr.set_source_rgba(*col, alpha)
-    cr.set_line_width(w)
+    cr.set_line_width(w * STROKE_SCALE)
     cr.set_line_cap(cairo.LINE_CAP_ROUND)
     cr.set_line_join(cairo.LINE_JOIN_ROUND)
     cr.set_dash(dash or [])

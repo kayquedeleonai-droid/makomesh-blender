@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.38.0: New duotone icons for the sculpt brushes
+- The 13 sculpt icons (Enter Sculpt and the 12 brushes) are redrawn in the duotone style the user chose: each one is a cut through the surface showing what the brush does to it (Grab pulls a peak up, Smooth turns a jagged edge into a wave, Crease sinks a V groove, Trim Plane slices the top at an angle…), with the material under the surface filled in an orange gradient.
+- Bolder strokes (×1.4 over the concept sheet) so they read at the panel's 24 px.
+- The generator is `tools/sculpt_icons.py` (`python3 tools/sculpt_icons.py write B`).
+
 ## 0.37.0: Automatic updates from GitHub, settings kept across updates
 - **Updates from GitHub, built in.** Mako checks `https://kayquedeleonai-droid.github.io/makomesh-blender/index.json` when Blender starts (Blender's Allow Online Access must be on). When a newer version is there, a green banner appears in the panel: one click on **Update** downloads it, installs it and loads it in the same session, so Blender doesn't need a restart.
 - **Your settings survive updates.** Favorites, section order, theme, shortcut choices and every preference are saved to `mako_settings.json` in Mako's own user folder, which updates don't touch. Mako saves them every 30 s when something changed, before each update and when it is turned off. When it starts with preferences that aren't the ones it saved last (a fresh install, or a reinstall after removing it), it puts them back.
@@ -26,4 +31,3 @@ The newest version is on top. The first line of each section (after the version)
 
 ## 0.32.x and earlier
 - Fast GPU-drawn panel with frame cache, G2 corners everywhere, Panel Lines, History balloons, booleans, rig, nature, simulation, library and much more. The full history is kept in the project notes.
-
