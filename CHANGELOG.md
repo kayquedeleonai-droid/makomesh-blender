@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.41.0: Orbit, the new update animation
+- While Mako updates, its card now shows **Orbit** (chosen from 5 concepts): a progress ring fills with the percentage in the middle, while a mako circles it clockwise, bent along the ring, leaving a cyan wake of soft dots.
+- While installing, a bright arc runs round the ring. After the update, the ring is full with a ✓: "Mako updated · your settings were kept".
+- The other concepts (Swim, Fin Wake, Top View, Bézier Fin) are kept as GIF generators in `tools/shark_anims.py`.
+
 ## 0.40.0: Balloons that confirm with ✓ or a click away
 - **Part balloon (Cube, Cylinder…): ✓ button** next to minimise. A click on ✓, or a click anywhere in the 3D view outside the balloons, confirms the size and segments and hides the balloon. A click on the part brings it back.
 - **Size and segments only until the first History step:** once a part has an Extrude, Inset, Bevel…, its balloon no longer offers size and segments (other settings, like its modifiers, stay).

@@ -930,7 +930,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
               else f"Mako is up to date ({_version()})")
     upd_card = _update_card_state()
     if upd_card is not None:
-        ch = 72 * s
+        ch = 84 * s
         yy -= 8 * s + ch
         _draw_update_card(c, x + PAD * s, yy, w - 2 * PAD * s, ch, s, upd_card)
         yy -= 2 * s
@@ -2415,33 +2415,78 @@ def _draw_shark(cx, cy, sc, t, area, s):
     gpu.state.scissor_test_set(False)
 
 
+def _arc_pts(cx, cy, r, a0, a1, n=48):
+    """Points of an arc; angles in radians, clockwise on screen (y up in Blender, so we go negative)."""
+    k = max(2, int(n * abs(a1 - a0) / (2 * math.pi)) + 2)
+    return [(cx + r * math.cos(-(a0 + (a1 - a0) * i / (k - 1))), cy + r * math.sin(-(a0 + (a1 - a0) * i / (k - 1))))
+            for i in range(k)]
+
+
+def _draw_orbit(cx, cy, R, t, prog, s, mode):
+    """Update concept C · Orbit: a progress ring that fills while the mako circles it, leaving a wake."""
+    from . import sharkanim as SA
+    cyan = hexc("4fd8ff")
+    top = math.pi / 2                                  # 12 o'clock (angles measured clockwise from 3 o'clock)
+    _aa_line(_arc_pts(cx, cy, R, 0, 2 * math.pi, 64), (1, 1, 1, 0.07), 3 * s, closed=False)
+    if mode == "installing":                           # indeterminate: a bright arc running round
+        a0 = (t * 4.0) % (2 * math.pi)
+        _aa_line(_arc_pts(cx, cy, R, a0 - top, a0 - top + 1.6), cyan, 3 * s, closed=False)
+    elif prog > 0.005:
+        _aa_line(_arc_pts(cx, cy, R, -top, -top + 2 * math.pi * min(1.0, prog)), cyan, 3 * s, closed=False)
+    label = "✓" if mode == "done" else (f"{int(prog * 100)}%" if mode != "installing" else "…")
+    text(cx, cy - 4 * s, label, 10.5 * s, TXT, 'C', bold=True)
+    # the mako, bent along a circle just outside the ring
+    lap = 2.4
+    ang = 2 * math.pi * (t % lap) / lap - top          # clockwise, one lap every 2.4 s
+    sc, Rs = 13 * s, R + 10.5 * s
+
+    def bend(pts):
+        out = []
+        for px, py in pts:
+            a = ang + px * sc / Rs
+            r = Rs - py * sc
+            out.append((cx + r * math.cos(-a), cy + r * math.sin(-a)))
+        return out
+    for k in range(12):                                # wake: short arcs fading behind it
+        a1 = ang - 1.0 * sc / Rs - k * 0.11
+        wc = (*cyan[:3], 0.6 * (1 - k / 12))
+        for q in _arc_pts(cx, cy, Rs + ((k % 3) - 1) * 2.5 * s, a1 - 0.09, a1, 6):
+            d_ = (1.6 - k * 0.07) * s
+            rr(q[0] - d_ / 2, q[1] - d_ / 2, d_, d_, d_ / 2, wc)
+    sh = SA.shark(t)
+    fin = (0.86, 0.92, 0.96, 1.0)
+    for k, col in (("tail", fin), ("pectoral", (0.80, 0.87, 0.92, 1.0)), ("second", fin), ("anal", fin),
+                   ("body", (0.90, 0.95, 0.98, 1.0)), ("belly", (1, 1, 1, 1)), ("dorsal", fin)):
+        pts = bend(sh[k])
+        _poly_c(pts, col)
+        _aa_line(pts, col, 1.0)
+    ex, ey, er = sh["eye"]
+    q = bend([(ex, ey)])[0]
+    rr(q[0] - er * sc, q[1] - er * sc, 2 * er * sc, 2 * er * sc, er * sc, (0.06, 0.07, 0.08, 1))
+
+
 def _draw_update_card(c, x, y, w, h, s, st):
     from . import support as SUP
     cyan = hexc("4fd8ff")
     card(x, y, w, h, 12 * s, hexc("0b1a1f"), (*cyan[:3], 0.55))
     t = time.time() - _anim_t0
-    sa_w = w * 0.5
-    _draw_shark(x + sa_w * 0.55, y + h / 2 + 2 * s, 27 * s, t, (x + 2 * s, y + 2 * s, sa_w, h - 4 * s), s)
-    tx = x + sa_w + 8 * s
+    R = 21 * s
+    cx = x + 18 * s + R + 10 * s
     if st == "done":
         frm, to = state.get("updated") or ("", _version())
         title, sub, prog = "Mako updated", f"{to} · your settings were kept", 1.0
     elif st == "installing":
         title, sub, prog = "Installing…", SUP.update.get("version", ""), 1.0
-    elif st == "installed":
-        title, sub, prog = "Mako updated", SUP.update.get("version", ""), 1.0
     else:
-        pr = SUP.update.get("progress", 0.0)
-        title, sub, prog = "Updating Mako", f"{SUP.update.get('version', '')} · {int(pr * 100)} %", pr
-    text(tx, y + h - 26 * s, title, 11 * s, TXT, bold=True)
-    text(tx, y + h - 42 * s, sub, 8.5 * s, MUTED)
-    bw = x + w - 12 * s - tx
-    rr(tx, y + 16 * s, bw, 3 * s, 1.5 * s, (1, 1, 1, 0.08))
-    if st == "installing":                    # indeterminate: a highlight sweeping along the bar
-        k = (t * 0.9) % 1.0
-        rr(tx + bw * max(0.0, k - 0.25), y + 16 * s, bw * 0.25, 3 * s, 1.5 * s, cyan)
-    else:
-        rr(tx, y + 16 * s, max(3 * s, bw * prog), 3 * s, 1.5 * s, cyan)
+        prog = SUP.update.get("progress", 0.0)
+        title, sub = "Updating Mako", f"version {SUP.update.get('version', '')}"
+    gpu.state.scissor_test_set(True)
+    gpu.state.scissor_set(int(x + 2 * s), int(y + 2 * s), int(w * 0.5), int(h - 4 * s))
+    _draw_orbit(cx, y + h / 2, R, t, prog, s, st)
+    gpu.state.scissor_test_set(False)
+    tx = cx + R + 30 * s
+    text(tx, y + h / 2 + 4 * s, title, 11 * s, TXT, bold=True)
+    text(tx, y + h / 2 - 12 * s, sub, 8.5 * s, MUTED)
 
 
 def _header_update_button(c, ax, ay, s):
