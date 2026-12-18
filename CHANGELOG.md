@@ -2,6 +2,9 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.38.1: Origin and Cursor icons you can see
+- The Origin / 3D Cursor icons (Pivot bar and Origin section) were thin, dark blue glyphs that almost vanished on the black panel. They are now bolder and a light ice blue, and the ones that can't run right now are a little less faded.
+
 ## 0.38.0: New duotone icons for the sculpt brushes
 - The 13 sculpt icons (Enter Sculpt and the 12 brushes) are redrawn in the duotone style the user chose: each one is a cut through the surface showing what the brush does to it (Grab pulls a peak up, Smooth turns a jagged edge into a wave, Crease sinks a V groove, Trim Plane slices the top at an angle…), with the material under the surface filled in an orange gradient.
 - Bolder strokes (×1.4 over the concept sheet) so they read at the panel's 24 px.

@@ -1251,7 +1251,7 @@ def _pivot_button(c, t, bx, by, bw, s, letter=None, on=False):
     sec_col = SEC_HEX["simetria" if letter else "origem"]
     if not on:
         card(bx, by, bw, bw, 6 * s, HOVER if hov and ok else CARD, hexc(sec_col, 0.6) if hov and ok else LINE)
-    a = 1.0 if ok else 0.3
+    a = 1.0 if ok else 0.4
     if letter:
         text(bx + bw / 2, by + bw / 2 - 4 * s, letter, 10 * s, (*hexc(sec_col)[:3], a), 'C', bold=True)
     else:
