@@ -30,3 +30,7 @@ The workflow in `.github/workflows/publish.yml` builds the zip, creates the GitH
 - `modpro/`: the add-on (its extension id stays `modpro`, so files and settings from older versions keep working).
 - `tools/make_repo.py`: builds the extension repository (`index.json` + zip).
 - `tools/*.py`: generators for the theme previews and the sculpt icon concepts.
+
+## License
+
+Mako Mesh is free software under the **GNU General Public License v3.0 or later** (see [LICENSE](LICENSE)), the licence Blender add-ons must use. You may use, study, share and change it; versions you distribute must stay under the same licence and come with their source.
