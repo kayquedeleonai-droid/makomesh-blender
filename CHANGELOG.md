@@ -26,3 +26,4 @@ The newest version is on top. The first line of each section (after the version)
 
 ## 0.32.x and earlier
 - Fast GPU-drawn panel with frame cache, G2 corners everywhere, Panel Lines, History balloons, booleans, rig, nature, simulation, library and much more. The full history is kept in the project notes.
+
