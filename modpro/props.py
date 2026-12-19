@@ -404,6 +404,7 @@ class ModProUI(bpy.types.PropertyGroup):
         update=lambda self, ctx: _panel_changed(self, ctx))
     panel_fx: FloatProperty(default=-1.0, options={'HIDDEN'})      # floating: left edge (region px); -1 = by the gizmo
     panel_fy: FloatProperty(default=0.0, options={'HIDDEN'})       # floating: distance from the top (region px)
+    panel_fh: FloatProperty(default=0.0, options={'HIDDEN'})       # floating height (0 = 78 % of the view)
     lib_tab: EnumProperty(name="Library", default='MATERIALS', items=[
         ('MATERIALS', "Materials", "Ready materials with edge wear and dirt"),
         ('PARTS', "Parts", "Screws, nuts, rivets and other details"),

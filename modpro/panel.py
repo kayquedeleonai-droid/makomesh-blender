@@ -673,13 +673,15 @@ def panel_box(context, region, area=None):
         if state["min"]:
             h = min(h, _fixed_height(s))
         return (x, region.height - (top_off - m) - h, w, h)
-    if not docked and ui.panel_fx >= 0:                    # floating where the user dropped it
+    if not docked and ui.panel_fx >= 0:                    # floating where the user dropped it: same size anywhere
         x = max(0.0, min(ui.panel_fx, region.width - w))
         head = top_off - m
-        top = head + max(0.0, min(ui.panel_fy, region.height - head - 120 * s))
-        h = region.height - top - m
+        avail = region.height - head
+        h = ui.panel_fh if ui.panel_fh > 0 else avail * 0.78
+        h = max(160 * s, min(h, avail - 2 * m))
         if state["min"]:
             h = min(h, _fixed_height(s))
+        top = head + max(m, min(ui.panel_fy, avail - h - m))   # kept inside the view, never squeezed
         return (x, region.height - top - h, w, h)
     x = region.width - right_off - w
     if x < 8 * s:

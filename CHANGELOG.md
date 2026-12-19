@@ -2,6 +2,9 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.44.2: The floating panel keeps its size
+- Moving the floating panel down made it shorter and shorter (it always reached to the bottom of the view). Now it keeps one size, 78 % of the view's height, wherever you put it, and stops at the bottom edge instead of shrinking.
+
 ## 0.44.1: No buttons lighting up while you move the panel
 - While the panel was dragged, the last mouse position stayed inside it, so as the panel slid under the mouse its buttons lit up one after another, as if they were being selected. Hover and tooltips are now off during the drag.
 
