@@ -1288,11 +1288,31 @@ def _view_state(context):
     sp = _view_space(context)
     if sp is None:
         return None
-    return sp.shading.type, sp.overlay.show_wireframes, sp.shading.show_xray
+    return sp.shading.type, sp.overlay.show_wireframes, _xray_on(sp)
+
+
+def _xray_on(sp):
+    """X-ray as it really acts now: Wireframe shading has its own switch (on by default in Blender, which is
+    why clicks there pick faces at the back)."""
+    sh = sp.shading
+    return sh.show_xray_wireframe if sh.type == 'WIREFRAME' else sh.show_xray
+
+
+def _set_xray(sp, on):
+    sh = sp.shading
+    if sh.type == 'WIREFRAME':
+        sh.show_xray_wireframe = on
+    else:
+        sh.show_xray = on
+
+
+SELECT_BTNS = (("VISIBLE", "Visible only", "Clicks and box select pick only what you see: the faces at the back "
+                "are left alone (X-ray off, in Solid and in Wire)"),
+               ("THROUGH", "Through", "Clicks and box select go through the part and pick the back too (X-ray on)"))
 
 
 def _pivot_height(s):
-    return 6 * 30 * s + 14 * s
+    return 7 * 30 * s + 14 * s
 
 
 def _pivot_tile(context, sec, idname, val):
@@ -1415,6 +1435,27 @@ def _draw_pivot(context, c, x, top, w, s):
             state["tip"] = (title, desc, bx, rowy)
             state["tip_fast"] = True
         bx += tgw + gap
+    # what a click or a box selects: only the visible side, or through the part
+    rowy = ry - 6 * (bw + 4 * s)
+    text(x + 10 * s, rowy + 9 * s, "SELECT", 7.5 * s, MUTED, spacing=0.8 * s)
+    bx = x + 10 * s + lab
+    sw = x + w - 10 * s - bx
+    card(bx, rowy, sw, bw, 6 * s, CARD, LINE)
+    seg = sw / len(SELECT_BTNS)
+    cur = "THROUGH" if vs[2] else "VISIBLE"
+    scol = hexc(SEC_HEX["editar"])
+    for k, (val, name, desc) in enumerate(SELECT_BTNS):
+        gx = bx + k * seg
+        hov = c.hit(gx, rowy, seg, bw, ("select_mode", val))
+        on = cur == val
+        if on:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, (*scol[:3], 0.22), (*scol[:3], 0.8))
+        elif hov:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, HOVER, LINE)
+        text(gx + seg / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, (1, 1, 1, 1) if on else (TXT if hov else MUTED), 'C', bold=on)
+        if hov:
+            state["tip"] = (f"Select: {name}", desc, gx, rowy)
+            state["tip_fast"] = True
     return y
 
 
@@ -3674,7 +3715,15 @@ def do_action(context, key, act, event=None):
             elif act[1] == "wire":
                 sp.overlay.show_wireframes = not sp.overlay.show_wireframes
             else:
-                sp.shading.show_xray = not sp.shading.show_xray
+                _set_xray(sp, not _xray_on(sp))
+        invalidate()
+    elif kind == "select_mode":
+        sp = _view_space(context, key)
+        if sp is not None:
+            on = act[1] == "THROUGH"
+            sp.shading.show_xray = on                  # both shadings, so switching Solid/Wire keeps the choice
+            sp.shading.show_xray_wireframe = on
+            toast("Selecting through the part" if on else "Selecting only what you see")
         invalidate()
     elif kind == "hud_on":
         context.window_manager.modpro_ui.hud_enabled = True

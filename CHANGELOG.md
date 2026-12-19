@@ -2,6 +2,13 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.51.1: SELECT row: pick only what you see
+- **New SELECT row** under VIEW, with two choices:
+  - **Visible only:** clicks and box select pick only the side you see.
+  - **Through:** they go through the part and pick the back too.
+- The choice holds in Solid and in Wire. Blender's Wire view had its own X-ray switched on by default, which is why selections there also grabbed faces at the back.
+- The X-Ray button now shows and switches the X-ray that's really active for the current view (Wire's own one in Wire).
+
 ## 0.51.0: Compact Create; move windows freely; docking on the left works
 - **Create is one continuous grid** (no group titles): 6 rows instead of 9, no half-empty rows. Tools with the same name in two groups are told apart (Spline Circle next to Circle), and group hints moved into the tools' tips.
 - **Floating windows move freely:** drag them partly off the screen, even down low to tuck them away. A strip of the title always stays on screen so you can take them back. They still stay clear of the docked panel.
