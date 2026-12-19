@@ -15,7 +15,7 @@ import bpy
 import gpu
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from gpu_extras.batch import batch_for_shader
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from . import tweak as tw
 from .icons import SECTIONS
@@ -103,13 +103,30 @@ def _bbox_corners(pts):
 _dismissed = set()        # parts whose balloon was confirmed (✓ or a click away)
 
 
+FADE_OUT = 0.26          # seconds: the balloon fades, settles a little smaller and drifts down after ✓
+_fading = {}             # object name -> (t0, {region key: box centre in region coordinates})
+
+
 def dismiss(obj):
     if obj is not None:
+        if obj.name not in _dismissed:
+            centres = {}
+            for key, lays in _layout.items():
+                for lay in lays:
+                    if lay.get("kind") == 'BASE' and lay.get("box") and lay.get("region"):
+                        bx, by, bw, bh = lay["box"]
+                        centres[key] = (bx - lay["region"][0] + bw / 2, by - lay["region"][1] + bh / 2)
+            if centres:
+                _fading[obj.name] = (time.time(), centres)
+                for k_ in range(1, 20):
+                    bpy.app.timers.register(lambda: (tag_redraw(), None)[1], first_interval=k_ * FADE_OUT / 16)
         _dismissed.add(obj.name)
         tag_redraw()
 
 
 def undismiss(obj):
+    if obj is not None:
+        _fading.pop(obj.name, None)
     if obj is not None and obj.name in _dismissed:
         _dismissed.discard(obj.name)
         tag_redraw()
@@ -247,6 +264,9 @@ _corner_cache = {}
 _rrect_batches = {}
 
 
+_ALPHA = 1.0           # multiplies every colour drawn (the balloon fading out after ✓)
+
+
 def rrect(x, y, w, h, r, color):
     """Rounded rectangle with continuous (G2) corners, the Apple-style squircle corner: each corner is a
     superellipse that starts 1.6 r from the corner, so the curve eases out of the straight side instead of
@@ -255,6 +275,8 @@ def rrect(x, y, w, h, r, color):
     global _shader_sm
     if w <= 0 or h <= 0:
         return
+    if _ALPHA < 1.0:
+        color = (*color[:3], (color[3] if len(color) > 3 else 1.0) * _ALPHA)
     k = (round(w, 1), round(h, 1), round(r, 1), tuple(round(c, 3) for c in color))
     b = _rrect_batches.get(k)
     if b is None:
@@ -342,6 +364,8 @@ def text(x, y, s, size, color, right=False):
     if right:
         x -= blf.dimensions(0, s)[0]
     blf.position(0, x, y, 0)
+    if _ALPHA < 1.0:
+        color = (*color[:3], (color[3] if len(color) > 3 else 1.0) * _ALPHA)
     blf.color(0, *color)
     blf.draw(0, s)
 
@@ -546,6 +570,7 @@ def draw_callback():
         if c is not None:
             title, color, rows, corners, ref = c
             lays.append(_draw_box(context, region, key, title, color, rows, corners, ref, ui))
+        _draw_fading(context, region, key, ui)
         if lays:
             for lay in lays:
                 lay["region"] = (region.x, region.y, region.width, region.height)
@@ -561,6 +586,69 @@ def draw_callback():
             support.log_error("balloon", e)
         except Exception:
             pass
+
+
+def _draw_fading(context, region, key, ui):
+    """After ✓: the balloon goes on being drawn for a moment, fading out as it eases a touch smaller and lower."""
+    global _ALPHA
+    obj = context.active_object
+    if obj is None or obj.name not in _fading:
+        return
+    t0, centres = _fading[obj.name]
+    t = (time.time() - t0) / FADE_OUT
+    if t >= 1.0 or key not in centres or obj.name not in _dismissed:
+        if t >= 1.0:
+            _fading.pop(obj.name, None)
+        return
+    e = 1 - (1 - t) ** 3                                  # ease-out: quick at first, then it melts away
+    s = context.preferences.system.ui_scale
+    _dismissed.discard(obj.name)
+    try:
+        c = content(context, include_step=True)
+    finally:
+        _dismissed.add(obj.name)
+    if c is None:
+        return
+    title, color, rows, corners, ref = c
+    cx, cy = centres[key]
+    sc = 1.0 - 0.05 * e
+    a = 1.0 - e
+    # drawn once at full strength into an image, then that image fades: no seams where shapes overlap
+    rw, rh = int(region.width), int(region.height)
+    off = _fade_off.get("off")
+    if off is None or _fade_off.get("size") != (rw, rh):
+        if off is not None:
+            off.free()
+        off = gpu.types.GPUOffScreen(rw, rh)
+        _fade_off.update(off=off, size=(rw, rh))
+    with off.bind():
+        fb = gpu.state.active_framebuffer_get()
+        fb.clear(color=(0.0, 0.0, 0.0, 0.0))
+        with gpu.matrix.push_pop():
+            gpu.matrix.load_matrix(Matrix.Identity(4))
+            gpu.matrix.push_projection()
+            gpu.matrix.load_projection_matrix(Matrix(((2 / rw, 0, 0, -1), (0, 2 / rh, 0, -1), (0, 0, 1, 0),
+                                                      (0, 0, 0, 1))))
+            gpu.state.blend_set('ALPHA_PREMULT')
+            _draw_box(context, region, key, title, color, rows, corners, ref, ui)
+            gpu.matrix.pop_projection()
+    global _blit_sh
+    if _blit_sh is None:
+        _blit_sh = gpu.shader.from_builtin('IMAGE_COLOR')
+    k_ = sc
+    ox_, oy_ = cx - cx * k_, (cy - 7 * s * e) - cy * k_
+    quad = [(ox_, oy_), (ox_ + rw * k_, oy_), (ox_ + rw * k_, oy_ + rh * k_), (ox_, oy_ + rh * k_)]
+    bt = batch_for_shader(_blit_sh, 'TRI_FAN', {"pos": quad, "texCoord": [(0, 0), (1, 0), (1, 1), (0, 1)]})
+    gpu.state.blend_set('ALPHA_PREMULT')
+    _blit_sh.bind()
+    _blit_sh.uniform_sampler("image", off.texture_color)
+    _blit_sh.uniform_float("color", (a, a, a, a))
+    bt.draw(_blit_sh)
+    gpu.state.blend_set('NONE')
+
+
+_fade_off = {}
+_blit_sh = None
 
 
 def _sizes(context, title, rows, open_):
@@ -870,7 +958,7 @@ def _check_mark(cx, cy, d, col, wd):
         quad = [(ax + nx, ay + ny), (bx_ + nx, by_ + ny), (bx_ - nx, by_ - ny), (ax - nx, ay - ny)]
         b = batch_for_shader(sh, 'TRI_FAN', {"pos": quad})
         sh.bind()
-        sh.uniform_float("color", (*col[:3], 1.0))
+        sh.uniform_float("color", (*col[:3], _ALPHA))
         b.draw(sh)
 
 

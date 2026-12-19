@@ -2,6 +2,9 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.48.1: The balloon fades out softly after ✓
+- After ✓ (or a click away), the settings balloon fades out over about a quarter of a second, settling slightly smaller and lower, instead of vanishing at once.
+
 ## 0.48.0: Modifiers in the History; the tuck arrow is back
 - **Modifiers show in the History,** after the steps (marked M, "live", in lilac). They work on the result of the steps.
   - Click one: its values (bevel width, subdivision levels, solidify thickness, array count…) appear in the balloon.
