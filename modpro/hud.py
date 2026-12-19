@@ -82,6 +82,13 @@ MOD_FIELDS.update({
 })
 MAX_ROWS = 10
 selected_mod = {}          # object name -> modifier picked in the History (its values go in the balloon)
+selected_feat = {}         # curve name -> 'BASE' / 'TUBE' / 'RIBBON' picked in a curve's History
+
+CURVE_FEAT_ROWS = {
+    'TUBE': [("bevel_depth", "Tube Radius"), ("bevel_resolution", "Divisions Around"),
+             ("use_fill_caps", "Cap Ends"), ("resolution_u", "Divisions Along")],
+    'RIBBON': [("extrude", "Height"), ("offset", "Offset"), ("resolution_u", "Divisions Along")],
+}
 
 
 # ---------------------------------------------------------------------------
@@ -176,12 +183,18 @@ def content(context, include_step=True):
         return None
     rows, title, color = [], None, SECTIONS["acabamento"][2]
     s = obj.modpro
+    feat = selected_feat.get(obj.name) if obj.type == 'CURVE' else None
+    if feat in CURVE_FEAT_ROWS:                    # a feature picked in the curve's History: only its values
+        rows = [(obj.data, p, l) for p, l in CURVE_FEAT_ROWS[feat]]
+        corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+        return {"TUBE": "Tube", "RIBBON": "Ribbon"}[feat], SECTIONS["curvas"][2], rows, corners, \
+            max(max(obj.dimensions), 1e-3)
     has_steps = obj.type == 'MESH' and len(obj.modpro_hist.steps) > 0
     if s.live and s.kind in PROC_FIELDS and not has_steps:   # size / segments only until the first History step
         rows += [(s, p, l) for p, l in PROC_FIELDS[s.kind]]
         title = KIND_TITLES.get(s.kind, "Part")
         color = SECTIONS["curvas" if s.kind.startswith("C_") else "criar"][2]
-    if obj.type == 'CURVE' and obj.data.bevel_depth > 0:
+    if obj.type == 'CURVE' and obj.data.bevel_depth > 0 and feat != 'BASE':
         rows += [(obj.data, "bevel_depth", "Tube Radius"), (obj.data, "bevel_resolution", "Tube Divisions")]
         title = title or "Tube"
     for m in obj.modifiers:

@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.55.0: Curves have a History
+- **A curve's History lists, in order:**
+  - its shape (Base: Rectangle, Circle…);
+  - what makes it solid: **Tube** (round tube along the curve) and **Ribbon** (a wall raised from the curve);
+  - its modifiers.
+- **Pick a row** and its values are in the balloon: tube radius, divisions around and along, cap ends; ribbon height and offset; or the shape's size and corners.
+- **The eye turns a Tube or Ribbon off** and remembers its size, so it comes back the same. **× removes it.**
+- **+ Tube and + Ribbon** add what isn't there yet. Up / Down move a modifier, and **To Mesh** converts the curve to a mesh.
+
 ## 0.54.0: Rectangle curve: sharp corners, G1/G2 rounding, pick the corners
 - **The Rectangle curve starts with sharp corners.**
 - **In its balloon:**

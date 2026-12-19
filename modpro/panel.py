@@ -2290,6 +2290,8 @@ def _sel_mod(o):
 
 def _hist_obj(context):
     o = context.active_object
+    if o is not None and o.type == 'CURVE':
+        return o              # a curve's History: its shape, its tube / ribbon, its modifiers
     if o is None or o.type != 'MESH' or not hasattr(o, "modpro_hist"):
         return None
     if any(k in o for k in ("modpro_weld", "modpro_sdf", "modpro_sweep", "modpro_edgecut_data")):
@@ -2337,6 +2339,9 @@ def _history_height(context, w, s):
     o = _hist_obj(context)
     if o is None or not state.get("hist_open", True):
         return 0
+    if o.type == 'CURVE':
+        k = min(len(_curve_rows(o)), HIST_MAX_ROWS)
+        return 6 * s + k * HROW * s + 8 * s + 30 * s + 30 * s + 22 * s + 6 * s
     h = o.modpro_hist
     n = len(h.steps)
     nm = len(_hist_mods(o))
@@ -2352,10 +2357,188 @@ def _history_height(context, w, s):
     return 6 * s + k * HROW * s + more + 8 * s + extra + 30 * s + 22 * s + 6 * s
 
 
+CURVE_FEATS = (("TUBE", "Tube", "tube"), ("RIBBON", "Ribbon", "c_line"))
+
+
+def _curve_feat_on(o, key):
+    cu = o.data
+    if key == "TUBE":
+        return cu.bevel_depth > 0
+    return cu.extrude > 0
+
+
+def _curve_feat_present(o, key):
+    """On, or switched off with its eye (its value kept, to come back with the same size)."""
+    return _curve_feat_on(o, key) or ("mk_off_" + key.lower()) in o.keys()
+
+
+def _curve_rows(o):
+    """Rows of a curve's History: (key, name, icon, enabled)."""
+    s = o.modpro
+    base = "Base: " + (KIND_NAMES.get(s.kind, s.kind.title()) if s.live and s.kind != 'NONE' else "Curve")
+    rows = [("BASE", base, "proc", True)]
+    for key, name, ic in CURVE_FEATS:
+        if _curve_feat_present(o, key):
+            rows.append((key, name, ic, _curve_feat_on(o, key)))
+    for m in o.modifiers:
+        rows.append((("m", m.name), m.name, MOD_ICONS.get(m.type, "proc"), m.show_viewport))
+    return rows
+
+
+KIND_NAMES = {'C_RECT': "Rectangle", 'C_CIRCLE': "Circle", 'C_POLY': "Polygon", 'C_LINE': "Line"}
+
+
+def _draw_curve_history(context, c, o, x, y, top, w, hh, s, open_):
+    """History of a curve: the shape it starts from, then what turns it into a solid (Tube, Ribbon), then
+    its modifiers. Pick one to edit it in the balloon; the eye turns it off, × removes it."""
+    rows = _curve_rows(o)
+    feat = hud.selected_feat.get(o.name)
+    selm = _sel_mod(o)
+    n = len(rows) - 1
+    label = f"{n} step{'s' if n != 1 else ''}" if n else "shape only"
+    text(x + w - 26 * s, top - hh / 2 - 3.5 * s, label, 8 * s, DIM, 'R')
+    if not open_:
+        return y
+    hx = SEC_HEX["curvas"]
+    yy = top - hh - 6 * s
+    for key, name, ic, enabled in rows[:HIST_MAX_ROWS]:
+        yy -= HROW * s
+        rx, rw = x + 8 * s, w - 16 * s
+        is_mod = isinstance(key, tuple)
+        sel = (selm is not None and is_mod and selm.name == key[1]) or (not is_mod and selm is None and feat == key)
+        act = ("hmod", key[1]) if is_mod else ("cfeat", key)
+        hov = c.hit(rx, yy, rw - (50 * s if key != "BASE" else 0), HROW * s - 2 * s, act)
+        if sel:
+            card(rx, yy, rw, HROW * s - 2 * s, 6 * s, _mix(hexc(hx), CARD2, 0.14), hexc(hx, 0.7))
+        elif hov:
+            rr(rx, yy, rw, HROW * s - 2 * s, 6 * s, hexc("ffffff", 0.04))
+        a = 1.0 if enabled else 0.35
+        if is_mod:
+            text(rx + 8 * s, yy + 8 * s, "M", 8 * s, hexc("a78bfa", 0.8))
+        image(ic, rx + 24 * s, yy + 4 * s, 16 * s, 16 * s, a)
+        text(rx + 46 * s, yy + 8 * s, wrap(name, 9.5 * s, rw - 110 * s, 1)[0], 9.5 * s,
+             (TXT if sel else MUTED) if a == 1.0 else DIM)
+        if key == "BASE":
+            continue
+        dx_ = rx + rw - 48 * s                       # ×: remove it
+        dh = c.hit(dx_, yy, 22 * s, HROW * s - 2 * s, ("cfeat_del", key))
+        if dh:
+            rr(dx_ + 2 * s, yy + 2 * s, 18 * s, HROW * s - 6 * s, 5 * s, hexc("f87171", 0.18))
+        if hov or dh or sel:
+            xc, yc, k_ = dx_ + 11 * s, yy + 11 * s, 3.6 * s
+            colx = hexc("f87171") if dh else MUTED
+            _aa_line([(xc - k_, yc - k_), (xc + k_, yc + k_)], colx, 1.5 * s, closed=False)
+            _aa_line([(xc - k_, yc + k_), (xc + k_, yc - k_)], colx, 1.5 * s, closed=False)
+        ex = rx + rw - 24 * s
+        eh = c.hit(ex, yy, 22 * s, HROW * s - 2 * s, ("cfeat_eye", key))
+        _eye(ex + 11 * s, yy + 12 * s, 6 * s, (TXT if eh else MUTED) if enabled else DIM, enabled)
+    yy -= 8 * s
+    # add what isn't there yet
+    yy -= 26 * s
+    adds = [(k_, nm) for k_, nm, _ic in CURVE_FEATS if not _curve_feat_present(o, k_)]
+    bw = (w - 20 * s - 4 * s) / 2
+    for i, (k_, nm) in enumerate(adds[:2]):
+        _chip(c, x + 10 * s + i * (bw + 4 * s), yy, bw, 24 * s, "+ " + nm, ("cfeat_add", k_), s)
+    if not adds:
+        text(x + w / 2, yy + 8 * s, "Tube and Ribbon are on", 8 * s, DIM, 'C')
+    yy -= 30 * s
+    bw = (w - 20 * s - 4 * 4 * s) / 3
+    for i, (a_, lab) in enumerate((('UP', "Up"), ('DOWN', "Down"), ('BAKE', "To Mesh"))):
+        _chip(c, x + 10 * s + i * (bw + 4 * s), yy, bw, 24 * s, lab, ("chist", a_), s)
+    yy -= 22 * s
+    text(x + w / 2, yy + 7 * s, "Pick a step: its values are in its balloon", 8 * s, DIM, 'C')
+    return y
+
+
+def _curve_action(context, act):
+    o = _hist_obj(context)
+    if o is None or o.type != 'CURVE':
+        return
+    cu = o.data
+    kind, key = act[0], act[1] if len(act) > 1 else None
+    if kind == "cfeat":
+        hud.selected_mod.pop(o.name, None)
+        hud.selected_feat[o.name] = key
+        hud.undismiss(o)
+    elif kind in ("cfeat_eye", "cfeat_del", "cfeat_add") and isinstance(key, tuple):
+        m = o.modifiers.get(key[1])
+        if m is not None:
+            if kind == "cfeat_eye":
+                m.show_viewport = not m.show_viewport
+            else:
+                o.modifiers.remove(m)
+                hud.selected_mod.pop(o.name, None)
+    elif kind == "cfeat_add":
+        if key == "TUBE":
+            cu.bevel_mode = 'ROUND'
+            cu.bevel_depth = o.get("mk_off_tube", 0.05) or 0.05
+            cu.bevel_resolution = max(cu.bevel_resolution, 4)
+            cu.use_fill_caps = True
+        else:
+            cu.extrude = o.get("mk_off_ribbon", 0.25) or 0.25
+        o.pop("mk_off_" + key.lower(), None)
+        hud.selected_mod.pop(o.name, None)
+        hud.selected_feat[o.name] = key
+        hud.undismiss(o)
+        toast(f"{'Tube' if key == 'TUBE' else 'Ribbon'} added · its values are in the balloon")
+    elif kind == "cfeat_eye":
+        prop = "bevel_depth" if key == "TUBE" else "extrude"
+        k_ = "mk_off_" + key.lower()
+        if getattr(cu, prop) > 0:
+            o[k_] = getattr(cu, prop)
+            setattr(cu, prop, 0.0)
+        else:
+            setattr(cu, prop, o.get(k_, 0.05 if key == "TUBE" else 0.25))
+            o.pop(k_, None)
+    elif kind == "cfeat_del":
+        prop = "bevel_depth" if key == "TUBE" else "extrude"
+        setattr(cu, prop, 0.0)
+        o.pop("mk_off_" + key.lower(), None)
+        if hud.selected_feat.get(o.name) == key:
+            hud.selected_feat.pop(o.name, None)
+        toast(f"{'Tube' if key == 'TUBE' else 'Ribbon'} removed")
+    elif kind == "chist":
+        m = _sel_mod(o)
+        if key == 'BAKE':
+            if context.mode != 'OBJECT':
+                toast("Convert in Object Mode")
+                return
+            bpy.ops.modpro.curve_to_mesh()
+            return
+        if m is not None:
+            mods = o.modifiers
+            i = list(mods).index(m)
+            j = i - 1 if key == 'UP' else i + 1
+            if 0 <= j < len(mods):
+                mods.move(i, j)
+        else:
+            toast("Up / Down move a modifier: pick one first")
+    bpy.ops.ed.undo_push(message="Curve History")
+    invalidate()
+    hud.tag_redraw()
+
+
 def _draw_history(context, c, x, top, w, s):
     from . import geomops as G
     from . import history
     o = _hist_obj(context)
+    if o.type == 'CURVE':
+        open_ = state.get("hist_open", True)
+        hh = 40 * s
+        body = _history_height(context, w, s)
+        y = top - hh - body
+        card(x, y, w, hh + body, 10 * s, CARD2, LINE)
+        hov = c.hit(x, top - hh, w, hh, ("hist_toggle",))
+        if hov:
+            rr(x + 1, top - hh + 1, w - 2, hh - 2, 9 * s, hexc("ffffff", 0.025))
+        ix, iy = x + 10 * s, top - hh / 2 - 12 * s
+        hx = SEC_HEX["curvas"]
+        card(ix, iy, 24 * s, 24 * s, 6 * s, _mix(hexc(hx), CARD2, 0.16), hexc(hx, 0.35))
+        image("sec_curvas", ix + 4 * s, iy + 4 * s, 16 * s, 16 * s)
+        text(ix + 34 * s, top - hh / 2 - 4 * s, "HISTORY", 10 * s, TXT, bold=True, spacing=0.6 * s)
+        text(ix + 34 * s + tw("HISTORY", 10 * s) + 18 * s, top - hh / 2 - 4 * s, o.name, 9 * s, DIM)
+        chevron(x + w - 14 * s, top - hh / 2, 3.5 * s, MUTED, open_)
+        return _draw_curve_history(context, c, o, x, y, top, w, hh, s, open_)
     h = o.modpro_hist
     n = len(h.steps)
     open_ = state.get("hist_open", True)
@@ -4008,6 +4191,7 @@ def do_action(context, key, act, event=None):
     elif kind == "hmod":
         o = _hist_obj(context)
         if o is not None and o.modifiers.get(act[1]) is not None:
+            hud.selected_feat.pop(o.name, None)
             hud.selected_mod[o.name] = act[1]
             o.modifiers.active = o.modifiers[act[1]]
             hud.undismiss(o)
@@ -4018,6 +4202,8 @@ def do_action(context, key, act, event=None):
             m.show_viewport = not m.show_viewport
     elif kind == "hist" and _sel_mod(_hist_obj(context)) is not None:
         _hist_mod_action(context, key, act[1])
+    elif kind in ("cfeat", "cfeat_eye", "cfeat_del", "cfeat_add", "chist"):
+        _curve_action(context, act)
     elif kind == "hdel":
         o = _hist_obj(context)
         if o is not None and 0 <= act[1] < len(o.modpro_hist.steps):
