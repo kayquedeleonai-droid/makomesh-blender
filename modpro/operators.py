@@ -25,7 +25,7 @@ DEFAULTS = {
     'NUT': dict(radius=0.6, minor_radius=0.32, height=0.4, per_side=4, smooth=True),
     'RIVET': dict(radius=0.4, height=0.22, segments=24, rings=6, smooth=True),
     'VENT': dict(size_x=2, size_y=1.4, height=0.25, bars=5, frame=0.15, smooth=True),
-    'C_RECT': dict(size_x=2, size_y=1, corner_radius=0.2, corner_segments=6, side_divisions=0, smooth=True),
+    'C_RECT': dict(size_x=2, size_y=1, corner_radius=0.0, corner_segments=6, side_divisions=0, smooth=True),
     'C_CIRCLE': dict(radius=1, segments=32, smooth=True),
     'C_POLY': dict(sides=6, radius=1, corner_radius=0.0, corner_segments=6, side_divisions=0, smooth=True),
     'C_LINE': dict(size_x=2, side_divisions=0, smooth=True),

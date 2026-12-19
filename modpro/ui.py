@@ -354,6 +354,11 @@ class VIEW3D_PT_modpro_params(ModProPanel, bpy.types.Panel):
                 P(c, "sides", "radius")
             c = section("Corners", "bevel")
             c.prop(s, "corner_radius", text="Radius"); c.prop(s, "corner_segments", text="Segments")
+            if k == 'C_RECT':
+                c.row(align=True).prop(s, "corner_blend", expand=True)
+                g = c.grid_flow(columns=2, align=True)
+                g.prop(s, "round_tl", text="↖", toggle=True); g.prop(s, "round_tr", text="↗", toggle=True)
+                g.prop(s, "round_bl", text="↙", toggle=True); g.prop(s, "round_br", text="↘", toggle=True)
             P(c, "side_divisions")
         elif k == 'C_CIRCLE':
             c = section("Shape", "c_circle"); P(c, "radius", "segments")

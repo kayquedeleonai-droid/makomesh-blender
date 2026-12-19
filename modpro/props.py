@@ -151,7 +151,9 @@ def rebuild(obj):
         _apply_mesh(obj, mesh_data(obj), s.smooth)
     elif k in CURVE_KINDS and obj.type == 'CURVE':
         if k == 'C_RECT':
-            pts, closed = geo.rectangle(s.size_x, s.size_y, s.corner_radius, s.corner_segments, s.side_divisions)
+            pts, closed = geo.rectangle(s.size_x, s.size_y, s.corner_radius, s.corner_segments, s.side_divisions,
+                                        blend=s.corner_blend,
+                                        which=(s.round_bl, s.round_br, s.round_tr, s.round_tl))
         elif k == 'C_POLY':
             pts, closed = geo.polygon(s.sides, s.radius, s.corner_radius, s.corner_segments, s.side_divisions)
         elif k == 'C_CIRCLE':
@@ -236,6 +238,15 @@ class ModProSettings(bpy.types.PropertyGroup):
 
     corner_radius: F("Corner Radius", 0.0, 0.0)
     corner_segments: I("Corner Segments", 6, 1, 64)
+    corner_blend: EnumProperty(name="Corner Blend", update=_upd, default='G1', items=[
+        ('G1', "G1 · Round", "A circular arc: the classic round corner"),
+        ('G2', "G2 · Smooth", "Curvature-continuous: the corner flows out of the sides with no visible seam "
+                              "(the soft corner of product design)"),
+    ])
+    round_bl: BoolProperty(name="↙ Bottom Left", default=True, update=_upd, description="Round this corner")
+    round_br: BoolProperty(name="↘ Bottom Right", default=True, update=_upd, description="Round this corner")
+    round_tr: BoolProperty(name="↗ Top Right", default=True, update=_upd, description="Round this corner")
+    round_tl: BoolProperty(name="↖ Top Left", default=True, update=_upd, description="Round this corner")
     side_divisions: I("Side Divisions", 0, 0, 256)
     sides: I("Sides", 6, 3, 128)
 

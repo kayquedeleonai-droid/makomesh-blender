@@ -269,9 +269,36 @@ def _assemble(groups, side_div, closed):
     return pts
 
 
-def rectangle(w, h, radius, corner_segs, side_div):
-    base = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
-    return _assemble(_round_corners(base, radius, corner_segs, True), side_div, True), True
+def rectangle(w, h, radius, corner_segs, side_div, blend='G1', which=(True, True, True, True)):
+    """Rectangle outline, counter-clockwise from the bottom left. Each corner can be rounded or sharp;
+    G1 rounds with a circular arc, G2 with a superellipse quarter whose curvature fades to zero where it
+    meets the sides (no visible seam)."""
+    r = max(0.0, min(radius, w / 2 - 1e-6, h / 2 - 1e-6))
+    corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]           # signs of BL, BR, TR, TL
+    groups = []
+    for i, (sx, sy) in enumerate(corners):
+        px, py = sx * w / 2, sy * h / 2
+        if r <= 1e-9 or not which[i]:
+            groups.append([(px, py)])
+            continue
+        rc = r
+        if blend == 'G2':     # a smooth corner starts further along the sides to look as round as a G1 one
+            rc = max(0.0, min(r * 1.6, w / 2 - 1e-6, h / 2 - 1e-6))
+        cx, cy = px - sx * rc, py - sy * rc                  # centre of the corner
+        segs = max(1, corner_segs) * (2 if blend == 'G2' else 1)
+        # going counter-clockwise: from the point on the side before the corner to the point after it
+        a0 = {0: pi, 1: 1.5 * pi, 2: 0.0, 3: 0.5 * pi}[i]
+        pts = []
+        for k in range(segs + 1):
+            t = a0 + 0.5 * pi * k / segs
+            c, s_ = cos(t), sin(t)
+            if blend == 'G2':                                 # superellipse, exponent 4
+                e = 0.5
+                c = (abs(c) ** e) * (1 if c >= 0 else -1)
+                s_ = (abs(s_) ** e) * (1 if s_ >= 0 else -1)
+            pts.append((cx + rc * c, cy + rc * s_))
+        groups.append(pts)
+    return _assemble(groups, side_div, True), True
 
 
 def polygon(sides, radius, corner_r, corner_segs, side_div):

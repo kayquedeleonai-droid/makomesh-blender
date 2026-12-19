@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.54.0: Rectangle curve: sharp corners, G1/G2 rounding, pick the corners
+- **The Rectangle curve starts with sharp corners.**
+- **In its balloon:**
+  - Corner Radius.
+  - Blend: G1 · Round (circular arc) or G2 · Smooth, a curvature-continuous corner that flows out of the sides with no visible seam.
+  - Corner Segs.
+  - One switch per corner (↖ ↗ ↙ ↘), to round just one, two, three or all four.
+- The same options are in the sidebar (N) under Corners.
+
 ## 0.53.1: Extrude knows what you're extruding
 - **Extrude follows the select mode:**
   - Face mode extrudes faces (out from the surface).
