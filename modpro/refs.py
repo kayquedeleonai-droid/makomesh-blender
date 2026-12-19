@@ -55,9 +55,9 @@ def add_reference(context, image, view='FRONT', width=None, opacity=0.5):
         width = 4.0 if real_unit(context.scene) is None else 1.0
     name = f"Ref {view.title()} · {image.name}"
     e = bpy.data.objects.new(name, None)
-    coll = bpy.data.collections.get("ModPro References")
+    coll = bpy.data.collections.get("Mako References")
     if coll is None:
-        coll = bpy.data.collections.new("ModPro References")
+        coll = bpy.data.collections.new("Mako References")
         context.scene.collection.children.link(coll)
     coll.objects.link(e)
     e.empty_display_type = 'IMAGE'

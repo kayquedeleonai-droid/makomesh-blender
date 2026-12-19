@@ -345,7 +345,7 @@ def _set_mode(node, enum_value, menu_value):
 
 def _gn_group(radius, voxel, threshold):
     """Points -> volume -> mesh, built fresh with the values baked into the nodes."""
-    g = bpy.data.node_groups.new("ModPro Smoke To Mesh", 'GeometryNodeTree')
+    g = bpy.data.node_groups.new("Mako Smoke To Mesh", 'GeometryNodeTree')
     g.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
     g.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
     n = g.nodes

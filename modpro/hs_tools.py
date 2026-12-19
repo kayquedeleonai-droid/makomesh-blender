@@ -103,7 +103,7 @@ class MODPRO_OT_mirror(bpy.types.Operator):
         return {'FINISHED'}
 
 
-WORLD_CENTER = "ModPro Mirror World"
+WORLD_CENTER = "Mako Mirror World"
 
 
 def world_mirror_center(context):
@@ -275,7 +275,7 @@ def cut_mods(target):
 
 
 def _seam_group(cutter, operation):
-    g = bpy.data.node_groups.new(f"ModPro Seam {cutter.name}", 'GeometryNodeTree')
+    g = bpy.data.node_groups.new(f"Mako Seam {cutter.name}", 'GeometryNodeTree')
     g["modpro_seam"] = True
     g.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
     g.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')

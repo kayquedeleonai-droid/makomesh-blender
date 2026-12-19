@@ -8,7 +8,7 @@ from bpy.props import EnumProperty, FloatProperty
 
 from .nature import S, _math, _vmath, get_input, set_input
 
-TERRAIN = "ModPro Terrain"
+TERRAIN = "Mako Terrain"
 TERRAIN_KEY = "modpro_terrain"
 OCEAN_KEY = "modpro_ocean"
 SPEED = "modpro_wave_speed"
@@ -189,10 +189,10 @@ def terrain_group():
 
 
 def terrain_material():
-    m = bpy.data.materials.get("ModPro Terrain")
+    m = bpy.data.materials.get("Mako Terrain")
     if m is not None:
         return m
-    m = bpy.data.materials.new("ModPro Terrain")
+    m = bpy.data.materials.new("Mako Terrain")
     m.diffuse_color = (0.2, 0.3, 0.1, 1)
     m.use_nodes = True
     nt = m.node_tree
@@ -294,10 +294,10 @@ OCEAN_PRESETS = {
 
 
 def water_material():
-    m = bpy.data.materials.get("ModPro Water")
+    m = bpy.data.materials.get("Mako Water")
     if m is not None:
         return m
-    m = bpy.data.materials.new("ModPro Water")
+    m = bpy.data.materials.new("Mako Water")
     m.diffuse_color = (0.02, 0.15, 0.25, 1)
     m.use_nodes = True
     nt = m.node_tree

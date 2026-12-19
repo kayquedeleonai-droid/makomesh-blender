@@ -12,10 +12,10 @@ import bpy
 from bpy.props import EnumProperty, FloatProperty, IntProperty, StringProperty
 from mathutils import Vector, noise
 
-SCATTER_GROUP = "ModPro Scatter"
-FUR_GROUP = "ModPro Fur"
+SCATTER_GROUP = "Mako Scatter"
+FUR_GROUP = "Mako Fur"
 FUR_KEY = "modpro_fur_of"
-LIB = "ModPro Nature Library"
+LIB = "Mako Nature Library"
 
 
 # ---------------------------------------------------------------------------
@@ -420,7 +420,7 @@ def make_rock(name, seed, size=1.0, detail=3):
     for p in me.polygons:
         p.use_smooth = True
     ob = bpy.data.objects.new(name, me)
-    ob.data.materials.append(_mat("ModPro Rock", (0.16, 0.15, 0.14), 0.85))
+    ob.data.materials.append(_mat("Mako Rock", (0.16, 0.15, 0.14), 0.85))
     return ob
 
 
@@ -461,12 +461,12 @@ def make_tuft(name, seed, height=0.18, blades=9):
         nt.links.new(ramp.outputs[0], b.inputs["Base Color"])
         if "Transmission Weight" in b.inputs:
             b.inputs["Transmission Weight"].default_value = 0.1
-    ob.data.materials.append(_mat("ModPro Grass", (0.18, 0.35, 0.07), 0.5, grass))
+    ob.data.materials.append(_mat("Mako Grass", (0.18, 0.35, 0.07), 0.5, grass))
     return ob
 
 
 def rock_library(count=6, size=1.0):
-    c = _lib("ModPro Rocks")
+    c = _lib("Mako Rocks")
     if len(c.objects) < count:
         for i in range(len(c.objects), count):
             c.objects.link(make_rock(f"Rock {i + 1}", 1000 + i * 17, size))
@@ -474,7 +474,7 @@ def rock_library(count=6, size=1.0):
 
 
 def grass_library(count=5, height=0.18):
-    c = _lib("ModPro Grass")
+    c = _lib("Mako Grass")
     if len(c.objects) < count:
         for i in range(len(c.objects), count):
             c.objects.link(make_tuft(f"Grass Tuft {i + 1}", 2000 + i * 31, height))
@@ -482,9 +482,9 @@ def grass_library(count=5, height=0.18):
 
 
 def hair_material(color=(0.25, 0.15, 0.08)):
-    m = bpy.data.materials.get("ModPro Hair")
+    m = bpy.data.materials.get("Mako Hair")
     if m is None:
-        m = bpy.data.materials.new("ModPro Hair")
+        m = bpy.data.materials.new("Mako Hair")
         m.use_nodes = True
         nt = m.node_tree
         out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')
@@ -694,7 +694,7 @@ class MODPRO_OT_nature_edit(bpy.types.Operator):
     def execute(self, context):
         surf = _surface(context)
         if self.action == 'NEW_ROCKS':
-            c = bpy.data.collections.get("ModPro Rocks")
+            c = bpy.data.collections.get("Mako Rocks")
             if c is not None:
                 base = random.randint(0, 99999)
                 for i, o in enumerate(list(c.objects)):

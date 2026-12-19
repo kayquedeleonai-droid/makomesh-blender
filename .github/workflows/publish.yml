@@ -41,8 +41,10 @@ jobs:
           echo "Mako Mesh $V"
 
       - name: Build zip and index.json
+        env:
+          REPO: ${{ github.repository }}
         run: |
-          V=${{ steps.v.outputs.version }}
+          export V=${{ steps.v.outputs.version }}
           mkdir -p site build
           (cd modpro && zip -qr ../build/Mako-Mesh-$V.zip . -x '*__pycache__*' -x '*.pyc')
           python tools/make_repo.py site build/Mako-Mesh-$V.zip
@@ -58,8 +60,14 @@ jobs:
               if len(parts) > 1:
                   head = parts[1].splitlines()[0]
                   notes = head.split(":", 1)[-1].strip()
+          import os
+          V = os.environ["V"]
+          REPO = os.environ["REPO"]
           for e in data["data"]:
               e["notes"] = notes
+              # the Release keeps every version's zip for good (the site only holds the newest), so an add-on
+              # that saw this version earlier can still download it after a newer one is published
+              e["archive_url"] = f"https://github.com/{REPO}/releases/download/v{V}/Mako-Mesh-{V}.zip"
           idx.write_text(json.dumps(data, indent=2))
           PY
           cp build/Mako-Mesh-$V.zip site/Mako-Mesh-latest.zip

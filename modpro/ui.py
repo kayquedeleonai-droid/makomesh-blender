@@ -1696,7 +1696,7 @@ class VIEW3D_PT_modpro_nature(ModProPanel, bpy.types.Panel):
             if not is_fur:
                 _nat_in(box, m, "Collection")
                 coll = NT.get_input(m, "Collection")
-                if coll is not None and coll.name.split(".")[0] == "ModPro Rocks":
+                if coll is not None and coll.name.split(".")[0] == "Mako Rocks":
                     b = box.operator("modpro.nature_edit", text="New Rock Shapes", icon_value=icon("new_rocks"))
                     b.name, b.owner, b.action = m.name, owner.name, 'NEW_ROCKS'
         layout.label(text="Values in meters · viewport shows fewer, render shows all", icon='INFO')
@@ -1843,7 +1843,7 @@ class VIEW3D_PT_modpro_view(ModProPanel, bpy.types.Panel):
         row = layout.row(align=True)
         for k, t in (('GREY', "Studio Grey"), ('DARK', "Studio Dark"), ('WHITE', "Studio White")):
             row.operator("modpro.studio", text=t, icon_value=icon("studio")).look = k
-        if bpy.data.collections.get("ModPro Studio") is not None:
+        if bpy.data.collections.get("Mako Studio") is not None:
             layout.operator("modpro.studio", text="Remove Studio", icon='X').remove = True
         subtitle(layout, "Help & Updates", "bug_report")
         g = layout.grid_flow(columns=3, even_columns=True, align=True)

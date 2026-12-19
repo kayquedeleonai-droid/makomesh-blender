@@ -12,8 +12,8 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, StringProperty
 from mathutils import Matrix, Vector
 
 RIG_KEY = "modpro_rig"
-CONTROLS = "ModPro Rig Controls"
-COLL = "ModPro Rig"
+CONTROLS = "Mako Rig Controls"
+COLL = "Mako Rig"
 
 
 # ---------------------------------------------------------------------------

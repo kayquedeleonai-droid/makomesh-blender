@@ -102,9 +102,9 @@ class MODPRO_OT_sim_fill(bpy.types.Operator):
 # ---------------------------------------------------------------------------
 
 def _inner_material():
-    m = bpy.data.materials.get("ModPro Inner")
+    m = bpy.data.materials.get("Mako Inner")
     if m is None:
-        m = bpy.data.materials.new("ModPro Inner")
+        m = bpy.data.materials.new("Mako Inner")
         m.diffuse_color = (0.12, 0.12, 0.13, 1)
         m.use_nodes = True
         b = m.node_tree.nodes.get("Principled BSDF")
@@ -314,7 +314,7 @@ def _sag_path(a, b, length, n):
 
 def _link_mesh(thickness):
     """One oval chain link along local X."""
-    me = bpy.data.meshes.get(f"ModPro Chain Link {thickness:.4f}")
+    me = bpy.data.meshes.get(f"Mako Chain Link {thickness:.4f}")
     if me is not None:
         return me
     bm = bmesh.new()
@@ -338,7 +338,7 @@ def _link_mesh(thickness):
         for j in range(ring):
             bm.faces.new((rows[i][j], rows[(i + 1) % seg][j], rows[(i + 1) % seg][(j + 1) % ring], rows[i][(j + 1) % ring]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new(f"ModPro Chain Link {thickness:.4f}")
+    me = bpy.data.meshes.new(f"Mako Chain Link {thickness:.4f}")
     bm.to_mesh(me)
     bm.free()
     for p in me.polygons:
@@ -350,14 +350,14 @@ def _seg_mesh(thickness, length):
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=thickness / 2, radius2=thickness / 2, depth=length,
                           matrix=Matrix.Rotation(pi / 2, 4, 'Y'))
-    me = bpy.data.meshes.new("ModPro Cable Segment")
+    me = bpy.data.meshes.new("Mako Cable Segment")
     bm.to_mesh(me)
     bm.free()
     return me
 
 
 def _constraint(context, coll, a, b, pivot):
-    e = bpy.data.objects.new("ModPro Temp Joint", None)
+    e = bpy.data.objects.new("Mako Temp Joint", None)
     coll.objects.link(e)
     e.location = pivot
     with context.temp_override(object=e, active_object=e, selected_objects=[e], selected_editable_objects=[e]):
@@ -403,7 +403,7 @@ def make_chain(context, a, b, kind='CHAIN', slack=1.25, thickness=0.04, frames=1
         ob.rigid_body.collision_margin = 0.0005
     anchors = []
     for pos in (a, b):
-        an = sim._ico("ModPro Temp Anchor", thickness * 0.3)
+        an = sim._ico("Mako Temp Anchor", thickness * 0.3)
         an.hide_set(False)
         sim.mark_made(an, owner)
         an.location = pos

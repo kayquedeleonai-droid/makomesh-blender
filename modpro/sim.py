@@ -57,8 +57,8 @@ def snapshot(o):
     backup = o.copy()
     if o.data is not None:
         backup.data = o.data.copy()
-        backup.data.name = f"ModPro Orig · {o.name}"
-    backup.name = f"ModPro Orig · {o.name}"
+        backup.data.name = f"Mako Orig · {o.name}"
+    backup.name = f"Mako Orig · {o.name}"
     for k in list(backup.keys()):
         if k.startswith("modpro_sim"):
             del backup[k]
@@ -200,7 +200,7 @@ def reset_geometry(context, objs=None):
     if objs is None:
         if scene.rigidbody_world is not None:
             scene.rigidbody_world.point_cache.frame_end = scene.rigidbody_world.point_cache.frame_end
-        coll = bpy.data.collections.get("ModPro Sim Assets")
+        coll = bpy.data.collections.get("Mako Sim Assets")
         if coll is not None and not coll.objects:
             bpy.data.collections.remove(coll)
     scene.frame_set(scene.frame_start)
@@ -235,7 +235,7 @@ def tracked(execute):
         owner = act.name if act is not None and act.name in bpy.data.objects else (sel[0].name if sel else "")
         if owner and owner in bpy.data.objects and bpy.data.objects[owner].get(MADE_KEY) is not None:
             owner = bpy.data.objects[owner][MADE_KEY]
-        assets = bpy.data.collections.get("ModPro Sim Assets")
+        assets = bpy.data.collections.get("Mako Sim Assets")
         for o in list(bpy.data.objects):
             if o.get("modpro_sim_backup"):
                 continue
@@ -330,9 +330,9 @@ def _hidden_mesh(name, verts, faces, mat=None):
     if mat:
         me.materials.append(mat)
     ob = bpy.data.objects.new(name, me)
-    coll = bpy.data.collections.get("ModPro Sim Assets")
+    coll = bpy.data.collections.get("Mako Sim Assets")
     if coll is None:
-        coll = bpy.data.collections.new("ModPro Sim Assets")
+        coll = bpy.data.collections.new("Mako Sim Assets")
         bpy.context.scene.collection.children.link(coll)
         coll.hide_render = False
     coll.objects.link(ob)
@@ -476,7 +476,7 @@ def settle(context, movers, frames=120, floor=True, others=None, blast=None, pre
     if floor:
         lo, _hi = _bounds(movers + others) if others else _bounds(movers)
         z = min(0.0, lo.z) if not others else min(lo.z, 0.0)
-        ground = _grid_plane(context, "ModPro Temp Floor", 1000, 1000, 1, 1, Matrix.Translation((0, 0, z)))
+        ground = _grid_plane(context, "Mako Temp Floor", 1000, 1000, 1, 1, Matrix.Translation((0, 0, z)))
         add_rigid(context, [ground], 'PASSIVE')
         temp_obj.append(ground)
     start = scene.frame_start
@@ -484,7 +484,7 @@ def settle(context, movers, frames=120, floor=True, others=None, blast=None, pre
         center, strength = blast
         bpy.ops.object.effector_add(type='FORCE', location=center)
         push = context.view_layer.objects.active
-        push.name = "ModPro Temp Blast"
+        push.name = "Mako Temp Blast"
         push.field.strength = strength
         push.field.flow = 0.0
         push.field.keyframe_insert("strength", frame=start)
@@ -645,7 +645,7 @@ def make_flag(context, obj=None, kind='SILK', wind_strength=8.0):
     if obj is None:
         m = Matrix.Translation(scene.cursor.location + Vector((0, 0, 1.5))) @ Matrix.Rotation(radians(90), 4, 'X')
         obj = _grid_plane(context, "Flag", 2.0, 1.2, 40, 24, m)
-        obj.data.materials.append(_material("ModPro Flag", (0.85, 0.12, 0.12, 1)))
+        obj.data.materials.append(_material("Mako Flag", (0.85, 0.12, 0.12, 1)))
         new_flag = True
     else:
         new_flag = False
@@ -666,7 +666,7 @@ def make_flag(context, obj=None, kind='SILK', wind_strength=8.0):
         pole = bpy.data.objects.new("Flag Pole", me)
         context.collection.objects.link(pole)
         pole.location = (top.x - 0.04, top.y, base.z + (top.z - base.z + 0.65) / 2)
-        pole.data.materials.append(_material("ModPro Pole", (0.6, 0.6, 0.62, 1)))
+        pole.data.materials.append(_material("Mako Pole", (0.6, 0.6, 0.62, 1)))
         for f in pole.data.polygons:
             f.use_smooth = True
         obj["modpro_pole"] = pole.name
@@ -696,7 +696,7 @@ def make_drape(context, targets, kind='COTTON', res=60):
     c = (lo + hi) / 2
     m = Matrix.Translation((c.x, c.y, hi.z + size * 0.15))
     sheet = _grid_plane(context, "Drape", size, size, res, res, m)
-    sheet.data.materials.append(_material("ModPro Cloth", (0.75, 0.7, 0.6, 1)))
+    sheet.data.materials.append(_material("Mako Cloth", (0.75, 0.7, 0.6, 1)))
     add_cloth(sheet, kind)
     add_collision(targets, 0.01)
     _frame_range(context.scene)
@@ -835,7 +835,7 @@ def add_particles(context, emitter, preset, item=None):
     mod = emitter.modifiers.new(f"{preset.title()}", 'PARTICLE_SYSTEM')
     psys = emitter.particle_systems[-1]
     ps = psys.settings
-    ps.name = f"ModPro {preset.title()}"
+    ps.name = f"Mako {preset.title()}"
     scene = context.scene
     dims = max(max(emitter.dimensions), 1e-3)
     ps.frame_start = scene.frame_start
@@ -847,7 +847,7 @@ def add_particles(context, emitter, preset, item=None):
         ps.normal_factor = 3.0
         ps.factor_random = 2.0
         ps.render_type = 'OBJECT'
-        ps.instance_object = _ico("Spark", 0.015, _material("ModPro Spark", (1.0, 0.45, 0.05, 1), 12.0))
+        ps.instance_object = _ico("Spark", 0.015, _material("Mako Spark", (1.0, 0.45, 0.05, 1), 12.0))
         ps.particle_size = 1.0
         ps.size_random = 0.6
     elif preset == 'DUST':
@@ -858,7 +858,7 @@ def add_particles(context, emitter, preset, item=None):
         ps.brownian_factor = 0.2
         ps.effector_weights.gravity = 0.02
         ps.render_type = 'OBJECT'
-        ps.instance_object = _ico("Dust", 0.004, _material("ModPro Dust", (0.8, 0.75, 0.65, 1)))
+        ps.instance_object = _ico("Dust", 0.004, _material("Mako Dust", (0.8, 0.75, 0.65, 1)))
         ps.size_random = 0.8
     elif preset == 'RAIN':
         ps.count = 4000
@@ -867,7 +867,7 @@ def add_particles(context, emitter, preset, item=None):
         ps.emit_from = 'FACE'
         ps.normal_factor = -6.0
         ps.render_type = 'OBJECT'
-        ps.instance_object = _box("Raindrop", 0.006, 0.006, 0.12, _material("ModPro Water", (0.6, 0.75, 0.9, 1)))
+        ps.instance_object = _box("Raindrop", 0.006, 0.006, 0.12, _material("Mako Water", (0.6, 0.75, 0.9, 1)))
         ps.use_rotations = True
         ps.rotation_mode = 'VEL'
         ps.use_dynamic_rotation = False
@@ -882,10 +882,10 @@ def add_particles(context, emitter, preset, item=None):
         ps.angular_velocity_mode = 'RAND'
         ps.angular_velocity_factor = 4.0
         ps.use_dynamic_rotation = True
-        coll = bpy.data.collections.get("ModPro Debris")
+        coll = bpy.data.collections.get("Mako Debris")
         if coll is None:
-            coll = bpy.data.collections.new("ModPro Debris")
-            mat = _material("ModPro Debris", (0.45, 0.42, 0.4, 1))
+            coll = bpy.data.collections.new("Mako Debris")
+            mat = _material("Mako Debris", (0.45, 0.42, 0.4, 1))
             for i, (sx, sy, sz) in enumerate(((0.08, 0.06, 0.05), (0.05, 0.05, 0.03), (0.1, 0.04, 0.04))):
                 b = _box(f"Debris {i + 1}", sx, sy, sz, mat)
                 coll.objects.link(b)

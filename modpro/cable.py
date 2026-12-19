@@ -377,18 +377,18 @@ def _on_depsgraph(scene, depsgraph):
 # ---------------------------------------------------------------------------
 
 def _materials(me):
-    rub = bpy.data.materials.get("ModPro Cable")
+    rub = bpy.data.materials.get("Mako Cable")
     if rub is None:
-        rub = bpy.data.materials.new("ModPro Cable")
+        rub = bpy.data.materials.new("Mako Cable")
         rub.diffuse_color = (0.03, 0.03, 0.035, 1)
         rub.use_nodes = True
         b = rub.node_tree.nodes.get("Principled BSDF")
         if b:
             b.inputs["Base Color"].default_value = (0.03, 0.03, 0.035, 1)
             b.inputs["Roughness"].default_value = 0.45
-    met = bpy.data.materials.get("ModPro Connector")
+    met = bpy.data.materials.get("Mako Connector")
     if met is None:
-        met = bpy.data.materials.new("ModPro Connector")
+        met = bpy.data.materials.new("Mako Connector")
         met.diffuse_color = (0.7, 0.7, 0.72, 1)
         met.use_nodes = True
         b = met.node_tree.nodes.get("Principled BSDF")

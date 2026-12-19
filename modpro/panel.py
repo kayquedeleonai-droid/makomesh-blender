@@ -4552,6 +4552,7 @@ def register():
     bpy.app.timers.register(_palette_from_prefs, first_interval=0.3)
     bpy.app.timers.register(_check_updated_flag, first_interval=0.8)
     bpy.app.timers.register(load_section_layout, first_interval=0.8)   # after the settings backup is restored (0.5 s)
+    bpy.app.timers.register(migrate_names, first_interval=0.4)
     for c in (MODPRO_OT_panel_modal, MODPRO_OT_panel_toggle, MODPRO_OT_panel_open, MODPRO_OT_reset_section_order,
               MODPRO_OT_reset_panel_layout):
         bpy.utils.register_class(c)
@@ -4572,8 +4573,45 @@ def register():
         _keymaps.append((km, kmi))
 
 
+_ID_COLLECTIONS = ("objects", "collections", "meshes", "materials", "node_groups", "images", "textures", "curves",
+                   "cameras", "lights", "worlds", "particles", "actions", "texts", "fonts", "lattices", "grease_pencils",
+                   "hair_curves", "pointclouds", "volumes", "scenes")
+
+
+def migrate_names():
+    """Files made with older versions named their things "ModPro …" (the studio collection, rigs, terrains,
+    modifiers…). They are renamed "Mako …", so everything carries Mako's name and keeps working."""
+    n = 0
+    for attr in _ID_COLLECTIONS:
+        coll = getattr(bpy.data, attr, None)
+        if coll is None:
+            continue
+        for idb in list(coll):
+            try:
+                if idb.name.startswith("ModPro") and not getattr(idb, "library", None):
+                    idb.name = "Mako" + idb.name[6:]
+                    n += 1
+            except (AttributeError, RuntimeError):
+                pass
+    for o in bpy.data.objects:
+        if getattr(o, "library", None):
+            continue
+        for m in getattr(o, "modifiers", []):
+            if m.name.startswith("ModPro"):
+                m.name = "Mako" + m.name[6:]
+                n += 1
+        for c in getattr(o, "constraints", []):
+            if c.name.startswith("ModPro"):
+                c.name = "Mako" + c.name[6:]
+                n += 1
+    if n:
+        print(f"Mako: {n} names from ModPro renamed to Mako")
+    return None
+
+
 @bpy.app.handlers.persistent
 def _on_load(_dummy):
+    bpy.app.timers.register(migrate_names, first_interval=0.1)
     global _running, _start_pending
     _running = False
     _start_pending = False

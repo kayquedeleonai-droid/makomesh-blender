@@ -8,7 +8,7 @@ from bpy.props import EnumProperty
 
 from .nature import S, _math, _new_group, get_input, set_input
 
-GROUP = "ModPro Weld"
+GROUP = "Mako Weld"
 GROUP_V = GROUP + " v2"        # v2: parts that only touch get a seam too (files with v1 keep theirs)
 SLOTS = 4
 WELD_KEY = "modpro_weld"

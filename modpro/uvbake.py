@@ -407,7 +407,7 @@ The cage distance is worked out from the size of the parts"""
 
 
 # ------------------------------------------------------------------ Studio Light
-STUDIO = "ModPro Studio"
+STUDIO = "Mako Studio"
 
 
 def studio_coll(scene, create=True):

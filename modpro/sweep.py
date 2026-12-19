@@ -12,9 +12,9 @@ from mathutils import Vector
 
 from .nature import S, _lib, _math, _new_group, get_input, set_input
 
-GROUP = "ModPro Sweep"
-MOD = "ModPro Sweep"
-PROFILE_LIB = "ModPro Profiles"
+GROUP = "Mako Sweep"
+MOD = "Mako Sweep"
+PROFILE_LIB = "Mako Profiles"
 
 
 # ---------------------------------------------------------------------------

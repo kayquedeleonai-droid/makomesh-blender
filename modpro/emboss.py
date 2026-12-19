@@ -13,7 +13,7 @@ from mathutils import Matrix, Vector
 
 from .nature import S, _math, _vmath, get_input, input_ref, set_input
 
-GROUP = "ModPro Emboss"
+GROUP = "Mako Emboss"
 HANDLE_KEY = "modpro_emboss_of"
 
 

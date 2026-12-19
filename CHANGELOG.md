@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.50.0: Everything named Mako; updates no longer fail with "not found"
+- **Every name is now Mako:** what Mako creates in the scene is named "Mako …": the studio collection (Mako Studio), rigs, terrains, cables, references, sim assets, modifiers and so on. Files made with older versions are renamed automatically when opened.
+- **Updates can't hit "HTTP Error 404: Not Found" any more:**
+  - The update file now points to each version's permanent zip on GitHub Releases.
+  - If a download address is gone anyway, Mako reads the update file again and takes the newest, or the "latest" zip.
+
 ## 0.49.2: The panel comes back after an update
 - After an update the panel could stay hidden until Mako was turned off and on.
   - Now, right after an update, the new version restarts the panel and redraws the 3D views for a few seconds.

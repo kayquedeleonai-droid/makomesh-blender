@@ -8,11 +8,11 @@ from mathutils import Matrix, Vector
 
 from .nature import S, _math, _new_group, get_input, set_input
 
-SEC_GROUP = "ModPro Section"
-SEC_MOD = "ModPro Section"
+SEC_GROUP = "Mako Section"
+SEC_MOD = "Mako Section"
 PLANE_NAME = "Section Plane"
-CONF_GROUP = "ModPro Conform"
-CONF_MOD = "ModPro Conform"
+CONF_GROUP = "Mako Conform"
+CONF_MOD = "Mako Conform"
 
 
 def cap_material():

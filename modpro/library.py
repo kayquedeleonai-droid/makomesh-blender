@@ -62,7 +62,7 @@ MATERIALS = {
     "glass_blue": ("Blue Glass", 'GLASS', (0.35, 0.6, 1.0), 0, 0.02, 1, 0),
     "glass_green": ("Green Glass", 'GLASS', (0.4, 0.9, 0.5), 0, 0.02, 1, 0),
 }
-WEAR_NODE, DIRT_NODE = "ModPro Edge Wear", "ModPro Dirt"
+WEAR_NODE, DIRT_NODE = "Mako Edge Wear", "Mako Dirt"
 
 
 def make_material(key):
@@ -300,7 +300,7 @@ def _reset_kit_thumbs():
 
 def _render_thumb(context, objs, path, size=128):
     """Workbench snapshot of the objects (their own scene, so the user's scene is untouched)."""
-    scn = bpy.data.scenes.new("ModPro Kit Thumb")
+    scn = bpy.data.scenes.new("Mako Kit Thumb")
     try:
         for o in objs:
             scn.collection.objects.link(o)
@@ -309,7 +309,7 @@ def _render_thumb(context, objs, path, size=128):
         lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
         hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
         ctr, span = (lo + hi) / 2, max((hi - lo).length, 1e-4)
-        cam = bpy.data.objects.new("ModPro Thumb Cam", bpy.data.cameras.new("ModPro Thumb Cam"))
+        cam = bpy.data.objects.new("Mako Thumb Cam", bpy.data.cameras.new("Mako Thumb Cam"))
         scn.collection.objects.link(cam)
         cam.data.type = 'ORTHO'
         cam.data.ortho_scale = span * 1.05

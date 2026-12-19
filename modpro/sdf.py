@@ -9,7 +9,7 @@ from mathutils import Vector
 
 from .nature import S, _math, _new_group, get_input, set_input
 
-GROUP = "ModPro SDF Blend"
+GROUP = "Mako SDF Blend"
 SLOTS = 8
 HOLDER_KEY = "modpro_sdf"
 

@@ -28,7 +28,7 @@ from mathutils import Vector, kdtree
 from . import geomops as G
 
 _guard = False
-TMP_NAME = "ModPro_tmp"
+TMP_NAME = "Mako_tmp"
 
 
 # ---------------------------------------------------------------------------
@@ -492,7 +492,7 @@ def save_result(obj, bm):
     h = hist(obj)
     h.result_sig = sig_bm(bm)
     if h.result_mesh is None:
-        h.result_mesh = bpy.data.meshes.new(f"ModPro {obj.name} result")
+        h.result_mesh = bpy.data.meshes.new(f"Mako {obj.name} result")
     bm.to_mesh(h.result_mesh)
 
 
@@ -547,7 +547,7 @@ def record_manual(obj):
             st = _new_step(h, 'MOVE')
             st.data = _pack({"m": moves})
         else:
-            me = bpy.data.meshes.new(f"ModPro {obj.name} base")
+            me = bpy.data.meshes.new(f"Mako {obj.name} base")
             cur.to_mesh(me)
             st = _new_step(h, 'CHECKPOINT')
             st.mesh = me
@@ -569,7 +569,7 @@ def start_history(obj, bm_now):
         return
     s = obj.modpro
     if not (s.kind in props.MESH_KINDS and s.live):
-        me = bpy.data.meshes.new(f"ModPro {obj.name} base")
+        me = bpy.data.meshes.new(f"Mako {obj.name} base")
         bm_now.to_mesh(me)
         h.base_mesh = me
         save_result(obj, bm_now)

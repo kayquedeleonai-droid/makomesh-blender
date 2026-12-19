@@ -15,6 +15,7 @@ import platform
 import tempfile
 import threading
 import traceback
+import urllib.error
 import urllib.request
 import bpy
 from bpy.props import StringProperty, BoolProperty
@@ -162,6 +163,7 @@ def _fetch(url):
             update.update(state="error", error="no Mako entry in the update file")
             return
         ver, archive, notes = got
+        update["index_url"] = url
         if vtuple(ver) > vtuple(version_str()):
             update.update(state="available", version=ver, url=_resolve(url, archive), notes=notes or "")
         else:
@@ -373,7 +375,40 @@ _dl = {"thread": None, "path": "", "error": "", "done": False}
 
 
 def _download(url, path):
+    """Fetch the zip. If that address is gone (a newer version was published since the check), look at the
+    update file again and take the newest, then the 'latest' zip next to it."""
+    idx = update.get("index_url", "")
     try:
+        try:
+            _download_one(url, path)
+            return
+        except urllib.error.HTTPError as ex:
+            if ex.code not in (403, 404, 410) or not idx:
+                raise
+        fresh = None
+        try:
+            with urllib.request.urlopen(idx, timeout=8) as r:
+                got = parse_index(json.loads(r.read().decode("utf-8")))
+            if got and got[1]:
+                fresh = _resolve(idx, got[1])
+                update["version"] = got[0] or update.get("version", "")
+        except Exception:
+            pass
+        if fresh and fresh != url:
+            try:
+                _download_one(fresh, path)
+                return
+            except urllib.error.HTTPError:
+                pass
+        _download_one(idx.rsplit("/", 1)[0] + "/Mako-Mesh-latest.zip", path)
+    except Exception as ex:
+        _dl["error"] = str(ex)[:160]
+    finally:
+        _dl["done"] = True
+
+
+def _download_one(url, path):
+    if True:
         with urllib.request.urlopen(url, timeout=60) as r, open(path, "wb") as f:
             total = int(r.headers.get("Content-Length") or 0)
             got = 0
@@ -386,10 +421,6 @@ def _download(url, path):
                 if total:
                     update["progress"] = min(0.97, got / total)
         update["progress"] = 1.0
-    except Exception as ex:
-        _dl["error"] = str(ex)[:160]
-    finally:
-        _dl["done"] = True
 
 
 def _install_step():
