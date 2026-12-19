@@ -546,14 +546,18 @@ def _bounds_x(context, region):
             if r.type == 'TOOLS' and r.width > 1:
                 tools_w = r.width
     max_x = region.width - ui_w - 8 * s
+    min_x = tools_w + 8 * s
     try:
         from . import panel as _P
-        left = _P.panel_left(region)
-        if left is not None:
-            max_x = min(max_x, left - 8 * s)    # balloons sit to the left of the ModPro panel
+        r = _P.panel_rect(region)
+        if r is not None:
+            if r[0] + r[2] / 2 > region.width / 2:
+                max_x = min(max_x, r[0] - 8 * s)       # panel on the right: balloons to its left
+            else:
+                min_x = max(min_x, r[0] + r[2] + 8 * s)  # panel on the left: balloons to its right
     except Exception:
         pass
-    return tools_w + 8 * s, max_x
+    return min_x, max_x
 
 
 def _object_rect(context, region, obj):

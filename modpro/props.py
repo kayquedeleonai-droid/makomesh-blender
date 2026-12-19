@@ -399,8 +399,11 @@ class ModProUI(bpy.types.PropertyGroup):
     panel_dock: EnumProperty(name="Panel Place", default='RIGHT', items=[
         ('RIGHT', "Docked Right", "Fixed to the right edge, full height, like a sidebar "
                                   "(the navigation gizmo is hidden while it is there)"),
-        ('FLOAT', "Floating", "A card next to the navigation gizmo")],
+        ('LEFT', "Docked Left", "Fixed to the left edge, next to the toolbar, full height"),
+        ('FLOAT', "Floating", "A card you move by dragging its header (drop it on an edge to dock it)")],
         update=lambda self, ctx: _panel_changed(self, ctx))
+    panel_fx: FloatProperty(default=-1.0, options={'HIDDEN'})      # floating: left edge (region px); -1 = by the gizmo
+    panel_fy: FloatProperty(default=0.0, options={'HIDDEN'})       # floating: distance from the top (region px)
     lib_tab: EnumProperty(name="Library", default='MATERIALS', items=[
         ('MATERIALS', "Materials", "Ready materials with edge wear and dirt"),
         ('PARTS', "Parts", "Screws, nuts, rivets and other details"),

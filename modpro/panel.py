@@ -661,6 +661,26 @@ def panel_box(context, region, area=None):
                 context.preferences.view.mini_axis_type == 'GIZMO':
             right_off += 74 * s         # floating: keep the navigation gizmo and its buttons free
     w = _panel_w(s)
+    state["_head_off"] = top_off - m        # the header regions above the view
+    if ui.panel_dock == 'LEFT':
+        left_off = 0.0
+        if area is not None and context.preferences.system.use_region_overlap:
+            for r in area.regions:
+                if r.type == 'TOOLS' and r.width > 1:
+                    left_off += r.width
+        x = left_off
+        h = region.height - (top_off - m)
+        if state["min"]:
+            h = min(h, _fixed_height(s))
+        return (x, region.height - (top_off - m) - h, w, h)
+    if not docked and ui.panel_fx >= 0:                    # floating where the user dropped it
+        x = max(0.0, min(ui.panel_fx, region.width - w))
+        head = top_off - m
+        top = head + max(0.0, min(ui.panel_fy, region.height - head - 120 * s))
+        h = region.height - top - m
+        if state["min"]:
+            h = min(h, _fixed_height(s))
+        return (x, region.height - top - h, w, h)
     x = region.width - right_off - w
     if x < 8 * s:
         return None
@@ -877,7 +897,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     key = region.as_pointer() if hasattr(region, "as_pointer") else 0
     c = Ctx(s, mouse, None)
     gpu.state.blend_set('ALPHA')
-    docked = ui.panel_dock == 'RIGHT'
+    docked = ui.panel_dock in {'RIGHT', 'LEFT'}
     if docked:
         rr(x, y, w, h, 0, (*PANEL[:3], 1.0))        # flush with the right edge, like a sidebar
         rr(x, y, 1, h, 0, LINE)
@@ -889,6 +909,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
 
     # header: badge, name, version, minimise, settings
     bx, by = x + PAD * s, top - PAD * s - 30 * s
+    c.hit(x, by - 8 * s, w, top - (by - 8 * s), ("panel_head",), clipped=False)   # drag the panel by its header
     if not image("mako_badge", bx, by, 30 * s, 30 * s):     # the shark logo; a plain badge until it loads
         rr(bx, by, 30 * s, 30 * s, 8 * s, hexc("1fa2e8"))
         text(bx + 15 * s, by + 10.5 * s, "M", 11 * s, (1, 1, 1, 1), 'C', bold=True)
@@ -2606,8 +2627,20 @@ def _header_update_button(c, ax, ay, s):
         state["tip_fast"] = True
 
 
+def _draw_dock_hint(s):
+    h_ = state.get("dock_hint")
+    if not h_:
+        return
+    side, rw, rh = h_
+    wd = 6 * s
+    x = 0 if side == 'LEFT' else rw - wd
+    rr(x, 0, wd, rh, 0, (*ACC[:3], 0.55))
+    rr(x + (wd if side == 'LEFT' else -_panel_w(s)), 0, _panel_w(s), rh, 0, (*ACC[:3], 0.08))
+
+
 def _draw_ghost(s):
     """The tool being dragged toward the favourites, under the mouse."""
+    _draw_dock_hint(s)
     g = state.get("drag_tool")
     if not g or g.get("pos") is None:
         return
@@ -2737,6 +2770,13 @@ def draw_callback():
         print("Mako panel:", e)
     finally:
         gpu.state.scissor_test_set(False)
+
+
+def panel_rect(region):
+    lay = _layout.get(region.as_pointer() if hasattr(region, "as_pointer") else 0)
+    if lay is None or not bpy.context.window_manager.modpro_ui.panel_show:
+        return None
+    return lay["rect"]
 
 
 def panel_left(region):
@@ -2966,7 +3006,7 @@ def do_action(context, key, act, event=None):
     elif kind == "min":
         state["min"] = not state["min"]
     elif kind == "dock":
-        ui.panel_dock = 'FLOAT' if ui.panel_dock == 'RIGHT' else 'RIGHT'
+        ui.panel_dock = 'FLOAT' if ui.panel_dock in {'RIGHT', 'LEFT'} else 'RIGHT'
         state["scroll"].clear()
         request_sync(close_sidebar=True)
     elif kind == "settings":
@@ -3142,6 +3182,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         self.drag = None
         self.secdrag = None
         self.tooldrag = None
+        self.paneldrag = None
         self.floatdrag = None
         self.timer = context.window_manager.event_timer_add(0.12, window=context.window)
         context.window_manager.modal_handler_add(self)
@@ -3154,6 +3195,52 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             context.window_manager.event_timer_remove(self.timer)
         except Exception:
             pass
+
+    def _paneldrag_event(self, context, event, mx, my):
+        """Drag the whole panel by its header: it floats where you let go, or docks on the edge you drop it at."""
+        dkey, x0, y0, bx0, btop0, moved = self.paneldrag
+        lay = _layout.get(dkey) or {}
+        reg = lay.get("region", (0, 0, 0, 0))
+        rlx, rly = mx - reg[0], my - reg[1]
+        ui = context.window_manager.modpro_ui
+        s = scale()
+        if event.type == 'MOUSEMOVE':
+            if not moved and (abs(rlx - x0) > 6 * s or abs(rly - y0) > 6 * s):
+                moved = True
+            if moved:
+                nx = bx0 + (rlx - x0)
+                ntop = btop0 + (rly - y0)                  # the panel's top edge, region coordinates
+                if ui.panel_dock != 'FLOAT':
+                    ui.panel_dock = 'FLOAT'
+                ui.panel_fx = max(0.0, nx)
+                ui.panel_fy = max(0.0, reg[3] - ntop - state.get("_head_off", 0.0))
+                edge = 28 * s
+                hint = 'LEFT' if rlx < edge + 40 * s and nx < edge else (
+                    'RIGHT' if nx + _panel_w(s) > reg[2] - edge else None)
+                state["dock_hint"] = (hint, reg[2], reg[3]) if hint else None
+                invalidate()
+                hud.tag_redraw()
+            self.paneldrag = (dkey, x0, y0, bx0, btop0, moved)
+            return {'RUNNING_MODAL'}
+        if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+            self.paneldrag = None
+            hint = state.pop("dock_hint", None)
+            if moved and hint:
+                ui.panel_dock = hint[0]
+                state["scroll"].clear()
+                request_sync(close_sidebar=hint[0] == 'RIGHT')
+                toast("Panel docked " + ("left" if hint[0] == 'LEFT' else "right"))
+            elif not moved:
+                pass
+            invalidate()
+            hud.tag_redraw()
+            return {'RUNNING_MODAL'}
+        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+            self.paneldrag = None
+            state.pop("dock_hint", None)
+            invalidate()
+            return {'RUNNING_MODAL'}
+        return None
 
     def _tooldrag_event(self, context, event, mx, my):
         from . import library as L
@@ -3259,6 +3346,10 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 invalidate()
                 hud.tag_redraw()
                 return {'RUNNING_MODAL'}
+        if getattr(self, "paneldrag", None) is not None:
+            r = self._paneldrag_event(context, event, mx, my)
+            if r is not None:
+                return r
         if getattr(self, "tooldrag", None) is not None:
             r = self._tooldrag_event(context, event, mx, my)
             if r is not None:
@@ -3372,6 +3463,10 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         if act[0] in ("op", "fav"):
                             # a tool or favourite: a click runs it, a drag takes it to the favourites (on release)
                             self.tooldrag = (key, act, lx, ly, False, event.ctrl)
+                            break
+                        if act[0] == "panel_head":
+                            bx_, by_, bw_, bh_ = lay["rect"]
+                            self.paneldrag = (key, lx, ly, bx_, by_ + bh_, False)
                             break
                         if act[0] == "float_head":
                             fx, ftop = state["float"].get(act[1], (lx, ly))

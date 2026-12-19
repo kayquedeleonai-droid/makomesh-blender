@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.44.0: Move the panel anywhere, dock it left or right
+- **Floating now really floats:** drag the panel by its header (logo and name) and it stays where you let go. Before, "Floating" was a fixed spot by the navigation gizmo and couldn't be moved.
+- **Drop it on an edge to dock it:** a cyan bar shows which side it will dock to while you drag near the left or right edge. On the left it sits next to the toolbar, full height. Dragging a docked panel by its header undocks it.
+- The dock button switches between Docked and Floating as before. Preferences → Display → Panel Place now has Docked Right / Docked Left / Floating.
+- The parameter balloons move to the panel's free side: right of it when it is docked left.
+
 ## 0.43.0: A compact update in the header; the logo swims right
 - **Updating takes no extra space:** the big card is gone. While Mako updates, the line under the header fills up from the left in cyan while the logo's fin skims along it, leaving little ripples. The text under "Mako Mesh" says "Updating to 0.43.0 · 42%", then "Installing…", then "Updated to 0.43.0 ✓ settings kept" for a few seconds.
 - **The logo faces right:** the fin's curved leading edge is now on the right and its tip leans back, so the shark swims forward (it looked like it was going in reverse). Same for the panel badge and the store icons (`branding/`).
