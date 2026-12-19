@@ -1574,9 +1574,11 @@ def _view_margins(context, region):
 def _draw_detached(context, c, region, s, panel_rect, tab_rect=None):
     """Floating section windows, edge bars and the collapse arrow; returns their rects (for hit tests)."""
     state["panel_rect_now"] = panel_rect
+    _draw_tear_ghost(s)
     rects = _draw_floats(context, c, region, s)
     rects += _draw_edges(context, c, region, s, panel_rect or tab_rect)
     state["detached_rects"] = list(rects)
+    _draw_peel(s)
     if panel_rect is not None:
         rects.append(_draw_collapse_arrow(c, region, panel_rect, s))
     return rects
@@ -1618,6 +1620,85 @@ def _draw_collapsed_tab(c, x, y, w, h, s, region):
     if hov:
         state["tip"] = ("Mako panel", "Click to bring it back", x, y)
         state["tip_fast"] = True
+
+
+TEAR_POP, TEAR_GHOST = 0.34, 0.42      # seconds: the window springs to size; the slot it left fades
+
+
+def _anim_redraw(dur):
+    """Keep redrawing for dur seconds (for the small tear-off animations)."""
+    end = time.time() + dur
+    state["anim_until"] = max(state.get("anim_until", 0.0), end)
+    if state.get("anim_tick_on"):
+        return
+    state["anim_tick_on"] = True
+
+    def tick():
+        invalidate()
+        hud.tag_redraw()
+        if time.time() > state.get("anim_until", 0.0):
+            state["anim_tick_on"] = False
+            invalidate()
+            hud.tag_redraw()
+            return None
+        return 1 / 60
+    bpy.app.timers.register(tick, first_interval=0.0)
+
+
+def _tear(sec, src_rect):
+    """A section comes off (the panel or an edge): the window springs out, lifted, and the place it left
+    glows for a moment and closes up, so it reads as being pulled loose."""
+    now = time.time()
+    state.setdefault("pop", {})[sec] = now
+    state["tear_ghost"] = (tuple(src_rect), sec, now)
+    state["lifted"] = sec
+    _anim_redraw(max(TEAR_POP, TEAR_GHOST) + 0.05)
+
+
+def _ease_back(t, k=1.9):
+    t -= 1.0
+    return 1 + (k + 1) * t * t * t + k * t * t
+
+
+def _draw_tear_ghost(s):
+    g = state.get("tear_ghost")
+    if not g:
+        return
+    (gx, gy, gw, gh), sec, t0 = g
+    t = (time.time() - t0) / TEAR_GHOST
+    if t >= 1.0:
+        state.pop("tear_ghost", None)
+        return
+    e = 1 - (1 - t) ** 2
+    col = hexc(SEC_HEX[sec])
+    sh = 0.82 + 0.18 * (1 - e)                       # the slot closes up a little as it fades
+    cw, ch = gw * sh, gh * sh
+    cx_, cy_ = gx + gw / 2, gy + gh / 2
+    a = 0.55 * (1 - e)
+    rr(cx_ - cw / 2 - 3 * s, cy_ - ch / 2 - 3 * s, cw + 6 * s, ch + 6 * s, 10 * s, (*col[:3], a * 0.35))
+    rr(cx_ - cw / 2, cy_ - ch / 2, cw, ch, 8 * s, (*col[:3], a * 0.5))
+
+
+def _draw_peel(s):
+    """The little card that stretches after the mouse while a section is being pulled out (before it lets go)."""
+    pl = state.get("peel")
+    if not pl:
+        return
+    sec, mx_, my_, k, t0 = pl
+    if time.time() - t0 > 0.25:                      # the drag stopped or ended
+        state.pop("peel", None)
+        return
+    col = hexc(SEC_HEX[sec])
+    w_, h_ = (70 + 90 * k) * s, (26 + 4 * k) * s
+    x_, y_ = mx_ - 30 * s, my_ - h_ / 2
+    for i in range(3, 0, -1):
+        g = i * 2 * s
+        rr(x_ - g, y_ - g - 2 * s, w_ + 2 * g, h_ + 2 * g, 9 * s + g, (0, 0, 0, 0.08 * k))
+    card(x_, y_, w_, h_, 8 * s, (*_mix(col, PANEL, 0.18)[:3], 1.0), (*col[:3], 0.4 + 0.5 * k))
+    image("sec_" + sec, x_ + 6 * s, y_ + h_ / 2 - 8 * s, 16 * s, 16 * s, 0.4 + 0.6 * k)
+    if k > 0.35:
+        text(x_ + 28 * s, y_ + h_ / 2 - 4 * s, wrap(SECTIONS[sec][1], 9.5 * s, w_ - 36 * s, 1)[0], 9.5 * s,
+             (*TXT[:3], min(1.0, (k - 0.35) * 2.5)))
 
 
 FLASH_T = 0.9
@@ -1864,7 +1945,23 @@ def _draw_floats(context, c, region, s):
                 rr(fx - g, bottom - g, w + 2 * g, view_h + 2 * g, 10 * s + g, (*col[:3], 0.22 * fa))
         if full_h <= max_h:
             state["float_scroll"].pop(sec, None)
-            bottom = _draw_section(context, c, sec, SECTIONS[sec][1], fx, ftop, w, s, floating=True)
+            if state.get("lifted") == sec:              # being carried: a deeper, softer shadow under it
+                for i in range(5, 0, -1):
+                    g = i * 4 * s
+                    rr(fx - g, ftop - full_h - g - 10 * s, w + 2 * g, full_h + 2 * g, 10 * s + g, (0, 0, 0, 0.05))
+            t0p = state.get("pop", {}).get(sec)
+            tp = (time.time() - t0p) / TEAR_POP if t0p else 1.0
+            if tp < 1.0:                                # springs from a little smaller to its size, overshooting once
+                sc = 0.86 + 0.14 * _ease_back(max(tp, 0.0))
+                cx_, cy_ = fx + 40 * s, ftop - 14 * s   # around the point you're holding
+                with gpu.matrix.push_pop():
+                    gpu.matrix.translate((cx_, cy_))
+                    gpu.matrix.scale((sc, sc))
+                    gpu.matrix.translate((-cx_, -cy_))
+                    bottom = _draw_section(context, c, sec, SECTIONS[sec][1], fx, ftop, w, s, floating=True)
+            else:
+                state.get("pop", {}).pop(sec, None)
+                bottom = _draw_section(context, c, sec, SECTIONS[sec][1], fx, ftop, w, s, floating=True)
         else:
             sc = max(0.0, min(state["float_scroll"].get(sec, 0.0), full_h - view_h))
             state["float_scroll"][sec] = sc
@@ -3271,6 +3368,8 @@ def _anim_sig():
     from . import support as SUP
     if _update_card_state() is not None or SUP.busy():
         return round(time.time() * 30)
+    if time.time() < state.get("anim_until", 0.0) or state.get("peel") or state.get("lifted"):
+        return round(time.time() * 60)
     return 0
 
 
@@ -3857,9 +3956,22 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             return False
         rlx, rly = mx - reg[0], my - reg[1]
         x, y, w, h = rect
-        out = 24 * scale()
-        if x - out <= rlx <= x + w + out and y - out <= rly <= y + h + out:
+        out = 48 * scale()
+        dx_ = max(x - rlx, rlx - (x + w), 0.0)
+        dy_ = max(y - rly, rly - (y + h), 0.0)
+        d_ = max(dx_, dy_)
+        if d_ < out:
+            if d_ > 0:          # on its way out: a small card of the section stretches after the mouse
+                state["peel"] = (sec, rlx, rly, d_ / out, time.time())
+                _anim_redraw(0.2)
+            else:
+                state.pop("peel", None)
             return False
+        state.pop("peel", None)
+        # where it came from: the title row it was pulled by (or its tab), as a fading slot
+        src = next(((hx, hy, hw, hh) for hx, hy, hw, hh, act in lay.get("hits", [])
+                    if act in (("toggle", sec), ("tab", sec))), None)
+        _tear(sec, src or (x, y + h - 60 * scale(), w, 40 * scale()))
         state["float"][sec] = (rlx - 40 * scale(), rly + 14 * scale())
         state["open"].discard(sec)
         state["collapsed"].discard(sec)
@@ -3936,6 +4048,9 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         top = rly + 14 * s
         if side == "BOTTOM":
             top = max(top, min(reg[3] - 40 * s, rly + 260 * s))    # hang it above the mouse, off the bottom edge
+        head_ = next(((hx, hy, hw, hh) for hx, hy, hw, hh, act in
+                      _layout.get(dkey, {}).get("hits", []) if act == ("edge_head", sec) and hw < 80 * s), None)
+        _tear(sec, head_ or (rlx - 18 * s, rly - 18 * s, 36 * s, 36 * s))
         state["float"][sec] = (rlx - 40 * s, top)
         self._undock_from = (side, rlx, rly)
         self.floatdrag = (dkey, sec, 40 * s, rly - top, True)
@@ -4061,6 +4176,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
                 self.floatdrag = None
                 self._undock_from = None
+                if state.pop("lifted", None) is not None:
+                    _anim_redraw(0.05)
                 hint = state.pop("edge_hint", None)
                 if moved and hint and hint[0] == "PANEL":
                     state["float"].pop(sec, None)
@@ -4251,6 +4368,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         if act[0] == "float_head":
                             fx, ftop = state["float"].get(act[1], (lx, ly))
                             self.floatdrag = (key, act[1], lx - fx, ly - ftop, False)
+                            state["lifted"] = act[1]
                             break
                         res = do_action(context, key, act, event)
                         if res == "drag":

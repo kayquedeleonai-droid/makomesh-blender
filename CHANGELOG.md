@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.49.1: Sections feel pulled loose
+- **Dragging a section's title or tab past the panel's edge:** a small card of the section stretches after the mouse and fills in as you pull. About 48 px out, it comes loose.
+- **When it comes loose:** the window springs from slightly smaller to its size with a little overshoot, and the spot it came from glows in the section's colour and closes up.
+- **Carrying a window** gives it a deeper, softer shadow, as if lifted. Pulling a section off an edge bar uses the same effects.
+
 ## 0.49.0: Floating windows and edge bars, tested and polished
 - **Edge bars never cut tools off:** a long section, or several sections on one edge, wraps into another column or row. Before, the tools past the screen were missing, and a second section on the same edge could vanish completely. Each section starts its own line.
 - **Floating windows stay whole on screen and clear of the panel:** a window taller than the view keeps its title in place and scrolls its tools with the mouse wheel, with a slim scroll bar.
