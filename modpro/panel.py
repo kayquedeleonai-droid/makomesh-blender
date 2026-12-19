@@ -657,12 +657,18 @@ def panel_box(context, region, area=None):
     _dock_last[key] = (dock, target)
     now = time.time()
     if last is not None and last[0] != dock and not state.get("panel_dragging"):
-        _dock_anim[key] = (last[1], now)
+        if last[0][0] == dock[0]:
+            # tucked away or brought back: the panel slides out to its edge whole, then the tab slips in
+            _dock_anim[key] = (("tuck", dock[1]), now)
+        else:
+            _dock_anim[key] = (last[1], now)
         if not bpy.app.timers.is_registered(_dock_anim_tick):
             bpy.app.timers.register(_dock_anim_tick, first_interval=0.01)
     a = _dock_anim.get(key)
     if a is None:
         return target
+    if a[0][0] == "tuck":
+        return _tuck_box(context, region, area, target, a[0][1], now - a[1], key)
     t = (now - a[1]) / DOCK_ANIM
     if t >= 1.0:
         _dock_anim.pop(key, None)
@@ -671,12 +677,46 @@ def panel_box(context, region, area=None):
     return tuple(f + (g - f) * k for f, g in zip(a[0], target))
 
 
+TUCK_OUT, TUCK_TAB, TUCK_IN = 0.30, 0.20, 0.30     # seconds: slide out, tab slips in; slide back in
+
+
+def _tuck_box(context, region, area, target, collapsing, dt, key):
+    """The panel's box while it tucks away or comes back: it keeps its size and slides past its edge (no squeeze,
+    nothing shrinking inside it); the small tab then slides in from the same edge."""
+    full = _panel_box_full(context, region, area)
+    if full is None:
+        _dock_anim.pop(key, None)
+        return target
+    x, y, w, h = full
+    s = scale()
+    left = context.window_manager.modpro_ui.panel_dock == 'LEFT'
+    away = (w + 24 * s) * (-1 if left else 1)
+    if collapsing:
+        if dt < TUCK_OUT:
+            t = dt / TUCK_OUT
+            k = t * t * (3 - 2 * t)                         # smoothstep: eases in and out
+            return (x + away * k, y, w, h)
+        t = (dt - TUCK_OUT) / TUCK_TAB
+        if t >= 1.0:
+            _dock_anim.pop(key, None)
+            return target
+        k = 1 - (1 - t) ** 3
+        tx, ty, tw, th = target
+        return (tx + (tw + 6 * s) * (1 - k) * (-1 if left else 1), ty, tw, th)
+    t = dt / TUCK_IN
+    if t >= 1.0:
+        _dock_anim.pop(key, None)
+        return target
+    k = 1 - (1 - t) ** 3                                    # comes in fast, settles softly
+    return (x + away * (1 - k), y, w, h)
+
+
 def _dock_anim_tick():
     invalidate()
     hud.tag_redraw()
     if not _dock_anim:
         return None
-    if all(time.time() - t0 > DOCK_ANIM + 0.05 for _r, t0 in _dock_anim.values()):
+    if all(time.time() - t0 > max(DOCK_ANIM, TUCK_OUT + TUCK_TAB, TUCK_IN) + 0.05 for _r, t0 in _dock_anim.values()):
         _dock_anim.clear()
         invalidate()
         hud.tag_redraw()
@@ -932,21 +972,7 @@ def _draw_rail(c, order, rx, y, rw, top, s):
     """The section tabs in a column on the panel's right edge, one below the other."""
     rr(rx, y, rw, top - y, 0, CARD2)
     rr(rx, y, 1, top - y, 0, LINE)
-    rb = 22 * s                                         # the reset button at the foot of the column
-    hov = c.hit(rx + (rw - rb) / 2, y + 8 * s, rb, rb, ("reset_layout",), clipped=False)
-    card(rx + (rw - rb) / 2, y + 8 * s, rb, rb, 6 * s, HOVER if hov else CARD, LINE)
-    cxr, cyr, rad = rx + rw / 2, y + 8 * s + rb / 2, 5.5 * s
-    arc = [(cxr + rad * math.cos(a_), cyr + rad * math.sin(a_))
-           for a_ in [math.radians(60 + i * 16) for i in range(18)]]
-    _aa_line(arc, TXT if hov else MUTED, 1.4 * s, closed=False)
-    ex_, ey_ = arc[-1]
-    _aa_line([(ex_ - 3 * s, ey_ + 1.5 * s), (ex_, ey_), (ex_ + 0.5 * s, ey_ + 3.2 * s)], TXT if hov else MUTED, 1.4 * s,
-             closed=False)
-    if hov:
-        state["tip"] = ("Reset Panel Layout", "Sections back in their order (Create on top), docked right, "
-                        "nothing floating or on an edge", rx, y + 8 * s)
-        state["tip_fast"] = True
-    avail = top - y - 14 * s - rb - 10 * s
+    avail = top - y - 14 * s
     n = len(order)
     step = min(54 * s, avail / max(n, 1))
     label = step >= 44 * s
@@ -1009,6 +1035,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
         _header_update_text(bx + 40 * s, by + 3 * s, s, upd_state)
     gx = x + w - PAD * s - 26 * s
     _header_update_button(c, gx - 3 * 32 * s, by + 2 * s, s)
+    _header_reset_button(c, gx - 4 * 32 * s, by + 2 * s, s)
     for i, (act, glyph) in enumerate(((("gear",), "gear"), (("min",), "min"), (("dock",), "dock"))):
         ax = gx - i * 32 * s
         hov = c.hit(ax, by + 2 * s, 26 * s, 26 * s, act, clipped=False)
@@ -1648,6 +1675,7 @@ def _draw_edges(context, c, region, s, panel_rect):
             by = region.height - t_ - 6 * s - bh if side == "TOP" else 6 * s
         card(bx, by, bw, bh, 10 * s, (*PANEL[:3], 0.96), LINE)
         rects.append((bx, by, bw, bh))
+        c.hit(bx, by, bw, bh, ("edge_head", secs[0]), clipped=False)      # grab the bar anywhere to pull it off
         # walk the items along the bar
         cur = (by + bh - pad - T) if vertical else (bx + pad)
         end = by + pad if vertical else bx + bw - pad - T
@@ -1664,7 +1692,7 @@ def _draw_edges(context, c, region, s, panel_rect):
                 card(tx, ty, T, T, 8 * s, (*col[:3], 0.16), (*col[:3], 0.8 if hov else 0.5), 1.2 * s)
                 image("sec_" + sec, tx + T * 0.2, ty + T * 0.2, T * 0.6, T * 0.6)
                 if hov:
-                    state["tip"] = (SECTIONS[sec][1], "Drag away to float it · double-click to put it back in the panel",
+                    state["tip"] = (SECTIONS[sec][1], "Drag the bar away to float it · double-click to put it back in the panel",
                                     tx, ty)
                     state["tip_fast"] = True
             else:
@@ -1678,6 +1706,21 @@ def _draw_edges(context, c, region, s, panel_rect):
                     state["tip"] = (t["text"], t.get("desc") or SECTIONS[sec][1], tx, ty, (t["idname"], t["props"]))
             cur += -(T + gap) if vertical else (T + gap)
     return rects
+
+
+def _edge_for_mouse(region, mx, my, s):
+    """Which edge the mouse is dragging a window onto (or None): it has to come close to that edge, so a tall window
+    dropped low on the screen doesn't stick to the bottom by itself."""
+    e = 36 * s
+    if mx < e:
+        return "LEFT"
+    if mx > region[2] - e:
+        return "RIGHT"
+    if my > region[3] - e:
+        return "TOP"
+    if my < e:
+        return "BOTTOM"
+    return None
 
 
 def _edge_for(region, rect, s):
@@ -2905,6 +2948,22 @@ def _draw_fin_line(x0, x1, y, s, st):
     _draw_fin(head - 2 * s, y + bob, 12 * s, (0.92, 0.97, 1.0, 1.0), 0.06 * math.sin(t * 7))
 
 
+def _header_reset_button(c, ax, ay, s):
+    """Small circular-arrow button: puts the panel back to its clean default layout."""
+    hov = c.hit(ax, ay, 26 * s, 26 * s, ("reset_layout",), clipped=False)
+    card(ax, ay, 26 * s, 26 * s, 7 * s, HOVER if hov else CARD, LINE)
+    col = TXT if hov else MUTED
+    cx_, cy_, rad = ax + 13 * s, ay + 13 * s, 5.5 * s
+    arc = [(cx_ + rad * math.cos(t_), cy_ + rad * math.sin(t_)) for t_ in [math.radians(70 + i * 16) for i in range(18)]]
+    _aa_line(arc, col, 1.6 * s, closed=False)
+    ex_, ey_ = arc[0]                               # the arrow head where the arc starts, pointing round
+    _aa_line([(ex_ - 3.2 * s, ey_ + 1.6 * s), (ex_, ey_), (ex_ - 1.2 * s, ey_ - 3.2 * s)], col, 1.6 * s, closed=False)
+    if hov:
+        state["tip"] = ("Reset Panel Layout", "Back to the clean panel: favorites, pivot rows and History; "
+                        "Create on top, nothing floating or on an edge", ax, ay)
+        state["tip_fast"] = True
+
+
 def _header_update_button(c, ax, ay, s):
     """Small cloud-arrow button: lights up when a new Mako is out; a click checks or updates."""
     from . import support as SUP
@@ -3615,6 +3674,23 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         return None
 
+    def _undock(self, dkey, sec, rlx, rly):
+        """Take a section off its edge bar: it floats under the mouse and the drag goes on. The edge it came from
+        doesn't take it back until the mouse has gone well away (else a short pull would dock it again)."""
+        side = state["edge"].pop(sec, None)
+        s = scale()
+        reg = _layout.get(dkey, {}).get("region", (0, 0, 0, 0))
+        top = rly + 14 * s
+        if side == "BOTTOM":
+            top = max(top, min(reg[3] - 40 * s, rly + 260 * s))    # hang it above the mouse, off the bottom edge
+        state["float"][sec] = (rlx - 40 * s, top)
+        self._undock_from = (side, rlx, rly)
+        self.floatdrag = (dkey, sec, 40 * s, rly - top, True)
+        state["mouse"] = {}
+        save_section_layout()
+        invalidate()
+        hud.tag_redraw()
+
     def _tooldrag_event(self, context, event, mx, my):
         from . import library as L
         dkey, act, x0, y0, moved, ctrl = self.tooldrag
@@ -3623,6 +3699,10 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         if event.type == 'MOUSEMOVE':
             if not moved and (abs(rlx - x0) > 6 * scale() or abs(rly - y0) > 6 * scale()):
                 moved = True
+            if moved and act[0] == "op" and len(act) > 6 and act[6] in state["edge"]:
+                self.tooldrag = None                    # a tile of an edge bar: the drag pulls its section off
+                self._undock(dkey, act[6], rlx, rly)
+                return {'RUNNING_MODAL'}
             if moved:
                 if act[0] == "op":
                     icon, label = (act[5] if len(act) > 5 else None), act[4]
@@ -3715,7 +3795,10 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         state["edge_hint"] = ("PANEL", prect, None)          # over the panel: it goes back in
                     elif fr_ is not None:
                         nx, ntop = rlx - ox, rly - oy
-                        side = _edge_for(reg, (nx, ntop - fr_[3], fr_[2], fr_[3]), scale())
+                        side = _edge_for_mouse(reg, rlx, rly, scale())   # the mouse, not the window, picks the edge
+                        uf = getattr(self, "_undock_from", None)
+                        if uf and side == uf[0] and math.hypot(rlx - uf[1], rly - uf[2]) < 140 * scale():
+                            side = None                 # just pulled off this edge: not back on it yet
                         state["edge_hint"] = (side, reg[2], reg[3]) if side else None
                     state["mouse"] = {}
                     invalidate()
@@ -3724,6 +3807,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 return {'RUNNING_MODAL'}
             if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
                 self.floatdrag = None
+                self._undock_from = None
                 hint = state.pop("edge_hint", None)
                 if moved and hint and hint[0] == "PANEL":
                     state["float"].pop(sec, None)
@@ -3756,14 +3840,9 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             dkey, sec, x0, y0 = self.edgedrag
             reg = _layout.get(dkey, {}).get("region", (0, 0, 0, 0))
             rlx, rly = mx - reg[0], my - reg[1]
-            if event.type == 'MOUSEMOVE' and (abs(rlx - x0) > 8 * scale() or abs(rly - y0) > 8 * scale()):
-                # pulled off its edge: it becomes a floating window under the mouse, and the drag goes on
-                state["edge"].pop(sec, None)
-                state["float"][sec] = (rlx - 40 * scale(), rly + 14 * scale())
-                self.edgedrag = None
-                self.floatdrag = (dkey, sec, 40 * scale(), -14 * scale(), True)
-                invalidate()
-                hud.tag_redraw()
+            if event.type == 'MOUSEMOVE' and (abs(rlx - x0) > 6 * scale() or abs(rly - y0) > 6 * scale()):
+                self.edgedrag = None                    # pulled off its edge: a floating window under the mouse
+                self._undock(dkey, sec, rlx, rly)
                 return {'RUNNING_MODAL'}
             if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
                 self.edgedrag = None

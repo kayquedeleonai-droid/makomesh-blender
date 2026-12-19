@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.47.2: Easier to pull bars off the edges; reset button in the header; smoother tuck
+- **Edge bars come off easily:** grab the bar anywhere (any tool or the space between them) and drag. It becomes a floating window and doesn't snap back onto the edge it came from.
+- **Docking to an edge follows the mouse:** a window docks only when you bring the mouse close to an edge, so a tall window dropped low no longer sticks to the bottom by itself.
+- **↻ Reset next to the update button** in the panel's header (moved from the foot of the tab column).
+- **Smoother tuck:** the side arrow slides the whole panel out to its edge in one piece, then the small tab slips in. Opening it slides the panel back in.
+
 ## 0.47.1: Reset button on the tab column; Create back on top
 - **↻ at the bottom of the tab column:** one click puts the panel back to its clean default: favorites, the Origin/Cursor/Mirror/Around/Apply/View rows and History, no section open, Create first, nothing floating or on an edge, docked right.
 - **Tab order put back once**, so Create is on top again.
