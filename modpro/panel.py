@@ -932,7 +932,21 @@ def _draw_rail(c, order, rx, y, rw, top, s):
     """The section tabs in a column on the panel's right edge, one below the other."""
     rr(rx, y, rw, top - y, 0, CARD2)
     rr(rx, y, 1, top - y, 0, LINE)
-    avail = top - y - 14 * s
+    rb = 22 * s                                         # the reset button at the foot of the column
+    hov = c.hit(rx + (rw - rb) / 2, y + 8 * s, rb, rb, ("reset_layout",), clipped=False)
+    card(rx + (rw - rb) / 2, y + 8 * s, rb, rb, 6 * s, HOVER if hov else CARD, LINE)
+    cxr, cyr, rad = rx + rw / 2, y + 8 * s + rb / 2, 5.5 * s
+    arc = [(cxr + rad * math.cos(a_), cyr + rad * math.sin(a_))
+           for a_ in [math.radians(60 + i * 16) for i in range(18)]]
+    _aa_line(arc, TXT if hov else MUTED, 1.4 * s, closed=False)
+    ex_, ey_ = arc[-1]
+    _aa_line([(ex_ - 3 * s, ey_ + 1.5 * s), (ex_, ey_), (ex_ + 0.5 * s, ey_ + 3.2 * s)], TXT if hov else MUTED, 1.4 * s,
+             closed=False)
+    if hov:
+        state["tip"] = ("Reset Panel Layout", "Sections back in their order (Create on top), docked right, "
+                        "nothing floating or on an edge", rx, y + 8 * s)
+        state["tip_fast"] = True
+    avail = top - y - 14 * s - rb - 10 * s
     n = len(order)
     step = min(54 * s, avail / max(n, 1))
     label = step >= 44 * s
@@ -1480,12 +1494,15 @@ def _draw_scroll(context, c, region, box, key, x, y, w, yy, order, s, tip=True):
 EDGE_T = 34          # tile size on an edge bar (design px)
 
 
+ORDER_V = 1          # bump to put every user's section order back to the default once
+
+
 def save_section_layout():
     import json
     try:
         p = bpy.context.preferences.addons[__package__].preferences
         p.section_layout = json.dumps({"float": {k: list(v) for k, v in state["float"].items()},
-                                       "edge": dict(state["edge"])})
+                                       "edge": dict(state["edge"]), "order_v": ORDER_V})
     except (KeyError, AttributeError):
         pass
 
@@ -1500,6 +1517,10 @@ def load_section_layout():
     state["float"] = {k: tuple(v) for k, v in data.get("float", {}).items() if k in SECTIONS}
     state["edge"] = {k: v for k, v in data.get("edge", {}).items()
                      if k in SECTIONS and v in {"LEFT", "RIGHT", "TOP", "BOTTOM"}}
+    if data.get("order_v", 0) < ORDER_V:
+        # 0.47.1: a drag could reorder the tabs by accident (Create ended up at the bottom). Put the order back once.
+        save_section_order([k for k, _v in sorted(SECTIONS.items(), key=lambda kv: kv[1][0])])
+        save_section_layout()
     invalidate()
     return None
 
@@ -3224,6 +3245,8 @@ def do_action(context, key, act, event=None):
     elif kind == "sec_close":
         state["open"].discard(act[1])
         state["float"].pop(act[1], None)
+    elif kind == "reset_layout":
+        run_op(context, key, "modpro.reset_panel_layout", {}, "Reset")
     elif kind == "collapse":
         ui.panel_collapsed = True
         toast("Panel tucked away · click the tab to bring it back")
@@ -3761,8 +3784,9 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 return {'RUNNING_MODAL'}
             if event.type == 'MOUSEMOVE':
                 rly = my - _layout.get(dkey, {}).get("region", (0, 0, 0, 0))[1]
-                if not moved and abs(rly - y0) > 6 * scale():
-                    moved = True
+                rlx_ = mx - _layout.get(dkey, {}).get("region", (0, 0, 0, 0))[0]
+                if not moved and abs(rly - y0) > 18 * scale() and abs(rly - y0) > abs(rlx_ - self._sec_x0) * 1.5:
+                    moved = True                       # clearly up or down: reorder (sideways = pull it out)
                 if moved:
                     state["drag_sec"] = (sec, rly)
                     info = (_layout.get(dkey) or {}).get("scroll")
@@ -3866,6 +3890,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         if act[0] == "toggle":
                             # a section title: a click opens/closes it, a drag moves it (decided on release)
                             self.secdrag = (key, act[1], ly, False)
+                            self._sec_x0 = lx
                             break
                         if act[0] in ("op", "fav"):
                             # a tool or favourite: a click runs it, a drag takes it to the favourites (on release)
@@ -3980,6 +4005,12 @@ class MODPRO_OT_reset_panel_layout(bpy.types.Operator):
         state["open"] = set()
         state["collapsed"] = set()
         state["scroll"].clear()
+        state["active"] = ""
+        state["min"] = False
+        state["hist_open"] = True                       # clean panel: favorites, pivot rows, history; no section open
+        ui.pivot_bar = True
+        ui.tab_rail = True
+        ui.panel_show = True
         ui.panel_collapsed = False
         ui.panel_fx, ui.panel_fy, ui.panel_fh = -1.0, 0.0, 0.0
         ui.panel_dock = 'RIGHT'
@@ -4021,7 +4052,7 @@ def register():
     global _draw_handle
     bpy.app.timers.register(_palette_from_prefs, first_interval=0.3)
     bpy.app.timers.register(_check_updated_flag, first_interval=0.8)
-    bpy.app.timers.register(load_section_layout, first_interval=0.4)
+    bpy.app.timers.register(load_section_layout, first_interval=0.8)   # after the settings backup is restored (0.5 s)
     for c in (MODPRO_OT_panel_modal, MODPRO_OT_panel_toggle, MODPRO_OT_panel_open, MODPRO_OT_reset_section_order,
               MODPRO_OT_reset_panel_layout):
         bpy.utils.register_class(c)

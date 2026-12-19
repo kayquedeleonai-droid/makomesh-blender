@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.47.1: Reset button on the tab column; Create back on top
+- **↻ at the bottom of the tab column:** one click puts the panel back to its clean default: favorites, the Origin/Cursor/Mirror/Around/Apply/View rows and History, no section open, Create first, nothing floating or on an edge, docked right.
+- **Tab order put back once**, so Create is on top again.
+- **Dragging a section's title no longer reorders it by accident:** it has to be a clear up-or-down drag, and a sideways drag pulls the section out.
+
 ## 0.47.0: Drag sections in and out of the panel; reset the layout
 - **Drag a section out:** drag its title or its tab out of the panel and it becomes a floating window under the mouse (the ⧉ button still works). A click on a tab still picks the section.
 - **Drag it back in:** drop a floating window on the panel (the panel lights up) and the section goes back inside.
