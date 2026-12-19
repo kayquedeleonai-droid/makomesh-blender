@@ -1005,7 +1005,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     gpu.state.blend_set('ALPHA')
     if ui.panel_collapsed and w < 60 * s:              # tucked away: only the tab (and what was taken out)
         _draw_collapsed_tab(c, x, y, w, h, s, region)
-        floats = _draw_detached(context, c, region, s, None)
+        floats = _draw_detached(context, c, region, s, None, tab_rect=(x, y, w, h))
         _layout_store(key, region, box, c, None)
         _layout[key]["floats"] = floats
         if tip:
@@ -1571,10 +1571,12 @@ def _view_margins(context, region):
     return l_, r_, t_
 
 
-def _draw_detached(context, c, region, s, panel_rect):
+def _draw_detached(context, c, region, s, panel_rect, tab_rect=None):
     """Floating section windows, edge bars and the collapse arrow; returns their rects (for hit tests)."""
+    state["panel_rect_now"] = panel_rect
     rects = _draw_floats(context, c, region, s)
-    rects += _draw_edges(context, c, region, s, panel_rect)
+    rects += _draw_edges(context, c, region, s, panel_rect or tab_rect)
+    state["detached_rects"] = list(rects)
     if panel_rect is not None:
         rects.append(_draw_collapse_arrow(c, region, panel_rect, s))
     return rects
@@ -1618,6 +1620,36 @@ def _draw_collapsed_tab(c, x, y, w, h, s, region):
         state["tip_fast"] = True
 
 
+FLASH_T = 0.9
+
+
+def _flash(sec):
+    """Make a floating window or an edge bar pulse for a moment, so the eye finds it."""
+    state["flash"] = (sec, time.time())
+
+    def tick():
+        invalidate()
+        hud.tag_redraw()
+        f = state.get("flash")
+        if f is None or time.time() - f[1] > FLASH_T:
+            state.pop("flash", None)
+            invalidate()
+            hud.tag_redraw()
+            return None
+        return 1 / 30
+    bpy.app.timers.register(tick, first_interval=0.01)
+
+
+def _flash_amount(sec):
+    f = state.get("flash")
+    if not f or f[0] != sec:
+        return 0.0
+    t = (time.time() - f[1]) / FLASH_T
+    if t >= 1.0:
+        return 0.0
+    return math.sin(t * math.pi * 2) ** 2 * (1 - t)      # two soft pulses that die away
+
+
 def _edge_tiles(context, sec):
     rec = _cache_rec(context, sec)
     out = []
@@ -1637,76 +1669,99 @@ def _draw_edges(context, c, region, s, panel_rect):
     T = EDGE_T * s
     pad, gap = 5 * s, 3 * s
     if panel_rect is not None:                          # stay clear of the docked panel
-        px, py, pw, ph = panel_rect
-        if px < 2 and pw > 60 * s:
+        px, py, pw, ph = panel_rect                     # (or the small tab of the tucked-away panel)
+        if px < 2:
             l_ = max(l_, px + pw)
-        elif px + pw > region.width - 2 and pw > 60 * s:
+        elif px + pw > region.width - 2:
             r_ = max(r_, region.width - px)
     order = [k for k, _v in section_order()] + [k for k in state["edge"] if k in HIDDEN_SECTIONS]
-    used = set(state["edge"].values())
-    thick = T + 2 * pad + 6 * s                         # a bar plus its gap: the others make room for it
+    step = T + gap
+    per_side = {}
     for side in ("LEFT", "RIGHT", "TOP", "BOTTOM"):
         secs = [k for k in order if state["edge"].get(k) == side]
-        if not secs:
-            continue
+        if secs:
+            per_side[side] = [(k, _edge_tiles(context, k)) for k in secs]
+
+    def flow(groups, avail):
+        """Lay the heads and tiles in lines no longer than avail: each section starts its own line and a full
+        line wraps to the next one, so a long section (or several on one edge) is never cut off."""
+        lines, cur, used_ = [[]], 0.0, 0.0
+        room = max(avail - 2 * pad, step)
+        for gi, (k, tiles) in enumerate(groups):
+            seq = [("head", k, None)] + [("tile", k, t) for t in tiles]
+            if gi > 0 and lines[-1]:
+                lines.append([])                         # each section starts its own line: they read apart
+                cur = 0.0
+            for j, it in enumerate(seq):
+                need = step * (2 if it[0] == "head" and tiles else 1)
+                if cur + need - gap > room and lines[-1]:
+                    lines.append([])
+                    cur = 0.0
+                lines[-1].append((it, cur))
+                cur += step
+            used_ = max(used_, cur)
+        longest = max((ln[-1][1] + T for ln in lines if ln), default=T)
+        return lines, longest + 2 * pad
+
+    thick = {sd: T + 2 * pad for sd in per_side}         # bar thickness per edge: grows when it wraps
+    layout = {}
+    for _it in range(2):                                 # the side bars and the top/bottom bars make room for each other
+        for side, groups in per_side.items():
+            vertical = side in {"LEFT", "RIGHT"}
+            if vertical:
+                avail = region.height - t_ - 16 * s - (thick.get("TOP", -6 * s) + 6 * s) - (thick.get("BOTTOM", -6 * s) + 6 * s)
+            else:
+                avail = region.width - l_ - r_ - 16 * s - (thick.get("LEFT", -6 * s) + 6 * s) - (thick.get("RIGHT", -6 * s) + 6 * s)
+            lines, length = flow(groups, avail)
+            layout[side] = (lines, length)
+            thick[side] = len(lines) * step - gap + 2 * pad
+    for side, (lines, length) in layout.items():
         vertical = side in {"LEFT", "RIGHT"}
-        items = []
-        for k in secs:
-            items.append(("head", k, None))
-            items += [("tile", k, t) for t in _edge_tiles(context, k)]
-            items.append(("gap", k, None))
-        items = items[:-1]
-        n_t = sum(1 for it in items if it[0] != "gap")
-        n_g = sum(1 for it in items if it[0] == "gap")
-        length = n_t * (T + gap) + n_g * 8 * s + 2 * pad
+        bt = thick[side]
         if vertical:
-            top_gap = thick if "TOP" in used else 0.0
-            bot_gap = thick if "BOTTOM" in used else 0.0
-            avail = region.height - t_ - 16 * s - top_gap - bot_gap
-            length = min(length, avail)
-            bw, bh = T + 2 * pad, length
+            top_gap = thick["TOP"] + 6 * s if "TOP" in thick else 0.0
+            bw, bh = bt, length
             bx = l_ + 6 * s if side == "LEFT" else region.width - r_ - 6 * s - bw
             by = region.height - t_ - 8 * s - top_gap - bh
         else:
-            lg = thick if "LEFT" in used else 0.0
-            rg = thick if "RIGHT" in used else 0.0
-            avail = region.width - l_ - r_ - 16 * s - lg - rg
-            length = min(length, avail)
-            bw, bh = length, T + 2 * pad
+            lg = thick["LEFT"] + 6 * s if "LEFT" in thick else 0.0
+            bw, bh = length, bt
             bx = l_ + 8 * s + lg
             by = region.height - t_ - 6 * s - bh if side == "TOP" else 6 * s
         card(bx, by, bw, bh, 10 * s, (*PANEL[:3], 0.96), LINE)
         rects.append((bx, by, bw, bh))
-        c.hit(bx, by, bw, bh, ("edge_head", secs[0]), clipped=False)      # grab the bar anywhere to pull it off
-        # walk the items along the bar
-        cur = (by + bh - pad - T) if vertical else (bx + pad)
-        end = by + pad if vertical else bx + bw - pad - T
-        for kind_, sec, t in items:
-            if kind_ == "gap":
-                cur += (-8 * s) if vertical else 8 * s
-                continue
-            if (vertical and cur < end) or (not vertical and cur > end):
-                break
-            tx, ty = (bx + pad, cur) if vertical else (cur, by + pad)
-            col = hexc(SEC_HEX[sec])
-            if kind_ == "head":
-                hov = c.hit(tx, ty, T, T, ("edge_head", sec), clipped=False)
-                card(tx, ty, T, T, 8 * s, (*col[:3], 0.16), (*col[:3], 0.8 if hov else 0.5), 1.2 * s)
-                image("sec_" + sec, tx + T * 0.2, ty + T * 0.2, T * 0.6, T * 0.6)
-                if hov:
-                    state["tip"] = (SECTIONS[sec][1], "Drag the bar away to float it · double-click to put it back in the panel",
-                                    tx, ty)
-                    state["tip_fast"] = True
-            else:
-                ok = t.get("enabled", True)
-                hov = c.hit(tx, ty, T, T, ("op", t["idname"], t["props"], ok, t["text"], t.get("icon"), sec),
-                            clipped=False)
-                card(tx, ty, T, T, 7 * s, HOVER if hov and ok else CARD, (*col[:3], 0.6) if hov and ok else LINE)
-                if not image(t["icon"], tx + T * 0.18, ty + T * 0.18, T * 0.64, T * 0.64, 1.0 if ok else 0.35):
-                    text(tx + T / 2, ty + T / 2 - 3 * s, t["text"][:2], 8 * s, TXT, 'C')
-                if hov:
-                    state["tip"] = (t["text"], t.get("desc") or SECTIONS[sec][1], tx, ty, (t["idname"], t["props"]))
-            cur += -(T + gap) if vertical else (T + gap)
+        first_sec = lines[0][0][0][1] if lines and lines[0] else None
+        if first_sec:
+            c.hit(bx, by, bw, bh, ("edge_head", first_sec), clipped=False)   # grab the bar anywhere to pull it off
+        for li, ln in enumerate(lines):
+            for (kind_, sec, t), pos in ln:
+                if vertical:      # lines are columns; the first column hugs the edge
+                    col_i = li if side == "LEFT" else len(lines) - 1 - li
+                    tx, ty = bx + pad + col_i * step, by + bh - pad - T - pos
+                else:             # lines are rows; the first row hugs the edge
+                    row_i = li if side == "BOTTOM" else len(lines) - 1 - li
+                    tx, ty = bx + pad + pos, by + pad + row_i * step
+                col = hexc(SEC_HEX[sec])
+                if kind_ == "head":
+                    hov = c.hit(tx, ty, T, T, ("edge_head", sec), clipped=False)
+                    fa = _flash_amount(sec)
+                    if fa > 0:
+                        rr(tx - 4 * s, ty - 4 * s, T + 8 * s, T + 8 * s, 11 * s, (*col[:3], 0.55 * fa))
+                    card(tx, ty, T, T, 8 * s, (*col[:3], 0.16), (*col[:3], 0.8 if hov else 0.5), 1.2 * s)
+                    image("sec_" + sec, tx + T * 0.2, ty + T * 0.2, T * 0.6, T * 0.6)
+                    if hov:
+                        state["tip"] = (SECTIONS[sec][1], "Drag the bar away to float it · double-click to put it "
+                                        "back in the panel", tx, ty)
+                        state["tip_fast"] = True
+                else:
+                    ok = t.get("enabled", True)
+                    hov = c.hit(tx, ty, T, T, ("op", t["idname"], t["props"], ok, t["text"], t.get("icon"), sec),
+                                clipped=False)
+                    card(tx, ty, T, T, 7 * s, HOVER if hov and ok else CARD, (*col[:3], 0.6) if hov and ok else LINE)
+                    if not image(t.get("icon"), tx + T * 0.18, ty + T * 0.18, T * 0.64, T * 0.64, 1.0 if ok else 0.35):
+                        text(tx + T / 2, ty + T / 2 - 3 * s, t["text"][:2], 8 * s, TXT if ok else DIM, 'C')
+                    if hov:
+                        state["tip"] = (t["text"], t.get("desc") or SECTIONS[sec][1], tx, ty, (t["idname"], t["props"]))
     return rects
 
 
@@ -1762,20 +1817,78 @@ def _draw_edge_hint(s):
         rr(0, 0, rw, t, 0, col)
 
 
+def _section_height(context, sec, w, s):
+    """Height of a section's card (title + body), as _draw_section draws it."""
+    hh = 40 * s
+    if sec in state["collapsed"]:
+        return hh
+    if sec == "biblioteca":
+        return hh + _library_height(context, w, s)
+    return hh + _body_height(_cache_rec(context, sec), w, s)
+
+
 def _draw_floats(context, c, region, s):
-    """Sections popped out of the panel: windows anywhere in the viewport (drag the title, dock to return)."""
+    """Sections popped out of the panel: windows anywhere in the viewport (drag the title, dock to return).
+    A window always stays whole on screen and clear of the docked panel; one taller than the view keeps its
+    title in place and scrolls its tools with the wheel."""
     rects = []
     c.clip = None
     w = _content_w(s) - 2 * PAD * s
+    hh = 40 * s
+    lay_rect = None
+    ui = context.window_manager.modpro_ui
+    right_lim, left_lim = region.width - 4 * s, 4 * s
+    pr = state.get("panel_rect_now")
+    if pr is not None and pr[2] > 60 * s and ui.panel_dock in {'RIGHT', 'LEFT'}:
+        if ui.panel_dock == 'RIGHT':
+            right_lim = min(right_lim, pr[0] - 22 * s)      # clear of the panel and its tuck arrow
+        else:
+            left_lim = max(left_lim, pr[0] + pr[2] + 22 * s)
+    state.setdefault("float_scroll", {})
     for sec, (fx, ftop) in list(state["float"].items()):
         if sec not in SECTIONS:
             state["float"].pop(sec, None)
             continue
-        # keep the window's title inside the viewport
-        fx = max(4 * s, min(fx, region.width - w - 4 * s))
-        ftop = max(48 * s, min(ftop, region.height - 4 * s))
+        full_h = _section_height(context, sec, w, s)
+        max_h = region.height - 16 * s
+        view_h = min(full_h, max_h)
+        fx = max(left_lim, min(fx, right_lim - w))
+        ftop = max(view_h + 8 * s, min(ftop, region.height - 8 * s))
         state["float"][sec] = (fx, ftop)
-        bottom = _draw_section(context, c, sec, SECTIONS[sec][1], fx, ftop, w, s, floating=True)
+        bottom = ftop - view_h
+        fa = _flash_amount(sec)
+        if fa > 0:                                          # a glow behind the window: here it is
+            col = hexc(SEC_HEX[sec])
+            for i in range(3, 0, -1):
+                g = i * 3 * s
+                rr(fx - g, bottom - g, w + 2 * g, view_h + 2 * g, 10 * s + g, (*col[:3], 0.22 * fa))
+        if full_h <= max_h:
+            state["float_scroll"].pop(sec, None)
+            bottom = _draw_section(context, c, sec, SECTIONS[sec][1], fx, ftop, w, s, floating=True)
+        else:
+            sc = max(0.0, min(state["float_scroll"].get(sec, 0.0), full_h - view_h))
+            state["float_scroll"][sec] = sc
+            for i in range(6):                              # the window's shadow, outside the clip
+                rr(fx - i * 1.5 * s, bottom - i * 2 * s, w + i * 3 * s, view_h + i * 2 * s, (10 + i * 2) * s,
+                   (0, 0, 0, 0.07 * (1 - i / 6)))
+            card(fx, bottom, w, view_h, 10 * s, PANEL, hexc(SEC_HEX[sec], 0.55))
+            body = (fx + 1, bottom + 1, w - 2, view_h - hh - 1)
+            c.clip = body                                   # the tools, scrolled
+            gpu.state.scissor_test_set(True)
+            gpu.state.scissor_set(int(body[0]), int(body[1]), int(body[2]), int(body[3]))
+            _draw_section(context, c, sec, SECTIONS[sec][1], fx, ftop + sc, w, s, floating=True)
+            head = (fx, ftop - hh, w, hh)                   # the title, fixed
+            c.clip = head
+            gpu.state.scissor_set(int(head[0]), int(head[1]), int(head[2]), int(head[3]))
+            _draw_section(context, c, sec, SECTIONS[sec][1], fx, ftop, w, s, floating=True)
+            gpu.state.scissor_test_set(False)
+            c.clip = None
+            # a slim scroll bar shows where you are
+            track = view_h - hh - 12 * s
+            bar_h = max(24 * s, track * view_h / full_h)
+            bar_y = bottom + 6 * s + (track - bar_h) * (1 - sc / max(full_h - view_h, 1))
+            rr(fx + w - 6 * s, bar_y, 3 * s, bar_h, 1.5 * s, hexc("ffffff", 0.22))
+            c.hit(fx, bottom, w, view_h - hh, ("float_body", sec), clipped=False)
         rects.append((fx, bottom, w, ftop - bottom))
         state.setdefault("float_rects", {})[sec] = (fx, bottom, w, ftop - bottom)
     return rects
@@ -1862,7 +1975,25 @@ def _draw_tip(c, panel_x, s):
     w = max([tw(title, 10.5 * s), aw] + [tw(l, 9 * s) for l in lines]) + 20 * s
     h = 22 * s + 13 * s * len(lines) + (ah + 8 * s if anim else 0)
     x = panel_x - w - 8 * s
-    y = max(4 * s, min(ty, bpy.context.region.height - h - 4 * s) if bpy.context.region else ty)
+    y = ty
+    pr = state.get("panel_rect_now")
+    reg_ = bpy.context.region
+    rw_ = reg_.width if reg_ else 10000
+    if pr is None or not (pr[0] - 2 <= tx <= pr[0] + pr[2] + 2):
+        # from a floating window or an edge bar: the tip goes next to the thing under the mouse, not by the panel
+        box_ = next((r for r in reversed(state.get("detached_rects", []))
+                     if r[0] - 1 <= tx <= r[0] + r[2] + 1 and r[1] - 1 <= ty <= r[1] + r[3] + 1), None)
+        bx0, by0, bw0, bh0 = box_ if box_ else (tx, ty, 40 * s, 40 * s)
+        if bw0 > bh0 * 1.5 and bh0 < 200 * s:           # a bar along the bottom / top: above / below it
+            x = tx
+            low = by0 < (reg_.height / 2 if reg_ else 500)
+            y = by0 + bh0 + 6 * s if low else by0 - h - 6 * s
+        else:                                           # a side bar or a window: beside it
+            x = bx0 + bw0 + 8 * s
+            if x + w > rw_ - 4 * s:
+                x = bx0 - w - 8 * s
+    x = max(4 * s, min(x, rw_ - w - 4 * s))
+    y = max(4 * s, min(y, reg_.height - h - 4 * s) if reg_ else y)
     card(x, y, w, h, 8 * s, hexc("0b0c0e", 0.98), LINE_HI)
     if anim:
         t = tex(anim)
@@ -3334,11 +3465,13 @@ def do_action(context, key, act, event=None):
     kind = act[0]
     if kind == "tab":
         sec = act[1]
-        if sec in state["edge"]:                      # on an edge bar: it's already out, nothing to do
-            toast(f"{SECTIONS[sec][1]} is on the {state['edge'][sec].lower()} edge")
+        if sec in state["edge"]:                      # on an edge bar: point at it (double-click it to bring it back)
+            toast(f"{SECTIONS[sec][1]} is on the {state['edge'][sec].lower()} edge · double-click its bar to bring it back")
+            _flash(sec)
             return None
         if sec in state["float"]:                     # it's floating: bring its window to attention, no change
             state["collapsed"].discard(sec)
+            _flash(sec)
         elif event is not None and event.shift:       # Shift+click: add or remove this one
             if sec in state["open"]:
                 state["open"].discard(sec)
@@ -3425,6 +3558,7 @@ def do_action(context, key, act, event=None):
         lay = _layout.get(key)
         rx = lay["rect"][0] if lay else 400
         n = len(state["float"])
+        state["edge"].pop(sec, None)
         state["float"][sec] = (max(10.0, rx - _panel_w(scale()) - 16 * scale() - n * 24 * scale()),
                                (lay["rect"][1] + lay["rect"][3] - 40 * scale() - n * 24 * scale()) if lay else 600.0)
         state["open"].discard(sec)
@@ -3916,8 +4050,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         nx, ntop = rlx - ox, rly - oy
                         side = _edge_for_mouse(reg, rlx, rly, scale())   # the mouse, not the window, picks the edge
                         uf = getattr(self, "_undock_from", None)
-                        if uf and side == uf[0] and math.hypot(rlx - uf[1], rly - uf[2]) < 140 * scale():
-                            side = None                 # just pulled off this edge: not back on it yet
+                        if uf and math.hypot(rlx - uf[1], rly - uf[2]) < 140 * scale():
+                            side = None                 # just pulled off an edge: no docking until it's well away
                         state["edge_hint"] = (side, reg[2], reg[3]) if side else None
                     state["mouse"] = {}
                     invalidate()
@@ -4058,6 +4192,15 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         if event.type == 'MOUSEMOVE':
             return {'PASS_THROUGH'}
         invalidate()        # a click, wheel or key over the panel: it will look different
+        if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'}:
+            fb_ = next((act for hx, hy, hw, hh, act in reversed(lay["hits"])
+                        if act[0] == "float_body" and hx <= lx <= hx + hw and hy <= ly <= hy + hh), None)
+            if fb_ is not None:              # a tall floating window: the wheel scrolls its tools
+                d_ = 48 * scale() * (1 if event.type == 'WHEELDOWNMOUSE' else -1)
+                state.setdefault("float_scroll", {})[fb_[1]] = max(0.0, state["float_scroll"].get(fb_[1], 0.0) + d_)
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
         if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and any(
                 act == ("hist_rows",) and hx <= lx <= hx + hw and hy <= ly <= hy + hh
                 for hx, hy, hw, hh, act in lay["hits"]):

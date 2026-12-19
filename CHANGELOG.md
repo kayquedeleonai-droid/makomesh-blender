@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.49.0: Floating windows and edge bars, tested and polished
+- **Edge bars never cut tools off:** a long section, or several sections on one edge, wraps into another column or row. Before, the tools past the screen were missing, and a second section on the same edge could vanish completely. Each section starts its own line.
+- **Floating windows stay whole on screen and clear of the panel:** a window taller than the view keeps its title in place and scrolls its tools with the mouse wheel, with a slim scroll bar.
+- **Pulling a bar off near a corner** no longer docks it straight onto the neighbouring edge: no docking until the window has moved well away.
+- **Tucked panel:** a bar on the panel's side no longer covers the small tab.
+- **Tooltips** of edge bars and floating windows appear right beside them, not by the panel.
+- **Clicking the tab of a section that's out** (floating or on an edge) makes its window or bar pulse, so it's easy to find.
+- **Float on a section that's on an edge** moves it, instead of leaving a copy on the edge.
+
 ## 0.48.2: Fix: Display on an edge froze the panel
 - Docking the Display section to an edge stopped the whole panel from drawing (some of its buttons have no icon), so nothing could be clicked. Fixed: buttons without an icon show their initials.
 
