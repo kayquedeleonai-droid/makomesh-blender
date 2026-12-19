@@ -5,9 +5,9 @@ Pie menu: Shift + Alt + A.
 """
 import bpy
 
-from . import icons, crease, props, history, tweak, operators, hs_tools, applymods, interactive, smooth, multicut, pipe, shape, loft, retopo, topology, origin, sculpt, hud, handles, live, snapalign, quaddraw, sim, sim_rigid, sim_fire, measure, refs, rig, nature, landscape, emboss, cable, edgetools, sweep, sdf, weld, section, vfillet, export, extras, support, uvbake, sorttools, blenddetail, panellines, library, themes, ui, panel, pie, marking
+from . import icons, crease, props, history, tweak, operators, hs_tools, applymods, interactive, smooth, multicut, pipe, shape, loft, retopo, topology, origin, sculpt, hud, handles, live, snapalign, arrange, quaddraw, sim, sim_rigid, sim_fire, measure, refs, rig, nature, landscape, emboss, cable, edgetools, sweep, sdf, weld, section, vfillet, export, extras, support, uvbake, sorttools, blenddetail, panellines, library, themes, ui, panel, pie, marking
 
-modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods, interactive, smooth, multicut, pipe, shape, loft, retopo, topology, origin, sculpt, hud, handles, live, snapalign, quaddraw, sim, sim_rigid, sim_fire, measure, refs, rig, nature, landscape, emboss, cable, edgetools, sweep, sdf, weld, section, vfillet, export, extras, support, uvbake, sorttools, blenddetail, panellines, library, themes, ui, panel, pie, marking)
+modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods, interactive, smooth, multicut, pipe, shape, loft, retopo, topology, origin, sculpt, hud, handles, live, snapalign, arrange, quaddraw, sim, sim_rigid, sim_fire, measure, refs, rig, nature, landscape, emboss, cable, edgetools, sweep, sdf, weld, section, vfillet, export, extras, support, uvbake, sorttools, blenddetail, panellines, library, themes, ui, panel, pie, marking)
 
 
 def _safe_register_class(cls, _orig=[None]):

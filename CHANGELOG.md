@@ -2,6 +2,20 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.52.0: Align & Spread; the new ring menu
+- **ALIGN row:**
+  - X, Y and Z line the selected parts up side to side, front to back (depth) and up and down, on the active part.
+  - Min / Mid / Max chooses which sides line up: the low sides, the centres or the high sides.
+  - Click an axis again to undo it.
+- **SPREAD row:**
+  - X, Y or Z lays the selected parts in a row along that axis.
+  - Drag the Gap value to set the space between them, live. Ctrl gives fine steps, Shift snaps to 5 cm steps, and a double-click sets it to 0.
+- **↻ puts the parts back** where they were before. Aligning and spreading always start from where the parts were, so you can mix them and change your mind freely. Selecting other parts, or moving one by hand, starts afresh.
+- **The right-click ring is now a ring:**
+  - Eight equal slices around the click; the one you point at lights up in its colour.
+  - Each slice has its mode's picture, and the part's name is in the middle.
+  - The tools ring (Shift + right-click) has the same look.
+
 ## 0.51.1: SELECT row: pick only what you see
 - **New SELECT row** under VIEW, with two choices:
   - **Visible only:** clicks and box select pick only the side you see.

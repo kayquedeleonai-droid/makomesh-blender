@@ -1312,7 +1312,13 @@ SELECT_BTNS = (("VISIBLE", "Visible only", "Clicks and box select pick only what
 
 
 def _pivot_height(s):
-    return 7 * 30 * s + 14 * s
+    return 9 * 30 * s + 14 * s
+
+
+ALIGN_ANCHORS = (("MIN", "Min", "Line up their low sides (left, front, bottom)"),
+                 ("CENTER", "Mid", "Line up their centres"),
+                 ("MAX", "Max", "Line up their high sides (right, back, top)"))
+AXIS_WORDS = {"X": "side to side", "Y": "front to back (depth)", "Z": "up and down"}
 
 
 def _pivot_tile(context, sec, idname, val):
@@ -1456,7 +1462,90 @@ def _draw_pivot(context, c, x, top, w, s):
         if hov:
             state["tip"] = (f"Select: {name}", desc, gx, rowy)
             state["tip_fast"] = True
+    _draw_arrange_rows(context, c, x, ry, w, bw, gap, lab, s)
     return y
+
+
+def _draw_arrange_rows(context, c, x, ry, w, bw, gap, lab, s):
+    """ALIGN: line the selected parts up on X / Y / Z (low sides, centres, high sides) on the active one.
+    SPREAD: lay them in a row along an axis with a gap you drag; ↺ puts them back where they started."""
+    ui = context.window_manager.modpro_ui
+    acol = hexc(SEC_HEX["origem"])
+    ok = context.mode == 'OBJECT' and len([o for o in context.selected_objects]) >= 2
+    tc = (TXT, MUTED) if ok else (DIM, DIM)
+
+    def axis_btn(bx, rowy, ax, on, act, title, desc):
+        hov = c.hit(bx, rowy, bw, bw, act)
+        col_ = {"X": (0.95, 0.33, 0.38, 1), "Y": (0.55, 0.83, 0.25, 1), "Z": (0.33, 0.55, 0.98, 1)}[ax]
+        if on:
+            card(bx, rowy, bw, bw, 6 * s, (*col_[:3], 0.25), (*col_[:3], 0.9), 1.3 * s)
+        else:
+            card(bx, rowy, bw, bw, 6 * s, HOVER if hov and ok else CARD, (*col_[:3], 0.6) if hov and ok else LINE)
+        text(bx + bw / 2, rowy + bw / 2 - 3.5 * s, ax, 9 * s, (1, 1, 1, 1) if on else (col_ if ok else DIM), 'C', bold=True)
+        if hov:
+            state["tip"] = (title, desc if ok else "Select two or more parts in Object Mode", bx, rowy)
+            state["tip_fast"] = True
+        return bx + bw + gap
+
+    # ALIGN
+    rowy = ry - 7 * (bw + 4 * s)
+    text(x + 10 * s, rowy + 9 * s, "ALIGN", 7.5 * s, MUTED, spacing=0.8 * s)
+    bx = x + 10 * s + lab
+    for ax, on in (("X", ui.align_x), ("Y", ui.align_y), ("Z", ui.align_z)):
+        bx = axis_btn(bx, rowy, ax, on, ("align_axis", ax), f"Align {ax}",
+                      f"Line the selected parts up {AXIS_WORDS[ax]}, on the active one (click again: back)")
+    bx += 6 * s
+    sw = x + w - 10 * s - bx
+    card(bx, rowy, sw, bw, 6 * s, CARD, LINE)
+    seg = sw / len(ALIGN_ANCHORS)
+    for k, (val, name, desc) in enumerate(ALIGN_ANCHORS):
+        gx = bx + k * seg
+        hov = c.hit(gx, rowy, seg, bw, ("align_anchor", val))
+        on = ui.align_anchor == val
+        if on:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, (*acol[:3], 0.22), (*acol[:3], 0.8))
+        elif hov:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, HOVER, LINE)
+        text(gx + seg / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, (1, 1, 1, 1) if on else (TXT if hov else MUTED), 'C', bold=on)
+        if hov:
+            state["tip"] = (f"Align by: {name}", desc, gx, rowy)
+            state["tip_fast"] = True
+    # SPREAD
+    rowy = ry - 8 * (bw + 4 * s)
+    text(x + 10 * s, rowy + 9 * s, "SPREAD", 7.5 * s, MUTED, spacing=0.8 * s)
+    bx = x + 10 * s + lab
+    for ax in ("X", "Y", "Z"):
+        bx = axis_btn(bx, rowy, ax, ui.spread_axis == ax, ("spread_axis", ax), f"Spread along {ax}",
+                      f"Lay the selected parts in a row {AXIS_WORDS[ax]}, the gap between them set on the right "
+                      "(click again: back)")
+    bx += 6 * s
+    rw_ = bw
+    gw = x + w - 10 * s - bx - rw_ - gap
+    hov = c.hit(bx, rowy, gw, bw, ("gap_drag",))
+    dragging = state.get("gap_dragging")
+    card(bx, rowy, gw, bw, 6 * s, HOVER if (hov or dragging) else CARD, (*acol[:3], 0.8) if dragging else LINE)
+    # the value, with small arrows that say "drag me"
+    unit = context.scene.unit_settings
+    val = bpy.utils.units.to_string(unit.system, 'LENGTH', ui.spread_gap * unit.scale_length, precision=3) \
+        if unit.system != 'NONE' else f"{ui.spread_gap:.3f}"
+    text(bx + 8 * s, rowy + bw / 2 - 3.5 * s, "Gap", 8 * s, MUTED)
+    text(bx + gw / 2 + 8 * s, rowy + bw / 2 - 3.5 * s, val, 9 * s, TXT, 'C', bold=True)
+    text(bx + gw - 9 * s, rowy + bw / 2 - 3.5 * s, "‹›", 9 * s, DIM if not hov else TXT, 'C')
+    if hov and not dragging:
+        state["tip"] = ("Gap", "Drag left / right to change the space between the parts (Ctrl: fine, "
+                        "Shift: steps) · double-click: 0", bx, rowy)
+        state["tip_fast"] = True
+    bx += gw + gap
+    hov = c.hit(bx, rowy, rw_, bw, ("arrange_reset",))
+    card(bx, rowy, rw_, bw, 6 * s, HOVER if hov else CARD, LINE)
+    cx_, cy_, rad = bx + rw_ / 2, rowy + bw / 2, 5 * s
+    arc = [(cx_ + rad * math.cos(t_), cy_ + rad * math.sin(t_)) for t_ in [math.radians(70 + i * 16) for i in range(18)]]
+    _aa_line(arc, TXT if hov else MUTED, 1.5 * s, closed=False)
+    ex_, ey_ = arc[0]
+    _aa_line([(ex_ - 3 * s, ey_ + 1.5 * s), (ex_, ey_), (ex_ - 1.1 * s, ey_ - 3 * s)], TXT if hov else MUTED, 1.5 * s, closed=False)
+    if hov:
+        state["tip"] = ("Put back", "The parts go back where they were before you aligned or spread them", bx, rowy)
+        state["tip_fast"] = True
 
 
 def _pivot_button(c, t, bx, by, bw, s, letter=None, on=False):
@@ -2384,6 +2473,50 @@ def _draw_history(context, c, x, top, w, s):
     text(x + w / 2, yy + 7 * s, "The selected " + ("modifier" if selm is not None else "step") + "'s values are in its balloon",
          8 * s, DIM, 'C')
     return y
+
+
+def _arrange_action(context, act):
+    from . import arrange as AR
+    ui = context.window_manager.modpro_ui
+    kind = act[0]
+    if kind == "arrange_reset":
+        if AR.restore(context):
+            ui.align_x = ui.align_y = ui.align_z = False
+            ui.spread_axis = 'NONE'
+            bpy.ops.ed.undo_push(message="Put back")
+            toast("Back where they were")
+        invalidate()
+        return
+    objs = AR._parts(context)
+    if context.mode != 'OBJECT' or len(objs) < 2:
+        toast("Select two or more parts (Object Mode)")
+        return
+    context.view_layer.update()
+    if AR._fresh(objs):                 # a new selection, or parts moved by hand: start clean from here
+        ui.align_x = ui.align_y = ui.align_z = False
+        ui.spread_axis = 'NONE'
+        AR.reset_session()
+    if kind == "align_axis":
+        prop = "align_" + act[1].lower()
+        setattr(ui, prop, not getattr(ui, prop))
+        if getattr(ui, prop) and ui.spread_axis == act[1]:
+            ui.spread_axis = 'NONE'
+    elif kind == "spread_axis":
+        ui.spread_axis = 'NONE' if ui.spread_axis == act[1] else act[1]
+        if ui.spread_axis != 'NONE':
+            setattr(ui, "align_" + act[1].lower(), False)
+    elif kind == "align_anchor":
+        AR._busy[0] = True
+        try:
+            ui.align_anchor = act[1]
+        finally:
+            AR._busy[0] = False
+    msg = AR.apply(context)
+    if msg:
+        toast(msg)
+    else:
+        bpy.ops.ed.undo_push(message="Align")
+    invalidate()
 
 
 def _hist_mod_action(context, key, what):
@@ -3717,6 +3850,8 @@ def do_action(context, key, act, event=None):
             else:
                 _set_xray(sp, not _xray_on(sp))
         invalidate()
+    elif kind in ("align_axis", "spread_axis", "align_anchor", "arrange_reset"):
+        _arrange_action(context, act)
     elif kind == "select_mode":
         sp = _view_space(context, key)
         if sp is not None:
@@ -4064,6 +4199,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         self.edgedrag = None
         self.tabdrag = None
         self.floatdrag = None
+        self.gapdrag = None
         self.timer = context.window_manager.event_timer_add(0.12, window=context.window)
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
@@ -4309,6 +4445,31 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             return {'PASS_THROUGH'}
         mx, my = event.mouse_x, event.mouse_y
         self._last_mouse = (mx, my)
+        if getattr(self, "gapdrag", None) is not None:
+            x0, v0 = self.gapdrag
+            ui_ = context.window_manager.modpro_ui
+            if event.type == 'MOUSEMOVE':
+                k = 0.004 * (0.1 if event.ctrl else 1.0) / scale()
+                v = v0 + (mx - x0) * k
+                if event.shift:
+                    v = round(v / 0.05) * 0.05
+                ui_.spread_gap = v                      # the parts follow live (its update arranges them)
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+                self.gapdrag = None
+                state.pop("gap_dragging", None)
+                bpy.ops.ed.undo_push(message="Gap")
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
+            if event.type in {'RIGHTMOUSE', 'ESC'}:
+                ui_.spread_gap = v0
+                self.gapdrag = None
+                state.pop("gap_dragging", None)
+                invalidate()
+                return {'RUNNING_MODAL'}
         key, lay, lx, ly = _find(mx, my)
         if getattr(self, "floatdrag", None) is not None:
             dkey, sec, ox, oy, moved = self.floatdrag
@@ -4500,6 +4661,15 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             if event.value in {'PRESS', 'DOUBLE_CLICK'}:
                 for hx, hy, hw, hh, act in reversed(lay["hits"]):
                     if hx <= lx <= hx + hw and hy <= ly <= hy + hh:
+                        if act[0] == "gap_drag" and event.value == 'PRESS':
+                            self.gapdrag = (mx, context.window_manager.modpro_ui.spread_gap)
+                            state["gap_dragging"] = True
+                            break
+                        if act[0] == "gap_drag" and event.value == 'DOUBLE_CLICK':
+                            context.window_manager.modpro_ui.spread_gap = 0.0
+                            bpy.ops.ed.undo_push(message="Gap")
+                            invalidate()
+                            break
                         if act[0] == "tab" and event.value == 'PRESS':
                             # a section tab: a click picks it (on release), a drag out of the panel pops it out
                             self.tabdrag = (key, act, lx, ly, event.shift)

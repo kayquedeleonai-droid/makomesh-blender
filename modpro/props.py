@@ -290,7 +290,24 @@ def _panel_changed(self, context):
     panel.request_sync(close_sidebar=True)
 
 
+def _arrange_update(self, context):
+    from . import arrange
+    arrange.on_change(self, context)
+
+
 class ModProUI(bpy.types.PropertyGroup):
+    # ALIGN / SPREAD rows of the panel (arrange.py)
+    align_x: BoolProperty(name="Align X", default=False)
+    align_y: BoolProperty(name="Align Y", default=False)
+    align_z: BoolProperty(name="Align Z", default=False)
+    align_anchor: EnumProperty(name="Line up", default='CENTER', update=lambda s, c: _arrange_update(s, c), items=[
+        ('MIN', "Min", "Line up their low sides"), ('CENTER', "Center", "Line up their centres"),
+        ('MAX', "Max", "Line up their high sides")])
+    spread_axis: EnumProperty(name="Spread", default='NONE', items=[
+        ('NONE', "None", ""), ('X', "X", ""), ('Y', "Y", ""), ('Z', "Z", "")])
+    spread_gap: FloatProperty(name="Gap", default=0.2, min=-100.0, soft_min=0.0, soft_max=10.0, subtype='DISTANCE',
+                              update=lambda s, c: _arrange_update(s, c),
+                              description="Space between the parts laid in a row")
     """Interface options (for the whole session)."""
     fit: FloatProperty(name="Size on Selection", default=0.5, min=0.05, max=3.0, subtype='FACTOR',
                        description="Size of the new part relative to the selected face/edge")

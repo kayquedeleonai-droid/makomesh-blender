@@ -227,30 +227,174 @@ def chip_rect(key, label, ox, oy, s):
     return x, cy - h / 2, w, h
 
 
-def draw_menu(ox, oy, mx, my, items, hot, title, s):
+SHORT = {"Multi (V+E+F)": "Multi", "Blender Menu": "Menu"}
+GLYPHS = {"Vertex": "vertex", "Edge": "edge", "Face": "face", "Multi (V+E+F)": "multi", "Object": "object",
+          "Sculpt": "sculpt", "Frame": "frame", "Blender Menu": "menu"}
+R_IN, R_OUT = 48, 112          # the ring (x ui scale)
+
+
+def _tris(pts, color):
+    sh = hud._sh()
     gpu.state.blend_set('ALPHA')
-    # linha do clique ate o mouse
-    line(ox, oy, mx, my, 2.2 * s, (1, 1, 1, 0.85))
-    ring(ox, oy, 9 * s, 2 * s, (1, 1, 1, 0.9))
-    hud.rrect(ox - 3 * s, oy - 3 * s, 6 * s, 6 * s, 3 * s, (1, 1, 1, 0.9))
-    for key, (label, color, _a) in items.items():
-        x, y, w, h = chip_rect(key, label, ox, oy, s)
-        is_hot = key == hot
-        hud.rrect(x + 1.5 * s, y - 2 * s, w, h, 8 * s, (0, 0, 0, 0.28))
-        hud.rrect(x, y, w, h, 8 * s, color if is_hot else (0.13, 0.135, 0.15, 0.96))
-        if not is_hot:
-            hud.rrect(x + 7 * s, y + h / 2 - 4 * s, 8 * s, 8 * s, 4 * s, color)
+    b = batch_for_shader(sh, 'TRIS', {"pos": pts})
+    sh.bind()
+    sh.uniform_float("color", color)
+    b.draw(sh)
+
+
+def _sector(ox, oy, r0, r1, a0, a1, color, seg=14):
+    """Filled slice of a ring between the angles a0..a1 (radians, counter-clockwise)."""
+    pts = []
+    for i in range(seg):
+        t0 = a0 + (a1 - a0) * i / seg
+        t1 = a0 + (a1 - a0) * (i + 1) / seg
+        p00 = (ox + r0 * cos(t0), oy + r0 * sin(t0))
+        p01 = (ox + r1 * cos(t0), oy + r1 * sin(t0))
+        p10 = (ox + r0 * cos(t1), oy + r0 * sin(t1))
+        p11 = (ox + r1 * cos(t1), oy + r1 * sin(t1))
+        pts += [p00, p01, p11, p00, p11, p10]
+    _tris(pts, color)
+
+
+def _arc(ox, oy, r, a0, a1, w, color, seg=14):
+    for i in range(seg):
+        t0 = a0 + (a1 - a0) * i / seg
+        t1 = a0 + (a1 - a0) * (i + 1) / seg
+        line(ox + r * cos(t0), oy + r * sin(t0), ox + r * cos(t1), oy + r * sin(t1), w, color)
+
+
+def _disc(x, y, r, color, seg=28):
+    pts = []
+    for i in range(seg):
+        t0, t1 = 2 * pi * i / seg, 2 * pi * (i + 1) / seg
+        pts += [(x, y), (x + r * cos(t0), y + r * sin(t0)), (x + r * cos(t1), y + r * sin(t1))]
+    _tris(pts, color)
+
+
+def _glyph(kind, cx, cy, k, col, s):
+    """Small mode pictures: vertex, edge, face, multi, object, sculpt, frame, menu."""
+    lw = 1.5 * s
+    dim = (col[0], col[1], col[2], 0.4)
+
+    def box(c_):
+        for (x0, y0), (x1, y1) in (((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))):
+            line(cx + x0 * k, cy + y0 * k, cx + x1 * k, cy + y1 * k, lw, c_)
+    if kind == "vertex":
+        box(dim)
+        for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            _disc(cx + dx * k, cy + dy * k, 2.2 * s, col)
+    elif kind == "edge":
+        box(dim)
+        line(cx - k, cy + k, cx + k, cy + k, 2.6 * s, col)
+    elif kind == "face":
+        hud.rrect(cx - k, cy - k, 2 * k, 2 * k, 1.5 * s, (col[0], col[1], col[2], 0.55))
+        box(col)
+    elif kind == "multi":
+        hud.rrect(cx - k, cy - k, 2 * k, 2 * k, 1.5 * s, (col[0], col[1], col[2], 0.3))
+        box(col)
+        _disc(cx - k, cy + k, 2.2 * s, col)
+    elif kind == "object":
+        pts = [(0, 1), (.87, .5), (.87, -.5), (0, -1), (-.87, -.5), (-.87, .5)]
+        for i in range(6):
+            a_, b_ = pts[i], pts[(i + 1) % 6]
+            line(cx + a_[0] * k * 1.15, cy + a_[1] * k * 1.15, cx + b_[0] * k * 1.15, cy + b_[1] * k * 1.15, lw, col)
+        for q in ((-.87, .5), (.87, .5), (0, -1)):
+            line(cx, cy, cx + q[0] * k * 1.15, cy + q[1] * k * 1.15, lw, col)
+    elif kind == "sculpt":
+        for i in range(10):
+            t0, t1 = pi * i / 10, pi * (i + 1) / 10
+            line(cx + k * cos(t0), cy - .2 * k + k * sin(t0), cx + k * cos(t1), cy - .2 * k + k * sin(t1), lw, col)
+        _disc(cx, cy + .45 * k, 2.4 * s, col)
+        line(cx - 1.1 * k, cy - .65 * k, cx + 1.1 * k, cy - .65 * k, lw, col)
+    elif kind == "frame":
+        a_, b_ = k, k * .45
+        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            line(cx + sx * a_, cy + sy * (a_ - b_), cx + sx * a_, cy + sy * a_, lw, col)
+            line(cx + sx * a_, cy + sy * a_, cx + sx * (a_ - b_), cy + sy * a_, lw, col)
+        _disc(cx, cy, 1.8 * s, col)
+    elif kind == "menu":
+        for dy in (-.6, 0, .6):
+            line(cx - k, cy + dy * k, cx + k, cy + dy * k, lw, col)
+
+
+def _wrap2(label, size, width):
+    """One or two lines that fit the slice."""
+    import blf
+    blf.size(0, size)
+    if blf.dimensions(0, label)[0] <= width or " " not in label:
+        return [label]
+    words = label.split()
+    best = None
+    for i in range(1, len(words)):
+        a_, b_ = " ".join(words[:i]), " ".join(words[i:])
+        w_ = max(blf.dimensions(0, a_)[0], blf.dimensions(0, b_)[0])
+        if best is None or w_ < best[0]:
+            best = (w_, [a_, b_])
+    return best[1]
+
+
+def _center_text(x, y, s_, size, col):
+    import blf
+    blf.size(0, size)
+    hud.text(x - blf.dimensions(0, s_)[0] / 2, y, s_, size, col)
+
+
+def draw_menu(ox, oy, mx, my, items, hot, title, s):
+    """The ring: eight equal slices around the click, the one you point at lit in its colour; the part's
+    name in the middle."""
+    gpu.state.blend_set('ALPHA')
+    r0, r1 = R_IN * s, R_OUT * s
+    gap = radians(1.4)
+    chip = (0.115, 0.12, 0.135, 0.97)
+    # soft shadow under the ring
+    for i in range(5, 0, -1):
+        _sector(ox, oy - 3 * s, r0 - i * 1.5 * s, r1 + i * 2 * s, 0, 2 * pi, (0, 0, 0, 0.035), seg=64)
+    for key in DIRS:
+        a = radians(DIRS[key])
+        a0, a1 = a - pi / 8 + gap, a + pi / 8 - gap
+        it = items.get(key)
+        is_hot = key == hot and it is not None
+        if it is None:                    # an empty direction: a faint slice keeps the ring whole
+            _sector(ox, oy, r0, r1, a0, a1, (0.10, 0.105, 0.12, 0.55))
+            continue
+        label, color, _act = it
+        rr_ = r1 + (6 * s if is_hot else 0)
+        _sector(ox, oy, r0, rr_, a0, a1, (*color[:3], 1.0) if is_hot else chip)
+        _arc(ox, oy, rr_ - 0.5 * s, a0, a1, 1.0 * s, (1, 1, 1, 0.07))
+        _arc(ox, oy, r0 + 0.5 * s, a0, a1, 1.0 * s, (1, 1, 1, 0.07))
+        if not is_hot:                    # a thin rim of the item's colour on the outside
+            _arc(ox, oy, r1 - 1.6 * s, a0 + 0.05, a1 - 0.05, 2.2 * s, (*color[:3], 0.85))
+        rm = (r0 + r1) / 2 + (3 * s if is_hot else 0)
+        cx, cy = ox + rm * cos(a), oy + rm * sin(a)
         lum = 0.3 * color[0] + 0.59 * color[1] + 0.11 * color[2]
-        hot_txt = (0.1, 0.1, 0.12, 1) if lum > 0.6 else WHITE
-        hud.text(x + (12 if is_hot else 20) * s, y + 8.5 * s, label, 11.5 * s,
-                 hot_txt if is_hot else (0.88, 0.89, 0.92, 1))
-        if is_hot:
-            line(ox, oy, x + w / 2, y + h / 2, 1.2 * s, (color[0], color[1], color[2], 0.6))
+        ink = (0.07, 0.07, 0.09, 1) if (is_hot and lum > 0.45) else ((1, 1, 1, 1) if is_hot else (*color[:3], 1))
+        tcol = (0.07, 0.07, 0.09, 1) if (is_hot and lum > 0.45) else ((1, 1, 1, 1) if is_hot else (0.88, 0.89, 0.92, 1))
+        g = GLYPHS.get(label)
+        size = 10 * s
+        lines = _wrap2(SHORT.get(label, label), size, 2 * pi * rm / 8 - 10 * s)
+        if g:
+            _glyph(g, cx, cy + 8 * s, 6.5 * s, ink, s)
+            _center_text(cx, cy - 13 * s, lines[0], size, tcol)
+        else:
+            _disc(cx, cy + (13 if len(lines) > 1 else 9) * s, 3 * s, ink)
+            for j, ln in enumerate(lines):
+                _center_text(cx, cy - 4 * s - j * 12 * s + (5 * s if len(lines) > 1 else 0), ln, size, tcol)
+    # the hub: the part's name
+    _disc(ox, oy, r0 - 7 * s, (0.09, 0.095, 0.105, 0.94))
+    ring(ox, oy, r0 - 7 * s, 1.0 * s, (1, 1, 1, 0.09), seg=48)
     if title:
         import blf
-        blf.size(0, 10 * s)
-        tw = blf.dimensions(0, title)[0]
-        hud.text(ox - tw / 2, oy - 26 * s, title, 10 * s, (0.75, 0.77, 0.8, 0.9))
+        blf.size(0, 11 * s)
+        t_ = title
+        while blf.dimensions(0, t_)[0] > 2 * (r0 - 12 * s) and len(t_) > 3:
+            t_ = t_[:-2] + "…" if not t_.endswith("…") else t_[:-2] + "…"
+        _center_text(ox, oy + 1 * s, t_, 11 * s, (0.92, 0.93, 0.95, 1))
+    # where the mouse is: a small dot pointing at the slice
+    dx, dy = mx - ox, my - oy
+    d = hypot(dx, dy)
+    if d > 2 * s:
+        k = min(d, r0 - 12 * s) / d
+        _disc(ox + dx * k, oy + dy * k, 2.6 * s, (1, 1, 1, 0.85))
     gpu.state.blend_set('NONE')
 
 
