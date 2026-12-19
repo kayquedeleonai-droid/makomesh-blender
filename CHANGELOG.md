@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.52.1: The ring menu in the Orbit style
+- **Round buttons evenly on a circle around the click:** each mode has its picture and its name underneath. The one you point at grows and fills with its colour, and a line points to it from the click.
+- **Tools ring (Shift + right-click):** each button shows the tool's initials, with the full name under it.
+
 ## 0.52.0: Align & Spread; the new ring menu
 - **ALIGN row:**
   - X, Y and Z line the selected parts up side to side, front to back (depth) and up and down, on the active part.

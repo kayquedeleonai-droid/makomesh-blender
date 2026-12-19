@@ -339,62 +339,63 @@ def _center_text(x, y, s_, size, col):
     hud.text(x - blf.dimensions(0, s_)[0] / 2, y, s_, size, col)
 
 
+R_ORBIT = 92          # radius of the circle the buttons sit on (x ui scale)
+
+
+def _pill(x, y, w, h, color):
+    hud.rrect(x, y, w, h, h / 2, color)
+
+
 def draw_menu(ox, oy, mx, my, items, hot, title, s):
-    """The ring: eight equal slices around the click, the one you point at lit in its colour; the part's
-    name in the middle."""
+    """Orbit: round buttons evenly on a circle around the click, each with its picture and its name
+    underneath; the one you point at grows and fills with its colour."""
+    import blf
     gpu.state.blend_set('ALPHA')
-    r0, r1 = R_IN * s, R_OUT * s
-    gap = radians(1.4)
-    chip = (0.115, 0.12, 0.135, 0.97)
-    # soft shadow under the ring
-    for i in range(5, 0, -1):
-        _sector(ox, oy - 3 * s, r0 - i * 1.5 * s, r1 + i * 2 * s, 0, 2 * pi, (0, 0, 0, 0.035), seg=64)
-    for key in DIRS:
-        a = radians(DIRS[key])
-        a0, a1 = a - pi / 8 + gap, a + pi / 8 - gap
-        it = items.get(key)
-        is_hot = key == hot and it is not None
-        if it is None:                    # an empty direction: a faint slice keeps the ring whole
-            _sector(ox, oy, r0, r1, a0, a1, (0.10, 0.105, 0.12, 0.55))
+    R = R_ORBIT * s
+    # a faint dotted track joining the buttons
+    n_dash = 48
+    for i in range(n_dash):
+        if i % 2:
             continue
-        label, color, _act = it
-        rr_ = r1 + (6 * s if is_hot else 0)
-        _sector(ox, oy, r0, rr_, a0, a1, (*color[:3], 1.0) if is_hot else chip)
-        _arc(ox, oy, rr_ - 0.5 * s, a0, a1, 1.0 * s, (1, 1, 1, 0.07))
-        _arc(ox, oy, r0 + 0.5 * s, a0, a1, 1.0 * s, (1, 1, 1, 0.07))
-        if not is_hot:                    # a thin rim of the item's colour on the outside
-            _arc(ox, oy, r1 - 1.6 * s, a0 + 0.05, a1 - 0.05, 2.2 * s, (*color[:3], 0.85))
-        rm = (r0 + r1) / 2 + (3 * s if is_hot else 0)
-        cx, cy = ox + rm * cos(a), oy + rm * sin(a)
+        t0, t1 = 2 * pi * i / n_dash, 2 * pi * (i + 1) / n_dash
+        line(ox + R * cos(t0), oy + R * sin(t0), ox + R * cos(t1), oy + R * sin(t1), 1.2 * s, (1, 1, 1, 0.10))
+    # the line from the click to the mouse, and the click point
+    if hot is not None:
+        a = radians(DIRS[hot])
+        line(ox, oy, ox + (R - 22 * s) * cos(a), oy + (R - 22 * s) * sin(a), 1.6 * s, (1, 1, 1, 0.75))
+    ring(ox, oy, 6 * s, 1.6 * s, (1, 1, 1, 0.9))
+    _disc(ox, oy, 2.2 * s, (1, 1, 1, 0.95))
+    for key, (label, color, _act) in items.items():
+        a = radians(DIRS[key])
+        cx, cy = ox + R * cos(a), oy + R * sin(a)
+        is_hot = key == hot
+        r = (21 if is_hot else 18) * s
+        for i in range(5, 0, -1):                       # soft shadow
+            _disc(cx, cy - 2 * s, r + i * 1.4 * s, (0, 0, 0, 0.035))
+        if is_hot:
+            _disc(cx, cy, r, (*color[:3], 1.0))
+        else:
+            _disc(cx, cy, r, (0.115, 0.12, 0.135, 0.97))
+            ring(cx, cy, r - 0.6 * s, 1.3 * s, (*color[:3], 0.8), seg=40)
         lum = 0.3 * color[0] + 0.59 * color[1] + 0.11 * color[2]
         ink = (0.07, 0.07, 0.09, 1) if (is_hot and lum > 0.45) else ((1, 1, 1, 1) if is_hot else (*color[:3], 1))
-        tcol = (0.07, 0.07, 0.09, 1) if (is_hot and lum > 0.45) else ((1, 1, 1, 1) if is_hot else (0.88, 0.89, 0.92, 1))
         g = GLYPHS.get(label)
-        size = 10 * s
-        lines = _wrap2(SHORT.get(label, label), size, 2 * pi * rm / 8 - 10 * s)
         if g:
-            _glyph(g, cx, cy + 8 * s, 6.5 * s, ink, s)
-            _center_text(cx, cy - 13 * s, lines[0], size, tcol)
-        else:
-            _disc(cx, cy + (13 if len(lines) > 1 else 9) * s, 3 * s, ink)
-            for j, ln in enumerate(lines):
-                _center_text(cx, cy - 4 * s - j * 12 * s + (5 * s if len(lines) > 1 else 0), ln, size, tcol)
-    # the hub: the part's name
-    _disc(ox, oy, r0 - 7 * s, (0.09, 0.095, 0.105, 0.94))
-    ring(ox, oy, r0 - 7 * s, 1.0 * s, (1, 1, 1, 0.09), seg=48)
+            _glyph(g, cx, cy, (7.4 if is_hot else 6.6) * s, ink, s)
+        else:                                          # a tool: its initials in the button
+            ini = "".join(w[0] for w in label.replace("-", " ").split()[:2]).upper()
+            _center_text(cx, cy - 4 * s, ini, (11 if is_hot else 10) * s, ink)
+        # the name under the button, on a small dark pill
+        name = SHORT.get(label, label) if g else label
+        size = 10 * s
+        blf.size(0, size)
+        tw_ = blf.dimensions(0, name)[0]
+        ly = cy - r - 17 * s
+        _pill(cx - tw_ / 2 - 7 * s, ly - 4 * s, tw_ + 14 * s, 17 * s, (0.06, 0.065, 0.075, 0.82))
+        hud.text(cx - tw_ / 2, ly + 1 * s, name, size, (1, 1, 1, 1) if is_hot else (0.88, 0.89, 0.92, 1))
     if title:
-        import blf
-        blf.size(0, 11 * s)
-        t_ = title
-        while blf.dimensions(0, t_)[0] > 2 * (r0 - 12 * s) and len(t_) > 3:
-            t_ = t_[:-2] + "…" if not t_.endswith("…") else t_[:-2] + "…"
-        _center_text(ox, oy + 1 * s, t_, 11 * s, (0.92, 0.93, 0.95, 1))
-    # where the mouse is: a small dot pointing at the slice
-    dx, dy = mx - ox, my - oy
-    d = hypot(dx, dy)
-    if d > 2 * s:
-        k = min(d, r0 - 12 * s) / d
-        _disc(ox + dx * k, oy + dy * k, 2.6 * s, (1, 1, 1, 0.85))
+        blf.size(0, 9.5 * s)
+        _center_text(ox, oy - 24 * s, title, 9.5 * s, (0.78, 0.8, 0.84, 0.9))
     gpu.state.blend_set('NONE')
 
 
