@@ -230,6 +230,8 @@ void main() {
 
 def image(key, x, y, w, h, alpha=1.0, uv=(0.0, 1.0)):
     global _img_sh
+    if not key:                     # a tool without an icon: the caller draws its letters instead
+        return False
     t = tex(key)
     if t is None:
         return False

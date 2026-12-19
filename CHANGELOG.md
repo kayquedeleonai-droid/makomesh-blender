@@ -2,6 +2,9 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.48.2: Fix: Display on an edge froze the panel
+- Docking the Display section to an edge stopped the whole panel from drawing (some of its buttons have no icon), so nothing could be clicked. Fixed: buttons without an icon show their initials.
+
 ## 0.48.1: The balloon fades out softly after ✓
 - After ✓ (or a click away), the settings balloon fades out over about a quarter of a second, settling slightly smaller and lower, instead of vanishing at once.
 
