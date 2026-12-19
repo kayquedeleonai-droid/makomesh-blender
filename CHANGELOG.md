@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.53.0: Extrude edges straight up; delete History steps easily
+- **Extrude has a Direction:** Normal, X, Y or Z (world axes, also on rotated parts). You can change it any time in the step's balloon.
+- **Extruding edges now goes straight up (Z) by default:** it used to go diagonally, out from both faces. Upright edges still go out from the surface. Faces still extrude out from the surface.
+- **Deleting a History step:**
+  - Hover a step and click its × (or select it and click the ×).
+  - Or right-click the step, or press Del (or X) with the mouse over it.
+  - The part rebuilds without that step.
+- **The Delete / Up / Down / Copy buttons** tell you to pick a step first when none is picked, instead of doing nothing.
+
 ## 0.52.1: The ring menu in the Orbit style
 - **Round buttons evenly on a circle around the click:** each mode has its picture and its name underneath. The one you point at grows and fills with its colour, and a line points to it from the click.
 - **Tools ring (Shift + right-click):** each button shows the tool's initials, with the full name under it.

@@ -414,8 +414,31 @@ class MODPRO_OT_extrude(ModProEditOp, bpy.types.Operator):
                           description="Positive pulls out, negative pushes in")
     individual: BoolProperty(name="Individual Faces", default=False,
                              description="Each face moves along its own normal")
+    direction: EnumProperty(name="Direction", default='AUTO', items=[
+        ('AUTO', "Auto", "Faces: out from the surface. Edges: straight up (Z), or out from the surface "
+                         "when the edges stand upright"),
+        ('NORMAL', "Normal", "Out from the surface"), ('X', "X", "World X"), ('Y', "Y", "World Y"),
+        ('Z', "Z", "World Z")])
+
+    def _auto_dir(self, context):
+        import bmesh
+        o = context.active_object
+        bm = bmesh.from_edit_mesh(o.data)
+        if any(f.select for f in bm.faces):
+            return 'NORMAL'
+        edges = [e for e in bm.edges if e.select]
+        if not edges:
+            return 'NORMAL'
+        mw = o.matrix_world.to_3x3()
+        upright = 0
+        for e in edges:
+            d = mw @ (e.verts[1].co - e.verts[0].co)
+            if d.length > 1e-9 and abs(d.normalized().z) > 0.7:
+                upright += 1
+        return 'NORMAL' if upright > len(edges) / 2 else 'Z'
 
     def execute(self, context):
+        d = self.direction if self.direction != 'AUTO' else self._auto_dir(context)
         if abs(self.amount) < MIN_AMOUNT:
             self.report({'WARNING'}, "Zero distance would create overlapping faces; nothing was done")
             return {'CANCELLED'}
@@ -423,7 +446,7 @@ class MODPRO_OT_extrude(ModProEditOp, bpy.types.Operator):
             self.report({'WARNING'}, "Select something to extrude")
             return {'CANCELLED'}
         from . import tweak
-        st = tweak.start(context, 'EXTRUDE', amount=self.amount, individual=self.individual)
+        st = tweak.start(context, 'EXTRUDE', amount=self.amount, individual=self.individual, ext_dir=d)
         if st is None:
             self.report({'WARNING'}, "The current selection doesn't work for this action")
             return {'CANCELLED'}

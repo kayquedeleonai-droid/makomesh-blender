@@ -29,7 +29,7 @@ ICONS = {
 }
 # campos editaveis de cada passo (propriedade, rotulo)
 FIELDS = {
-    'EXTRUDE': [("amount", "Distance"), ("individual", "Individual Faces")],
+    'EXTRUDE': [("amount", "Distance"), ("ext_dir", "Direction"), ("individual", "Individual Faces")],
     'INSET': [("thickness", "Thickness"), ("depth", "Depth"), ("inset_individual", "Individual"),
               ("outset", "Outset")],
     'BEVEL': [("width", "Size"), ("segments", "Segments"), ("profile", "Profile"), ("vertices", "Vertices Only")],
@@ -167,7 +167,23 @@ def _push_along_normals(verts, faces, amount):
         v.co += d
 
 
+def _axis_offset(p, amount):
+    """The move of an extrusion along a world axis, in the mesh's own space (None: along the normals)."""
+    d = getattr(p, "ext_dir", 'NORMAL')
+    if d == 'NORMAL':
+        return None
+    w = Vector((1.0 if d == 'X' else 0.0, 1.0 if d == 'Y' else 0.0, 1.0 if d == 'Z' else 0.0)) * amount
+    ob = getattr(p, "id_data", None)
+    if ob is not None and getattr(ob, "matrix_world", None) is not None:
+        try:
+            return ob.matrix_world.inverted_safe().to_3x3() @ w
+        except Exception:
+            pass
+    return w
+
+
 def extrude(bm, p):
+    axis = _axis_offset(p, p.amount)
     faces = sel_faces(bm)
     if faces:
         if p.individual:
@@ -175,7 +191,7 @@ def extrude(bm, p):
             new = res['faces']
             for f in new:
                 f.normal_update()
-                d = f.normal * p.amount
+                d = f.normal * p.amount if axis is None else axis
                 for v in f.verts:
                     v.co += d
         else:
@@ -186,23 +202,32 @@ def extrude(bm, p):
             for f in new:
                 f.normal_update()
             nverts = {v for f in new for v in f.verts}
-            _push_along_normals(nverts, new, p.amount)
+            if axis is None:
+                _push_along_normals(nverts, new, p.amount)
+            else:
+                for v in nverts:
+                    v.co += axis
         bm.normal_update()
         select_only(bm, faces=new)
         return True
     edges = sel_edges(bm)
     if edges:
-        n = Vector()
-        for e in edges:
-            for f in e.link_faces:
-                n += f.normal
-        n = n.normalized() if n.length > 1e-9 else Vector((0, 0, 1))
+        if axis is None:
+            n = Vector()
+            for e in edges:
+                for f in e.link_faces:
+                    n += f.normal
+            n = n.normalized() if n.length > 1e-9 else Vector((0, 0, 1))
+            off = n * p.amount
+        else:
+            off = axis
         res = bmesh.ops.extrude_edge_only(bm, edges=edges)
         nv = [g for g in res['geom'] if isinstance(g, bmesh.types.BMVert)]
         ne = [g for g in res['geom'] if isinstance(g, bmesh.types.BMEdge)]
         for v in nv:
-            v.co += n * p.amount
+            v.co += off
         select_only(bm, edges=[e for e in ne if all(v in nv for v in e.verts)])
+        bm.normal_update()
         return True
     return False
 

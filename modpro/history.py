@@ -83,6 +83,10 @@ STEP_FIELDS = {
     "spin_angle": FloatProperty(name="Angle", default=2 * pi, min=-2 * pi, max=2 * pi, subtype='ANGLE',
                                 update=_step_upd),
     "spin_steps": IntProperty(name="Steps", default=16, min=1, max=512, soft_max=128, update=_step_upd),
+    "ext_dir": EnumProperty(name="Direction", default='NORMAL', update=_step_upd, items=[
+        ('NORMAL', "Normal", "Out from the surface"),
+        ('X', "X", "Along the world X axis"), ('Y', "Y", "Along the world Y axis"),
+        ('Z', "Z", "Along the world Z axis (straight up)")]),
     "spin_axis": EnumProperty(name="Axis", default='Z', update=_step_upd,
                               items=[('X', "X", ""), ('Y', "Y", ""), ('Z', "Z", "")]),
     "spin_center": FloatVectorProperty(name="Center", size=3, subtype='TRANSLATION', update=_step_upd,

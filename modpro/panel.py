@@ -2442,8 +2442,22 @@ def _draw_history(context, c, x, top, w, s):
         text(rx + 46 * s, yy + 8 * s, wrap(name, 9.5 * s, rw - 110 * s, 1)[0], 9.5 * s,
              col if a == 1.0 else DIM)
         tag = "locked" if locked else ("not found" if broken and enabled else "")
+        show_x = idx >= 0 and (hov or sel)
         if tag:
-            text(rx + rw - 32 * s, yy + 8.5 * s, tag, 7.5 * s, hexc("f87171") if broken else DIM, 'R')
+            text(rx + rw - (54 if show_x else 32) * s, yy + 8.5 * s, tag, 7.5 * s, hexc("f87171") if broken else DIM, 'R')
+        if show_x:                      # delete this step (also: right-click the row, or Del over it)
+            dx_ = rx + rw - 48 * s
+            dh = c.hit(dx_, yy, 22 * s, HROW * s - 2 * s, ("hdel", idx))
+            if dh:
+                rr(dx_ + 2 * s, yy + 2 * s, 18 * s, HROW * s - 6 * s, 5 * s, hexc("f87171", 0.18))
+            xc, yc, k_ = dx_ + 11 * s, yy + 11 * s, 3.6 * s
+            colx = hexc("f87171") if dh else MUTED
+            _aa_line([(xc - k_, yc - k_), (xc + k_, yc + k_)], colx, 1.5 * s, closed=False)
+            _aa_line([(xc - k_, yc + k_), (xc + k_, yc - k_)], colx, 1.5 * s, closed=False)
+            if dh:
+                state["tip"] = ("Delete step", "Remove this step and rebuild the part · also: right-click "
+                                "the step, or Del with the mouse over it", dx_, yy)
+                state["tip_fast"] = True
         if idx >= 0:
             ex = rx + rw - 24 * s
             eh = c.hit(ex, yy, 22 * s, HROW * s - 2 * s, ("heye", idx))
@@ -4004,12 +4018,25 @@ def do_action(context, key, act, event=None):
             m.show_viewport = not m.show_viewport
     elif kind == "hist" and _sel_mod(_hist_obj(context)) is not None:
         _hist_mod_action(context, key, act[1])
+    elif kind == "hdel":
+        o = _hist_obj(context)
+        if o is not None and 0 <= act[1] < len(o.modpro_hist.steps):
+            hud.selected_mod.pop(o.name, None)
+            name = o.modpro_hist.steps[act[1]].name
+            o.modpro_hist.active = act[1]
+            run_op(context, key, "modpro.hist", {"action": 'DELETE'}, "History")
+            toast(f"Step deleted: {name}")
     elif kind == "heye":
         o = _hist_obj(context)
         if o is not None and act[1] < len(o.modpro_hist.steps):
             st = o.modpro_hist.steps[act[1]]
             st.enabled = not st.enabled
     elif kind == "hist":
+        o = _hist_obj(context)
+        if act[1] in ('DELETE', 'UP', 'DOWN', 'DUPLICATE') and o is not None and \
+                not 0 <= o.modpro_hist.active < len(o.modpro_hist.steps):
+            toast("Pick a step in the list first")
+            return None
         run_op(context, key, "modpro.hist", {"action": act[1]}, "History")
     elif kind == "tutorial":
         try:
@@ -4711,6 +4738,15 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                                 self.drag = (key, ("num", act[1], event.mouse_x, getattr(data, prop)))
                         break
             return {'RUNNING_MODAL'}
+        if event.type in {'DEL', 'X'} and event.value == 'PRESS' and not (event.ctrl or event.alt or event.shift):
+            for hx, hy, hw, hh, act in reversed(lay["hits"]):
+                if hx <= lx <= hx + hw and hy <= ly <= hy + hh:
+                    if act[0] in ("hstep", "hdel") and act[1] >= 0:
+                        do_action(context, key, ("hdel", act[1]), event)
+                        invalidate()
+                        hud.tag_redraw()
+                        return {'RUNNING_MODAL'}
+                    break
         if event.type in KEYS and event.value == 'PRESS' and not (event.ctrl or event.alt or event.shift):
             do_action(context, key, ("fav", KEYS[event.type]), event)
             return {'RUNNING_MODAL'}
@@ -4719,6 +4755,10 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 if hx <= lx <= hx + hw and hy <= ly <= hy + hh:
                     if act[0] in ("fav", "fav_del"):
                         do_action(context, key, ("fav_del", act[1]), event)
+                        hud.tag_redraw()
+                    elif act[0] in ("hstep", "hdel") and act[1] >= 0:
+                        do_action(context, key, ("hdel", act[1]), event)
+                        invalidate()
                         hud.tag_redraw()
                     break
             return {'RUNNING_MODAL'}
