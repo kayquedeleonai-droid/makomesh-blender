@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.51.0: Compact Create; move windows freely; docking on the left works
+- **Create is one continuous grid** (no group titles): 6 rows instead of 9, no half-empty rows. Tools with the same name in two groups are told apart (Spline Circle next to Circle), and group hints moved into the tools' tips.
+- **Floating windows move freely:** drag them partly off the screen, even down low to tuck them away. A strip of the title always stays on screen so you can take them back. They still stay clear of the docked panel.
+- **Docking to an edge now needs a short pause:** rest the mouse by an edge for about a third of a second to dock there. Passing by an edge no longer snaps the window onto it.
+- **Docking on the left works:** the edges are measured from the view's visible edges (past the toolbar on the left, the sidebar on the right, the header on top), so the left edge can be reached even with the toolbar open.
+
 ## 0.50.0: Everything named Mako; updates no longer fail with "not found"
 - **Every name is now Mako:** what Mako creates in the scene is named "Mako …": the studio collection (Mako Studio), rigs, terrains, cables, references, sim assets, modifiers and so on. Files made with older versions are renamed automatically when opened.
 - **Updates can't hit "HTTP Error 404: Not Found" any more:**

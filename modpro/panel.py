@@ -520,7 +520,34 @@ def record(context, sec):
             groups.append((title, ic, keep))
         elif groups and title == "" and not tiles:
             pass
+    if sec in FLAT_SECTIONS and len(groups) > 1:
+        groups = _flatten(groups)
     return {"groups": groups, "notes": sink.notes, "settings": sink.nprop, "ready": ready}
+
+
+FLAT_SECTIONS = {"criar"}      # one continuous grid, no group titles: no half-empty rows
+
+
+def _flatten(groups):
+    """All the groups' tools in one grid. A tool whose name repeats in another group gets its group's word in
+    front (Spline Circle next to Circle), and a group's hint moves into its tools' tips."""
+    names = {}
+    for title, _ic, tiles in groups:
+        for t in tiles:
+            names[t["text"]] = names.get(t["text"], 0) + 1
+    out = []
+    for title, _ic, tiles in groups:
+        head, hint = split_title(title) if title else ("", "")
+        word = head.split()[-1].rstrip("s") if head else ""
+        for t in tiles:
+            t = dict(t)
+            if names.get(t["text"], 0) > 1 and word and head.lower() not in {"draw shape", "basic", "primitives"} \
+                    and not t["text"].lower().startswith(word.lower()):
+                t["text"] = f"{word.title()} {t['text']}"
+            if hint:
+                t["desc"] = ((t.get("desc") or "") + ("\n" if t.get("desc") else "") + hint).strip()
+            out.append(t)
+    return [("", None, out)]
 
 
 def count_tools(sec, context):
@@ -1575,6 +1602,7 @@ def _view_margins(context, region):
 def _draw_detached(context, c, region, s, panel_rect, tab_rect=None):
     """Floating section windows, edge bars and the collapse arrow; returns their rects (for hit tests)."""
     state["panel_rect_now"] = panel_rect
+    state["view_margins"] = _view_margins(context, region)
     _draw_tear_ghost(s)
     rects = _draw_floats(context, c, region, s)
     rects += _draw_edges(context, c, region, s, panel_rect or tab_rect)
@@ -1849,13 +1877,15 @@ def _draw_edges(context, c, region, s, panel_rect):
 
 def _edge_for_mouse(region, mx, my, s):
     """Which edge the mouse is dragging a window onto (or None): it has to come close to that edge, so a tall window
-    dropped low on the screen doesn't stick to the bottom by itself."""
-    e = 36 * s
-    if mx < e:
+    dropped low on the screen doesn't stick to the bottom by itself. The edges are the view's visible edges: past
+    the toolbar on the left, the sidebar on the right and the header on top."""
+    l_, r_, t_ = state.get("view_margins", (0.0, 0.0, 0.0))
+    e = 40 * s
+    if mx < l_ + e:
         return "LEFT"
-    if mx > region[2] - e:
+    if mx > region[2] - r_ - e:
         return "RIGHT"
-    if my > region[3] - e:
+    if my > region[3] - t_ - e:
         return "TOP"
     if my < e:
         return "BOTTOM"
@@ -1920,12 +1950,15 @@ def _draw_floats(context, c, region, s):
     lay_rect = None
     ui = context.window_manager.modpro_ui
     right_lim, left_lim = region.width - 4 * s, 4 * s
+    right_panel = left_panel = False
     pr = state.get("panel_rect_now")
     if pr is not None and pr[2] > 60 * s and ui.panel_dock in {'RIGHT', 'LEFT'}:
         if ui.panel_dock == 'RIGHT':
             right_lim = min(right_lim, pr[0] - 22 * s)      # clear of the panel and its tuck arrow
+            right_panel = True
         else:
             left_lim = max(left_lim, pr[0] + pr[2] + 22 * s)
+            left_panel = True
     state.setdefault("float_scroll", {})
     for sec, (fx, ftop) in list(state["float"].items()):
         if sec not in SECTIONS:
@@ -1934,8 +1967,12 @@ def _draw_floats(context, c, region, s):
         full_h = _section_height(context, sec, w, s)
         max_h = region.height - 16 * s
         view_h = min(full_h, max_h)
-        fx = max(left_lim, min(fx, right_lim - w))
-        ftop = max(view_h + 8 * s, min(ftop, region.height - 8 * s))
+        # free to go partly off the screen (hide it low, push it aside); a strip of its title stays on screen
+        # so it can always be taken back
+        lo_ = left_lim if left_panel else left_lim - w + 70 * s       # never onto the docked panel,
+        hi_ = right_lim - w if right_panel else right_lim - 70 * s    # elsewhere it may hang off the screen
+        fx = max(lo_, min(fx, hi_))
+        ftop = max(30 * s, min(ftop, region.height - 4 * s))
         state["float"][sec] = (fx, ftop)
         bottom = ftop - view_h
         fa = _flash_amount(sec)
@@ -3698,6 +3735,12 @@ def do_action(context, key, act, event=None):
         state["edge"].pop(sec, None)
         state["float"][sec] = (max(10.0, rx - _panel_w(scale()) - 16 * scale() - n * 24 * scale()),
                                (lay["rect"][1] + lay["rect"][3] - 40 * scale() - n * 24 * scale()) if lay else 600.0)
+        fx_, ft_ = state["float"][sec]               # opened from its button: the whole window on screen
+        try:
+            fh_ = _section_height(context, sec, _content_w(scale()) - 2 * PAD * scale(), scale())
+            state["float"][sec] = (fx_, max(ft_, min(fh_ + 8 * scale(), (lay["region"][3] if lay else 900) - 8 * scale())))
+        except Exception:
+            pass
         state["open"].discard(sec)
         state["collapsed"].discard(sec)
         save_section_layout()
@@ -4077,6 +4120,30 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         return None
 
+    EDGE_DWELL = 0.35        # seconds the mouse rests by an edge before the window docks there
+
+    def _float_edge_hint(self, reg, rlx, rly):
+        """While a window is carried: dock only when the mouse rests by an edge for a moment, so a window can
+        be moved anywhere (even mostly off the screen) without snapping onto the edge it passes."""
+        side = _edge_for_mouse(reg, rlx, rly, scale())   # the mouse, not the window, picks the edge
+        uf = getattr(self, "_undock_from", None)
+        if uf and math.hypot(rlx - uf[1], rly - uf[2]) < 140 * scale():
+            side = None                         # just pulled off an edge: no docking until it's well away
+        w_ = getattr(self, "_edge_wait", None)
+        now = time.time()
+        if side is None:
+            self._edge_wait = None
+            new = None
+        elif w_ is None or w_[0] != side or math.hypot(rlx - w_[2], rly - w_[3]) > 30 * scale():
+            self._edge_wait = (side, now, rlx, rly)      # (re)start the wait where the mouse is now
+            new = None
+        else:
+            new = (side, reg[2], reg[3]) if now - w_[1] >= self.EDGE_DWELL else None
+        if new != state.get("edge_hint"):
+            state["edge_hint"] = new
+            invalidate()
+            hud.tag_redraw()
+
     def _undock(self, dkey, sec, rlx, rly):
         """Take a section off its edge bar: it floats under the mouse and the drag goes on. The edge it came from
         doesn't take it back until the mouse has gone well away (else a short pull would dock it again)."""
@@ -4182,10 +4249,17 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             hud.tag_redraw()
             return {'FINISHED'}
         if event.type == 'TIMER':
+            if getattr(self, "floatdrag", None) is not None and self.floatdrag[4]:
+                dkey, _sec, _ox, _oy, _mv = self.floatdrag
+                reg = _layout.get(dkey, {}).get("region", (0, 0, 0, 0))
+                lm = getattr(self, "_last_mouse", None)
+                if lm and (state.get("edge_hint") or (None,))[0] != "PANEL":
+                    self._float_edge_hint(reg, lm[0] - reg[0], lm[1] - reg[1])   # resting by an edge: arm it
             if state.get("hover") is not None or time.time() - state["toast"][1] < 4:
                 hud.tag_redraw()
             return {'PASS_THROUGH'}
         mx, my = event.mouse_x, event.mouse_y
+        self._last_mouse = (mx, my)
         key, lay, lx, ly = _find(mx, my)
         if getattr(self, "floatdrag", None) is not None:
             dkey, sec, ox, oy, moved = self.floatdrag
@@ -4202,12 +4276,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                             and prect[2] > 60 * scale():
                         state["edge_hint"] = ("PANEL", prect, None)          # over the panel: it goes back in
                     elif fr_ is not None:
-                        nx, ntop = rlx - ox, rly - oy
-                        side = _edge_for_mouse(reg, rlx, rly, scale())   # the mouse, not the window, picks the edge
-                        uf = getattr(self, "_undock_from", None)
-                        if uf and math.hypot(rlx - uf[1], rly - uf[2]) < 140 * scale():
-                            side = None                 # just pulled off an edge: no docking until it's well away
-                        state["edge_hint"] = (side, reg[2], reg[3]) if side else None
+                        self._float_edge_hint(reg, rlx, rly)
                     state["mouse"] = {}
                     invalidate()
                     hud.tag_redraw()
@@ -4216,6 +4285,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
                 self.floatdrag = None
                 self._undock_from = None
+                self._edge_wait = None
                 if state.pop("lifted", None) is not None:
                     _anim_redraw(0.05)
                 hint = state.pop("edge_hint", None)
