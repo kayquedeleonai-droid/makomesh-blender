@@ -3218,6 +3218,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 hint = 'LEFT' if rlx < edge + 40 * s and nx < edge else (
                     'RIGHT' if nx + _panel_w(s) > reg[2] - edge else None)
                 state["dock_hint"] = (hint, reg[2], reg[3]) if hint else None
+                state["mouse"] = {}          # no hover while the panel moves under the mouse
+                state["tip"] = None
                 invalidate()
                 hud.tag_redraw()
             self.paneldrag = (dkey, x0, y0, bx0, btop0, moved)

@@ -2,6 +2,9 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.44.1: No buttons lighting up while you move the panel
+- While the panel was dragged, the last mouse position stayed inside it, so as the panel slid under the mouse its buttons lit up one after another, as if they were being selected. Hover and tooltips are now off during the drag.
+
 ## 0.44.0: Move the panel anywhere, dock it left or right
 - **Floating now really floats:** drag the panel by its header (logo and name) and it stays where you let go. Before, "Floating" was a fixed spot by the navigation gizmo and couldn't be moved.
 - **Drop it on an edge to dock it:** a cyan bar shows which side it will dock to while you drag near the left or right edge. On the left it sits next to the toolbar, full height. Dragging a docked panel by its header undocks it.
