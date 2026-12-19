@@ -2,6 +2,13 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.48.0: Modifiers in the History; the tuck arrow is back
+- **Modifiers show in the History,** after the steps (marked M, "live", in lilac). They work on the result of the steps.
+  - Click one: its values (bevel width, subdivision levels, solidify thickness, array count…) appear in the balloon.
+  - The eye turns it on and off in the viewport.
+  - With a modifier selected, Up / Down move it in the stack, Copy duplicates it, Delete removes it, and Bake applies it to the mesh (the result is recorded as an edit step).
+- **The panel's tuck arrow was missing** when no section was floating or on an edge: it was cut off when the panel was drawn. Fixed.
+
 ## 0.47.2: Easier to pull bars off the edges; reset button in the header; smoother tuck
 - **Edge bars come off easily:** grab the bar anywhere (any tool or the space between them) and drag. It becomes a floating window and doesn't snap back onto the edge it came from.
 - **Docking to an edge follows the mouse:** a window docks only when you bring the mouse close to an edge, so a tall window dropped low no longer sticks to the bottom by itself.

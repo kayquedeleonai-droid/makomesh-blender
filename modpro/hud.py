@@ -62,7 +62,25 @@ MOD_FIELDS = {
     'SUBSURF': [("levels", "Subdivision")],
     'DECIMATE': [("ratio", "Ratio")],
 }
+MOD_FIELDS.update({
+    'MIRROR': [("use_bisect_axis", "Bisect")],
+    'SMOOTH': [("factor", "Factor"), ("iterations", "Repeat")],
+    'CORRECTIVE_SMOOTH': [("factor", "Factor"), ("iterations", "Repeat")],
+    'LAPLACIANSMOOTH': [("lambda_factor", "Factor"), ("iterations", "Repeat")],
+    'DISPLACE': [("strength", "Strength")],
+    'WELD': [("merge_threshold", "Distance")],
+    'REMESH': [("voxel_size", "Voxel Size")],
+    'MULTIRES': [("levels", "Viewport Levels")],
+    'WEIGHTED_NORMAL': [("weight", "Weight")],
+    'CAST': [("factor", "Factor")],
+    'SHRINKWRAP': [("offset", "Offset")],
+    'WIREFRAME': [("thickness", "Thickness")],
+    'SCREW': [("angle", "Angle"), ("steps", "Steps")],
+    'SKIN': [("branch_smoothing", "Smooth")],
+    'TRIANGULATE': [("min_vertices", "Min Vertices")],
+})
 MAX_ROWS = 10
+selected_mod = {}          # object name -> modifier picked in the History (its values go in the balloon)
 
 
 # ---------------------------------------------------------------------------
@@ -103,6 +121,21 @@ def content(context, include_step=True):
     if obj is None or obj.type not in {'MESH', 'CURVE'}:
         return None
     st = tw.active(context) if obj.type == 'MESH' and include_step else None
+    mname = selected_mod.get(obj.name)
+    m_ = obj.modifiers.get(mname) if mname else None
+    if m_ is not None and context.mode == 'OBJECT' and include_step and obj.name not in _dismissed:
+        # a modifier picked in the History: its own values
+        rows = []
+        for p, l in MOD_FIELDS.get(m_.type, []):
+            if m_.type == 'SIMPLE_DEFORM' and m_.deform_method in {'TAPER', 'STRETCH'}:
+                p, l = "factor", "Strength"
+            if p == "use_bisect_axis":
+                continue                      # an array of three: not a single value
+            if hasattr(m_, p):
+                rows.append((m_, p, l))
+        if rows:
+            corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+            return f"M. {m_.name}", (0.65, 0.55, 0.98, 1.0), rows, corners, max(max(obj.dimensions), 1e-3)
     if context.mode == 'EDIT_MESH':
         if not include_step or st is None or not tw.TWEAK_FIELDS.get(st.op):
             return None
@@ -177,6 +210,8 @@ def step_balloons(context):
     if obj is None or obj.type != 'MESH' or context.mode not in {'OBJECT', 'EDIT_MESH'}:
         return []
     h = obj.modpro_hist
+    if context.mode == 'OBJECT' and obj.modifiers.get(selected_mod.get(obj.name, "")) is not None:
+        return []                                     # a modifier is picked in the History: its balloon instead
     out = []
     only_active = getattr(context.window_manager.modpro_ui, "hud_steps", 'ACTIVE') == 'ACTIVE'
     for i, st in enumerate(h.steps):

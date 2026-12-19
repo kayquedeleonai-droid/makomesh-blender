@@ -1879,6 +1879,17 @@ def _draw_tip(c, panel_x, s):
 
 # ----- History (the active part's construction steps) -------------------------
 
+def _sel_mod(o):
+    """The modifier selected in the History of this object (or None)."""
+    if o is None:
+        return None
+    name = hud.selected_mod.get(o.name)
+    m = o.modifiers.get(name) if name else None
+    if name and m is None:
+        hud.selected_mod.pop(o.name, None)
+    return m
+
+
 def _hist_obj(context):
     o = context.active_object
     if o is None or o.type != 'MESH' or not hasattr(o, "modpro_hist"):
@@ -1896,10 +1907,20 @@ HIST_BTNS = (('UP', "Up"), ('DOWN', "Down"), ('DUPLICATE', "Copy"), ('DELETE', "
 HIST_MAX_ROWS = 5      # pinned History shows this many rows; the wheel over them scrolls the rest
 
 
-def _hist_window(h):
-    """(first row, rows shown) of the History list (row 0 = Base, row i+1 = step i). Keeps the selected step
-    in view when the selection changes, otherwise keeps the user's wheel position."""
-    total = len(h.steps) + 1
+MOD_ICONS = {'BEVEL': "mod_bevel", 'ARRAY': "mod_array", 'BOOLEAN': "mod_boolean", 'MIRROR': "mod_mirror",
+             'WEIGHTED_NORMAL': "mod_normals", 'SOLIDIFY': "mod_solidify", 'SUBSURF': "mod_subsurf",
+             'MULTIRES': "mod_subsurf"}
+
+
+def _hist_mods(o):
+    """The object's modifiers as History rows (they act after every step, live)."""
+    return list(o.modifiers) if o is not None else []
+
+
+def _hist_window(h, extra=0):
+    """(first row, rows shown) of the History list (row 0 = Base, row i+1 = step i, then the modifiers). Keeps
+    the selected step in view when the selection changes, otherwise keeps the user's wheel position."""
+    total = len(h.steps) + 1 + extra
     k = min(total, HIST_MAX_ROWS)
     start = state.get("hist_scroll", 0)
     act_row = h.active + 1 if 0 <= h.active < len(h.steps) else None
@@ -1920,14 +1941,16 @@ def _history_height(context, w, s):
         return 0
     h = o.modpro_hist
     n = len(h.steps)
-    if n == 0:
+    nm = len(_hist_mods(o))
+    if n == 0 and nm == 0:
         return 0        # header only: "no steps yet"
     from . import history
     extra = 0
-    if 0 <= h.active < n and (history.is_locked(h, h.active) or h.steps[h.active].broken):
+    if 0 <= h.active < n and _sel_mod(o) is None and (history.is_locked(h, h.active) or h.steps[h.active].broken):
         extra = 30 * s
-    k = min(n + 1, HIST_MAX_ROWS)
-    more = 14 * s if n + 1 > HIST_MAX_ROWS else 0
+    total = n + 1 + nm
+    k = min(total, HIST_MAX_ROWS)
+    more = 14 * s if total > HIST_MAX_ROWS else 0
     return 6 * s + k * HROW * s + more + 8 * s + extra + 30 * s + 22 * s + 6 * s
 
 
@@ -1952,8 +1975,15 @@ def _draw_history(context, c, x, top, w, s):
     text(ix + 34 * s, top - hh / 2 - 4 * s, "HISTORY", 10 * s, TXT, bold=True, spacing=0.6 * s)
     text(ix + 34 * s + tw("HISTORY", 10 * s) + 18 * s, top - hh / 2 - 4 * s, o.name, 9 * s, DIM)
     chevron(x + w - 14 * s, top - hh / 2, 3.5 * s, MUTED, open_)
-    label = f"{n} step{'s' if n != 1 else ''}" if n else "no steps yet"
-    if not open_ and 0 <= h.active < n:
+    mods = _hist_mods(o)
+    nm = len(mods)
+    label = f"{n} step{'s' if n != 1 else ''}" if n else ("" if nm else "no steps yet")
+    if nm:
+        label = (label + " · " if label else "") + f"{nm} modifier{'s' if nm != 1 else ''}"
+    selm = _sel_mod(o)
+    if not open_ and selm is not None:
+        label += " · " + wrap(selm.name, 8 * s, 90 * s, 1)[0]
+    elif not open_ and 0 <= h.active < n:
         label += " · " + wrap(h.steps[h.active].name, 8 * s, 90 * s, 1)[0]      # collapsed: which step is active
     text(x + w - 26 * s, top - hh / 2 - 3.5 * s, label, 8 * s, DIM, 'R')
     if hov and n == 0:
@@ -1961,13 +1991,15 @@ def _draw_history(context, c, x, top, w, s):
     if not open_:
         return y
     yy = top - hh - 6 * s
-    if n == 0:
+    if n == 0 and nm == 0:
         return y
     rows = [(-1, "Base: " + (o.modpro.kind.title() if h.base_mesh is None and o.modpro.kind != 'NONE' else "original mesh"),
              "proc", True, False, False)]
     for i, st in enumerate(h.steps):
         rows.append((i, st.name, G.ICONS.get(st.op, "proc"), st.enabled, history.is_locked(h, i), st.broken))
-    first, k = _hist_window(h)
+    for m in mods:      # modifiers come after the steps: they work on the result, live
+        rows.append((("m", m.name), m.name, MOD_ICONS.get(m.type, "proc"), m.show_viewport, False, False))
+    first, k = _hist_window(h, nm)
     above, below = first, len(rows) - first - k
     # the wheel over the rows scrolls the History alone (registered first, so the rows' own clicks win)
     c.hit(x, yy - k * HROW * s - (14 * s if len(rows) > HIST_MAX_ROWS else 0), w, k * HROW * s + 6 * s, ("hist_rows",))
@@ -1975,7 +2007,30 @@ def _draw_history(context, c, x, top, w, s):
     for idx, name, ic, enabled, locked, broken in rows:
         yy -= HROW * s
         rx, rw = x + 8 * s, w - 16 * s
-        sel = h.active == idx
+        is_mod = isinstance(idx, tuple)
+        if is_mod:
+            sel = selm is not None and selm.name == idx[1]
+            hov = c.hit(rx, yy, rw - 26 * s, HROW * s - 2 * s, ("hmod", idx[1]))
+            if idx[1] == mods[0].name and n + 1 > 0:        # a thin line where the steps end and the modifiers start
+                rr(rx + 6 * s, yy + HROW * s - 1.5 * s, rw - 12 * s, 1, 0, LINE)
+            if sel:
+                card(rx, yy, rw, HROW * s - 2 * s, 6 * s, _mix(hexc("a78bfa"), CARD2, 0.14), hexc("a78bfa", 0.7))
+            elif hov:
+                rr(rx, yy, rw, HROW * s - 2 * s, 6 * s, hexc("ffffff", 0.04))
+            a = 1.0 if enabled else 0.35
+            text(rx + 8 * s, yy + 8 * s, "M", 8 * s, hexc("a78bfa", 0.8))
+            image(ic, rx + 24 * s, yy + 4 * s, 16 * s, 16 * s, a)
+            text(rx + 46 * s, yy + 8 * s, wrap(name, 9.5 * s, rw - 110 * s, 1)[0], 9.5 * s,
+                 (TXT if sel else MUTED) if a == 1.0 else DIM)
+            text(rx + rw - 32 * s, yy + 8.5 * s, "live", 7.5 * s, DIM, 'R')
+            ex = rx + rw - 24 * s
+            eh = c.hit(ex, yy, 22 * s, HROW * s - 2 * s, ("hmod_eye", idx[1]))
+            _eye(ex + 11 * s, yy + 12 * s, 6 * s, (TXT if eh else MUTED) if enabled else DIM, enabled)
+            if hov:
+                state["tip"] = (name, "Modifier · works on the result of the steps above, live. "
+                                "Up / Down / Copy / Delete act on it; Bake applies it", rx, yy)
+            continue
+        sel = h.active == idx and selm is None
         hov = c.hit(rx, yy, rw - (26 * s if idx >= 0 else 0), HROW * s - 2 * s, ("hstep", idx))
         if sel:
             card(rx, yy, rw, HROW * s - 2 * s, 6 * s, _mix(hexc(hx), CARD2, 0.14), hexc(hx, 0.7))
@@ -2000,7 +2055,7 @@ def _draw_history(context, c, x, top, w, s):
         hint = "  ·  ".join(t_ for t_ in (f"↑ {above} more" if above else "", f"↓ {below} more" if below else "") if t_)
         text(x + w / 2, yy + 3 * s, hint + "  (wheel here)", 7.5 * s, DIM, 'C')
     yy -= 8 * s
-    if 0 <= h.active < n:
+    if 0 <= h.active < n and selm is None:
         if history.is_locked(h, h.active):
             yy -= 26 * s
             _chip(c, x + 10 * s, yy, w - 20 * s, 24 * s, "Locked by a Blender edit · Unlock (drop that edit)",
@@ -2017,8 +2072,52 @@ def _draw_history(context, c, x, top, w, s):
         bx = x + 10 * s + i * (bw + 4 * s)
         _chip(c, bx, yy, bw, 24 * s, label, ("hist", act), s)
     yy -= 22 * s
-    text(x + w / 2, yy + 7 * s, "The selected step's values are in its balloon", 8 * s, DIM, 'C')
+    text(x + w / 2, yy + 7 * s, "The selected " + ("modifier" if selm is not None else "step") + "'s values are in its balloon",
+         8 * s, DIM, 'C')
     return y
+
+
+def _hist_mod_action(context, key, what):
+    """History buttons while a modifier is selected: move, copy, delete or bake (apply) it."""
+    o = _hist_obj(context)
+    m = _sel_mod(o)
+    if m is None:
+        return
+    mods = o.modifiers
+    i = list(mods).index(m)
+    if what in {'UP', 'DOWN'}:
+        j = i - 1 if what == 'UP' else i + 1
+        if 0 <= j < len(mods):
+            mods.move(i, j)
+    elif what == 'DUPLICATE':
+        with context.temp_override(object=o, active_object=o):
+            bpy.ops.object.modifier_copy(modifier=m.name)
+        hud.selected_mod[o.name] = mods[i + 1].name
+    elif what == 'DELETE':
+        name = m.name
+        mods.remove(m)
+        hud.selected_mod.pop(o.name, None)
+        toast(f"{name} removed")
+    elif what == 'BAKE':
+        name = m.name
+        if context.mode != 'OBJECT':
+            toast("Bake a modifier in Object Mode")
+            return
+        with context.temp_override(object=o, active_object=o):
+            bpy.ops.object.modifier_apply(modifier=name)
+        hud.selected_mod.pop(o.name, None)
+        try:
+            from . import history
+            history.record_manual(o)        # its result becomes a step, so the History stays true to the mesh
+        except Exception as e:
+            print("Mako: bake modifier:", e)
+        toast(f"{name} baked into the mesh")
+    else:
+        toast("Select a step to use this")
+        return
+    o.update_tag()
+    invalidate()
+    hud.tag_redraw()
 
 
 def _chip(c, x, y, w, h, label, action, s, col=None):
@@ -3097,6 +3196,10 @@ def draw_cached(context, region, area, mouse):
         else:
             lay = _layout.get(key)
         whole = state["float"] or state["edge"] or context.window_manager.modpro_ui.panel_collapsed
+        if not whole:          # the panel plus a strip on each side: the tuck arrow sits just outside it
+            m_ = 20 * scale()
+            bx0, bx1 = max(0.0, box[0] - m_), min(float(rw), box[0] + box[2] + m_)
+            box = (bx0, box[1], bx1 - bx0, box[3])
         _blit(fr["off"].texture_color, (0, 0, rw, rh) if whole else box, rw, rh)
     except Exception as e:      # offscreen drawing refused: draw directly from now on
         print("Mako panel: frame cache off,", e)
@@ -3386,7 +3489,21 @@ def do_action(context, key, act, event=None):
     elif kind == "hstep":
         o = _hist_obj(context)
         if o is not None:
+            hud.selected_mod.pop(o.name, None)
             o.modpro_hist.active = act[1]
+    elif kind == "hmod":
+        o = _hist_obj(context)
+        if o is not None and o.modifiers.get(act[1]) is not None:
+            hud.selected_mod[o.name] = act[1]
+            o.modifiers.active = o.modifiers[act[1]]
+            hud.undismiss(o)
+    elif kind == "hmod_eye":
+        o = _hist_obj(context)
+        m = o.modifiers.get(act[1]) if o is not None else None
+        if m is not None:
+            m.show_viewport = not m.show_viewport
+    elif kind == "hist" and _sel_mod(_hist_obj(context)) is not None:
+        _hist_mod_action(context, key, act[1])
     elif kind == "heye":
         o = _hist_obj(context)
         if o is not None and act[1] < len(o.modpro_hist.steps):
