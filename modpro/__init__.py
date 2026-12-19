@@ -3,17 +3,51 @@
 Painel em 3D Viewport > barra lateral (N) > aba "Mako".
 Pie menu: Shift + Alt + A.
 """
+import bpy
 
 from . import icons, crease, props, history, tweak, operators, hs_tools, applymods, interactive, smooth, multicut, pipe, shape, loft, retopo, topology, origin, sculpt, hud, handles, live, snapalign, quaddraw, sim, sim_rigid, sim_fire, measure, refs, rig, nature, landscape, emboss, cable, edgetools, sweep, sdf, weld, section, vfillet, export, extras, support, uvbake, sorttools, blenddetail, panellines, library, themes, ui, panel, pie, marking
 
 modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods, interactive, smooth, multicut, pipe, shape, loft, retopo, topology, origin, sculpt, hud, handles, live, snapalign, quaddraw, sim, sim_rigid, sim_fire, measure, refs, rig, nature, landscape, emboss, cable, edgetools, sweep, sdf, weld, section, vfillet, export, extras, support, uvbake, sorttools, blenddetail, panellines, library, themes, ui, panel, pie, marking)
 
 
+def _safe_register_class(cls, _orig=[None]):
+    """register_class that first clears a leftover class of the same name (an update that didn't unload
+    the old version cleanly), so one leftover can't stop the rest of Mako from loading."""
+    if getattr(cls, "is_registered", False):
+        return                                  # this very class is already in: nothing to do
+    try:
+        _orig[0](cls)
+    except ValueError:
+        old = getattr(bpy.types, cls.__name__, None)
+        if old is not None:
+            try:
+                bpy.utils.unregister_class(old)
+            except RuntimeError:
+                pass
+        _orig[0](cls)
+
+
 def register():
-    for m in modules:
-        m.register()
+    import traceback
+    orig = bpy.utils.register_class
+    _safe_register_class.__defaults__[0][0] = orig
+    bpy.utils.register_class = _safe_register_class
+    try:
+        for m in modules:
+            try:
+                m.register()
+            except Exception:                 # one part failing mustn't take the panel down with it
+                print(f"Mako: {m.__name__} failed to load")
+                traceback.print_exc()
+    finally:
+        bpy.utils.register_class = orig
 
 
 def unregister():
+    import traceback
     for m in reversed(modules):
-        m.unregister()
+        try:
+            m.unregister()
+        except Exception:                     # unload everything we can, so an update starts clean
+            print(f"Mako: {m.__name__} failed to unload")
+            traceback.print_exc()

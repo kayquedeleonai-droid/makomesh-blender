@@ -64,6 +64,7 @@ state = {"edge": {}, "open": set(), "active": "", "scroll": {}, "mouse": {}, "ho
          "float": {}}            # section -> (x, top) of its floating window, in region coordinates
 _layout = {}        # region pointer -> {"rect", "hits", "clip", "win"}
 _draw_handle = None
+_retired = False
 _running = False
 _start_pending = False
 
@@ -3057,7 +3058,30 @@ def _check_updated_flag():
     if got:
         state["updated"] = got
         start_anim(4.5)
+    _kick_panel()
     return None
+
+
+def _kick_panel(tries=[0]):
+    """Make sure the panel is up and drawn (after an update the old version's pieces may still be in the way):
+    restart its event handler if it isn't running, and redraw every 3D view, for a few seconds."""
+    tries[0] = 0
+
+    def tick():
+        tries[0] += 1
+        try:
+            wm = bpy.context.window_manager
+            invalidate()
+            for win in wm.windows:
+                for area in win.screen.areas:
+                    if area.type == 'VIEW_3D':
+                        area.tag_redraw()
+            if not _running:
+                ensure_running()
+        except Exception as e:
+            print("Mako panel start:", e)
+        return 0.5 if tries[0] < 10 else None
+    bpy.app.timers.register(tick, first_interval=0.1)
 
 
 def _poly_c(pts, col):
@@ -3479,9 +3503,23 @@ def draw_callback():
             _layout.pop(key, None)
             return
         ensure_running()
-    except (ReferenceError, AttributeError, KeyError, ValueError, TypeError) as e:
+    except Exception as e:
         _layout.pop(key, None)
-        print("Mako panel:", e)
+        if state.get("_last_err") != repr(e):
+            state["_last_err"] = repr(e)
+            import traceback
+            print("Mako panel:", e)
+            traceback.print_exc()
+        # drop the short-lived extras (update card, little animations): if one of them broke the drawing,
+        # the panel comes back on the next frame instead of staying gone
+        for k_ in ("updated", "pop", "peel", "tear_ghost", "lifted", "flash", "edge_hint", "tip"):
+            state.pop(k_, None)
+        try:
+            from . import support as SUP
+            SUP.update["state"] = "idle" if SUP.update.get("state") == "installed" else SUP.update.get("state")
+        except Exception:
+            pass
+        invalidate()
     finally:
         gpu.state.scissor_test_set(False)
 
@@ -4124,6 +4162,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         return None
 
     def modal(self, context, event):
+        if _retired:                 # this version was unloaded (an update): leave the events to the new one
+            return {'CANCELLED'}
         try:
             return self._modal(context, event)
         except ReferenceError:
@@ -4547,7 +4587,8 @@ def _on_load(_dummy):
 
 
 def unregister():
-    global _draw_handle, _running
+    global _draw_handle, _running, _retired
+    _retired = True
     try:                                    # give the navigation gizmo back
         wm = bpy.context.window_manager
         if wm.get("modpro_nav_hidden"):

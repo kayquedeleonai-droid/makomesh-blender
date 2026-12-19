@@ -2,6 +2,13 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.49.2: The panel comes back after an update
+- After an update the panel could stay hidden until Mako was turned off and on.
+  - Now, right after an update, the new version restarts the panel and redraws the 3D views for a few seconds.
+  - The old version's event handler steps aside once it is unloaded.
+- Loading is sturdier: a leftover from the old version, or one part failing, no longer stops the rest of Mako (and the panel) from loading.
+- If something in the panel's drawing ever fails, it clears the short-lived extras (update card, small animations) and comes back on the next frame instead of staying gone.
+
 ## 0.49.1: Sections feel pulled loose
 - **Dragging a section's title or tab past the panel's edge:** a small card of the section stretches after the mouse and fills in as you pull. About 48 px out, it comes loose.
 - **When it comes loose:** the window springs from slightly smaller to its size with a little overshoot, and the spot it came from glows in the section's colour and closes up.
