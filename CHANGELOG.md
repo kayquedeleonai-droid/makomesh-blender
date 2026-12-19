@@ -2,6 +2,9 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.45.0: The panel glides when it docks and undocks
+- Docking or undocking (the dock button, Preferences, or dropping the panel on an edge) no longer jumps: the panel glides from where it was to its new place in 0.22 s, easing out at the end. While you drag it, it follows the mouse directly.
+
 ## 0.44.2: The floating panel keeps its size
 - Moving the floating panel down made it shorter and shorter (it always reached to the bottom of the view). Now it keeps one size, 78 % of the view's height, wherever you put it, and stops at the bottom edge instead of shrinking.
 

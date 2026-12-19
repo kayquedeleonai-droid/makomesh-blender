@@ -636,8 +636,55 @@ def _clear_focus_later():
     bpy.app.timers.register(_do, first_interval=0.05)
 
 
+DOCK_ANIM = 0.22          # seconds: docking / undocking glides instead of jumping
+_dock_anim = {}           # region key -> (from_rect, t0)
+_dock_last = {}           # region key -> (panel_dock, rect)
+
+
 def panel_box(context, region, area=None):
-    """(x, y, w, h) of the panel in region coordinates, or None when hidden."""
+    """(x, y, w, h) of the panel in region coordinates, or None when hidden. When the dock side changes, the
+    panel glides from where it was to its new place (ease-out) instead of jumping."""
+    target = _panel_box(context, region, area)
+    if target is None or region is None:
+        return target
+    try:
+        key = region.as_pointer()
+    except Exception:
+        return target
+    dock = context.window_manager.modpro_ui.panel_dock
+    last = _dock_last.get(key)
+    _dock_last[key] = (dock, target)
+    now = time.time()
+    if last is not None and last[0] != dock and not state.get("panel_dragging"):
+        _dock_anim[key] = (last[1], now)
+        if not bpy.app.timers.is_registered(_dock_anim_tick):
+            bpy.app.timers.register(_dock_anim_tick, first_interval=0.01)
+    a = _dock_anim.get(key)
+    if a is None:
+        return target
+    t = (now - a[1]) / DOCK_ANIM
+    if t >= 1.0:
+        _dock_anim.pop(key, None)
+        return target
+    k = 1 - (1 - t) ** 3                                    # ease-out cubic
+    return tuple(f + (g - f) * k for f, g in zip(a[0], target))
+
+
+def _dock_anim_tick():
+    invalidate()
+    hud.tag_redraw()
+    if not _dock_anim:
+        return None
+    if all(time.time() - t0 > DOCK_ANIM + 0.05 for _r, t0 in _dock_anim.values()):
+        _dock_anim.clear()
+        invalidate()
+        hud.tag_redraw()
+        return None
+    return 1 / 60
+
+
+def _panel_box(context, region, area=None):
+    """(x, y, w, h) of the panel's resting place in region coordinates, or None when hidden."""
     ui = context.window_manager.modpro_ui
     if not ui.panel_show or region is None:
         return None
@@ -3210,6 +3257,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             if not moved and (abs(rlx - x0) > 6 * s or abs(rly - y0) > 6 * s):
                 moved = True
             if moved:
+                state["panel_dragging"] = True
+                _dock_last.pop(dkey, None)            # it follows the mouse: no glide while dragging
                 nx = bx0 + (rlx - x0)
                 ntop = btop0 + (rly - y0)                  # the panel's top edge, region coordinates
                 if ui.panel_dock != 'FLOAT':
@@ -3228,8 +3277,14 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
             self.paneldrag = None
+            state.pop("panel_dragging", None)
             hint = state.pop("dock_hint", None)
             if moved and hint:
+                if lay.get("rect"):
+                    _dock_anim[dkey] = (tuple(lay["rect"]), time.time())     # glide from where it was dropped
+                    if not bpy.app.timers.is_registered(_dock_anim_tick):
+                        bpy.app.timers.register(_dock_anim_tick, first_interval=0.01)
+                _dock_last.pop(dkey, None)
                 ui.panel_dock = hint[0]
                 state["scroll"].clear()
                 request_sync(close_sidebar=hint[0] == 'RIGHT')
