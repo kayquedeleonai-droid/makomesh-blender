@@ -130,7 +130,7 @@ def tools_menu(context, target):
                 'N': ("Bevel", C["editar"], act_op("modpro.bevel")),
                 'NE': ("Panel Line", C["editar"], act_op("modpro.panel_line")),
                 'E': ("Bridge", C["editar"], act_op("modpro.step", op='BRIDGE')),
-                'SE': ("Bevel Weight", C["editar"], act_op("modpro.step", op='MARK', mark_kind='BEVEL_WEIGHT')),
+                'SE': ("Extrude", C["editar"], act_op("modpro.extrude")),
                 'S': ("Sharp Edge", C["editar"], act_op("modpro.step", op='MARK', mark_kind='SHARP')),
                 'SW': ("Crease", C["editar"], act_op("modpro.step", op='MARK', mark_kind='CREASE')),
                 'W': ("Grid Fill", C["editar"], act_op("modpro.step", op='GRID_FILL')),
@@ -144,7 +144,7 @@ def tools_menu(context, target):
             'S': ("Vertex Bevel", C["editar"], act_op("modpro.bevel", vertices=True)),
             'SW': ("Straighten", C["editar"], act_op("modpro.straighten")),
             'W': ("Multi-Cut", C["editar"], act_op("modpro.multicut")),
-            'NW': ("Origin Here", C["origem"], act_op("modpro.origin", mode='SELECTION')),
+            'NW': ("Extrude", C["editar"], act_op("modpro.extrude")),
         }
     if target is None:
         return {

@@ -29,7 +29,7 @@ ICONS = {
 }
 # campos editaveis de cada passo (propriedade, rotulo)
 FIELDS = {
-    'EXTRUDE': [("amount", "Distance"), ("ext_dir", "Direction"), ("individual", "Individual Faces")],
+    'EXTRUDE': [("amount", "Distance"), ("ext_elem", "Extrude"), ("ext_dir", "Direction"), ("individual", "Individual Faces")],
     'INSET': [("thickness", "Thickness"), ("depth", "Depth"), ("inset_individual", "Individual"),
               ("outset", "Outset")],
     'BEVEL': [("width", "Size"), ("segments", "Segments"), ("profile", "Profile"), ("vertices", "Vertices Only")],
@@ -183,8 +183,11 @@ def _axis_offset(p, amount):
 
 
 def extrude(bm, p):
+    """Extrude what the selection is made of: faces, edges or vertices (the select mode decides: in Edge
+    mode a face's edges are extruded as edges, not as the face)."""
     axis = _axis_offset(p, p.amount)
-    faces = sel_faces(bm)
+    elem = getattr(p, "ext_elem", 'AUTO')
+    faces = sel_faces(bm) if elem in {'AUTO', 'FACE'} else []
     if faces:
         if p.individual:
             res = bmesh.ops.extrude_discrete_faces(bm, faces=faces)
@@ -210,7 +213,9 @@ def extrude(bm, p):
         bm.normal_update()
         select_only(bm, faces=new)
         return True
-    edges = sel_edges(bm)
+    if elem == 'FACE':
+        return False
+    edges = sel_edges(bm) if elem in {'AUTO', 'EDGE'} else []
     if edges:
         if axis is None:
             n = Vector()
@@ -228,6 +233,20 @@ def extrude(bm, p):
             v.co += off
         select_only(bm, edges=[e for e in ne if all(v in nv for v in e.verts)])
         bm.normal_update()
+        return True
+    if elem == 'EDGE':
+        return False
+    verts = sel_verts(bm)
+    if verts:
+        res = bmesh.ops.extrude_vert_indiv(bm, verts=verts)
+        nv = res['verts']
+        for old, v in zip(verts, nv):
+            if axis is None:
+                n = old.normal if old.normal.length > 1e-9 else Vector((0, 0, 1))
+                v.co += n.normalized() * p.amount
+            else:
+                v.co += axis
+        select_only(bm, verts=nv)
         return True
     return False
 

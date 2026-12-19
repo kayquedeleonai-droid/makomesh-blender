@@ -406,7 +406,8 @@ class ModProEditOp:
 
 
 class MODPRO_OT_extrude(ModProEditOp, bpy.types.Operator):
-    """Extrude the selected faces along the normal. Negative pushes inward"""
+    """Extrude what's selected: faces out from the surface, edges and vertices straight up (Z).
+    The select mode decides: in Edge mode the edges are extruded, in Vertex mode the vertices"""
     bl_idname = "modpro.extrude"
     bl_label = "Extrude"
 
@@ -420,15 +421,34 @@ class MODPRO_OT_extrude(ModProEditOp, bpy.types.Operator):
         ('NORMAL', "Normal", "Out from the surface"), ('X', "X", "World X"), ('Y', "Y", "World Y"),
         ('Z', "Z", "World Z")])
 
-    def _auto_dir(self, context):
+    @staticmethod
+    def _element(context):
+        """Faces, edges or vertices, from the select mode (and what is really selected)."""
         import bmesh
         o = context.active_object
         bm = bmesh.from_edit_mesh(o.data)
-        if any(f.select for f in bm.faces):
+        vm, em, fm = context.tool_settings.mesh_select_mode
+        has_f = any(f.select for f in bm.faces)
+        has_e = any(e.select for e in bm.edges)
+        if fm and not (vm or em):
+            return 'FACE' if has_f else 'AUTO'
+        if em and not (vm or fm):
+            return 'EDGE' if has_e else 'AUTO'
+        if vm and not (em or fm):
+            return 'VERT'
+        return 'AUTO'                  # several modes on: faces first, then edges, then vertices
+
+    def _auto_dir(self, context, elem):
+        import bmesh
+        o = context.active_object
+        bm = bmesh.from_edit_mesh(o.data)
+        if elem == 'FACE' or (elem == 'AUTO' and any(f.select for f in bm.faces)):
             return 'NORMAL'
+        if elem == 'VERT':
+            return 'Z'
         edges = [e for e in bm.edges if e.select]
         if not edges:
-            return 'NORMAL'
+            return 'Z'
         mw = o.matrix_world.to_3x3()
         upright = 0
         for e in edges:
@@ -438,7 +458,8 @@ class MODPRO_OT_extrude(ModProEditOp, bpy.types.Operator):
         return 'NORMAL' if upright > len(edges) / 2 else 'Z'
 
     def execute(self, context):
-        d = self.direction if self.direction != 'AUTO' else self._auto_dir(context)
+        elem = self._element(context)
+        d = self.direction if self.direction != 'AUTO' else self._auto_dir(context, elem)
         if abs(self.amount) < MIN_AMOUNT:
             self.report({'WARNING'}, "Zero distance would create overlapping faces; nothing was done")
             return {'CANCELLED'}
@@ -446,7 +467,13 @@ class MODPRO_OT_extrude(ModProEditOp, bpy.types.Operator):
             self.report({'WARNING'}, "Select something to extrude")
             return {'CANCELLED'}
         from . import tweak
-        st = tweak.start(context, 'EXTRUDE', amount=self.amount, individual=self.individual, ext_dir=d)
+        st = tweak.start(context, 'EXTRUDE', amount=self.amount, individual=self.individual, ext_dir=d,
+                         ext_elem=elem)
+        if st is not None and elem in {'EDGE', 'VERT'}:
+            try:
+                st.name = "Extrude " + ("Edges" if elem == 'EDGE' else "Vertices")
+            except (AttributeError, TypeError):
+                pass
         if st is None:
             self.report({'WARNING'}, "The current selection doesn't work for this action")
             return {'CANCELLED'}

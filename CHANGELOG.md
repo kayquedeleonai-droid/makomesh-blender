@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.53.1: Extrude knows what you're extruding
+- **Extrude follows the select mode:**
+  - Face mode extrudes faces (out from the surface).
+  - Edge mode extrudes edges, straight up, even when the selected edges outline a whole face.
+  - Vertex mode extrudes vertices, straight up.
+  - With several modes on, it takes faces, then edges, then vertices.
+- **The step says what it did** (Extrude Edges, Extrude Vertices). Its balloon lets you switch between faces, edges and vertices, and change the direction.
+- **Extrude is now in the right-click ring for edges and for vertices** (Shift + right-click). In the edge ring it takes Bevel Weight's place; in the vertex ring, Origin Here's.
+
 ## 0.53.0: Extrude edges straight up; delete History steps easily
 - **Extrude has a Direction:** Normal, X, Y or Z (world axes, also on rotated parts). You can change it any time in the step's balloon.
 - **Extruding edges now goes straight up (Z) by default:** it used to go diagonally, out from both faces. Upright edges still go out from the surface. Faces still extrude out from the surface.

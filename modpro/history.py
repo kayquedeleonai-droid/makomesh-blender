@@ -83,6 +83,9 @@ STEP_FIELDS = {
     "spin_angle": FloatProperty(name="Angle", default=2 * pi, min=-2 * pi, max=2 * pi, subtype='ANGLE',
                                 update=_step_upd),
     "spin_steps": IntProperty(name="Steps", default=16, min=1, max=512, soft_max=128, update=_step_upd),
+    "ext_elem": EnumProperty(name="Extrude", default='AUTO', update=_step_upd, items=[
+        ('AUTO', "Auto", "Faces if any are selected, else edges, else vertices"),
+        ('FACE', "Faces", ""), ('EDGE', "Edges", ""), ('VERT', "Vertices", "")]),
     "ext_dir": EnumProperty(name="Direction", default='NORMAL', update=_step_upd, items=[
         ('NORMAL', "Normal", "Out from the surface"),
         ('X', "X", "Along the world X axis"), ('Y', "Y", "Along the world Y axis"),
