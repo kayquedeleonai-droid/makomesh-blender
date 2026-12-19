@@ -58,7 +58,7 @@ LIB_DIR = os.path.join(os.path.dirname(__file__), "library")
 ICON_DIR = os.path.join(os.path.dirname(__file__), "icons")
 
 # what the user did with the panel (kept while Blender runs)
-state = {"open": set(), "active": "", "scroll": {}, "mouse": {}, "hover": None, "hover_t": 0.0,
+state = {"edge": {}, "open": set(), "active": "", "scroll": {}, "mouse": {}, "hover": None, "hover_t": 0.0,
          "toast": ("", 0.0), "chip": 'ALL', "min": False,
          "collapsed": set(),     # shown sections folded to their title
          "float": {}}            # section -> (x, top) of its floating window, in region coordinates
@@ -651,7 +651,8 @@ def panel_box(context, region, area=None):
         key = region.as_pointer()
     except Exception:
         return target
-    dock = context.window_manager.modpro_ui.panel_dock
+    ui_ = context.window_manager.modpro_ui
+    dock = (ui_.panel_dock, ui_.panel_collapsed)
     last = _dock_last.get(key)
     _dock_last[key] = (dock, target)
     now = time.time()
@@ -684,7 +685,21 @@ def _dock_anim_tick():
 
 
 def _panel_box(context, region, area=None):
-    """(x, y, w, h) of the panel's resting place in region coordinates, or None when hidden."""
+    """(x, y, w, h) of the panel's resting place in region coordinates, or None when hidden. Collapsed: the tab."""
+    full = _panel_box_full(context, region, area)
+    if full is None or not context.window_manager.modpro_ui.panel_collapsed:
+        return full
+    s = scale()
+    tw_, th_ = 18 * s, 72 * s
+    x, y, w, h = full
+    on_left = x + w / 2 < region.width / 2
+    tx = x if on_left else x + w - tw_
+    top = y + h - 70 * s
+    return (tx, top - th_, tw_, th_)
+
+
+def _panel_box_full(context, region, area=None):
+    """(x, y, w, h) of the open panel's place in region coordinates, or None when hidden."""
     ui = context.window_manager.modpro_ui
     if not ui.panel_show or region is None:
         return None
@@ -873,7 +888,7 @@ def _draw_tab_rows(c, order, x, yy, s):
         col, row = i % 8, i // 8
         tx = x + PAD * s + col * (t + 5 * s)
         ty = yy - (row + 1) * t - row * (5 * s + lab_h)
-        on = sec in state["open"] or sec in state["float"]
+        on = sec in state["open"] or sec in state["float"] or sec in state["edge"]
         hov = c.hit(tx, ty - lab_h, t, t + lab_h, ("tab", sec), clipped=False)
         hx = SEC_HEX[sec]
         if on:
@@ -893,7 +908,7 @@ def _draw_tab_rows(c, order, x, yy, s):
 
 
 def _draw_tab(c, sec, title, tx, ty, t, lab_h, s, label=True):
-    on = sec in state["open"] or sec in state["float"]
+    on = sec in state["open"] or sec in state["float"] or sec in state["edge"]
     hov = c.hit(tx - 3 * s, ty - lab_h, t + 6 * s, t + lab_h, ("tab", sec), clipped=False)
     hx = SEC_HEX[sec]
     if on:
@@ -946,6 +961,15 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     key = region.as_pointer() if hasattr(region, "as_pointer") else 0
     c = Ctx(s, mouse, None)
     gpu.state.blend_set('ALPHA')
+    if ui.panel_collapsed and w < 60 * s:              # tucked away: only the tab (and what was taken out)
+        _draw_collapsed_tab(c, x, y, w, h, s, region)
+        floats = _draw_detached(context, c, region, s, None)
+        _layout_store(key, region, box, c, None)
+        _layout[key]["floats"] = floats
+        if tip:
+            _draw_tip(c, x, s)
+            _draw_ghost(s)
+        return _layout.get(key)
     docked = ui.panel_dock in {'RIGHT', 'LEFT'}
     if docked:
         rr(x, y, w, h, 0, (*PANEL[:3], 1.0))        # flush with the right edge, like a sidebar
@@ -1392,7 +1416,7 @@ def _draw_scroll(context, c, region, box, key, x, y, w, yy, order, s, tip=True):
     _pinned_shadow = (pin_live or has_hist or has_pivot or hud_off) and scroll > 0.5
     tops, places = {}, []
     drag = state.get("drag_sec")
-    shown = [(k, v) for k, v in order if k in state["open"] and k not in state["float"]]
+    shown = [(k, v) for k, v in order if k in state["open"] and k not in state["float"] and k not in state["edge"]]
     if not shown:
         text(x + w / 2, cy - 22 * s, "Pick a section on the right" if context.window_manager.modpro_ui.tab_rail
              else "Pick a section above", 9.5 * s, MUTED, 'C')
@@ -1441,13 +1465,230 @@ def _draw_scroll(context, c, region, box, key, x, y, w, yy, order, s, tip=True):
         bh = max(30 * s, view_h * frac)
         pos = min(scroll / max_scroll, 1.0)
         rr(x + w - 5 * s, clip[1] + (view_h - bh) * (1 - pos), 3 * s, bh, 1.5 * s, hexc("ffffff", 0.12))
-    floats = _draw_floats(context, c, region, s)
+    floats = _draw_detached(context, c, region, s, box)
     _layout_store(key, region, box, c, (clip, max_scroll))
     _layout[key]["floats"] = floats
     if tip:
         _draw_tip(c, x, s)
         _draw_ghost(s)
     return _layout.get(key)
+
+
+# ---------------------------------------------------------------------------
+# sections out of the panel: floating windows, bars on the view's edges, and the collapse tab
+# ---------------------------------------------------------------------------
+EDGE_T = 34          # tile size on an edge bar (design px)
+
+
+def save_section_layout():
+    import json
+    try:
+        p = bpy.context.preferences.addons[__package__].preferences
+        p.section_layout = json.dumps({"float": {k: list(v) for k, v in state["float"].items()},
+                                       "edge": dict(state["edge"])})
+    except (KeyError, AttributeError):
+        pass
+
+
+def load_section_layout():
+    import json
+    try:
+        raw = bpy.context.preferences.addons[__package__].preferences.section_layout
+        data = json.loads(raw) if raw else {}
+    except (KeyError, AttributeError, ValueError):
+        data = {}
+    state["float"] = {k: tuple(v) for k, v in data.get("float", {}).items() if k in SECTIONS}
+    state["edge"] = {k: v for k, v in data.get("edge", {}).items()
+                     if k in SECTIONS and v in {"LEFT", "RIGHT", "TOP", "BOTTOM"}}
+    invalidate()
+    return None
+
+
+def _view_margins(context, region):
+    """(left, right, top) space taken by the toolbar, the sidebar and the headers over the view."""
+    l_ = r_ = t_ = 0.0
+    area = context.area
+    if area is None:
+        return l_, r_, t_
+    overlap = context.preferences.system.use_region_overlap
+    for r in area.regions:
+        if r.type == 'TOOLS' and r.width > 1 and overlap:
+            l_ += r.width
+        if r.type == 'UI' and r.width > 1 and overlap:
+            r_ += r.width
+        if r.type in {'HEADER', 'TOOL_HEADER'} and r.height > 1 and region.y <= r.y < region.y + region.height:
+            t_ += r.height
+    return l_, r_, t_
+
+
+def _draw_detached(context, c, region, s, panel_rect):
+    """Floating section windows, edge bars and the collapse arrow; returns their rects (for hit tests)."""
+    rects = _draw_floats(context, c, region, s)
+    rects += _draw_edges(context, c, region, s, panel_rect)
+    if panel_rect is not None:
+        rects.append(_draw_collapse_arrow(c, region, panel_rect, s))
+    return rects
+
+
+def _draw_collapse_arrow(c, region, rect, s):
+    """A slim tab on the panel's inner edge: tucks the panel away (sections taken out stay)."""
+    x, y, w, h = rect
+    on_left = x + w / 2 < region.width / 2
+    tw_, th_ = 14 * s, 52 * s
+    ax = x + w if on_left else x - tw_
+    ay = y + h - 70 * s - th_
+    hov = c.hit(ax, ay, tw_, th_, ("collapse",), clipped=False)
+    rr(ax, ay, tw_, th_, 6 * s, (*(HOVER if hov else PANEL)[:3], 0.96))
+    _box_outline(ax, ay, tw_, th_, LINE)
+    cx, cy = ax + tw_ / 2, ay + th_ / 2
+    d = 3.2 * s
+    dirx = -1 if on_left else 1                         # points the way the panel goes
+    _aa_line([(cx - dirx * d * 0.6, cy + d), (cx + dirx * d * 0.6, cy), (cx - dirx * d * 0.6, cy - d)],
+             TXT if hov else MUTED, 1.6 * s, closed=False)
+    if hov:
+        state["tip"] = ("Tuck the panel away", "Sections you took out (floating or on an edge) stay", ax, ay)
+        state["tip_fast"] = True
+    return (ax, ay, tw_, th_)
+
+
+def _draw_collapsed_tab(c, x, y, w, h, s, region):
+    """The collapsed panel: a tab with the logo fin and an arrow; click to bring the panel back."""
+    on_left = x + w / 2 < region.width / 2
+    hov = c.hit(x, y, w, h, ("expand",), clipped=False)
+    rr(x, y, w, h, 7 * s, (*(HOVER if hov else PANEL)[:3], 0.97))
+    _box_outline(x, y, w, h, (*ACC[:3], 0.55) if hov else LINE)
+    _draw_fin(x + w / 2, y + h - 22 * s, 11 * s, (0.35, 0.75, 1.0, 1.0))
+    cx, cy = x + w / 2, y + 18 * s
+    d = 3.2 * s
+    dirx = 1 if on_left else -1                         # points to where the panel comes from
+    _aa_line([(cx - dirx * d * 0.6, cy + d), (cx + dirx * d * 0.6, cy), (cx - dirx * d * 0.6, cy - d)],
+             TXT if hov else MUTED, 1.6 * s, closed=False)
+    if hov:
+        state["tip"] = ("Mako panel", "Click to bring it back", x, y)
+        state["tip_fast"] = True
+
+
+def _edge_tiles(context, sec):
+    rec = _cache_rec(context, sec)
+    out = []
+    if not rec or not rec.get("ready"):
+        return out
+    for g in rec["groups"]:
+        out += list(g[-1])
+    return out
+
+
+def _draw_edges(context, c, region, s, panel_rect):
+    """Sections docked to an edge of the view: compact bars of icon tiles (like Blender's toolbar)."""
+    if not state["edge"]:
+        return []
+    rects = []
+    l_, r_, t_ = _view_margins(context, region)
+    T = EDGE_T * s
+    pad, gap = 5 * s, 3 * s
+    if panel_rect is not None:                          # stay clear of the docked panel
+        px, py, pw, ph = panel_rect
+        if px < 2 and pw > 60 * s:
+            l_ = max(l_, px + pw)
+        elif px + pw > region.width - 2 and pw > 60 * s:
+            r_ = max(r_, region.width - px)
+    order = [k for k, _v in section_order()] + [k for k in state["edge"] if k in HIDDEN_SECTIONS]
+    used = set(state["edge"].values())
+    thick = T + 2 * pad + 6 * s                         # a bar plus its gap: the others make room for it
+    for side in ("LEFT", "RIGHT", "TOP", "BOTTOM"):
+        secs = [k for k in order if state["edge"].get(k) == side]
+        if not secs:
+            continue
+        vertical = side in {"LEFT", "RIGHT"}
+        items = []
+        for k in secs:
+            items.append(("head", k, None))
+            items += [("tile", k, t) for t in _edge_tiles(context, k)]
+            items.append(("gap", k, None))
+        items = items[:-1]
+        n_t = sum(1 for it in items if it[0] != "gap")
+        n_g = sum(1 for it in items if it[0] == "gap")
+        length = n_t * (T + gap) + n_g * 8 * s + 2 * pad
+        if vertical:
+            top_gap = thick if "TOP" in used else 0.0
+            bot_gap = thick if "BOTTOM" in used else 0.0
+            avail = region.height - t_ - 16 * s - top_gap - bot_gap
+            length = min(length, avail)
+            bw, bh = T + 2 * pad, length
+            bx = l_ + 6 * s if side == "LEFT" else region.width - r_ - 6 * s - bw
+            by = region.height - t_ - 8 * s - top_gap - bh
+        else:
+            lg = thick if "LEFT" in used else 0.0
+            rg = thick if "RIGHT" in used else 0.0
+            avail = region.width - l_ - r_ - 16 * s - lg - rg
+            length = min(length, avail)
+            bw, bh = length, T + 2 * pad
+            bx = l_ + 8 * s + lg
+            by = region.height - t_ - 6 * s - bh if side == "TOP" else 6 * s
+        card(bx, by, bw, bh, 10 * s, (*PANEL[:3], 0.96), LINE)
+        rects.append((bx, by, bw, bh))
+        # walk the items along the bar
+        cur = (by + bh - pad - T) if vertical else (bx + pad)
+        end = by + pad if vertical else bx + bw - pad - T
+        for kind_, sec, t in items:
+            if kind_ == "gap":
+                cur += (-8 * s) if vertical else 8 * s
+                continue
+            if (vertical and cur < end) or (not vertical and cur > end):
+                break
+            tx, ty = (bx + pad, cur) if vertical else (cur, by + pad)
+            col = hexc(SEC_HEX[sec])
+            if kind_ == "head":
+                hov = c.hit(tx, ty, T, T, ("edge_head", sec), clipped=False)
+                card(tx, ty, T, T, 8 * s, (*col[:3], 0.16), (*col[:3], 0.8 if hov else 0.5), 1.2 * s)
+                image("sec_" + sec, tx + T * 0.2, ty + T * 0.2, T * 0.6, T * 0.6)
+                if hov:
+                    state["tip"] = (SECTIONS[sec][1], "Drag away to float it · double-click to put it back in the panel",
+                                    tx, ty)
+                    state["tip_fast"] = True
+            else:
+                ok = t.get("enabled", True)
+                hov = c.hit(tx, ty, T, T, ("op", t["idname"], t["props"], ok, t["text"], t.get("icon"), sec),
+                            clipped=False)
+                card(tx, ty, T, T, 7 * s, HOVER if hov and ok else CARD, (*col[:3], 0.6) if hov and ok else LINE)
+                if not image(t["icon"], tx + T * 0.18, ty + T * 0.18, T * 0.64, T * 0.64, 1.0 if ok else 0.35):
+                    text(tx + T / 2, ty + T / 2 - 3 * s, t["text"][:2], 8 * s, TXT, 'C')
+                if hov:
+                    state["tip"] = (t["text"], t.get("desc") or SECTIONS[sec][1], tx, ty, (t["idname"], t["props"]))
+            cur += -(T + gap) if vertical else (T + gap)
+    return rects
+
+
+def _edge_for(region, rect, s):
+    """Which edge a floating window is dropped on (or None)."""
+    x, y, w, h = rect
+    e = 24 * s
+    if x < e:
+        return "LEFT"
+    if x + w > region[2] - e:
+        return "RIGHT"
+    if y + h > region[3] - e:
+        return "TOP"
+    if y < e:
+        return "BOTTOM"
+    return None
+
+
+def _draw_edge_hint(s):
+    h_ = state.get("edge_hint")
+    if not h_:
+        return
+    side, rw, rh = h_
+    t = 5 * s
+    col = (*ACC[:3], 0.6)
+    if side == "LEFT":
+        rr(0, 0, t, rh, 0, col)
+    elif side == "RIGHT":
+        rr(rw - t, 0, t, rh, 0, col)
+    elif side == "TOP":
+        rr(0, rh - t, rw, t, 0, col)
+    else:
+        rr(0, 0, rw, t, 0, col)
 
 
 def _draw_floats(context, c, region, s):
@@ -1465,6 +1706,7 @@ def _draw_floats(context, c, region, s):
         state["float"][sec] = (fx, ftop)
         bottom = _draw_section(context, c, sec, SECTIONS[sec][1], fx, ftop, w, s, floating=True)
         rects.append((fx, bottom, w, ftop - bottom))
+        state.setdefault("float_rects", {})[sec] = (fx, bottom, w, ftop - bottom)
     return rects
 
 
@@ -2367,6 +2609,7 @@ def _signature(context, region, box, mouse, key):
             state.get("chip"), state["min"], state.get("upd_hide"), msg if msg and time.time() - t0 < 3.5 else "",
             ob.name if ob is not None else "", context.mode, len(context.selected_objects),
             SUP.update.get("state"), len(_tex), tuple(sorted(state["float"].items())),
+            tuple(sorted(state["edge"].items())), state.get("edge_hint"),
             frozenset(state["collapsed"]), state.get("drag_sec"), _view_state(context),
             bool(state.get("drag_tool")), _anim_sig())
 
@@ -2677,6 +2920,7 @@ def _header_update_button(c, ax, ay, s):
 
 
 def _draw_dock_hint(s):
+    _draw_edge_hint(s)
     h_ = state.get("dock_hint")
     if not h_:
         return
@@ -2767,7 +3011,8 @@ def draw_cached(context, region, area, mouse):
             fr["sig"], fr["t"] = _signature(context, region, box, mouse, key), now
         else:
             lay = _layout.get(key)
-        _blit(fr["off"].texture_color, (0, 0, rw, rh) if state["float"] else box, rw, rh)
+        whole = state["float"] or state["edge"] or context.window_manager.modpro_ui.panel_collapsed
+        _blit(fr["off"].texture_color, (0, 0, rw, rh) if whole else box, rw, rh)
     except Exception as e:      # offscreen drawing refused: draw directly from now on
         print("Mako panel: frame cache off,", e)
         _cache_ok = False
@@ -2899,6 +3144,9 @@ def do_action(context, key, act, event=None):
     kind = act[0]
     if kind == "tab":
         sec = act[1]
+        if sec in state["edge"]:                      # on an edge bar: it's already out, nothing to do
+            toast(f"{SECTIONS[sec][1]} is on the {state['edge'][sec].lower()} edge")
+            return None
         if sec in state["float"]:                     # it's floating: bring its window to attention, no change
             state["collapsed"].discard(sec)
         elif event is not None and event.shift:       # Shift+click: add or remove this one
@@ -2971,6 +3219,15 @@ def do_action(context, key, act, event=None):
     elif kind == "sec_close":
         state["open"].discard(act[1])
         state["float"].pop(act[1], None)
+    elif kind == "collapse":
+        ui.panel_collapsed = True
+        toast("Panel tucked away · click the tab to bring it back")
+    elif kind == "expand":
+        ui.panel_collapsed = False
+    elif kind == "edge_dock_back":
+        state["edge"].pop(act[1], None)
+        state["open"].add(act[1])
+        save_section_layout()
     elif kind == "sec_float":                         # pop the section out into its own window
         sec = act[1]
         lay = _layout.get(key)
@@ -2980,10 +3237,13 @@ def do_action(context, key, act, event=None):
                                (lay["rect"][1] + lay["rect"][3] - 40 * scale() - n * 24 * scale()) if lay else 600.0)
         state["open"].discard(sec)
         state["collapsed"].discard(sec)
+        save_section_layout()
     elif kind == "sec_dock":                          # back into the panel
         sec = act[1]
         state["float"].pop(sec, None)
+        state["edge"].pop(sec, None)
         state["open"].add(sec)
+        save_section_layout()
     elif kind == "search":
         run_op(context, key, "modpro.tool_search", {"mode": 'RUN'}, "Search")
     elif kind == "favadd":
@@ -3232,6 +3492,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         self.secdrag = None
         self.tooldrag = None
         self.paneldrag = None
+        self.edgedrag = None
         self.floatdrag = None
         self.timer = context.window_manager.event_timer_add(0.12, window=context.window)
         context.window_manager.modal_handler_add(self)
@@ -3394,16 +3655,46 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         abs(rly - oy - state["float"].get(sec, (0, 0))[1]) > 4:
                     moved = True
                     state["float"][sec] = (rlx - ox, rly - oy)
+                    fr_ = state.get("float_rects", {}).get(sec)
+                    if fr_ is not None:
+                        nx, ntop = rlx - ox, rly - oy
+                        side = _edge_for(reg, (nx, ntop - fr_[3], fr_[2], fr_[3]), scale())
+                        state["edge_hint"] = (side, reg[2], reg[3]) if side else None
+                    state["mouse"] = {}
                     invalidate()
                     hud.tag_redraw()
                 self.floatdrag = (dkey, sec, ox, oy, moved)
                 return {'RUNNING_MODAL'}
             if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
                 self.floatdrag = None
+                hint = state.pop("edge_hint", None)
+                if moved and hint:
+                    state["float"].pop(sec, None)
+                    state["edge"][sec] = hint[0]
+                    toast(f"{SECTIONS[sec][1]} docked to the {hint[0].lower()} edge")
                 if not moved:
                     do_action(context, dkey, ("toggle", sec), event)
+                save_section_layout()
                 invalidate()
                 hud.tag_redraw()
+                return {'RUNNING_MODAL'}
+        if getattr(self, "edgedrag", None) is not None:
+            dkey, sec, x0, y0 = self.edgedrag
+            reg = _layout.get(dkey, {}).get("region", (0, 0, 0, 0))
+            rlx, rly = mx - reg[0], my - reg[1]
+            if event.type == 'MOUSEMOVE' and (abs(rlx - x0) > 8 * scale() or abs(rly - y0) > 8 * scale()):
+                # pulled off its edge: it becomes a floating window under the mouse, and the drag goes on
+                state["edge"].pop(sec, None)
+                state["float"][sec] = (rlx - 40 * scale(), rly + 14 * scale())
+                self.edgedrag = None
+                self.floatdrag = (dkey, sec, 40 * scale(), -14 * scale(), True)
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+                self.edgedrag = None
+                return {'RUNNING_MODAL'}
+            if event.type == 'MOUSEMOVE':
                 return {'RUNNING_MODAL'}
         if getattr(self, "paneldrag", None) is not None:
             r = self._paneldrag_event(context, event, mx, my)
@@ -3523,6 +3814,13 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                             # a tool or favourite: a click runs it, a drag takes it to the favourites (on release)
                             self.tooldrag = (key, act, lx, ly, False, event.ctrl)
                             break
+                        if act[0] == "edge_head":
+                            if event.value == 'DOUBLE_CLICK':
+                                do_action(context, key, ("edge_dock_back", act[1]), event)
+                                invalidate()
+                                break
+                            self.edgedrag = (key, act[1], lx, ly)
+                            break
                         if act[0] == "panel_head":
                             bx_, by_, bw_, bh_ = lay["rect"]
                             self.paneldrag = (key, lx, ly, bx_, by_ + bh_, False)
@@ -3641,6 +3939,7 @@ def register():
     global _draw_handle
     bpy.app.timers.register(_palette_from_prefs, first_interval=0.3)
     bpy.app.timers.register(_check_updated_flag, first_interval=0.8)
+    bpy.app.timers.register(load_section_layout, first_interval=0.4)
     for c in (MODPRO_OT_panel_modal, MODPRO_OT_panel_toggle, MODPRO_OT_panel_open, MODPRO_OT_reset_section_order):
         bpy.utils.register_class(c)
     _draw_handle = bpy.types.SpaceView3D.draw_handler_add(draw_callback, (), 'WINDOW', 'POST_PIXEL')

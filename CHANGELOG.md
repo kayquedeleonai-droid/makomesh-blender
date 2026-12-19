@@ -2,6 +2,14 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.46.0: Dock sections to the view's edges; tuck the panel away
+- **Sections on the edges:** drag a floating section window (its ⧉ button pops it out) to the left, right, top or bottom edge of the view. A cyan line shows the edge it will dock to. There it becomes a compact bar of icon tiles, like Blender's toolbar: vertical on the left / right, horizontal at the top / bottom. Several sections can share an edge, and bars make room for each other and for the docked panel.
+  - Tools on a bar work like in the panel: click to run, hover for the tooltip, drag onto Favorites.
+  - Drag a bar by its section icon to pull it off the edge (it becomes a floating window again). Double-click the icon to put the section back into the panel.
+- **Tuck the panel away:** the slim arrow on the panel's inner edge folds the whole panel into a small tab with the Mako fin. Sections you took out (floating or on an edge) stay on screen. Click the tab to bring the panel back. N still hides everything.
+- Floating windows and edge bars are kept in the preferences, so the layout comes back next time.
+- Folding and unfolding glide like docking does.
+
 ## 0.45.0: The panel glides when it docks and undocks
 - Docking or undocking (the dock button, Preferences, or dropping the panel on an edge) no longer jumps: the panel glides from where it was to its new place in 0.22 s, easing out at the end. While you drag it, it follows the mouse directly.
 

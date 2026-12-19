@@ -487,6 +487,8 @@ class ModProPreferences(bpy.types.AddonPreferences):
     favorites: StringProperty(default="", options={'HIDDEN'},
                               description="Your favorite Mako tools (top of the panel)")
     settings_stamp: StringProperty(default="", options={'HIDDEN'})
+    section_layout: StringProperty(default="", options={'HIDDEN'},
+                                   description="Sections taken out of the panel: floating windows and edge bars")
     mako_theme: StringProperty(name="Mako theme", default="", options={'HIDDEN'},
                                description="The Mako theme in use (the panel follows it)")
     section_order: StringProperty(name="Section order", default="",

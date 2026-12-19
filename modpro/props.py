@@ -392,6 +392,8 @@ class ModProUI(bpy.types.PropertyGroup):
     use_classic_sidebar: BoolProperty(name="Classic Sidebar Menu", default=False,
                                       description="The Mako tab of the sidebar (N) shows the old list menu instead of "
                                                   "opening the Mako panel")
+    panel_collapsed: BoolProperty(name="Panel Collapsed", default=False, options={'HIDDEN'},
+                                  description="The panel is tucked away to a small tab; sections taken out of it stay")
     panel_show: BoolProperty(name="Mako Panel", default=True,
                              description="The Mako panel in the 3D view (Ctrl Shift Alt Space). "
                                          "While it is on, the sidebar only shows the settings it opens",
