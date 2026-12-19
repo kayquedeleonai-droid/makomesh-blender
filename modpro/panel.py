@@ -1678,6 +1678,11 @@ def _draw_edge_hint(s):
     h_ = state.get("edge_hint")
     if not h_:
         return
+    if h_[0] == "PANEL":                                 # back into the panel: the panel lights up
+        x, y, w, h = h_[1]
+        rr(x, y, w, h, 0, (*ACC[:3], 0.10))
+        _box_outline(x, y, w, h, (*ACC[:3], 0.8))
+        return
     side, rw, rh = h_
     t = 5 * s
     col = (*ACC[:3], 0.6)
@@ -3493,6 +3498,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         self.tooldrag = None
         self.paneldrag = None
         self.edgedrag = None
+        self.tabdrag = None
         self.floatdrag = None
         self.timer = context.window_manager.event_timer_add(0.12, window=context.window)
         context.window_manager.modal_handler_add(self)
@@ -3505,6 +3511,30 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             context.window_manager.event_timer_remove(self.timer)
         except Exception:
             pass
+
+    def _pulled_out(self, dkey, sec, mx, my):
+        """A section (title or tab) dragged out of the panel: it becomes a floating window under the mouse and the
+        drag goes on as a window drag. True when that happened."""
+        lay = _layout.get(dkey) or {}
+        reg = lay.get("region", (0, 0, 0, 0))
+        rect = lay.get("rect")
+        if not rect:
+            return False
+        rlx, rly = mx - reg[0], my - reg[1]
+        x, y, w, h = rect
+        out = 24 * scale()
+        if x - out <= rlx <= x + w + out and y - out <= rly <= y + h + out:
+            return False
+        state["float"][sec] = (rlx - 40 * scale(), rly + 14 * scale())
+        state["open"].discard(sec)
+        state["collapsed"].discard(sec)
+        state.pop("drag_sec", None)
+        self.secdrag = None
+        self.floatdrag = (dkey, sec, 40 * scale(), -14 * scale(), True)
+        state["mouse"] = {}
+        invalidate()
+        hud.tag_redraw()
+        return True
 
     def _paneldrag_event(self, context, event, mx, my):
         """Drag the whole panel by its header: it floats where you let go, or docks on the edge you drop it at."""
@@ -3656,7 +3686,11 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                     moved = True
                     state["float"][sec] = (rlx - ox, rly - oy)
                     fr_ = state.get("float_rects", {}).get(sec)
-                    if fr_ is not None:
+                    prect = (_layout.get(dkey) or {}).get("rect")
+                    if prect and prect[0] <= rlx <= prect[0] + prect[2] and prect[1] <= rly <= prect[1] + prect[3] \
+                            and prect[2] > 60 * scale():
+                        state["edge_hint"] = ("PANEL", prect, None)          # over the panel: it goes back in
+                    elif fr_ is not None:
                         nx, ntop = rlx - ox, rly - oy
                         side = _edge_for(reg, (nx, ntop - fr_[3], fr_[2], fr_[3]), scale())
                         state["edge_hint"] = (side, reg[2], reg[3]) if side else None
@@ -3668,13 +3702,30 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
                 self.floatdrag = None
                 hint = state.pop("edge_hint", None)
-                if moved and hint:
+                if moved and hint and hint[0] == "PANEL":
+                    state["float"].pop(sec, None)
+                    state["open"].add(sec)
+                    toast(f"{SECTIONS[sec][1]} is back in the panel")
+                elif moved and hint:
                     state["float"].pop(sec, None)
                     state["edge"][sec] = hint[0]
                     toast(f"{SECTIONS[sec][1]} docked to the {hint[0].lower()} edge")
                 if not moved:
                     do_action(context, dkey, ("toggle", sec), event)
                 save_section_layout()
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
+        if getattr(self, "tabdrag", None) is not None:
+            dkey, act, x0, y0, shift = self.tabdrag
+            if event.type == 'MOUSEMOVE':
+                if self._pulled_out(dkey, act[1], mx, my):
+                    self.tabdrag = None
+                return {'RUNNING_MODAL'}
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+                self.tabdrag = None
+                ev_ = types.SimpleNamespace(shift=shift, ctrl=False, alt=False)
+                do_action(context, dkey, act, ev_)
                 invalidate()
                 hud.tag_redraw()
                 return {'RUNNING_MODAL'}
@@ -3706,6 +3757,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 return r
         if getattr(self, "secdrag", None) is not None:
             dkey, sec, y0, moved = self.secdrag
+            if event.type == 'MOUSEMOVE' and self._pulled_out(dkey, sec, mx, my):
+                return {'RUNNING_MODAL'}
             if event.type == 'MOUSEMOVE':
                 rly = my - _layout.get(dkey, {}).get("region", (0, 0, 0, 0))[1]
                 if not moved and abs(rly - y0) > 6 * scale():
@@ -3806,6 +3859,10 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             if event.value in {'PRESS', 'DOUBLE_CLICK'}:
                 for hx, hy, hw, hh, act in reversed(lay["hits"]):
                     if hx <= lx <= hx + hw and hy <= ly <= hy + hh:
+                        if act[0] == "tab" and event.value == 'PRESS':
+                            # a section tab: a click picks it (on release), a drag out of the panel pops it out
+                            self.tabdrag = (key, act, lx, ly, event.shift)
+                            break
                         if act[0] == "toggle":
                             # a section title: a click opens/closes it, a drag moves it (decided on release)
                             self.secdrag = (key, act[1], ly, False)
@@ -3909,6 +3966,31 @@ class MODPRO_OT_reset_section_order(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class MODPRO_OT_reset_panel_layout(bpy.types.Operator):
+    """Put the Mako panel back as it came: docked right, sections in their order, none floating or on an edge"""
+    bl_idname = "modpro.reset_panel_layout"
+    bl_label = "Reset Panel Layout"
+
+    def execute(self, context):
+        ui = context.window_manager.modpro_ui
+        save_section_order([k for k, _v in sorted(SECTIONS.items(), key=lambda kv: kv[1][0])])
+        state["float"].clear()
+        state["edge"].clear()
+        state.pop("float_rects", None)
+        state["open"] = set()
+        state["collapsed"] = set()
+        state["scroll"].clear()
+        ui.panel_collapsed = False
+        ui.panel_fx, ui.panel_fy, ui.panel_fh = -1.0, 0.0, 0.0
+        ui.panel_dock = 'RIGHT'
+        save_section_layout()
+        request_sync(close_sidebar=True)
+        invalidate()
+        hud.tag_redraw()
+        self.report({'INFO'}, "Mako panel back to its default layout")
+        return {'FINISHED'}
+
+
 class MODPRO_OT_panel_open(bpy.types.Operator):
     """Close this sidebar and go to the Mako panel (turns it on if it was off)"""
     bl_idname = "modpro.panel_open"
@@ -3940,7 +4022,8 @@ def register():
     bpy.app.timers.register(_palette_from_prefs, first_interval=0.3)
     bpy.app.timers.register(_check_updated_flag, first_interval=0.8)
     bpy.app.timers.register(load_section_layout, first_interval=0.4)
-    for c in (MODPRO_OT_panel_modal, MODPRO_OT_panel_toggle, MODPRO_OT_panel_open, MODPRO_OT_reset_section_order):
+    for c in (MODPRO_OT_panel_modal, MODPRO_OT_panel_toggle, MODPRO_OT_panel_open, MODPRO_OT_reset_section_order,
+              MODPRO_OT_reset_panel_layout):
         bpy.utils.register_class(c)
     _draw_handle = bpy.types.SpaceView3D.draw_handler_add(draw_callback, (), 'WINDOW', 'POST_PIXEL')
     bpy.app.handlers.load_post.append(_on_load)
@@ -4005,5 +4088,5 @@ def unregister():
     _running = False
     for name in [i.name for i in bpy.data.images if i.name.startswith(".MP ")]:
         bpy.data.images.remove(bpy.data.images[name])
-    for c in (MODPRO_OT_reset_section_order, MODPRO_OT_panel_open, MODPRO_OT_panel_toggle, MODPRO_OT_panel_modal):
+    for c in (MODPRO_OT_reset_section_order, MODPRO_OT_reset_panel_layout, MODPRO_OT_panel_open, MODPRO_OT_panel_toggle, MODPRO_OT_panel_modal):
         bpy.utils.unregister_class(c)

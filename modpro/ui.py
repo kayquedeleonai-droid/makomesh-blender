@@ -1828,6 +1828,7 @@ class VIEW3D_PT_modpro_view(ModProPanel, bpy.types.Panel):
         box.prop(ui, "tab_rail")
         box.prop(ui, "pivot_bar")
         box.prop(ui, "use_classic_sidebar")
+        box.operator("modpro.reset_panel_layout", icon='LOOP_BACK')
         box.operator("modpro.reset_section_order", icon='LOOP_BACK')
         box.row().prop(ui, "panel_dock", expand=True)
         subtitle(layout, "Blender Theme (dark, monochrome)", "sec_visual")

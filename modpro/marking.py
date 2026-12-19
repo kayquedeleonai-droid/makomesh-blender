@@ -562,6 +562,7 @@ class ModProPreferences(bpy.types.AddonPreferences):
         col.prop(self, "corner_style")
         col.prop(self, "fast_panel")
         col.prop(self, "fast_booleans")
+        col.operator("modpro.reset_panel_layout", icon='LOOP_BACK')
         col.operator("modpro.reset_section_order", icon='LOOP_BACK')
         col.prop(self, "explainers")
         col.separator()

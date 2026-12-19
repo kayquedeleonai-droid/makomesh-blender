@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.47.0: Drag sections in and out of the panel; reset the layout
+- **Drag a section out:** drag its title or its tab out of the panel and it becomes a floating window under the mouse (the ⧉ button still works). A click on a tab still picks the section.
+- **Drag it back in:** drop a floating window on the panel (the panel lights up) and the section goes back inside.
+- **Reset Panel Layout** (Display, and Preferences): docked right, sections back in their original order with Create on top, nothing floating or on an edge, panel unfolded.
+
 ## 0.46.0: Dock sections to the view's edges; tuck the panel away
 - **Sections on the edges:** drag a floating section window (its ⧉ button pops it out) to the left, right, top or bottom edge of the view. A cyan line shows the edge it will dock to. There it becomes a compact bar of icon tiles, like Blender's toolbar: vertical on the left / right, horizontal at the top / bottom. Several sections can share an edge, and bars make room for each other and for the docked panel.
   - Tools on a bar work like in the panel: click to run, hover for the tooltip, drag onto Favorites.
