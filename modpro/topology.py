@@ -469,3 +469,88 @@ def register():
 def unregister():
     for c in reversed(classes):
         bpy.utils.unregister_class(c)
+
+
+FIT_NAME = "Mako Fit"
+
+
+def fit_frame(points, normals=None):
+    """Axes that follow a group of points: X along their longest spread, Z across their plane (the way the
+    surface faces), Y the third. Returns a 3x3 matrix (columns = axes) or None."""
+    import numpy as np
+    from mathutils import Matrix, Vector
+    if len(points) < 2:
+        return None
+    c = sum(points, Vector()) / len(points)
+    a = np.array([tuple(p - c) for p in points])
+    w, vec = np.linalg.eigh(a.T @ a)
+    x = Vector(vec[:, 2]).normalized()
+    z = Vector(vec[:, 0]).normalized()
+    nsum = sum(normals, Vector()) if normals else Vector()
+    if len(points) == 2 or w[1] < 0.04 * max(w[2], 1e-12):
+        # a row or two points: the plane is the one that holds the row and faces like the surface
+        if nsum.length > 1e-9:
+            m = nsum - x * nsum.dot(x)
+            if m.length > 1e-9:
+                z = m.normalized()
+    if nsum.length > 1e-9 and z.dot(nsum) < 0:
+        z = -z
+    y = z.cross(x).normalized()
+    x = y.cross(z).normalized()
+    return Matrix((x, y, z)).transposed()
+
+
+class MODPRO_OT_gizmo_fit(bpy.types.Operator):
+    """Rebuild a local gizmo from the selected points: its axes follow them (X along the group, Z across
+    its plane), the pivot goes to their middle and the Scale tool is picked, so you can scale them to 0 on
+    an axis (S, then the axis twice) even when the part has lost its local axis"""
+    bl_idname = "modpro.gizmo_fit"
+    bl_label = "Fit Gizmo to Selection"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    mode: EnumProperty(name="Gizmo", default='FIT', items=[
+        ('FIT', "Fit", "Axes from the selected points"), ('NORMAL', "Normal", "Blender's Normal axes"),
+        ('LOCAL', "Local", "The part's own axes"), ('GLOBAL', "Global", "The world axes")])
+
+    def execute(self, context):
+        import bmesh
+        scn = context.scene
+        slot = scn.transform_orientation_slots[0]
+        if self.mode != 'FIT':
+            slot.type = self.mode
+            return {'FINISHED'}
+        pts, nrm = [], []
+        for o in context.objects_in_mode or [context.active_object]:
+            if o is None or o.type != 'MESH' or o.mode != 'EDIT':
+                continue
+            bm = bmesh.from_edit_mesh(o.data)
+            mw = o.matrix_world
+            n3 = mw.to_3x3().inverted_safe().transposed()
+            for v in bm.verts:
+                if v.select:
+                    pts.append(mw @ v.co)
+                    nrm.append((n3 @ v.normal).normalized())
+        m = fit_frame(pts, nrm)
+        if m is None:
+            self.report({'WARNING'}, "Select two or more points")
+            return {'CANCELLED'}
+        area = context.area if context.area and context.area.type == 'VIEW_3D' else next(
+            (a for a in context.window.screen.areas if a.type == 'VIEW_3D'), None)
+        region = next((r for r in area.regions if r.type == 'WINDOW'), None) if area else None
+        with context.temp_override(area=area, region=region):
+            try:
+                bpy.ops.transform.create_orientation(name=FIT_NAME, use=True, overwrite=True)
+            except RuntimeError:
+                pass
+            slot = scn.transform_orientation_slots[0]
+            if slot.custom_orientation is not None:
+                slot.custom_orientation.matrix = m
+            scn.tool_settings.transform_pivot_point = 'MEDIAN_POINT'
+            try:
+                bpy.ops.wm.tool_set_by_id(name="builtin.scale")
+            except (RuntimeError, TypeError):
+                pass
+        self.report({'INFO'}, "Gizmo fitted to the selection · S then X, Y or Z twice scales on its axes")
+        return {'FINISHED'}
+
+classes = classes + (MODPRO_OT_gizmo_fit,)

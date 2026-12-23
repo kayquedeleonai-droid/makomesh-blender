@@ -1312,7 +1312,15 @@ SELECT_BTNS = (("VISIBLE", "Visible only", "Clicks and box select pick only what
 
 
 def _pivot_height(s):
-    return 9 * 30 * s + 14 * s
+    edit = getattr(bpy.context, "mode", "") == 'EDIT_MESH'
+    return (10 if edit else 9) * 30 * s + 14 * s
+
+
+GIZMO_BTNS = (("FIT", "Fit", "Rebuild a local gizmo from the selected points: X along them, Z across their plane, "
+               "pivot in their middle, Scale tool on. Then S and an axis twice scales on it (0 = flat)"),
+              ("NORMAL", "Normal", "Blender's Normal axes"),
+              ("LOCAL", "Local", "The part's own axes"),
+              ("GLOBAL", "Global", "The world axes"))
 
 
 ALIGN_ANCHORS = (("MIN", "Min", "Line up their low sides (left, front, bottom)"),
@@ -1608,6 +1616,29 @@ def _draw_flatten_rows(context, c, x, ry, w, bw, gap, lab, s, axis_btn, acol):
         if hov:
             state["tip"] = (f"Level: {name}", "Where the flattened points end up: at the lowest point, the "
                             "middle or the highest", gx, rowy)
+            state["tip_fast"] = True
+    # GIZMO: the axes the move / scale gizmo uses; Fit rebuilds them from the selected points
+    rowy = ry - 9 * (bw + 4 * s)
+    text(x + 10 * s, rowy + 9 * s, "GIZMO", 7.5 * s, MUTED, spacing=0.8 * s)
+    slot = context.scene.transform_orientation_slots[0]
+    curg = "FIT" if slot.type not in {'GLOBAL', 'LOCAL', 'NORMAL'} else slot.type
+    sx = x + 10 * s + lab
+    sw = x + w - 10 * s - sx
+    card(sx, rowy, sw, bw, 6 * s, CARD, LINE)
+    seg = sw / len(GIZMO_BTNS)
+    gcol = hexc(SEC_HEX["editar"])
+    for k, (val, name, desc) in enumerate(GIZMO_BTNS):
+        gx = sx + k * seg
+        hov = c.hit(gx, rowy, seg, bw, ("gizmo", val))
+        on = curg == val
+        if on:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, (*gcol[:3], 0.22), (*gcol[:3], 0.8))
+        elif hov:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, HOVER, LINE)
+        text(gx + seg / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, (1, 1, 1, 1) if on else (TXT if hov else MUTED),
+             'C', bold=on)
+        if hov:
+            state["tip"] = (f"Gizmo: {name}", desc, gx, rowy)
             state["tip_fast"] = True
 
 
@@ -4127,6 +4158,15 @@ def do_action(context, key, act, event=None):
                 sp.overlay.show_wireframes = not sp.overlay.show_wireframes
             else:
                 _set_xray(sp, not _xray_on(sp))
+        invalidate()
+    elif kind == "gizmo":
+        try:
+            r = bpy.ops.modpro.gizmo_fit(mode=act[1])
+        except RuntimeError:
+            r = {'CANCELLED'}
+        if act[1] == 'FIT':
+            toast("Gizmo fitted to the selection · S, then an axis twice" if 'FINISHED' in r
+                  else "Select two or more points (Edit Mode)")
         invalidate()
     elif kind == "flat":
         try:

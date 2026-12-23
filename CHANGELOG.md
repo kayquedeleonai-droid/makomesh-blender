@@ -2,6 +2,13 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.57.0: GIZMO row: rebuild a local gizmo from the selected points
+- **In Edit Mode, GIZMO › Fit builds the gizmo's axes from the selected points:**
+  - X along the group, Z square to their plane (facing like the surface), Y the third.
+  - The pivot goes to their middle and the Scale tool comes on.
+  - Then scale on an axis as usual (drag the handle, or S then the axis twice). Scaling to 0 lays them flat, even on a part that lost its local axis.
+- **Normal, Local and Global** switch the gizmo back to Blender's own axes.
+
 ## 0.56.1: FLATTEN row in Edit Mode, like scaling to 0 on an axis
 - **In Edit Mode the panel's bottom rows become FLATTEN and LOCAL.** They press the selected points onto one plane: each point keeps its place on the plane and isn't merged, like scaling to 0 on one axis in Maya.
   - **Auto:** onto the plane they lie closest to, no axis needed.
