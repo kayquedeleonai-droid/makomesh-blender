@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.56.1: FLATTEN row in Edit Mode, like scaling to 0 on an axis
+- **In Edit Mode the panel's bottom rows become FLATTEN and LOCAL.** They press the selected points onto one plane: each point keeps its place on the plane and isn't merged, like scaling to 0 on one axis in Maya.
+  - **Auto:** onto the plane they lie closest to, no axis needed.
+  - **View:** flat in depth as you see them, like scaling to 0 on the depth axis.
+  - **X / Y / Z:** world axes.
+  - **LOCAL X / Y / Z:** the part's own axes.
+  - **Min / Mid / Max:** at which level they end up.
+- Each one is a History step; its balloon lets you switch the plane later.
+
 ## 0.56.0: Put points on one plane, no local axis needed
 - **In Edit Mode, ALIGN X / Y / Z gives the selected points the same X, Y or Z** (world), all on one level, even on a rotated part whose local axis is lost. Min / Mid / Max picks the level: the lowest point, the middle or the highest.
 - **Flatten is smarter:**

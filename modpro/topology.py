@@ -348,13 +348,28 @@ class MODPRO_OT_flatten(_EditOp, bpy.types.Operator):
     influence: FloatProperty(name="Influence", default=1.0, min=0.0, max=1.0, subtype='FACTOR')
     plane: EnumProperty(name="Plane", default='AUTO', items=[
         ('AUTO', "Auto", "The plane the points lie closest to"), ('NORMAL', "Normal", "Square to the normal"),
-        ('X', "X", "Same world X"), ('Y', "Y", "Same world Y"), ('Z', "Z", "Same world Z")])
+        ('X', "X", "Same world X"), ('Y', "Y", "Same world Y"), ('Z', "Z", "Same world Z"),
+        ('LX', "Local X", ""), ('LY', "Local Y", ""), ('LZ', "Local Z", ""),
+        ('VIEW', "View", "Flat in depth as seen from the view (scale to 0 on the depth axis)")])
     level: EnumProperty(name="Level", default='CENTER', items=[
         ('CENTER', "Mid", ""), ('MIN', "Min", ""), ('MAX', "Max", "")])
 
     def execute(self, context):
         from . import tweak
-        st = tweak.start(context, 'FLATTEN', influence=self.influence, flat_plane=self.plane, flat_to=self.level)
+        kw = {}
+        if self.plane == 'VIEW':
+            rv = context.region_data
+            if rv is None:                       # run from the panel: use the 3D view under it
+                for area in context.window.screen.areas if context.window else []:
+                    if area.type == 'VIEW_3D':
+                        rv = area.spaces.active.region_3d
+                        break
+            from mathutils import Vector
+            d = (rv.view_rotation @ Vector((0.0, 0.0, 1.0))) if rv is not None else Vector((0.0, 0.0, 1.0))
+            n = context.active_object.matrix_world.to_3x3().transposed() @ d     # the view's depth, in the part
+            kw["flat_view"] = tuple(n.normalized())
+        st = tweak.start(context, 'FLATTEN', influence=self.influence, flat_plane=self.plane, flat_to=self.level,
+                         **kw)
         if st is None:
             self.report({'WARNING'}, "The current selection doesn't work for this action")
             return {'CANCELLED'}

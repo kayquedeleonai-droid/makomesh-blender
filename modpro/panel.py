@@ -1494,6 +1494,9 @@ def _draw_arrange_rows(context, c, x, ry, w, bw, gap, lab, s):
                         f"Give the selected points the same {ax} (world): all on one level "
                         f"{AXIS_WORDS[ax]}, without needing the local axis. Min / Mid / Max: at which level")
 
+    if edit:
+        _draw_flatten_rows(context, c, x, ry, w, bw, gap, lab, s, axis_btn, acol)
+        return
     # ALIGN
     rowy = ry - 7 * (bw + 4 * s)
     text(x + 10 * s, rowy + 9 * s, "ALIGN", 7.5 * s, MUTED, spacing=0.8 * s)
@@ -1556,6 +1559,56 @@ def _draw_arrange_rows(context, c, x, ry, w, bw, gap, lab, s):
     if hov:
         state["tip"] = ("Put back", "The parts go back where they were before you aligned or spread them", bx, rowy)
         state["tip_fast"] = True
+
+
+def _draw_flatten_rows(context, c, x, ry, w, bw, gap, lab, s, axis_btn, acol):
+    """Edit Mode: press the selected points flat onto one plane, like scaling them to 0 on one axis (Maya's
+    trick), without needing the right axis set up. Each one is a History step."""
+    ui = context.window_manager.modpro_ui
+    rowy = ry - 7 * (bw + 4 * s)
+    text(x + 10 * s, rowy + 9 * s, "FLATTEN", 7.5 * s, MUTED, spacing=0.8 * s)
+    bx = x + 10 * s + lab
+    wide = (bw * 2 + gap)
+    for val, name, desc in (("AUTO", "Auto", "Onto the plane the points lie closest to: no axis needed (a row "
+                             "across a part: its ups and downs are pressed out)"),
+                            ("VIEW", "View", "Flat in depth, as you see them now: like scaling to 0 on the depth "
+                             "axis")):
+        hov = c.hit(bx, rowy, wide, bw, ("flat", val))
+        card(bx, rowy, wide, bw, 6 * s, HOVER if hov else CARD, (*acol[:3], 0.8) if hov else LINE)
+        text(bx + wide / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, TXT if hov else MUTED, 'C', bold=hov)
+        if hov:
+            state["tip"] = (f"Flatten: {name}", desc, bx, rowy)
+            state["tip_fast"] = True
+        bx += wide + gap
+    bx += 6 * s
+    for ax in ("X", "Y", "Z"):
+        bx = axis_btn(bx, rowy, ax, False, ("flat", ax), f"Flatten on world {ax}",
+                      f"The selected points all get the same {ax} (world): like scaling to 0 on {ax}. "
+                      "Min / Mid / Max below: at which level")
+    # LOCAL: the part's own axes, + the level
+    rowy = ry - 8 * (bw + 4 * s)
+    text(x + 10 * s, rowy + 9 * s, "LOCAL", 7.5 * s, MUTED, spacing=0.8 * s)
+    bx = x + 10 * s + lab
+    for ax in ("X", "Y", "Z"):
+        bx = axis_btn(bx, rowy, ax, False, ("flat", "L" + ax), f"Flatten on local {ax}",
+                      f"Flat across the part's own {ax} axis (it turns with the part)")
+    bx += 6 * s
+    sw = x + w - 10 * s - bx
+    card(bx, rowy, sw, bw, 6 * s, CARD, LINE)
+    seg = sw / len(ALIGN_ANCHORS)
+    for k, (val, name, desc) in enumerate(ALIGN_ANCHORS):
+        gx = bx + k * seg
+        hov = c.hit(gx, rowy, seg, bw, ("align_anchor", val))
+        on = ui.align_anchor == val
+        if on:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, (*acol[:3], 0.22), (*acol[:3], 0.8))
+        elif hov:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, HOVER, LINE)
+        text(gx + seg / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, (1, 1, 1, 1) if on else (TXT if hov else MUTED), 'C', bold=on)
+        if hov:
+            state["tip"] = (f"Level: {name}", "Where the flattened points end up: at the lowest point, the "
+                            "middle or the highest", gx, rowy)
+            state["tip_fast"] = True
 
 
 def _pivot_button(c, t, bx, by, bw, s, letter=None, on=False):
@@ -4074,6 +4127,16 @@ def do_action(context, key, act, event=None):
                 sp.overlay.show_wireframes = not sp.overlay.show_wireframes
             else:
                 _set_xray(sp, not _xray_on(sp))
+        invalidate()
+    elif kind == "flat":
+        try:
+            r = bpy.ops.modpro.flatten(plane=act[1], level=context.window_manager.modpro_ui.align_anchor)
+        except RuntimeError:
+            r = {'CANCELLED'}
+        names = {"AUTO": "onto their plane", "VIEW": "in depth (view)", "LX": "on local X", "LY": "on local Y",
+                 "LZ": "on local Z"}
+        toast(f"Points flattened {names.get(act[1], 'on ' + act[1])}" if 'FINISHED' in r
+              else "Select points to flatten (Edit Mode)")
         invalidate()
     elif kind in ("align_axis", "spread_axis", "align_anchor", "arrange_reset"):
         _arrange_action(context, act)

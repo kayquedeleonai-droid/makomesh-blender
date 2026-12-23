@@ -69,7 +69,12 @@ STEP_FIELDS = {
         ('NORMAL', "Normal", "Square to the average normal: flat as seen from straight on"),
         ('X', "X", "Same X for all: flat across the world X axis"),
         ('Y', "Y", "Same Y for all: flat across the world Y axis (depth)"),
-        ('Z', "Z", "Same Z for all: all at one height")]),
+        ('Z', "Z", "Same Z for all: all at one height"),
+        ('LX', "Local X", "Flat across the part's own X axis"), ('LY', "Local Y", "Flat across the part's own Y axis"),
+        ('LZ', "Local Z", "Flat across the part's own Z axis"),
+        ('VIEW', "View", "Flat in depth, as seen from the view it was made in: like scaling to 0 on the "
+                         "depth axis")]),
+    "flat_view": FloatVectorProperty(name="View Depth", size=3, default=(0.0, 0.0, 1.0), update=_step_upd),
     "flat_to": EnumProperty(name="Level", default='CENTER', update=_step_upd, items=[
         ('CENTER', "Mid", "Through the middle of the points"), ('MIN', "Min", "At the lowest point"),
         ('MAX', "Max", "At the highest point")]),

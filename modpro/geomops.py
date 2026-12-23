@@ -408,7 +408,11 @@ def flatten(bm, p):
     c = sum((v.co for v in verts), Vector()) / len(verts)
     ob = getattr(p, "id_data", None)
     mw = ob.matrix_world.to_3x3() if ob is not None and hasattr(ob, "matrix_world") else None
-    if plane in {'X', 'Y', 'Z'}:
+    if plane in {'LX', 'LY', 'LZ'}:
+        n = Vector((1.0 if plane == 'LX' else 0.0, 1.0 if plane == 'LY' else 0.0, 1.0 if plane == 'LZ' else 0.0))
+    elif plane == 'VIEW':
+        n = Vector(getattr(p, "flat_view", (0.0, 0.0, 1.0)))
+    elif plane in {'X', 'Y', 'Z'}:
         w = Vector((1.0 if plane == 'X' else 0.0, 1.0 if plane == 'Y' else 0.0, 1.0 if plane == 'Z' else 0.0))
         n = (mw.transposed() @ w) if mw is not None else w      # a world plane's normal, in the mesh's space
     else:
