@@ -340,15 +340,21 @@ class MODPRO_OT_hole(_EditOp, bpy.types.Operator):
 
 
 class MODPRO_OT_flatten(_EditOp, bpy.types.Operator):
-    """Flatten the selection onto a plane"""
+    """Put the selected points on one plane: the plane they lie closest to, or the same X, Y or Z for all
+    (no local axis needed). Change it in the balloon"""
     bl_idname = "modpro.flatten"
     bl_label = "Flatten"
 
     influence: FloatProperty(name="Influence", default=1.0, min=0.0, max=1.0, subtype='FACTOR')
+    plane: EnumProperty(name="Plane", default='AUTO', items=[
+        ('AUTO', "Auto", "The plane the points lie closest to"), ('NORMAL', "Normal", "Square to the normal"),
+        ('X', "X", "Same world X"), ('Y', "Y", "Same world Y"), ('Z', "Z", "Same world Z")])
+    level: EnumProperty(name="Level", default='CENTER', items=[
+        ('CENTER', "Mid", ""), ('MIN', "Min", ""), ('MAX', "Max", "")])
 
     def execute(self, context):
         from . import tweak
-        st = tweak.start(context, 'FLATTEN', influence=self.influence)
+        st = tweak.start(context, 'FLATTEN', influence=self.influence, flat_plane=self.plane, flat_to=self.level)
         if st is None:
             self.report({'WARNING'}, "The current selection doesn't work for this action")
             return {'CANCELLED'}

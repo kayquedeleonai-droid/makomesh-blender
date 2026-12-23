@@ -2,6 +2,17 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.56.0: Put points on one plane, no local axis needed
+- **In Edit Mode, ALIGN X / Y / Z gives the selected points the same X, Y or Z** (world), all on one level, even on a rotated part whose local axis is lost. Min / Mid / Max picks the level: the lowest point, the middle or the highest.
+- **Flatten is smarter:**
+  - Auto finds the plane the points lie closest to.
+  - On a row of points across a part (an edge loop), it presses out their ups and downs along the surface and leaves each where it is along the row.
+- **Its balloon offers:**
+  - Plane: Auto, Normal, X, Y or Z.
+  - Level: Mid, Min or Max.
+  - Influence.
+- Every flatten is a History step, changeable later.
+
 ## 0.55.0: Curves have a History
 - **A curve's History lists, in order:**
   - its shape (Base: Rectangle, Circle…);

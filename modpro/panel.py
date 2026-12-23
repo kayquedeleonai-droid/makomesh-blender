@@ -1471,7 +1471,8 @@ def _draw_arrange_rows(context, c, x, ry, w, bw, gap, lab, s):
     SPREAD: lay them in a row along an axis with a gap you drag; ↺ puts them back where they started."""
     ui = context.window_manager.modpro_ui
     acol = hexc(SEC_HEX["origem"])
-    ok = context.mode == 'OBJECT' and len([o for o in context.selected_objects]) >= 2
+    edit = context.mode == 'EDIT_MESH'
+    ok = edit or (context.mode == 'OBJECT' and len([o for o in context.selected_objects]) >= 2)
     tc = (TXT, MUTED) if ok else (DIM, DIM)
 
     def axis_btn(bx, rowy, ax, on, act, title, desc):
@@ -1487,11 +1488,20 @@ def _draw_arrange_rows(context, c, x, ry, w, bw, gap, lab, s):
             state["tip_fast"] = True
         return bx + bw + gap
 
+    def axis_btn_edit(bx, rowy, ax):
+        """Edit Mode: ALIGN X / Y / Z puts the selected points on one level on that world axis."""
+        return axis_btn(bx, rowy, ax, False, ("align_axis", ax), f"Flatten on {ax}",
+                        f"Give the selected points the same {ax} (world): all on one level "
+                        f"{AXIS_WORDS[ax]}, without needing the local axis. Min / Mid / Max: at which level")
+
     # ALIGN
     rowy = ry - 7 * (bw + 4 * s)
     text(x + 10 * s, rowy + 9 * s, "ALIGN", 7.5 * s, MUTED, spacing=0.8 * s)
     bx = x + 10 * s + lab
     for ax, on in (("X", ui.align_x), ("Y", ui.align_y), ("Z", ui.align_z)):
+        if edit:
+            bx = axis_btn_edit(bx, rowy, ax)
+            continue
         bx = axis_btn(bx, rowy, ax, on, ("align_axis", ax), f"Align {ax}",
                       f"Line the selected parts up {AXIS_WORDS[ax]}, on the active one (click again: back)")
     bx += 6 * s
@@ -2682,6 +2692,24 @@ def _arrange_action(context, act):
             ui.spread_axis = 'NONE'
             bpy.ops.ed.undo_push(message="Put back")
             toast("Back where they were")
+        invalidate()
+        return
+    if context.mode == 'EDIT_MESH':
+        # points: ALIGN X / Y / Z flattens them on that world axis (a History step, adjustable in its balloon)
+        if kind == "align_axis":
+            try:
+                r = bpy.ops.modpro.flatten(plane=act[1], level=ui.align_anchor)
+            except RuntimeError as e:
+                r = {'CANCELLED'}
+            toast(f"Points flattened on {act[1]}" if 'FINISHED' in r else "Select two or more points")
+        elif kind == "align_anchor":
+            AR._busy[0] = True
+            try:
+                ui.align_anchor = act[1]
+            finally:
+                AR._busy[0] = False
+        else:
+            toast("Spread works on parts, in Object Mode")
         invalidate()
         return
     objs = AR._parts(context)

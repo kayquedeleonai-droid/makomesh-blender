@@ -37,7 +37,7 @@ FIELDS = {
     'CIRCLE': [("influence", "Influence"), ("circle_cuts", "Extra Divisions"), ("uniform", "Even Spacing")],
     'HOLE': [("hole_margin", "Margin"), ("hole_segments", "Sides"), ("hole_thickness", "Rim"),
              ("hole_depth", "Depth")],
-    'FLATTEN': [("influence", "Influence")],
+    'FLATTEN': [("flat_plane", "Plane"), ("flat_to", "Level"), ("influence", "Influence")],
     'STRAIGHTEN': [("uniform", "Even Spacing")],
     'RELAX': [("relax_factor", "Strength"), ("relax_repeat", "Iterations")],
     'SUBDIVIDE': [("sub_cuts", "Cuts")],
@@ -397,18 +397,46 @@ def hole(bm, p):
 
 
 def flatten(bm, p):
+    """Put the selected points on one plane. Auto finds the plane they lie closest to; a row of points (an
+    edge loop across a part) gets its bumps along the surface normal pressed out. X / Y / Z (world) give all
+    the same X, Y or Z, without needing the right local axis."""
     verts = sel_verts(bm)
-    if len(verts) < 3:
+    if len(verts) < 2:
         return False
+    import numpy as np
+    plane = getattr(p, "flat_plane", 'AUTO')
     c = sum((v.co for v in verts), Vector()) / len(verts)
-    faces = sel_faces(bm)
-    n = sum((f.normal * f.calc_area() for f in faces), Vector()) if faces else Vector()
+    ob = getattr(p, "id_data", None)
+    mw = ob.matrix_world.to_3x3() if ob is not None and hasattr(ob, "matrix_world") else None
+    if plane in {'X', 'Y', 'Z'}:
+        w = Vector((1.0 if plane == 'X' else 0.0, 1.0 if plane == 'Y' else 0.0, 1.0 if plane == 'Z' else 0.0))
+        n = (mw.transposed() @ w) if mw is not None else w      # a world plane's normal, in the mesh's space
+    else:
+        if len(verts) < 3:
+            return False
+        vn = sum((v.normal for v in verts), Vector())
+        faces = sel_faces(bm)
+        n = sum((f.normal * f.calc_area() for f in faces), Vector()) if faces and plane == 'AUTO' else Vector()
+        if plane == 'NORMAL':
+            n = vn.copy()
+        if n.length < 1e-12:
+            a_ = np.array([tuple(v.co - c) for v in verts])
+            wv, vec = np.linalg.eigh(a_.T @ a_)
+            n = Vector(vec[:, 0])
+            line = Vector(vec[:, 2])
+            if wv[1] < 0.04 * max(wv[2], 1e-12) and vn.length > 1e-9:
+                # nearly a straight row: any plane through the line fits; take the one that presses the
+                # bumps along the surface out (normal = the vertex normals, minus the row's direction)
+                m = vn - line * vn.dot(line)
+                if m.length > 1e-9:
+                    n = m
     if n.length < 1e-12:
-        import numpy as np
-        a = np.array([tuple(v.co - c) for v in verts])
-        _w, vec = np.linalg.eigh(a.T @ a)
-        n = Vector(vec[:, 0])
+        return False
     n.normalize()
+    to = getattr(p, "flat_to", 'CENTER')
+    if to != 'CENTER':
+        ds = [(v.co - c).dot(n) for v in verts]
+        c = c + n * (min(ds) if to == 'MIN' else max(ds))
     for v in verts:
         v.co = v.co.lerp(v.co - n * (v.co - c).dot(n), p.influence)
     bm.normal_update()

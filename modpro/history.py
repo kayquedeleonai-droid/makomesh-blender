@@ -63,6 +63,16 @@ STEP_FIELDS = {
     "vertices": BoolProperty(name="Vertices Only", default=False, update=_step_upd),
     "pl_width": _dist("Width", 0.03, 1e-4, 0.1),
     "pl_depth": _dist("Depth", 0.03, 1e-4, 0.1),
+    "flat_plane": EnumProperty(name="Plane", default='AUTO', update=_step_upd, items=[
+        ('AUTO', "Auto", "The plane the points lie closest to (a row of points: their bumps along the "
+                         "surface are pressed out)"),
+        ('NORMAL', "Normal", "Square to the average normal: flat as seen from straight on"),
+        ('X', "X", "Same X for all: flat across the world X axis"),
+        ('Y', "Y", "Same Y for all: flat across the world Y axis (depth)"),
+        ('Z', "Z", "Same Z for all: all at one height")]),
+    "flat_to": EnumProperty(name="Level", default='CENTER', update=_step_upd, items=[
+        ('CENTER', "Mid", "Through the middle of the points"), ('MIN', "Min", "At the lowest point"),
+        ('MAX', "Max", "At the highest point")]),
     "influence": FloatProperty(name="Influence", default=1.0, min=0.0, max=1.0, subtype='FACTOR',
                                update=_step_upd),
     "uniform": BoolProperty(name="Even Spacing", default=True, update=_step_upd),
