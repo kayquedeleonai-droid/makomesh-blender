@@ -8,6 +8,9 @@ The newest version is on top. The first line of each section (after the version)
 - Floating windows now go over the 3D views only; they can't cover other editors (Outliner, Properties, Timeline).
 - They no longer keep clear of the docked panel: you choose where they sit.
 
+## 0.59.4: Quad Draw leaves Mako's windows alone
+- **With Quad Draw on, the mouse over Mako's panel, a floating window, an edge bar or a balloon works as usual:** you can drag the window or press its buttons. Before, Quad Draw took the click and dropped a point there.
+
 ## 0.59.3: Quad Draw: moving a vertex works again; works in every viewport
 - **Fixed a Python error when dragging a vertex in Quad Draw.**
 - **Quad Draw follows the 3D view under the mouse:** with the view split (perspective, side, front…), hovering and grabbing vertices, dots, quads and loops work in whichever viewport you're in, orthographic views included, not only the one it started in.

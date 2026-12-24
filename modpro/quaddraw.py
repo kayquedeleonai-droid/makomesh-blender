@@ -576,9 +576,37 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                         self.region, self.rv3d = r, rv
                     return
 
+    def _over_ui(self, event):
+        """The mouse is over Mako's own panel, a floating window, an edge bar or a balloon: those get the
+        click (to drag a window, press a button), not Quad Draw."""
+        try:
+            from . import panel as P
+            key = self.region.as_pointer()
+            lx, ly = event.mouse_x - self.region.x, event.mouse_y - self.region.y
+            lay = P._layout.get(key)
+            if lay:
+                for hx, hy, hw, hh, _act in lay.get("hits", []):
+                    if hx <= lx <= hx + hw and hy <= ly <= hy + hh:
+                        return True
+                for r in [lay.get("rect")] + list(lay.get("floats") or []):
+                    if r and r[0] <= lx <= r[0] + r[2] and r[1] <= ly <= r[1] + r[3]:
+                        return True
+            for hl in hud._layout.get(key, []) or []:
+                b = hl.get("box") if isinstance(hl, dict) else None
+                if b and b[0] <= event.mouse_x <= b[0] + b[2] and b[1] <= event.mouse_y <= b[1] + b[3]:
+                    return True
+        except Exception:
+            return False
+        return False
+
     def modal(self, context, event):
         if self.drag is None and self.press is None:     # mid-drag stay in the view it began in
             self._follow_view(context, event)
+            if event.type in {'LEFTMOUSE', 'MOUSEMOVE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and self._over_ui(event):
+                self._ui_hover = True
+                self.region.tag_redraw()
+                return {'PASS_THROUGH'}                   # Mako's panel / windows handle it
+        self._ui_hover = False
         self.mouse = (event.mouse_x - self.region.x, event.mouse_y - self.region.y)
         self.shift, self.ctrl, self.alt = event.shift, event.ctrl, event.alt
         if event.type == 'TAB':                     # Maya's Tab: held, a drag extends a border edge
@@ -800,7 +828,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         return {'RUNNING_MODAL'}
 
     def _draw(self):
-        if bpy.context.region != self.region:
+        if bpy.context.region != self.region or getattr(self, "_ui_hover", False):
             return
         try:
             s = bpy.context.preferences.system.ui_scale
