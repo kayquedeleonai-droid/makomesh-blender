@@ -9,7 +9,8 @@ Shift + drag      : relax brush, evens out the quads under the brush and sticks 
 Ctrl + hover/click: by an inner edge: preview and insert an edge loop through it (like Maya).
                     By a border edge: extend it toward the mouse; keep dragging to lay a whole strip
 Tab + drag        : extend the nearest border edge (Maya's Tab extend)
-Ctrl+Shift+click  : delete the face (or loose dot) under the mouse
+Alt (or Ctrl+Shift): the face under the mouse turns red; click deletes it (or the loose dot)
+Over a vertex     : it lights up; press and drag to move it
 L                 : insert an edge loop through the edge under the mouse
 X                 : live symmetry on X (a mirror with clipping: draw one half, the other follows)
 R                 : relax everything ·  [ ] : brush size
@@ -148,8 +149,29 @@ def extend(context, obj, bm, edge, target_w):
     return f
 
 
+def face_under(bm, to2d, mouse, obj):
+    """The face whose outline on screen holds the mouse (the nearest one when several do)."""
+    from mathutils.geometry import intersect_point_tri_2d
+    m = Vector(mouse)
+    best, bd = None, 1e18
+    for f in bm.faces:
+        pts = [to2d(_world(obj, v.co)) for v in f.verts]
+        if any(q is None for q in pts):
+            continue
+        pts = [Vector(q) for q in pts]
+        inside = any(intersect_point_tri_2d(m, pts[0], pts[i], pts[i + 1]) for i in range(1, len(pts) - 1))
+        if inside:
+            c = sum(pts, Vector((0, 0))) / len(pts)
+            d = (c - m).length
+            if d < bd:
+                best, bd = f, d
+    return best
+
+
 def delete_at(bm, to2d, mouse, obj):
-    faces = nearest(bm.faces, to2d, mouse, lambda f: _world(obj, f.calc_center_median()), n=1, maxdist=60)
+    f0 = face_under(bm, to2d, mouse, obj)
+    faces = [f0] if f0 is not None else \
+        nearest(bm.faces, to2d, mouse, lambda f: _world(obj, f.calc_center_median()), n=1, maxdist=60)
     if faces:
         bmesh.ops.delete(bm, geom=faces, context='FACES_ONLY')
         loose = [v for v in bm.verts if not v.link_edges]
@@ -470,7 +492,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         self.rv3d = context.region_data
         self.mouse = (event.mouse_region_x, event.mouse_region_y)
         self.drag = None
-        self.shift = self.ctrl = False
+        self.shift = self.ctrl = self.alt = False
         self.tab = False
         self.press = None           # (x, y, shift, ctrl) of a press that may become a drag
         self.brushing = False       # Shift+drag: relax brush
@@ -487,7 +509,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         context.workspace.status_text_set(
             f"Quad Draw {where} · P switch:  Click dot / drag vertex (weld)  |  Shift+Click quad (by a corner: completes it)  |  "
             f"Shift+Drag relax  |  Ctrl by an edge: loop · by the border: extend  |  Tab+Drag strip  |  "
-            f"X symmetry ({sym})  |  Ctrl+Shift+Click delete  |  [ ] brush  |  R relax all  |  Right click / Esc done")
+            f"X symmetry ({sym})  |  Alt+Click delete face  |  [ ] brush  |  R relax all  |  Right click / Esc done")
 
     def to2d(self, p):
         r = location_3d_to_region_2d(self.region, self.rv3d, p)
@@ -505,6 +527,15 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         n = (self.rv3d.view_rotation @ Vector((0.0, 0.0, -1.0))).normalized()
         _view_dir[0] = n
         c = context.scene.cursor.location
+        # new points sit at the depth of the points already drawn near the mouse (so a quad completed from a
+        # corner stays flat with it), the 3D cursor only for the first ones
+        try:
+            bm = self._bm()
+            near = nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(self.obj, v.co), 3, 250)
+            if near:
+                c = sum((_world(self.obj, v.co) for v in near), Vector()) / len(near)
+        except (AttributeError, ReferenceError):
+            pass
         p = intersect_line_plane(o, o + d, c, n)
         if p is None:
             return None
@@ -526,7 +557,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
 
     def modal(self, context, event):
         self.mouse = (event.mouse_x - self.region.x, event.mouse_y - self.region.y)
-        self.shift, self.ctrl = event.shift, event.ctrl
+        self.shift, self.ctrl, self.alt = event.shift, event.ctrl, event.alt
         if event.type == 'TAB':                     # Maya's Tab: held, a drag extends a border edge
             self.tab = event.value == 'PRESS' or (event.value != 'RELEASE' and self.tab)
             self.region.tag_redraw()
@@ -534,6 +565,9 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         if event.type in {'RIGHTMOUSE', 'ESC', 'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS':
             self._finish(context)
             return {'FINISHED'}
+        if event.type in {'LEFT_ALT', 'RIGHT_ALT', 'LEFT_CTRL', 'RIGHT_CTRL', 'LEFT_SHIFT', 'RIGHT_SHIFT'}:
+            self.region.tag_redraw()
+            return {'RUNNING_MODAL'}
         if event.type == 'MOUSEMOVE':
             self._move(context)
             self.region.tag_redraw()
@@ -585,7 +619,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         bm = self._bm()
         obj = self.obj
         self.press = (self.mouse[0], self.mouse[1], event.shift, event.ctrl)
-        if event.ctrl and event.shift:
+        if (event.ctrl and event.shift) or event.alt:
             delete_at(bm, self.to2d, self.mouse, obj)
             self.press = None
             self._update()
@@ -791,6 +825,24 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 b = self.to2d(mwl @ Vector((0, 0, 1)))
                 if a and b:
                     _ln(*a, *b, 1.2 * s, (0.65, 0.55, 0.99, 0.5))      # the mirror plane, edge-on hint
+            if self.alt or (self.ctrl and self.shift):  # delete: the face under the mouse goes red
+                f = face_under(bm, self.to2d, self.mouse, obj)
+                if f is not None:
+                    pts = [self.to2d(_world(obj, v.co)) for v in f.verts]
+                    if all(pts):
+                        for i in range(len(pts)):
+                            line(*pts[i], *pts[(i + 1) % len(pts)], 3 * s, (0.97, 0.36, 0.36, 0.95))
+                        c_ = (sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts))
+                        line(c_[0] - 6 * s, c_[1] - 6 * s, c_[0] + 6 * s, c_[1] + 6 * s, 2.2 * s, (0.97, 0.36, 0.36, 0.95))
+                        line(c_[0] - 6 * s, c_[1] + 6 * s, c_[0] + 6 * s, c_[1] - 6 * s, 2.2 * s, (0.97, 0.36, 0.36, 0.95))
+            elif self.drag is None and not (self.shift or self.ctrl or self.tab):
+                # over a vertex: it lights up, a press moves it
+                hv = nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(obj, v.co), 1, 12)
+                if hv:
+                    pt = self.to2d(_world(obj, hv[0].co))
+                    if pt:
+                        ring(pt[0], pt[1], 8 * s, 2.0 * s, (1, 1, 1, 0.95))
+                        _disc_ = hud.rrect(pt[0] - 3 * s, pt[1] - 3 * s, 6 * s, 6 * s, 3 * s, (1, 1, 1, 0.95))
             if self.drag is not None:                 # auto-weld: the vertex it will join lights up
                 t = weld_target(bm, self._vget(self.drag), self.to2d, obj)
                 if t is not None:

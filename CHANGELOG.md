@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.59.2: Quad Draw: corner quads stay in place, Alt deletes, vertices light up
+- **Completing a quad from a corner** (Shift) no longer throws the new point far away. On the drawing plane, new points now sit at the depth of the points already drawn near the mouse; the 3D cursor is only used for the first ones.
+- **Alt over a face** turns it red; Alt + click deletes it. Ctrl + Shift still works too.
+- **Hovering a vertex** lights it up: press and drag to move it (let go on another vertex to weld).
+
 ## 0.59.1: No flicker while resizing a viewport
 - **Resizing a 3D view no longer makes the Mako panel flicker:**
   - While the size changes, the panel is drawn straight to the screen instead of rebuilding its cached image every frame.
