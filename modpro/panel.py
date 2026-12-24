@@ -3987,11 +3987,29 @@ def draw_cached(context, region, area, mouse):
     fr = _frames.get(key)
     sig = _signature(context, region, box, mouse, key)
     now = time.time()
-    try:
-        if fr is None or fr["size"] != (rw, rh):
+    if fr is None or fr["size"] != (rw, rh):
+        # the view is being resized: draw straight to the screen (a new image each frame would flicker),
+        # and make the cached image again once the size has settled
+        st_ = _resize.get(key)
+        if st_ is None or st_[0] != (rw, rh):
+            _resize[key] = ((rw, rh), now)
+            _redraw_later(0.3)
+            return draw_panel(context, region, area, mouse)
+        if now - st_[1] < 0.25:
+            _redraw_later(0.3)
+            return draw_panel(context, region, area, mouse)
+        try:
             if fr is not None:
                 fr["off"].free()
             fr = _frames[key] = {"off": gpu.types.GPUOffScreen(rw, rh), "size": (rw, rh), "sig": None, "t": 0.0}
+        except Exception as e:
+            print("Mako panel: frame cache off,", e)
+            _cache_ok = False
+            return draw_panel(context, region, area, mouse)
+        _resize.pop(key, None)
+        _redraw_later(0.02)                     # use the new image from the next frame on
+        return draw_panel(context, region, area, mouse)
+    try:
         if fr["sig"] != sig or now - fr["t"] > 5.0:
             off = fr["off"]
             with off.bind():
@@ -4030,6 +4048,28 @@ def draw_cached(context, region, area, mouse):
     _draw_tip(Ctx(scale(), mouse, None), box[0], scale())
     _draw_ghost(scale())
     return lay
+
+
+_resize = {}
+
+
+def _redraw_later(dt):
+    """Redraw the 3D views a moment from now (once), e.g. when a resize has settled."""
+    if _redraw_later.pending:
+        return
+    _redraw_later.pending = True
+
+    def tick():
+        _redraw_later.pending = False
+        try:
+            hud.tag_redraw()
+        except Exception:
+            pass
+        return None
+    bpy.app.timers.register(tick, first_interval=dt)
+
+
+_redraw_later.pending = False
 
 
 def free_frames():

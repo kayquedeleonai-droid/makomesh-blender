@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.59.1: No flicker while resizing a viewport
+- **Resizing a 3D view no longer makes the Mako panel flicker:**
+  - While the size changes, the panel is drawn straight to the screen instead of rebuilding its cached image every frame.
+  - The cache is rebuilt once the size settles, and only used from the next frame.
+
 ## 0.59.0: Quad Draw without a sculpt: draw on a plane
 - **Quad Draw no longer needs a Live part.** Without one, it draws on a plane that faces the view and goes through the 3D cursor. That's poly-by-poly modelling over a model sheet: lay out the loops and the edge flow first, with no sculpt underneath.
 - **P switches** between the plane and the Live surface while drawing.
