@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.59.7: Quad Draw moves edges
+
+- Hovering an edge in Quad Draw lights it up; click and drag moves the whole edge (both vertices together).
+- On a Live surface the edge stays on it; on the plane it moves facing the view. Ends weld to nearby vertices on release.
+
 ## 0.59.6: The tuck arrow works per viewport
 
 - Tucking the Mako panel away with the arrow (or bringing it back) only affects the viewport you clicked in; other viewports keep their own state.

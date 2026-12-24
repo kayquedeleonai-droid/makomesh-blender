@@ -492,6 +492,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         self.rv3d = context.region_data
         self.mouse = (event.mouse_region_x, event.mouse_region_y)
         self.drag = None
+        self.edrag = None           # an edge being moved: (i, j, plane point, start point, orig a, orig b) in world
         self.shift = self.ctrl = self.alt = False
         self.tab = False
         self.press = None           # (x, y, shift, ctrl) of a press that may become a drag
@@ -600,7 +601,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         return False
 
     def modal(self, context, event):
-        if self.drag is None and self.press is None:     # mid-drag stay in the view it began in
+        if self.drag is None and self.edrag is None and self.press is None:     # mid-drag stay in the view it began in
             self._follow_view(context, event)
             if event.type in {'LEFTMOUSE', 'MOUSEMOVE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and self._over_ui(event):
                 self._ui_hover = True
@@ -702,6 +703,19 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                     x.select = False
                 near[0].select = True
                 self.drag = near[0].index
+            elif self._edge_hover(bm) is not None:
+                e = self._edge_hover(bm)
+                bm.verts.index_update()
+                for x in bm.verts:
+                    x.select = False
+                for x in bm.edges:
+                    x.select = False
+                e.select = True
+                a, b = _world(obj, e.verts[0].co), _world(obj, e.verts[1].co)
+                mid = (a + b) / 2
+                start = self._edge_plane_point(context, mid)
+                if start is not None:
+                    self.edrag = (e.verts[0].index, e.verts[1].index, mid, start, a, b)
             else:
                 hit = self._hit(context)
                 if hit is not None:
@@ -710,6 +724,17 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 self._update()
                 bpy.ops.ed.undo_push(message="Quad Draw")
         return {'RUNNING_MODAL'}
+
+    def _edge_hover(self, bm):
+        """The edge under the mouse (no vertex closer): it lights up and a press moves it whole."""
+        return edges_near(bm, self.to2d, self.mouse, self.obj, maxdist=8)
+
+    def _edge_plane_point(self, context, mid):
+        """Where the mouse ray meets the plane facing the view through the edge's start (steady while dragging)."""
+        from mathutils.geometry import intersect_line_plane
+        o, d = L.mouse_ray(context, self.region, self.rv3d, *self.mouse)
+        n = (self.rv3d.view_rotation @ Vector((0.0, 0.0, -1.0))).normalized()
+        return intersect_line_plane(o, o + d, mid, n)
 
     def _corner(self, bm):
         """An open corner to complete, unless a free dot sits under the mouse (then the 4 nearest fill)."""
@@ -759,6 +784,22 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
 
     def _move(self, context):
         obj = self.obj
+        if self.edrag is not None:
+            i, j, mid, start, a0, b0 = self.edrag
+            p = self._edge_plane_point(context, mid)
+            bm = self._bm()
+            bm.verts.ensure_lookup_table()
+            if p is None or not (0 <= i < len(bm.verts) and 0 <= j < len(bm.verts)):
+                return
+            dlt = p - start
+            for idx, w in ((i, a0), (j, b0)):
+                w = w + dlt
+                c = _closest(context, w)
+                if c is not None:                       # on a Live surface: stay on it
+                    w = c[0] + c[1] * OFFSET * _scale(obj) if isinstance(c, tuple) else c
+                bm.verts[idx].co = _local(obj, w)
+            self._update()
+            return
         if self.drag is not None:
             hit = self._hit(context)
             bm = self._bm()                        # one handle, kept while the vertex is moved
@@ -799,7 +840,18 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         bm = self._bm()
         obj = self.obj
         changed = False
-        if self.drag is not None:
+        if self.edrag is not None:
+            bm = self._bm()
+            bm.verts.ensure_lookup_table()
+            vs = [bm.verts[idx] for idx in self.edrag[:2] if 0 <= idx < len(bm.verts)]
+            for v in vs:
+                if v.is_valid:
+                    weld(bm, v, self.to2d, obj)
+            bm.normal_update()
+            snap_center(context, obj, bm)
+            self.edrag = None
+            changed = True
+        elif self.drag is not None:
             bm = self._bm()
             bm.verts.ensure_lookup_table()
             v = bm.verts[self.drag] if self.drag < len(bm.verts) else None
@@ -896,6 +948,19 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                     if pt:
                         ring(pt[0], pt[1], 8 * s, 2.0 * s, (1, 1, 1, 0.95))
                         _disc_ = hud.rrect(pt[0] - 3 * s, pt[1] - 3 * s, 6 * s, 6 * s, 3 * s, (1, 1, 1, 0.95))
+                elif self.edrag is None:                # over an edge: it lights up, a press moves it
+                    he = self._edge_hover(bm)
+                    if he is not None:
+                        pa, pb = self.to2d(_world(obj, he.verts[0].co)), self.to2d(_world(obj, he.verts[1].co))
+                        if pa and pb:
+                            line(*pa, *pb, 3.2 * s, (1, 1, 1, 0.95))
+            if self.edrag is not None:                  # the edge being moved stays lit
+                bm.verts.ensure_lookup_table()
+                i, j = self.edrag[:2]
+                if 0 <= i < len(bm.verts) and 0 <= j < len(bm.verts):
+                    pa, pb = self.to2d(_world(obj, bm.verts[i].co)), self.to2d(_world(obj, bm.verts[j].co))
+                    if pa and pb:
+                        line(*pa, *pb, 3.2 * s, (1, 1, 1, 0.95))
             if self.drag is not None:                 # auto-weld: the vertex it will join lights up
                 bm.verts.ensure_lookup_table()
                 dv = bm.verts[self.drag] if 0 <= self.drag < len(bm.verts) else None
