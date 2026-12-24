@@ -555,7 +555,30 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         context.workspace.status_text_set(None)
         self.region.tag_redraw()
 
+    def _follow_view(self, context, event):
+        """Work in whichever 3D view the mouse is over (perspective, side, front…), not only the one
+        Quad Draw started in."""
+        win = context.window
+        if win is None:
+            return
+        mx, my = event.mouse_x, event.mouse_y
+        for area in win.screen.areas:
+            if area.type != 'VIEW_3D':
+                continue
+            for r in area.regions:
+                if r.type == 'WINDOW' and r.x <= mx < r.x + r.width and r.y <= my < r.y + r.height:
+                    rv = getattr(r, "data", None) or area.spaces.active.region_3d
+                    if r != self.region:
+                        try:
+                            self.region.tag_redraw()
+                        except (ReferenceError, AttributeError):
+                            pass
+                        self.region, self.rv3d = r, rv
+                    return
+
     def modal(self, context, event):
+        if self.drag is None and self.press is None:     # mid-drag stay in the view it began in
+            self._follow_view(context, event)
         self.mouse = (event.mouse_x - self.region.x, event.mouse_y - self.region.y)
         self.shift, self.ctrl, self.alt = event.shift, event.ctrl, event.alt
         if event.type == 'TAB':                     # Maya's Tab: held, a drag extends a border edge
@@ -710,8 +733,10 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         obj = self.obj
         if self.drag is not None:
             hit = self._hit(context)
-            v = self._vget(self.drag)
-            if hit is not None and v is not None:
+            bm = self._bm()                        # one handle, kept while the vertex is moved
+            bm.verts.ensure_lookup_table()
+            v = bm.verts[self.drag] if 0 <= self.drag < len(bm.verts) else None
+            if hit is not None and v is not None and v.is_valid:
                 v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj))
                 self._update()
             return
@@ -844,7 +869,9 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                         ring(pt[0], pt[1], 8 * s, 2.0 * s, (1, 1, 1, 0.95))
                         _disc_ = hud.rrect(pt[0] - 3 * s, pt[1] - 3 * s, 6 * s, 6 * s, 3 * s, (1, 1, 1, 0.95))
             if self.drag is not None:                 # auto-weld: the vertex it will join lights up
-                t = weld_target(bm, self._vget(self.drag), self.to2d, obj)
+                bm.verts.ensure_lookup_table()
+                dv = bm.verts[self.drag] if 0 <= self.drag < len(bm.verts) else None
+                t = weld_target(bm, dv, self.to2d, obj)
                 if t is not None:
                     pt = self.to2d(_world(obj, t.co))
                     if pt:

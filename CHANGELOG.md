@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.59.3: Quad Draw: moving a vertex works again; works in every viewport
+- **Fixed a Python error when dragging a vertex in Quad Draw.**
+- **Quad Draw follows the 3D view under the mouse:** with the view split (perspective, side, front…), hovering and grabbing vertices, dots, quads and loops work in whichever viewport you're in, orthographic views included, not only the one it started in.
+
 ## 0.59.2: Quad Draw: corner quads stay in place, Alt deletes, vertices light up
 - **Completing a quad from a corner** (Shift) no longer throws the new point far away. On the drawing plane, new points now sit at the depth of the points already drawn near the mouse; the 3D cursor is only used for the first ones.
 - **Alt over a face** turns it red; Alt + click deletes it. Ctrl + Shift still works too.
