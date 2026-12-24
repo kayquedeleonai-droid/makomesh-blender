@@ -1813,6 +1813,41 @@ EDGE_T = 34          # tile size on an edge bar (design px)
 
 
 ORDER_V = 1          # bump to put every user's section order back to the default once
+FLOAT_V = 1          # floating windows are kept in window coordinates (they cross split viewports)
+
+
+def _first_view_offset():
+    """(x, y) of the first 3D view's drawing area in the window (where old floating windows were measured)."""
+    try:
+        for win in bpy.context.window_manager.windows:
+            for area in win.screen.areas:
+                if area.type == 'VIEW_3D':
+                    for r in area.regions:
+                        if r.type == 'WINDOW':
+                            return float(r.x), float(r.y)
+    except (AttributeError, ReferenceError):
+        pass
+    return 0.0, 0.0
+
+
+def _views_bounds(context, region):
+    """(x0, y0, x1, y1) in window coordinates of all the 3D views' drawing areas of this window: a floating
+    window may go anywhere over them, across split viewports."""
+    xs = []
+    try:
+        win = context.window
+        for area in (win.screen.areas if win else []):
+            if area.type != 'VIEW_3D':
+                continue
+            for r in area.regions:
+                if r.type == 'WINDOW' and r.width > 1 and r.height > 1:
+                    xs.append((r.x, r.y, r.x + r.width, r.y + r.height))
+    except (AttributeError, ReferenceError):
+        xs = []
+    if not xs:
+        rx, ry = getattr(region, "x", 0), getattr(region, "y", 0)
+        return (rx, ry, rx + region.width, ry + region.height)
+    return (min(b[0] for b in xs), min(b[1] for b in xs), max(b[2] for b in xs), max(b[3] for b in xs))
 
 
 def save_section_layout():
@@ -1820,7 +1855,7 @@ def save_section_layout():
     try:
         p = bpy.context.preferences.addons[__package__].preferences
         p.section_layout = json.dumps({"float": {k: list(v) for k, v in state["float"].items()},
-                                       "edge": dict(state["edge"]), "order_v": ORDER_V})
+                                       "edge": dict(state["edge"]), "order_v": ORDER_V, "float_v": FLOAT_V})
     except (KeyError, AttributeError):
         pass
 
@@ -1833,6 +1868,12 @@ def load_section_layout():
     except (KeyError, AttributeError, ValueError):
         data = {}
     state["float"] = {k: tuple(v) for k, v in data.get("float", {}).items() if k in SECTIONS}
+    if state["float"] and data.get("float_v", 0) < FLOAT_V:
+        # 0.59.4: floating windows moved from one viewport's coordinates to the whole window's; the old
+        # places were in the first 3D view, so they keep their spot on screen
+        ox, oy = _first_view_offset()
+        state["float"] = {k: (v[0] + ox, v[1] + oy) for k, v in state["float"].items()}
+        save_section_layout()
     state["edge"] = {k: v for k, v in data.get("edge", {}).items()
                      if k in SECTIONS and v in {"LEFT", "RIGHT", "TOP", "BOTTOM"}}
     if data.get("order_v", 0) < ORDER_V:
@@ -2210,32 +2251,26 @@ def _draw_floats(context, c, region, s):
     hh = 40 * s
     lay_rect = None
     ui = context.window_manager.modpro_ui
-    right_lim, left_lim = region.width - 4 * s, 4 * s
-    right_panel = left_panel = False
-    pr = state.get("panel_rect_now")
-    if pr is not None and pr[2] > 60 * s and ui.panel_dock in {'RIGHT', 'LEFT'}:
-        if ui.panel_dock == 'RIGHT':
-            right_lim = min(right_lim, pr[0] - 22 * s)      # clear of the panel and its tuck arrow
-            right_panel = True
-        else:
-            left_lim = max(left_lim, pr[0] + pr[2] + 22 * s)
-            left_panel = True
+    # floating windows live in WINDOW coordinates, over all the 3D views: each viewport draws its part, so
+    # one can be dragged across split viewports and parked in any corner of the window
+    bx0, by0, bx1, by1 = _views_bounds(context, region)
+    ox_, oy_ = getattr(region, "x", 0), getattr(region, "y", 0)
     state.setdefault("float_scroll", {})
-    for sec, (fx, ftop) in list(state["float"].items()):
+    for sec, (wx, wtop) in list(state["float"].items()):
         if sec not in SECTIONS:
             state["float"].pop(sec, None)
             continue
         full_h = _section_height(context, sec, w, s)
-        max_h = region.height - 16 * s
+        max_h = (by1 - by0) - 16 * s
         view_h = min(full_h, max_h)
-        # free to go partly off the screen (hide it low, push it aside); a strip of its title stays on screen
-        # so it can always be taken back
-        lo_ = left_lim if left_panel else left_lim - w + 70 * s       # never onto the docked panel,
-        hi_ = right_lim - w if right_panel else right_lim - 70 * s    # elsewhere it may hang off the screen
-        fx = max(lo_, min(fx, hi_))
-        ftop = max(30 * s, min(ftop, region.height - 4 * s))
-        state["float"][sec] = (fx, ftop)
+        # free to go partly off the screen; a strip of its title stays reachable so it can be taken back
+        wx = max(bx0 - w + 70 * s, min(wx, bx1 - 70 * s))
+        wtop = max(by0 + 30 * s, min(wtop, by1 - 4 * s))
+        state["float"][sec] = (wx, wtop)
+        fx, ftop = wx - ox_, wtop - oy_               # in this viewport
         bottom = ftop - view_h
+        if fx > region.width or fx + w < 0 or bottom > region.height or ftop < 0:
+            continue                                  # not over this viewport
         fa = _flash_amount(sec)
         if fa > 0:                                          # a glow behind the window: here it is
             col = hexc(SEC_HEX[sec])
@@ -4326,14 +4361,15 @@ def do_action(context, key, act, event=None):
         rx = lay["rect"][0] if lay else 400
         n = len(state["float"])
         state["edge"].pop(sec, None)
-        state["float"][sec] = (max(10.0, rx - _panel_w(scale()) - 16 * scale() - n * 24 * scale()),
-                               (lay["rect"][1] + lay["rect"][3] - 40 * scale() - n * 24 * scale()) if lay else 600.0)
-        fx_, ft_ = state["float"][sec]               # opened from its button: the whole window on screen
-        try:
+        fx_ = max(10.0, rx - _panel_w(scale()) - 16 * scale() - n * 24 * scale())
+        ft_ = (lay["rect"][1] + lay["rect"][3] - 40 * scale() - n * 24 * scale()) if lay else 600.0
+        try:                                          # opened from its button: the whole window on screen
             fh_ = _section_height(context, sec, _content_w(scale()) - 2 * PAD * scale(), scale())
-            state["float"][sec] = (fx_, max(ft_, min(fh_ + 8 * scale(), (lay["region"][3] if lay else 900) - 8 * scale())))
+            ft_ = max(ft_, min(fh_ + 8 * scale(), (lay["region"][3] if lay else 900) - 8 * scale()))
         except Exception:
             pass
+        rg_ = lay["region"] if lay else (0, 0, 0, 0)
+        state["float"][sec] = (fx_ + rg_[0], ft_ + rg_[1])     # kept in window coordinates
         state["open"].discard(sec)
         state["collapsed"].discard(sec)
         save_section_layout()
@@ -4667,7 +4703,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         src = next(((hx, hy, hw, hh) for hx, hy, hw, hh, act in lay.get("hits", [])
                     if act in (("toggle", sec), ("tab", sec))), None)
         _tear(sec, src or (x, y + h - 60 * scale(), w, 40 * scale()))
-        state["float"][sec] = (rlx - 40 * scale(), rly + 14 * scale())
+        state["float"][sec] = (mx - 40 * scale(), my + 14 * scale())     # window coordinates
         state["open"].discard(sec)
         state["collapsed"].discard(sec)
         state.pop("drag_sec", None)
@@ -4741,7 +4777,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         be moved anywhere (even mostly off the screen) without snapping onto the edge it passes."""
         side = _edge_for_mouse(reg, rlx, rly, scale())   # the mouse, not the window, picks the edge
         uf = getattr(self, "_undock_from", None)
-        if uf and math.hypot(rlx - uf[1], rly - uf[2]) < 140 * scale():
+        if uf and math.hypot(rlx + reg[0] - uf[1], rly + reg[1] - uf[2]) < 140 * scale():
             side = None                         # just pulled off an edge: no docking until it's well away
         w_ = getattr(self, "_edge_wait", None)
         now = time.time()
@@ -4770,8 +4806,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         head_ = next(((hx, hy, hw, hh) for hx, hy, hw, hh, act in
                       _layout.get(dkey, {}).get("hits", []) if act == ("edge_head", sec) and hw < 80 * s), None)
         _tear(sec, head_ or (rlx - 18 * s, rly - 18 * s, 36 * s, 36 * s))
-        state["float"][sec] = (rlx - 40 * s, top)
-        self._undock_from = (side, rlx, rly)
+        state["float"][sec] = (rlx - 40 * s + reg[0], top + reg[1])     # window coordinates
+        self._undock_from = (side, rlx + reg[0], rly + reg[1])          # window coordinates
         self.floatdrag = (dkey, sec, 40 * s, rly - top, True)
         state["mouse"] = {}
         save_section_layout()
@@ -4912,15 +4948,16 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         key, lay, lx, ly = _find(mx, my)
         if getattr(self, "floatdrag", None) is not None:
             dkey, sec, ox, oy, moved = self.floatdrag
-            reg = _layout.get(dkey, {}).get("region", (0, 0, 0, 0))
+            hkey = key if key is not None else dkey          # the viewport under the mouse now
+            reg = _layout.get(hkey, {}).get("region", (0, 0, 0, 0))
             rlx, rly = mx - reg[0], my - reg[1]
             if event.type == 'MOUSEMOVE':
-                if moved or abs(rlx - ox - state["float"].get(sec, (0, 0))[0]) > 4 or \
-                        abs(rly - oy - state["float"].get(sec, (0, 0))[1]) > 4:
+                if moved or abs(mx - ox - state["float"].get(sec, (0, 0))[0]) > 4 or \
+                        abs(my - oy - state["float"].get(sec, (0, 0))[1]) > 4:
                     moved = True
-                    state["float"][sec] = (rlx - ox, rly - oy)
+                    state["float"][sec] = (mx - ox, my - oy)        # window coordinates: crosses viewports
                     fr_ = state.get("float_rects", {}).get(sec)
-                    prect = (_layout.get(dkey) or {}).get("rect")
+                    prect = (_layout.get(hkey) or {}).get("rect")
                     if prect and prect[0] <= rlx <= prect[0] + prect[2] and prect[1] <= rly <= prect[1] + prect[3] \
                             and prect[2] > 60 * scale():
                         state["edge_hint"] = ("PANEL", prect, None)          # over the panel: it goes back in
@@ -5134,8 +5171,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                             self.paneldrag = (key, lx, ly, bx_, by_ + bh_, False)
                             break
                         if act[0] == "float_head":
-                            fx, ftop = state["float"].get(act[1], (lx, ly))
-                            self.floatdrag = (key, act[1], lx - fx, ly - ftop, False)
+                            fx, ftop = state["float"].get(act[1], (mx, my))     # window coordinates
+                            self.floatdrag = (key, act[1], mx - fx, my - ftop, False)
                             state["lifted"] = act[1]
                             break
                         res = do_action(context, key, act, event)
