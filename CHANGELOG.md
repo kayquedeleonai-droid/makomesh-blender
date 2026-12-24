@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.59.6: The tuck arrow works per viewport
+
+- Tucking the Mako panel away with the arrow (or bringing it back) only affects the viewport you clicked in; other viewports keep their own state.
+- Reset Panel Layout brings the panel back in every viewport.
+
 ## 0.59.5: Quad Draw leaves Mako's windows alone
 - **With Quad Draw on, the mouse over Mako's panel, a floating window, an edge bar or a balloon works as usual:** you can drag the window or press its buttons. Before, Quad Draw took the click and dropped a point there.
 

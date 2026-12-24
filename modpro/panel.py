@@ -638,6 +638,32 @@ def _jump_now():
     return None
 
 
+def _collapsed(area):
+    """Tucked away in this viewport (the arrow): each viewport has its own, the others aren't touched."""
+    ca = state.setdefault("collapsed_areas", {})
+    try:
+        k = area.as_pointer() if area is not None else None
+    except (ReferenceError, AttributeError):
+        k = None
+    if k is not None and k in ca:
+        return ca[k]
+    try:
+        return bpy.context.window_manager.modpro_ui.panel_collapsed
+    except Exception:
+        return False
+
+
+def _set_collapsed(context, key, on):
+    area, _r = _area_region(context, key)
+    area = area or context.area
+    if area is None:
+        context.window_manager.modpro_ui.panel_collapsed = on
+        return
+    state.setdefault("collapsed_areas", {})[area.as_pointer()] = on
+    invalidate()
+    area.tag_redraw()
+
+
 def area_hidden(area):
     """The Mako panel is switched off in this viewport only (N over it)."""
     return area is not None and area.as_pointer() in state.setdefault("hidden_areas", set())
@@ -719,7 +745,7 @@ def panel_box(context, region, area=None):
     except Exception:
         return target
     ui_ = context.window_manager.modpro_ui
-    dock = (ui_.panel_dock, ui_.panel_collapsed)
+    dock = (ui_.panel_dock, _collapsed(area or context.area))
     last = _dock_last.get(key)
     _dock_last[key] = (dock, target)
     now = time.time()
@@ -794,7 +820,7 @@ def _dock_anim_tick():
 def _panel_box(context, region, area=None):
     """(x, y, w, h) of the panel's resting place in region coordinates, or None when hidden. Collapsed: the tab."""
     full = _panel_box_full(context, region, area)
-    if full is None or not context.window_manager.modpro_ui.panel_collapsed:
+    if full is None or not _collapsed(area or context.area):
         return full
     s = scale()
     tw_, th_ = 18 * s, 72 * s
@@ -1068,7 +1094,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     key = region.as_pointer() if hasattr(region, "as_pointer") else 0
     c = Ctx(s, mouse, None)
     gpu.state.blend_set('ALPHA')
-    if ui.panel_collapsed and w < 60 * s:              # tucked away: only the tab (and what was taken out)
+    if _collapsed(area or context.area) and w < 60 * s:   # tucked away: only the tab (and what was taken out)
         _draw_collapsed_tab(c, x, y, w, h, s, region)
         floats = _draw_detached(context, c, region, s, None, tab_rect=(x, y, w, h))
         _layout_store(key, region, box, c, None)
@@ -4061,7 +4087,7 @@ def draw_cached(context, region, area, mouse):
             fr["sig"], fr["t"] = _signature(context, region, box, mouse, key), now
         else:
             lay = _layout.get(key)
-        whole = state["float"] or state["edge"] or context.window_manager.modpro_ui.panel_collapsed
+        whole = state["float"] or state["edge"] or _collapsed(area)
         if not whole:          # the panel plus a strip on each side: the tuck arrow sits just outside it
             m_ = 20 * scale()
             bx0, bx1 = max(0.0, box[0] - m_), min(float(rw), box[0] + box[2] + m_)
@@ -4347,10 +4373,10 @@ def do_action(context, key, act, event=None):
     elif kind == "reset_layout":
         run_op(context, key, "modpro.reset_panel_layout", {}, "Reset")
     elif kind == "collapse":
-        ui.panel_collapsed = True
+        _set_collapsed(context, key, True)
         toast("Panel tucked away · click the tab to bring it back")
     elif kind == "expand":
-        ui.panel_collapsed = False
+        _set_collapsed(context, key, False)
     elif kind == "edge_dock_back":
         state["edge"].pop(act[1], None)
         state["open"].add(act[1])
@@ -5289,6 +5315,7 @@ class MODPRO_OT_reset_panel_layout(bpy.types.Operator):
         ui.tab_rail = True
         ui.panel_show = True
         ui.panel_collapsed = False
+        state.setdefault("collapsed_areas", {}).clear()
         ui.panel_fx, ui.panel_fy, ui.panel_fh = -1.0, 0.0, 0.0
         ui.panel_dock = 'RIGHT'
         save_section_layout()
