@@ -2,6 +2,18 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.58.0: A Retopo section; Quad Draw works more like Maya's
+- **New Retopo section** (after Sculpt), in three steps:
+  1. Make Live the surface to draw on.
+  2. Draw quads by hand: Quad Draw, Relax on Surface, Stick to Surface.
+  3. Or let Mako do it: Smart Retopo.
+  It left the Sculpt section.
+- **Quad Draw:**
+  - **Shift by an open corner of a quad** previews and completes the square, with a new point where the mouse is. Over a free dot, Shift still fills from the nearest points.
+  - **Ctrl by an inner edge** previews the edge loop and a click cuts it, like Maya. By the border, Ctrl still extends.
+  - **Tab + drag** lays a strip of quads, like Maya's Tab extend.
+  - **Dragging a vertex** lights up the vertex it will weld to before you let go; the weld reach is a little wider.
+
 ## 0.57.0: GIZMO row: rebuild a local gizmo from the selected points
 - **In Edit Mode, GIZMO › Fit builds the gizmo's axes from the selected points:**
   - X along the group, Z square to their plane (facing like the surface), Y the third.

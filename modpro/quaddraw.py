@@ -1,10 +1,14 @@
 """Quad Draw: retopology drawn on the live surface (like Maya's Quad Draw).
 
 Click             : drop a dot on the live surface (or drag an existing vertex over it; let go on another
-                    vertex and they weld)
-Shift + click     : fill a quad from the 4 nearest open points (3 makes a triangle); the quad is previewed
+                    vertex and they weld, the target lights up before you let go)
+Shift + click     : fill a quad from the 4 nearest open points (3 makes a triangle); the quad is previewed.
+                    By an open corner of a quad (and no free dot under the mouse) the quad is completed with
+                    a new point where the mouse is
 Shift + drag      : relax brush, evens out the quads under the brush and sticks them to the surface
-Ctrl + click/drag : extend the nearest border edge toward the mouse; keep dragging to lay a whole strip
+Ctrl + hover/click: by an inner edge: preview and insert an edge loop through it (like Maya).
+                    By a border edge: extend it toward the mouse; keep dragging to lay a whole strip
+Tab + drag        : extend the nearest border edge (Maya's Tab extend)
 Ctrl+Shift+click  : delete the face (or loose dot) under the mouse
 L                 : insert an edge loop through the edge under the mouse
 X                 : live symmetry on X (a mirror with clipping: draw one half, the other follows)
@@ -238,7 +242,7 @@ def insert_loop(context, obj, bm, edge):
     return len(ring)
 
 
-def weld(bm, v, to2d, obj, px=WELD_PX):
+def weld(bm, v, to2d, obj, px=WELD_PX * 1.5):
     """Merges v into the nearest other vertex closer than px on screen. Returns the vertex kept or None."""
     if not v.is_valid:
         return None
@@ -258,6 +262,92 @@ def weld(bm, v, to2d, obj, px=WELD_PX):
     if best is None:
         return None
     bmesh.ops.pointmerge(bm, verts=[v, best], merge_co=best.co.copy())
+    return best
+
+
+def open_corner(bm, to2d, mouse, obj, maxdist=140):
+    """An open corner near the mouse: a border vertex v with two border edges (to a and b) that make less than
+    a straight line. Returns (a, v, b) or None; a quad can be completed from them and the mouse point."""
+    m = Vector(mouse)
+    best, bd = None, maxdist
+    for v in bm.verts:
+        bes = [e for e in v.link_edges if e.is_boundary]
+        if len(bes) != 2 or not v.link_faces:
+            continue
+        pv = to2d(_world(obj, v.co))
+        if pv is None:
+            continue
+        a, b = bes[0].other_vert(v), bes[1].other_vert(v)
+        pa, pb = to2d(_world(obj, a.co)), to2d(_world(obj, b.co))
+        if pa is None or pb is None:
+            continue
+        pv, pa, pb = Vector(pv), Vector(pa), Vector(pb)
+        u1, u2 = (pa - pv), (pb - pv)
+        if u1.length < 1e-6 or u2.length < 1e-6 or u1.normalized().dot(u2.normalized()) < -0.85:
+            continue                       # nearly straight: not a corner
+        # the 4th point should sit on the open side, across from v
+        guess = pa + pb - pv
+        if (m - pv).dot(guess - pv) <= 0:
+            continue
+        d = (guess - m).length
+        if d < bd:
+            best, bd = (a, v, b), d
+    return best
+
+
+def complete_corner(context, obj, bm, corner, hit_w, normal_w):
+    """Quad from an open corner (a, v, b) and a new point on the surface at the mouse."""
+    a, v, b = corner
+    n = bm.verts.new(_local(obj, hit_w + normal_w * OFFSET * _scale(obj)))
+    try:
+        f = bm.faces.new((a, v, b, n))
+    except ValueError:
+        bm.verts.remove(n)
+        return None
+    _orient(context, obj, f)
+    for x in bm.verts:
+        x.select = False
+    f.select = True
+    return f
+
+
+def loop_preview(obj, edge, to2d):
+    """Screen polyline through the middles of the edge ring an inserted loop would cut."""
+    pts = []
+    for e in edge_ring(edge):
+        p = to2d(_world(obj, (e.verts[0].co + e.verts[1].co) / 2))
+        if p is not None:
+            pts.append(p)
+    if len(pts) < 2:
+        return pts
+    # order the middles along the strip (nearest-neighbour walk from one end)
+    rest = pts[1:]
+    out = [pts[0]]
+    while rest:
+        last = Vector(out[-1])
+        i = min(range(len(rest)), key=lambda k: (Vector(rest[k]) - last).length)
+        out.append(rest.pop(i))
+    return out
+
+
+def weld_target(bm, v, to2d, obj, px=None):
+    """The vertex v would weld to if let go now (or None)."""
+    px = px or WELD_PX * 1.5
+    if v is None or not v.is_valid:
+        return None
+    pv = to2d(_world(obj, v.co))
+    if pv is None:
+        return None
+    best, bd = None, px
+    for o in bm.verts:
+        if o is v:
+            continue
+        po = to2d(_world(obj, o.co))
+        if po is None:
+            continue
+        d = (Vector(po) - Vector(pv)).length
+        if d < bd:
+            best, bd = o, d
     return best
 
 
@@ -333,7 +423,7 @@ def snap_center(context, obj, bm, live=None):
 
 
 class MODPRO_OT_quad_draw(bpy.types.Operator):
-    """Draw retopology on the live surface: click dots, Shift+click quads, Shift+drag relax, Ctrl+drag strips, L loop, X symmetry"""
+    """Draw a clean mesh over the Live surface, like Maya's Quad Draw. Click: dot (drag a vertex onto another: they weld) · Shift: quad from the nearest points, by an open corner it completes the quad · Ctrl by an inner edge: edge loop, by the border: extend · Tab+drag: strip · Shift+drag: relax · X: symmetry"""
     bl_idname = "modpro.quad_draw"
     bl_label = "Quad Draw"
     bl_options = {'REGISTER', 'UNDO'}
@@ -349,6 +439,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         self.mouse = (event.mouse_region_x, event.mouse_region_y)
         self.drag = None
         self.shift = self.ctrl = False
+        self.tab = False
         self.press = None           # (x, y, shift, ctrl) of a press that may become a drag
         self.brushing = False       # Shift+drag: relax brush
         self.strip = None           # Ctrl+drag: the border edge the strip grows from
@@ -361,9 +452,9 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
     def _status(self, context):
         sym = "on" if symmetry_on(self.obj) else "off"
         context.workspace.status_text_set(
-            f"Quad Draw:  Click dot / drag vertex (weld)  |  Shift+Click quad  |  Shift+Drag relax  |  "
-            f"Ctrl+Drag strip  |  L loop  |  X symmetry ({sym})  |  Ctrl+Shift+Click delete  |  [ ] brush  |  "
-            f"R relax all  |  Right click / Esc done")
+            f"Quad Draw:  Click dot / drag vertex (weld)  |  Shift+Click quad (by a corner: completes it)  |  "
+            f"Shift+Drag relax  |  Ctrl by an edge: loop · by the border: extend  |  Tab+Drag strip  |  "
+            f"X symmetry ({sym})  |  Ctrl+Shift+Click delete  |  [ ] brush  |  R relax all  |  Right click / Esc done")
 
     def to2d(self, p):
         r = location_3d_to_region_2d(self.region, self.rv3d, p)
@@ -389,6 +480,10 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
     def modal(self, context, event):
         self.mouse = (event.mouse_x - self.region.x, event.mouse_y - self.region.y)
         self.shift, self.ctrl = event.shift, event.ctrl
+        if event.type == 'TAB':                     # Maya's Tab: held, a drag extends a border edge
+            self.tab = event.value == 'PRESS' or (event.value != 'RELEASE' and self.tab)
+            self.region.tag_redraw()
+            return {'RUNNING_MODAL'}
         if event.type in {'RIGHTMOUSE', 'ESC', 'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS':
             self._finish(context)
             return {'FINISHED'}
@@ -441,7 +536,14 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             bpy.ops.ed.undo_push(message="Quad Draw")
         elif event.shift:
             pass                                   # quad on release, relax brush if it drags
-        elif event.ctrl:
+        elif event.ctrl or self.tab:
+            tgt = ("extend", None) if self.tab and not event.ctrl else self._ctrl_target(bm)
+            if tgt is not None and tgt[0] == "loop":
+                insert_loop(context, obj, bm, tgt[1])
+                self.press = None
+                self._update()
+                bpy.ops.ed.undo_push(message="Quad Draw loop")
+                return {'RUNNING_MODAL'}
             hit = self._hit(context)
             es = nearest(border_edges(bm), self.to2d, self.mouse,
                          lambda e: _world(obj, (e.verts[0].co + e.verts[1].co) / 2), 1, 400)
@@ -450,6 +552,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 self.strip = self._eref(bm, self._far_edge(f, es[0])) if f is not None else None
                 snap_center(context, obj, bm)
                 self._update()
+                self.press = (self.mouse[0], self.mouse[1], False, True)
         else:
             near = nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(obj, v.co), 1, 12)
             if near:
@@ -466,6 +569,23 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 self._update()
                 bpy.ops.ed.undo_push(message="Quad Draw")
         return {'RUNNING_MODAL'}
+
+    def _corner(self, bm):
+        """An open corner to complete, unless a free dot sits under the mouse (then the 4 nearest fill)."""
+        dots = nearest([v for v in bm.verts if not v.link_faces], self.to2d, self.mouse,
+                       lambda v: _world(self.obj, v.co), 1, 40)
+        if dots:
+            return None
+        return open_corner(bm, self.to2d, self.mouse, self.obj)
+
+    def _ctrl_target(self, bm):
+        """With Ctrl: ('loop', edge) by an inner edge of a quad, else ('extend', border edge), or None."""
+        e = edges_near(bm, self.to2d, self.mouse, self.obj, maxdist=24)
+        if e is not None and not (e.is_boundary or e.is_wire) and any(len(f.verts) == 4 for f in e.link_faces):
+            return ("loop", e)
+        es = nearest(border_edges(bm), self.to2d, self.mouse,
+                     lambda e: _world(self.obj, (e.verts[0].co + e.verts[1].co) / 2), 1, 400)
+        return ("extend", es[0]) if es else None
 
     def _vget(self, i):
         bm = self._bm()
@@ -513,7 +633,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             self.brushing = True
             relax_brush(context, obj, self._bm(), self.to2d, self.mouse, self.radius)
             self._update()
-        elif ct and not sh and self.strip is not None:
+        elif (ct or self.tab) and not sh and self.strip is not None:
             bm = self._bm()
             edge = self._eget(self.strip, bm)
             if edge is None:
@@ -548,8 +668,13 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         elif self.press is not None:
             px, py, sh, ct = self.press
             if sh and not ct and not self.brushing:
-                vs = nearest(open_verts(bm), self.to2d, self.mouse, lambda v: _world(obj, v.co), 4, 400)
-                fill(context, obj, bm, vs, self.to2d)
+                corner = self._corner(bm)
+                hit = self._hit(context) if corner is not None else None
+                if corner is not None and hit is not None:
+                    complete_corner(context, obj, bm, corner, hit[0], hit[1])
+                else:
+                    vs = nearest(open_verts(bm), self.to2d, self.mouse, lambda v: _world(obj, v.co), 4, 400)
+                    fill(context, obj, bm, vs, self.to2d)
             changed = True
         self.press = None
         self.brushing = False
@@ -568,7 +693,14 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             bm = self._bm()
             obj = self.obj
             col = (0.24, 0.55, 0.99, 1)
-            if self.shift and not self.ctrl:
+            corner = self._corner(bm) if self.shift and not self.ctrl and not self.brushing else None
+            if corner is not None:
+                pts = [self.to2d(_world(obj, v.co)) for v in corner] + [(mx, my)]
+                if all(pts):
+                    for i in range(4):
+                        line(*pts[i], *pts[(i + 1) % 4], 2.5 * s, (1, 0.8, 0.2, 0.95))
+                    hud.rrect(mx - 4 * s, my - 4 * s, 8 * s, 8 * s, 4 * s, (1, 0.8, 0.2, 0.95))
+            elif self.shift and not self.ctrl:
                 vs = nearest(open_verts(bm), self.to2d, self.mouse, lambda v: _world(obj, v.co), 4, 400)
                 pts = [self.to2d(_world(obj, v.co)) for v in vs]
                 pts = [p for p in pts if p is not None]
@@ -578,7 +710,12 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                     pts.sort(key=lambda p: atan2(p[1] - c[1], p[0] - c[0]))
                     for i in range(len(pts)):
                         line(*pts[i], *pts[(i + 1) % len(pts)], 2.5 * s, (1, 0.8, 0.2, 0.95))
-            elif self.ctrl and not self.shift:
+            tgt = self._ctrl_target(bm) if self.ctrl and not self.shift else None
+            if tgt is not None and tgt[0] == "loop":
+                pl = loop_preview(obj, tgt[1], self.to2d)
+                for i in range(len(pl) - 1):
+                    line(*pl[i], *pl[i + 1], 2.5 * s, (1, 0.8, 0.2, 0.95))
+            elif (self.ctrl or self.tab) and not self.shift:
                 es = nearest(border_edges(bm), self.to2d, self.mouse,
                              lambda e: _world(obj, (e.verts[0].co + e.verts[1].co) / 2), 1, 400)
                 if es:
@@ -598,6 +735,12 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 b = self.to2d(mwl @ Vector((0, 0, 1)))
                 if a and b:
                     _ln(*a, *b, 1.2 * s, (0.65, 0.55, 0.99, 0.5))      # the mirror plane, edge-on hint
+            if self.drag is not None:                 # auto-weld: the vertex it will join lights up
+                t = weld_target(bm, self._vget(self.drag), self.to2d, obj)
+                if t is not None:
+                    pt = self.to2d(_world(obj, t.co))
+                    if pt:
+                        ring(pt[0], pt[1], 9 * s, 2.2 * s, (0.3, 0.95, 0.6, 0.95))
             ring(mx, my, 7 * s, 1.8 * s, col)
             for v in bm.verts:
                 if not v.link_edges:

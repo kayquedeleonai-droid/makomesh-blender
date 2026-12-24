@@ -25,7 +25,7 @@ PW_RAIL = 390       # panel width with the column: the sections keep about the o
 PAD = 12
 
 SEC_HEX = {"criar": "4fd8ff", "curvas": "2dd4bf", "origem": "94a3b8", "editar": "fbbf24", "simetria": "a78bfa",
-           "cortes": "f87171", "deformar": "f472b6", "acabamento": "4ade80", "sculpt": "fb923c", "sim": "a3e635",
+           "cortes": "f87171", "deformar": "f472b6", "acabamento": "4ade80", "sculpt": "fb923c", "retopo": "60a5fa", "sim": "a3e635",
            "rig": "818cf8", "natureza": "d4a24c", "medida": "cbd5e1", "visual": "22d3ee", "biblioteca": "e879f9"}
 
 
@@ -4483,7 +4483,11 @@ def section_order():
         saved = state.get("section_order", "")
     names = [n for n in saved.split(",") if n in SECTIONS] if saved else []
     names = list(dict.fromkeys(names))
-    names += [k for k in default if k not in names]       # sections the list doesn't know go at the end
+    for k in default:                                     # sections new in an update: next to their neighbour
+        if k not in names:
+            i = default.index(k)
+            prev = next((d for d in reversed(default[:i]) if d in names), None)
+            names.insert(names.index(prev) + 1 if prev else 0, k)
     return [(k, SECTIONS[k]) for k in names if k not in HIDDEN_SECTIONS]
 
 

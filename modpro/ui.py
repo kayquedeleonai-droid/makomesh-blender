@@ -1243,6 +1243,43 @@ class VIEW3D_PT_modpro_finish(ModProPanel, bpy.types.Panel):
             draw_modifier(layout, obj, m, i, total)
 
 
+# 8b --------------------------------------------------------------------------
+class VIEW3D_PT_modpro_retopo(ModProPanel, bpy.types.Panel):
+    """Retopology: a clean, light mesh drawn over a sculpt, a scan or a messy part."""
+    bl_label = "Retopo"
+    section = "retopo"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        from . import live as L
+        layout = self.layout
+        lv = L.live_object(context)
+        subtitle(layout, "1 · The surface to draw on", "magnet")
+        row = layout.row()
+        row.scale_y = 1.5
+        if lv is None:
+            row.operator("modpro.make_live", text="Make Live", icon_value=icon("magnet"))
+            layout.label(text="Select the sculpt (or scan) and make it Live", icon='INFO')
+        else:
+            row.operator("modpro.live_off", text=f"Live: {lv.name}  (turn off)", icon_value=icon("magnet"),
+                         depress=True)
+        subtitle(layout, "2 · Draw quads by hand", "quad_draw")
+        row = layout.row(align=True)
+        row.scale_y = 1.5
+        row.operator("modpro.quad_draw", icon_value=icon("quad_draw"))
+        row.operator("modpro.retopo_relax", icon_value=icon("relax"))
+        row = layout.row(align=True)
+        row.operator("modpro.stick_to_live", text="Stick to Surface", icon_value=icon("stick"))
+        col = layout.column(align=True)
+        for t in ("Click: dot · drag a vertex onto another: they weld",
+                  "Shift: quad from the nearest points · by an open corner: completes it",
+                  "Ctrl by an inner edge: edge loop · by the border: extend",
+                  "Tab + drag: strip · Shift + drag: relax · X: symmetry"):
+            col.label(text=t)
+        subtitle(layout, "3 · Or let Mako do it", "retopo")
+        draw_smart_retopo(layout, context)
+
+
 # 8 ---------------------------------------------------------------------------
 class VIEW3D_PT_modpro_sculpt(ModProPanel, bpy.types.Panel):
     bl_label = "Sculpt"
@@ -1283,15 +1320,6 @@ class VIEW3D_PT_modpro_sculpt(ModProPanel, bpy.types.Panel):
         row.prop(obj.data, "use_mirror_x", text="X", toggle=True)
         row.prop(obj.data, "use_mirror_y", text="Y", toggle=True)
         row.prop(obj.data, "use_mirror_z", text="Z", toggle=True)
-        subtitle(layout, "Retopology", "quad_draw")
-        draw_smart_retopo(layout, context)
-        row = layout.row(align=True)
-        row.scale_y = 1.3
-        row.operator("modpro.quad_draw", icon_value=icon("quad_draw"))
-        row.operator("modpro.retopo_relax", icon_value=icon("relax"))
-        from . import live as L
-        if L.live_object(context) is None:
-            layout.label(text="Make the sculpt Live first (Live & Snap)", icon='INFO')
         subtitle(layout, "Mesh for Sculpting", "remesh")
         layout.prop(ui, "remesh_size")
         row = layout.row(align=True)
@@ -1926,7 +1954,7 @@ classes = (
     VIEW3D_PT_modpro_cutters,
     VIEW3D_PT_modpro_deform,
     VIEW3D_PT_modpro_finish,
-    VIEW3D_PT_modpro_sculpt,
+    VIEW3D_PT_modpro_sculpt, VIEW3D_PT_modpro_retopo,
     VIEW3D_PT_modpro_sim,
     VIEW3D_PT_modpro_rig,
     VIEW3D_PT_modpro_nature,
