@@ -2,14 +2,14 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.59.5: Quad Draw leaves Mako's windows alone
+- **With Quad Draw on, the mouse over Mako's panel, a floating window, an edge bar or a balloon works as usual:** you can drag the window or press its buttons. Before, Quad Draw took the click and dropped a point there.
+
 ## 0.59.4: Floating windows go across split viewports
 - **A floating section window is no longer stuck in the viewport it was opened in.** With the 3D view split, drag it over the border into the other viewport, or park it in any corner of the window; while it straddles the split, each viewport shows its part.
 - **Places saved by older versions** are moved once, so each window stays where it was on screen.
 - Floating windows now go over the 3D views only; they can't cover other editors (Outliner, Properties, Timeline).
 - They no longer keep clear of the docked panel: you choose where they sit.
-
-## 0.59.4: Quad Draw leaves Mako's windows alone
-- **With Quad Draw on, the mouse over Mako's panel, a floating window, an edge bar or a balloon works as usual:** you can drag the window or press its buttons. Before, Quad Draw took the click and dropped a point there.
 
 ## 0.59.3: Quad Draw: moving a vertex works again; works in every viewport
 - **Fixed a Python error when dragging a vertex in Quad Draw.**
