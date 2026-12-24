@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.58.1: N hides the panel in one viewport only
+- **With the 3D view split into several viewports, N over one of them hides the Mako panel there only** (with its floating windows and edge bars). The others keep theirs, so reference viewports (model sheets) stay clean. N again brings it back there.
+- Opening the sidebar's Mako tab no longer opens or closes the panel in every viewport.
+- Blender's own sidebar is still under View › Sidebar.
+
 ## 0.58.0: A Retopo section; Quad Draw works more like Maya's
 - **New Retopo section** (after Sculpt), in three steps:
   1. Make Live the surface to draw on.

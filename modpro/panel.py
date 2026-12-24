@@ -624,6 +624,7 @@ def _jump_now():
                 continue
             for r in area.regions:
                 if r.type == 'UI' and r.width > 1 and getattr(r, "active_panel_category", "") == "Mako":
+                    state.setdefault("hidden_areas", set()).discard(area.as_pointer())   # this viewport only
                     for cat in ("Item", "Tool", "View"):
                         try:
                             r.active_panel_category = cat
@@ -635,6 +636,42 @@ def _jump_now():
     request_sync(close_sidebar=ui.panel_dock == 'RIGHT')
     hud.tag_redraw()
     return None
+
+
+def area_hidden(area):
+    """The Mako panel is switched off in this viewport only (N over it)."""
+    return area is not None and area.as_pointer() in state.setdefault("hidden_areas", set())
+
+
+def toggle_area(area):
+    """N over a viewport: the Mako panel goes away there (or comes back), the other viewports keep theirs."""
+    hid = state.setdefault("hidden_areas", set())
+    k = area.as_pointer()
+    if k in hid:
+        hid.discard(k)
+    else:
+        hid.add(k)
+    for r in area.regions:
+        if r.type == 'WINDOW':
+            _layout.pop(r.as_pointer(), None)
+    invalidate()
+    area.tag_redraw()
+    return k not in hid
+
+
+def _area_under(context, mx, my):
+    win = context.window
+    if win is None:
+        return None, None
+    for area in win.screen.areas:
+        if area.type != 'VIEW_3D':
+            continue
+        if area.x <= mx < area.x + area.width and area.y <= my < area.y + area.height:
+            for r in area.regions:
+                if r.type == 'WINDOW' and r.x <= mx < r.x + r.width and r.y <= my < r.y + r.height:
+                    return area, r
+            return area, None
+    return None, None
 
 
 def jump_from_sidebar():
@@ -4015,6 +4052,10 @@ def draw_callback():
         if not ui.panel_show:
             _layout.pop(key, None)
             return
+        if area_hidden(context.area):        # switched off in this viewport (N): the others keep theirs
+            _layout.pop(key, None)
+            ensure_running()
+            return
         sp = context.space_data
         if ui.panel_dock == 'RIGHT' and getattr(sp, "show_gizmo_navigate", False):
             request_sync()
@@ -4781,6 +4822,16 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             state["mouse"].clear()
             hud.tag_redraw()
             return {'FINISHED'}
+        if event.type == 'N' and event.value == 'PRESS' and not (event.ctrl or event.alt or event.shift or
+                                                                  event.oskey):
+            area, reg_ = _area_under(context, event.mouse_x, event.mouse_y)
+            if area is not None and reg_ is not None:
+                shown = toggle_area(area)
+                sp = area.spaces.active
+                if shown and sp.show_region_ui and ui.panel_dock == 'RIGHT':
+                    sp.show_region_ui = False          # the panel takes the sidebar's place again
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
         if event.type == 'TIMER':
             if getattr(self, "floatdrag", None) is not None and self.floatdrag[4]:
                 dkey, _sec, _ox, _oy, _mv = self.floatdrag
