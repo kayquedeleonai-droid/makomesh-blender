@@ -1259,7 +1259,9 @@ class VIEW3D_PT_modpro_retopo(ModProPanel, bpy.types.Panel):
         row.scale_y = 1.5
         if lv is None:
             row.operator("modpro.make_live", text="Make Live", icon_value=icon("magnet"))
-            layout.label(text="Select the sculpt (or scan) and make it Live", icon='INFO')
+            layout.label(text="Select the sculpt (or scan) and make it Live · or skip it: Quad Draw then "
+                              "draws on a plane facing the view, through the 3D cursor (poly by poly over a "
+                              "model sheet)", icon='INFO')
         else:
             row.operator("modpro.live_off", text=f"Live: {lv.name}  (turn off)", icon_value=icon("magnet"),
                          depress=True)

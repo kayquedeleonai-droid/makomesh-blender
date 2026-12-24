@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.59.0: Quad Draw without a sculpt: draw on a plane
+- **Quad Draw no longer needs a Live part.** Without one, it draws on a plane that faces the view and goes through the 3D cursor. That's poly-by-poly modelling over a model sheet: lay out the loops and the edge flow first, with no sculpt underneath.
+- **P switches** between the plane and the Live surface while drawing.
+- **A model sheet** (a few faces with a picture) is never drawn into: Quad Draw starts a new "Poly Draw" mesh. If another mesh is active, it adds to that one.
+- All the Quad Draw moves work on the plane too: dots, quads, corners, loops, strips, relax and symmetry.
+
 ## 0.58.1: N hides the panel in one viewport only
 - **With the 3D view split into several viewports, N over one of them hides the Mako panel there only** (with its floating windows and edge bars). The others keep theirs, so reference viewports (model sheets) stay clean. N again brings it back there.
 - Opening the sidebar's Mako tab no longer opens or closes the panel in every viewport.

@@ -13,6 +13,9 @@ Ctrl+Shift+click  : delete the face (or loose dot) under the mouse
 L                 : insert an edge loop through the edge under the mouse
 X                 : live symmetry on X (a mirror with clipping: draw one half, the other follows)
 R                 : relax everything ·  [ ] : brush size
+P                 : draw on a plane instead of the Live surface (no Live part: always on the plane).
+                    The plane faces the view and goes through the 3D cursor: poly-by-poly modelling over a
+                    model sheet, laying out the edge flow without a sculpt underneath
 Right click / Esc / Enter: done
 """
 
@@ -26,6 +29,12 @@ from . import hud
 from .marking import line, ring
 
 OFFSET = 1e-3   # fica um tiquinho acima da superficie para nao piscar
+_plane_mode = [False]     # drawing on the view plane through the 3D cursor (no Live surface)
+
+
+def _closest(context, p):
+    """Point on the Live surface nearest p (None on the plane: points stay where they are drawn)."""
+    return None if _plane_mode[0] else L.closest_live(context, p)
 
 
 def _world(obj, co):
@@ -63,17 +72,26 @@ def add_dot(obj, bm, hit_w, normal_w):
 
 
 def _scale(_obj=None):
-    """Offset scale: relative to the live part's size."""
+    """Offset scale: relative to the live part's size (none on the drawing plane)."""
     live = L.live_object(bpy.context)
-    return max(max(live.dimensions), 1e-3) if live is not None else 1.0
+    if _plane_mode[0] or live is None:
+        return 0.0
+    return max(max(live.dimensions), 1e-3)
+
+
+_view_dir = [None]        # while drawing on the plane: the view's direction, faces turn toward it
 
 
 def _orient(context, obj, face):
-    """Face normal follows the live surface (points outward)."""
+    """Face normal follows the live surface (points outward), or faces the view on the drawing plane."""
     face.normal_update()
     c = _world(obj, face.calc_center_median())
-    hit = L.closest_live(context, c)
+    hit = L.closest_live(context, c) if not _plane_mode[0] else None
     if hit is None:
+        if _view_dir[0] is not None:
+            n_w = (obj.matrix_world.to_3x3() @ face.normal)
+            if n_w.dot(_view_dir[0]) > 0:
+                face.normal_flip()
         return
     n_w = (obj.matrix_world.to_3x3() @ face.normal)
     if n_w.dot(hit[1]) < 0:
@@ -114,7 +132,7 @@ def extend(context, obj, bm, edge, target_w):
     new = []
     for v in (a, b):
         p = _world(obj, v.co) + d
-        hit = L.closest_live(context, p)
+        hit = _closest(context, p)
         if hit is not None:
             p = hit[0] + hit[1] * OFFSET * _scale(obj)
         new.append(bm.verts.new(_local(obj, p)))
@@ -152,29 +170,42 @@ def relax(context, obj, bm, iterations=3):
         if inner:
             bmesh.ops.smooth_vert(bm, verts=inner, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
         for v in bm.verts:
-            hit = L.closest_live(context, _world(obj, v.co))
+            hit = _closest(context, _world(obj, v.co))
             if hit is not None:
                 v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj))
     bm.normal_update()
 
 
+def _is_reference(obj):
+    """A model sheet / reference picture: a few faces with an image on them (not something to draw into)."""
+    if obj is None or obj.type != 'MESH' or len(obj.data.polygons) > 4:
+        return False
+    for slot in obj.material_slots:
+        m = slot.material
+        if m and m.use_nodes and any(n.type == 'TEX_IMAGE' and n.image for n in m.node_tree.nodes):
+            return True
+    return obj.type == 'MESH' and obj.get("modpro_reference") is not None
+
+
 def ensure_retopo(context):
-    """Use the active mesh (not the live one) or create a new 'Retopo' object."""
+    """Draw into the active mesh (not the Live part or a reference picture), or into a new one."""
     live = L.live_object(context)
     obj = context.active_object
-    if obj is None or obj.type != 'MESH' or obj == live:
-        me = bpy.data.meshes.new("Retopo")
-        obj = bpy.data.objects.new("Retopo", me)
+    if obj is None or obj.type != 'MESH' or obj == live or _is_reference(obj):
+        name = "Retopo" if live is not None else "Poly Draw"
+        me = bpy.data.meshes.new(name)
+        obj = bpy.data.objects.new(name, me)
         context.collection.objects.link(obj)
         obj.show_in_front = True
         obj.show_wire = True
         obj.color = (0.2, 0.6, 1.0, 1.0)
-        sw = obj.modifiers.new("Stick to Live", 'SHRINKWRAP')
-        sw.target = live
-        sw.wrap_method = 'NEAREST_SURFACEPOINT'
-        sw.offset = 0.0
-        sw.show_on_cage = True
-        sw.show_in_editmode = True
+        if live is not None:
+            sw = obj.modifiers.new("Stick to Live", 'SHRINKWRAP')
+            sw.target = live
+            sw.wrap_method = 'NEAREST_SURFACEPOINT'
+            sw.offset = 0.0
+            sw.show_on_cage = True
+            sw.show_in_editmode = True
     if context.mode != 'OBJECT' and context.active_object != obj:
         bpy.ops.object.mode_set(mode='OBJECT')
     for o in context.selected_objects:
@@ -235,7 +266,7 @@ def insert_loop(context, obj, bm, edge):
     res = bmesh.ops.subdivide_edges(bm, edges=ring, cuts=1, use_grid_fill=True)
     new = [g for g in res.get("geom_inner", []) + res.get("geom_split", []) if isinstance(g, bmesh.types.BMVert)]
     for v in new:
-        hit = L.closest_live(context, _world(obj, v.co))
+        hit = _closest(context, _world(obj, v.co))
         if hit is not None:
             v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj))
     bm.normal_update()
@@ -372,7 +403,7 @@ def relax_brush(context, obj, bm, to2d, mouse, radius_px, strength=0.5):
         avg = sum(ring, Vector()) / len(ring)
         targets.append((v, v.co.lerp(avg, strength * w)))
     for v, co in targets:
-        hit = L.closest_live(context, _world(obj, co))
+        hit = _closest(context, _world(obj, co))
         v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj)) if hit is not None else co
     return len(targets)
 
@@ -430,9 +461,10 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return L.live_object(context) is not None and context.area is not None and context.area.type == 'VIEW_3D'
+        return context.area is not None and context.area.type == 'VIEW_3D'
 
     def invoke(self, context, event):
+        _plane_mode[0] = L.live_object(context) is None     # no Live part: draw on the plane
         self.obj = ensure_retopo(context)
         self.region = context.region
         self.rv3d = context.region_data
@@ -451,8 +483,9 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
 
     def _status(self, context):
         sym = "on" if symmetry_on(self.obj) else "off"
+        where = "on the plane (3D cursor)" if _plane_mode[0] else "on the Live surface"
         context.workspace.status_text_set(
-            f"Quad Draw:  Click dot / drag vertex (weld)  |  Shift+Click quad (by a corner: completes it)  |  "
+            f"Quad Draw {where} · P switch:  Click dot / drag vertex (weld)  |  Shift+Click quad (by a corner: completes it)  |  "
             f"Shift+Drag relax  |  Ctrl by an edge: loop · by the border: extend  |  Tab+Drag strip  |  "
             f"X symmetry ({sym})  |  Ctrl+Shift+Click delete  |  [ ] brush  |  R relax all  |  Right click / Esc done")
 
@@ -462,7 +495,20 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
 
     def _hit(self, context):
         o, d = L.mouse_ray(context, self.region, self.rv3d, *self.mouse)
+        if _plane_mode[0]:
+            return self._plane_hit(context, o, d)
         return L.ray_live(context, o, d)
+
+    def _plane_hit(self, context, o, d):
+        """Where the mouse ray meets the drawing plane: facing the view, through the 3D cursor."""
+        from mathutils.geometry import intersect_line_plane
+        n = (self.rv3d.view_rotation @ Vector((0.0, 0.0, -1.0))).normalized()
+        _view_dir[0] = n
+        c = context.scene.cursor.location
+        p = intersect_line_plane(o, o + d, c, n)
+        if p is None:
+            return None
+        return p, -n
 
     def _bm(self):
         return bmesh.from_edit_mesh(self.obj.data)
@@ -471,6 +517,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         bmesh.update_edit_mesh(self.obj.data, loop_triangles=True, destructive=True)
 
     def _finish(self, context):
+        _plane_mode[0] = False
         if self._handle is not None:
             bpy.types.SpaceView3D.draw_handler_remove(self._handle, 'WINDOW')
             self._handle = None
@@ -493,6 +540,15 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
             return self._release(context)
+        if event.value == 'PRESS' and event.type == 'P':
+            if L.live_object(context) is None:
+                _plane_mode[0] = True
+                self.report({'INFO'}, "No Live part: drawing on the plane through the 3D cursor")
+            else:
+                _plane_mode[0] = not _plane_mode[0]
+            self._status(context)
+            self.region.tag_redraw()
+            return {'RUNNING_MODAL'}
         if event.value == 'PRESS' and event.type in {'R', 'L', 'X', 'LEFT_BRACKET', 'RIGHT_BRACKET'}:
             return self._key(context, event.type)
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
