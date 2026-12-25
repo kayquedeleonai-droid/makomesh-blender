@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.61.3: New icons everywhere
+
+- 233 new line icons in the A2 style: every tool of every section, the More chips (Origin, Edit, Finish, Sculpt, Sim, Rig, Nature, Display, Library) and the remaining buttons. The old colored icons no longer show in the A2 panel.
+
 ## 0.61.2: More is a real tab
 
 - The More tab works like the other tabs: it shows the extra sections as chips with the tools of the one picked. Clicking a category tab closes it, so the chips no longer sit under Create.

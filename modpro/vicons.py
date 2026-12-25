@@ -7,7 +7,7 @@ GPU batch per icon and size."""
 
 import math
 
-from .icon_paths import CATEGORIES, TOOLS, EXTRA
+from .icon_paths import CATEGORIES, TOOLS, EXTRA, KEYS
 
 GRID = 24.0
 STROKE = 1.75           # design stroke, in grid units
@@ -26,6 +26,9 @@ ALIASES = {
     "unit_cm": "Units", "unit_mm": "Units", "magnet": "Make Live", "quad_draw": "Quad Draw", "relax": "Relax",
     "stick": "Stick", "retopo": "Smart Retopo", "flatten": "Flatten", "mod_array": "Grid",
     "search": "Search", "update": "Update", "eye": "X-Ray",
+    # PNG keys that share a design glyph
+    "mirror_x": "Mirror X", "mirror_y": "Mirror Y", "mirror_z": "Mirror Z", "mod_mirror": "Mirror X",
+    "o_cursor": "Cursor", "circle": "Circle", "apply_rot": "Apply Rotation", "apply_scale": "Apply Scale",
 }
 
 _parsed = {}            # name -> [(points, closed)] in grid units, y down
@@ -37,6 +40,8 @@ def path_of(name):
         return TOOLS[name]
     if name in EXTRA:
         return EXTRA[name]
+    if name in KEYS:
+        return KEYS[name]
     if name in CATEGORIES:
         return CATEGORIES[name][1]
     return None
@@ -54,6 +59,8 @@ def for_tile(png_key, text=""):
     """The vector icon for a tool tile (by its PNG icon key, else by its exact name), or None."""
     if png_key and png_key in ALIASES:
         return ALIASES[png_key]
+    if png_key and png_key in KEYS:
+        return png_key
     if text in TOOLS:
         return text
     return None

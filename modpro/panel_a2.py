@@ -214,6 +214,11 @@ def shown_sections(context, area):
     return shown
 
 
+def sec_icon(sec):
+    """The vector glyph of a section (its tab's category icon, else its 'sec_' glyph)."""
+    return CAT_OF_SEC.get(sec) or "sec_" + sec
+
+
 def sec_hex(sec):
     cat = CAT_OF_SEC.get(sec)
     if cat:
@@ -890,7 +895,8 @@ def _draw_chips(context, c, area, x, top, w, s):
         else:
             p.card(bx, by, cw, CHIP_H * s, 11 * s, col("btn_hi") if hov else col("btn"),
                    p.hexc(hx, 0.6) if hov or away else col("btn_line"), max(1.0, s))
-        p.image("sec_" + sec, bx + 6 * s, by + 5 * s, 12 * s, 12 * s, 1.0 if on_ or hov else 0.75)
+        if not _icon(sec_icon(sec), bx + 12 * s, by + 11 * s, 12 * s, p.hexc(hx, 1.0 if on_ or hov else 0.8)):
+            p.image("sec_" + sec, bx + 6 * s, by + 5 * s, 12 * s, 12 * s, 1.0 if on_ or hov else 0.75)
         p.text(bx + 23 * s, by + 7.5 * s, name, 8.5 * s, col("txt") if on_ or hov else col("label"))
         if hov:
             _tip(SECTIONS[sec][1], "Click: its tools below · Shift+click: add / remove · drag out: float it", bx, by)
@@ -961,7 +967,7 @@ def _tile(context, c, sec, t, title, tx, ty, colw, s):
         p.card(bx, by, CELL * s, CELL * s, 9 * s, p._mix(p.hexc(hx), col("btn"), 0.14), p.hexc(hx, 0.75), max(1.0, s))
     else:
         _btn(bx, by, CELL * s, CELL * s, 9 * s, hov, s=s)
-    name = VI.for_tile(t.get("icon"), t["text"])
+    name = VI.for_tile(t.get("icon"), t["text"]) or (sec_icon(sec) if VI.has(sec_icon(sec)) else None)
     cc = p.hexc(hx, 1.0 if ok else 0.35)
     if not (name and _icon(name, bx + CELL * s / 2, by + CELL * s / 2, 16 * s, cc)):
         p.image(t["icon"] or ("sec_" + sec), bx + CELL * s * 0.22, by + CELL * s * 0.22, CELL * s * 0.56,
