@@ -642,6 +642,9 @@ class ModProPreferences(bpy.types.AddonPreferences):
                                 description="New cuts use Blender's Manifold solver when the meshes are closed: "
                                             "2-8x faster, but on curved parts it can leave thin sliver faces. "
                                             "Off: the Exact solver (reliable)")
+    keep_layout: BoolProperty(name="Keep floating windows between sessions", default=False,
+                              description="Off: Blender opens with the Mako panel as it comes (Create tab, nothing "
+                                          "floating or on the edges). On: sections you pulled out stay where you left them")
     fast_panel: BoolProperty(name="Fast panel drawing", default=True,
                              description="Draw the Mako panel once and reuse the picture until something changes "
                                          "(about 100x faster per frame). Turn off only if the panel looks wrong "
@@ -706,6 +709,7 @@ class ModProPreferences(bpy.types.AddonPreferences):
         col = self.layout.column()
         col.prop(self, "corner_style")
         col.prop(self, "fast_panel")
+        col.prop(self, "keep_layout")
         col.prop(self, "fast_booleans")
         col.operator("modpro.reset_panel_layout", icon='LOOP_BACK')
         col.operator("modpro.reset_section_order", icon='LOOP_BACK')

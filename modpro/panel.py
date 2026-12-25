@@ -2103,6 +2103,14 @@ def load_section_layout():
         data = json.loads(raw) if raw else {}
     except (KeyError, AttributeError, ValueError):
         data = {}
+    try:
+        keep = bpy.context.preferences.addons[__package__].preferences.keep_layout
+    except (KeyError, AttributeError):
+        keep = False
+    if not keep and not state.get("_layout_loaded"):
+        # Blender opens with the panel as it comes: no floating windows or edge bars left from last time
+        data = dict(data, float={}, edge={})
+    state["_layout_loaded"] = True
     state["float"] = {k: tuple(v) for k, v in data.get("float", {}).items() if k in SECTIONS}
     if state["float"] and data.get("float_v", 0) < FLOAT_V:
         # 0.59.4: floating windows moved from one viewport's coordinates to the whole window's; the old

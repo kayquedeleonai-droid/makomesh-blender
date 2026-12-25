@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.61.8: Blender opens with the panel as it comes
+
+- Opening Blender no longer brings back sections left floating or on the edges last time (Retopo used to open in its window): the panel starts on Create, nothing pulled out.
+- Want them back every time? Preferences › Mako › Keep floating windows between sessions.
+
 ## 0.61.7: UI polish pass
 
 - While updating, the header shows a short "Updating 42%" / "Installing…" / "Updated ✓" that never runs under the buttons.
