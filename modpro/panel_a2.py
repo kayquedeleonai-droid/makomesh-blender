@@ -32,10 +32,11 @@ DR_ROW = 26             # drawer row height (the classic rows)
 DR_LAB = 44             # drawer row label column
 FAV_H = 30
 TAB_H = 42
-MORE_TAB_W = 26
+MORE_TAB_W = 30
 COLS = 6
 CELL = 34               # tool tile icon box
-TILE_H = CELL + 4 + 11  # icon box, gap, label
+LABEL_H = 20             # up to two lines of name under the icon
+TILE_H = CELL + 3 + LABEL_H  # icon box, gap, label
 ROW_GAP = 8
 LIMIT = 12              # tiles shown before "+N"
 CHIP_H = 22
@@ -845,7 +846,7 @@ def _draw_tabs(context, c, area, x, top, w, s):
     hov = c.hit(tx, ty, MORE_TAB_W * s, TAB_H * s, ("a2_more",), clipped=False)
     cc = p.hexc(sec_hex(act_sec)) if any_more else (col("txt") if hov or more_open(area) else col("tab"))
     _icon("More", tx + MORE_TAB_W * s / 2, ty + TAB_H * s - 15 * s, 16 * s, cc)
-    p.text(tx + MORE_TAB_W * s / 2, ty + 7 * s, "More", 8 * s, col("txt") if any_more or hov else col("tab"), 'C')
+    p.text(tx + MORE_TAB_W * s / 2, ty + 7 * s, "More", _tab_font(tw_, s), col("txt") if any_more or hov else col("tab"), 'C')
     if any_more:
         p.rr(tx + 2 * s, ty - 1 * s, MORE_TAB_W * s - 4 * s, 2 * s, 1 * s, cc)
     if hov:
@@ -859,10 +860,8 @@ def _tab(context, c, cat, sec, name, tx, ty, tw_, active, s):
     cc = p.hexc(VI.cat_color(cat).lstrip("#"))
     ic = cc if active or away else (col("txt") if hov else col("tab"))
     _icon(cat, tx + tw_ / 2, ty + TAB_H * s - 15 * s, 16 * s, ic)
-    size = 9 * s
-    while p.tw(name, size) > tw_ - 4 * s and size > 7 * s:
-        size -= 0.25 * s
-    p.text(tx + tw_ / 2, ty + 7 * s, name, size, col("txt") if active or hov else col("tab"), 'C')
+    size = _tab_font(tw_, s)                # one size for every tab, so the row reads evenly
+    p.text(tx + tw_ / 2, ty + 7 * s, _cut(name, size, tw_ - 3 * s), size, col("txt") if active or hov else col("tab"), 'C')
     if active:
         p.rr(tx + 1 * s, ty - 1 * s, tw_ - 2 * s, 2 * s, 1 * s, cc)
         url = p.tutorial_url(sec)
@@ -933,7 +932,7 @@ def _draw_grid(context, c, area, x, top, w, s, clip=None):
             label = f"+{n - limit}" if not expanded(area) else "−"
             p.text(bx + CELL * s / 2, by + CELL * s / 2 - 4 * s, label, 11 * s, col("txt") if hov else p.hexc("c3c8cf"),
                    'C', bold=True)
-            p.text(tx + colw / 2, ty + 1.5 * s, "More" if not expanded(area) else "Less", 9 * s, col("label"), 'C')
+            p.text(tx + colw / 2, ty + LABEL_H * s - 10 * s + 1.5 * s, "More" if not expanded(area) else "Less", 8.5 * s, col("label"), "C")
             if hov:
                 _tip(f"All {n} tools" if not expanded(area) else "Fewer tools",
                      "Show every tool of this tab" if not expanded(area) else "Back to two rows", tx, ty)
@@ -972,13 +971,36 @@ def _tile(context, c, sec, t, title, tx, ty, colw, s):
     if not (name and _icon(name, bx + CELL * s / 2, by + CELL * s / 2, 16 * s, cc)):
         p.image(t["icon"] or ("sec_" + sec), bx + CELL * s * 0.22, by + CELL * s * 0.22, CELL * s * 0.56,
                 CELL * s * 0.56, 1.0 if ok else 0.3)
-    fs = 9 * s if p.tw(t["text"], 9 * s) <= colw + 6 * s else 8 * s      # a long name: a size smaller first
-    label = p.wrap(t["text"], fs, colw + 6 * s, 1)[0]
-    p.text(tx + colw / 2, ty + 1.5 * s, label, fs, (col("txt") if hov else col("label")) if ok else col("dim"), 'C')
+    room = colw - 4 * s                     # a margin on both sides: names never touch their neighbours
+    fs = 8.5 * s
+    lines = [_cut(ln, fs, room) for ln in p.wrap(t["text"], fs, room, 2)]   # a long name takes two lines
+    lc = (col("txt") if hov else col("label")) if ok else col("dim")
+    for i, ln in enumerate(lines):
+        p.text(tx + colw / 2, ty + LABEL_H * s - (i + 1) * 10 * s + 1.5 * s, ln, fs, lc, 'C')
     if hov:
         _head, hint_all = p.split_title(title)
         why = hint_all or p._why_not(context, t["idname"])
         _tip(t["text"], p._op_desc(t["idname"]) if ok else "Not available now: " + why, tx, ty, (t["idname"], t["props"]))
+
+
+def _tab_font(tw_, s):
+    """The largest size at which the longest tab name still has a margin in its tab."""
+    p = P()
+    size = 9 * s
+    names = [n for _k, _s, n in CATS] + ["More"]
+    while size > 7 * s and max(p.tw(n, size) for n in names) > tw_ - 5 * s:
+        size -= 0.25 * s
+    return size
+
+
+def _cut(txt, size, room):
+    """txt, cut with "…" so it fits room (measured, not guessed)."""
+    p = P()
+    if p.tw(txt, size) <= room:
+        return txt
+    while txt and p.tw(txt.rstrip() + "…", size) > room:
+        txt = txt[:-1]
+    return txt.rstrip() + "…"
 
 
 def _draw_grid_scrolled(context, c, area, region, key, x, top, w, full_h, view_h, s):

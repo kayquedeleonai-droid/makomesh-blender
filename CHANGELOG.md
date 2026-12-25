@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.61.4: Names with room to breathe
+
+- Tool names under the icons keep a margin on both sides and wrap onto two lines instead of running into each other ("Make Live", "Quad Draw", "Relax on Surface"…).
+- The category tabs share one text size that fits the longest name, with room around each.
+
 ## 0.61.3: New icons everywhere
 
 - 233 new line icons in the A2 style: every tool of every section, the More chips (Origin, Edit, Finish, Sculpt, Sim, Rig, Nature, Display, Library) and the remaining buttons. The old colored icons no longer show in the A2 panel.
