@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.60.1: Quad Draw patches
+
+- F by a hole (a closed border with an even number of edges) fills it with a quad grid laid on the surface. Wheel turns the grid, Ctrl+wheel changes its shape, click/F/Enter keeps it, Esc or right click takes it out.
+- Drop an even ring of dots and press F inside it: the dots are joined into a border and filled the same way.
+
 ## 0.60.0: Quad Draw diagnostics and Maya loop keys
 
 - Live diagnostics while drawing: face, triangle, n-gon and pole counts in the corner; poles, triangles and n-gons are marked on the mesh.

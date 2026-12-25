@@ -400,6 +400,61 @@ def slide_sides(loop):
     return vs, sides
 
 
+def patch_fill(context, obj, chain_idx, span, offset=0):
+    """Fills the closed border (vertex index list) with a quad grid of the given span, laid on the surface.
+    Returns the new inner vertex indices, or None if Blender can't grid-fill it (odd edge count)."""
+    bm = bmesh.from_edit_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    ring = [bm.verts[i] for i in chain_idx]
+    edges = [bm.edges.get((ring[i], ring[(i + 1) % len(ring)])) for i in range(len(ring))]
+    if any(e is None for e in edges):
+        return None
+    for f in bm.faces:
+        f.select = False
+    for e in bm.edges:
+        e.select = False
+    for v in bm.verts:
+        v.select = False
+    for e in edges:
+        e.select = True
+    for v in ring:
+        v.select = True
+    bmesh.update_edit_mesh(obj.data)
+    try:
+        bpy.ops.mesh.fill_grid(span=span, offset=offset, use_interp_simple=False)
+    except RuntimeError:
+        return None
+    bm = bmesh.from_edit_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    bm.verts.index_update()
+    rs = set(chain_idx)
+    new = [v.index for v in bm.verts if v.select and v.index not in rs and v.link_faces and all(f.select for f in v.link_faces)]
+    for i in new:
+        v = bm.verts[i]
+        hit = _closest(context, _world(obj, v.co))
+        if hit is not None:
+            v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj))
+    for f in bm.faces:
+        if f.select:
+            _orient(context, obj, f)
+    bm.normal_update()
+    bmesh.update_edit_mesh(obj.data)
+    return new
+
+
+def unfill(obj, new_idx):
+    """Takes a patch back out (its inner vertices and every face it made)."""
+    bm = bmesh.from_edit_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    faces = [f for f in bm.faces if f.select]   # the patch is what the fill left selected
+    if faces:
+        bmesh.ops.delete(bm, geom=faces, context='FACES_ONLY')
+    loose = [v for v in bm.verts if not v.link_faces and v.select]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')     # its inner points and edges go too
+    bmesh.update_edit_mesh(obj.data)
+
+
 def insert_loop(context, obj, bm, edge):
     """An edge loop across the quads through edge, laid back onto the surface."""
     ring = edge_ring(edge)
@@ -711,6 +766,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         self.rv3d = context.region_data
         self.mouse = (event.mouse_region_x, event.mouse_region_y)
         self.drag = None
+        self.patch = None           # F over a hole: a grid fill being previewed (wheel = density)
         self.slide = None           # Ctrl+Shift+MMB: an edge loop sliding along its ring
         self.bext = None            # Tab+MMB: the whole border being extended
         self.edrag = None           # an edge being moved: (i, j, plane point, start point, orig a, orig b) in world
@@ -732,7 +788,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             f"Quad Draw {where} · P switch:  Click dot / drag vertex (weld)  |  Shift+Click quad (by a corner: completes it)  |  "
             f"Shift+Drag relax  |  Ctrl by an edge: loop · by the border: extend  |  Tab+Drag strip  |  "
             f"X symmetry ({sym})  |  Ctrl+Shift+Click delete face · on an edge: its loop  |  Ctrl+Shift+MMB slide loop  |  "
-            f"Tab+MMB extend border  |  [ ] brush  |  R relax all  |  Right click / Esc done")
+            f"Tab+MMB extend border  |  F by a hole: patch  |  [ ] brush  |  R relax all  |  Right click / Esc done")
 
     def to2d(self, p):
         r = location_3d_to_region_2d(self.region, self.rv3d, p)
@@ -859,6 +915,23 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         self.mouse = (event.mouse_x - self.region.x, event.mouse_y - self.region.y)
         self.shift, self.ctrl, self.alt = event.shift, event.ctrl, event.alt
         self.pressure = getattr(event, "pressure", 1.0) or 1.0     # tablet pen: harder = stronger relax
+        if getattr(self, 'patch', None):
+            if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'NUMPAD_PLUS', 'NUMPAD_MINUS'} and event.value == 'PRESS':
+                step = 1 if event.type in {'WHEELUPMOUSE', 'NUMPAD_PLUS'} else -1
+                self._patch_span(context, step, turn=not event.ctrl)   # wheel turns the grid, Ctrl+wheel its shape
+                return {'RUNNING_MODAL'}
+            if event.value == 'PRESS' and event.type in {'LEFTMOUSE', 'F', 'RET', 'NUMPAD_ENTER', 'SPACE'}:
+                self.patch = None
+                self._update()
+                bpy.ops.ed.undo_push(message="Quad Draw patch")
+                self._status(context)
+                return {'RUNNING_MODAL'}
+            if event.value == 'PRESS' and event.type in {'ESC', 'RIGHTMOUSE'}:
+                unfill(self.obj, self.patch["new"])
+                self.patch = None
+                self._update()
+                self._status(context)
+                return {'RUNNING_MODAL'}
         if event.alt and _maya_nav() and event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE'}:
             self.alt = False                         # Maya navigation: Alt + mouse orbits / pans / zooms
             return {'PASS_THROUGH'}
@@ -902,6 +975,8 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             self._status(context)
             self.region.tag_redraw()
             return {'RUNNING_MODAL'}
+        if event.value == 'PRESS' and event.type == 'F' and not event.ctrl and not event.alt:
+            return self._start_patch(context)
         if event.value == 'PRESS' and event.type in {'R', 'L', 'X', 'LEFT_BRACKET', 'RIGHT_BRACKET'}:
             return self._key(context, event.type)
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
@@ -1039,6 +1114,76 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         o, d = L.mouse_ray(context, self.region, self.rv3d, *self.mouse)
         n = (self.rv3d.view_rotation @ Vector((0.0, 0.0, -1.0))).normalized()
         return intersect_line_plane(o, o + d, mid, n)
+
+    def _start_patch(self, context):
+        """F by a hole (a closed border): fill it with a quad grid; the wheel changes the density."""
+        bm = self._bm()
+        obj = self.obj
+        es = nearest([e for e in bm.edges if e.is_boundary or e.is_wire], self.to2d, self.mouse,
+                     lambda e: _world(obj, (e.verts[0].co + e.verts[1].co) / 2), 1, 200)
+        if not es:
+            es = self._ring_from_dots(bm)       # loose dots around the mouse become the patch's border
+        if not es:
+            self.report({'INFO'}, "Patch: put the mouse by a hole (a closed border), or drop an even ring of dots and press F inside it")
+            return {'RUNNING_MODAL'}
+        chain = border_chain(es[0])
+        vs = loop_verts(chain)
+        closed = len(chain) >= 4 and len(vs) == len(chain)      # loop_verts drops the repeated first vertex
+        if not closed or len(chain) % 2:
+            self.report({'WARNING'}, f"Patch needs a closed border with an even number of edges (this one has {len(chain)})")
+            return {'RUNNING_MODAL'}
+        bm.verts.index_update()
+        idx = [v.index for v in vs]
+        span = max(1, len(chain) // 4)
+        new = patch_fill(context, obj, idx, span)
+        if new is None:
+            self.report({'WARNING'}, "Patch: Blender couldn't grid-fill this border")
+            return {'RUNNING_MODAL'}
+        self.patch = {"ring": idx, "span": span, "offset": 0, "new": new, "n": len(chain)}
+        self._rev = getattr(self, "_rev", 0) + 1
+        context.workspace.status_text_set(
+            "Patch: Wheel turn the grid  |  Ctrl+Wheel change its shape  |  Click, F or Enter keep  |  Esc or right click remove")
+        self.region.tag_redraw()
+        return {'RUNNING_MODAL'}
+
+    def _ring_from_dots(self, bm):
+        """Free dots near the mouse, joined in order around their middle: a border to fill."""
+        from math import atan2
+        obj = self.obj
+        dots = nearest([v for v in bm.verts if not v.link_edges], self.to2d, self.mouse,
+                       lambda v: _world(obj, v.co), 64, 400)
+        if len(dots) < 4:
+            return []
+        pts = [(v, self.to2d(_world(obj, v.co))) for v in dots]
+        pts = [(v, q) for v, q in pts if q is not None]
+        cx = sum(q[0] for _v, q in pts) / len(pts)
+        cy = sum(q[1] for _v, q in pts) / len(pts)
+        pts.sort(key=lambda t: atan2(t[1][1] - cy, t[1][0] - cx))
+        ring = [v for v, _q in pts]
+        edges = []
+        for i in range(len(ring)):
+            a, b = ring[i], ring[(i + 1) % len(ring)]
+            edges.append(bm.edges.get((a, b)) or bm.edges.new((a, b)))
+        self._update()
+        return edges[:1]
+
+    def _patch_span(self, context, step, turn=True):
+        pt = self.patch
+        span, off = pt["span"], pt["offset"]
+        if turn:
+            off = (off + step) % pt["n"]
+        else:
+            span = max(1, min(pt["n"] // 2 - 1, span + step))
+            if span == pt["span"]:
+                return
+        unfill(self.obj, pt["new"])
+        new = patch_fill(context, self.obj, pt["ring"], span, off)
+        if new is None:
+            span, off = pt["span"], pt["offset"]
+            new = patch_fill(context, self.obj, pt["ring"], span, off) or []
+        pt["span"], pt["offset"], pt["new"] = span, off, new
+        self._rev = getattr(self, "_rev", 0) + 1
+        self.region.tag_redraw()
 
     def _loop_edge(self, bm):
         """An edge right under the mouse (closer than a face's middle): Ctrl+Shift there deletes its loop."""
