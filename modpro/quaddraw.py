@@ -455,6 +455,79 @@ def unfill(obj, new_idx):
     bmesh.update_edit_mesh(obj.data)
 
 
+def contour_points(context, a_w, b_w, view_dir, near_w, count, live=None):
+    """Where the plane through a stroke (a_w → b_w, along the view) cuts the Live surface: the ring around
+    the limb nearest near_w, resampled to count evenly spaced points (world space), or None."""
+    live = live or L.live_object(context)
+    if live is None:
+        return None
+    n = (b_w - a_w).cross(view_dir)
+    if n.length < 1e-9:
+        return None
+    n.normalize()
+    dg = context.evaluated_depsgraph_get()
+    me = live.evaluated_get(dg).to_mesh()
+    try:
+        tb = bmesh.new()
+        tb.from_mesh(me)
+    finally:
+        live.evaluated_get(dg).to_mesh_clear()
+    tb.transform(live.matrix_world)
+    res = bmesh.ops.bisect_plane(tb, geom=list(tb.verts) + list(tb.edges) + list(tb.faces),
+                                 plane_co=(a_w + b_w) / 2, plane_no=n)
+    cut = [g for g in res["geom_cut"] if isinstance(g, bmesh.types.BMEdge)]
+    if not cut:
+        tb.free()
+        return None
+    cset = set(cut)
+    comps, seen = [], set()
+    for e in cut:                                   # connected rings of the cut
+        if e in seen:
+            continue
+        comp, stack = [], [e]
+        seen.add(e)
+        while stack:
+            x = stack.pop()
+            comp.append(x)
+            for v in x.verts:
+                for y in v.link_edges:
+                    if y in cset and y not in seen:
+                        seen.add(y)
+                        stack.append(y)
+        comps.append(comp)
+    best = min(comps, key=lambda c: min((v.co - near_w).length for e in c for v in e.verts))
+    pts = [best[0].verts[0]]
+    prev = None
+    used = set()
+    for _ in range(len(best) + 1):                  # walk the ring in order
+        v = pts[-1]
+        nxt = [e for e in v.link_edges if e in best and e not in used]
+        if not nxt:
+            break
+        used.add(nxt[0])
+        w = nxt[0].other_vert(v)
+        if w is pts[0]:
+            break
+        pts.append(w)
+    co = [v.co.copy() for v in pts]
+    tb.free()
+    if len(co) < 3:
+        return None
+    seg = [(co[(i + 1) % len(co)] - co[i]).length for i in range(len(co))]
+    total = sum(seg)
+    if total <= 0:
+        return None
+    out, step, acc, i = [], total / count, 0.0, 0
+    for k in range(count):
+        target = k * step
+        while acc + seg[i] < target and i < len(co) - 1:
+            acc += seg[i]
+            i += 1
+        t = (target - acc) / seg[i] if seg[i] else 0.0
+        out.append(co[i].lerp(co[(i + 1) % len(co)], t))
+    return out
+
+
 def insert_loop(context, obj, bm, edge):
     """An edge loop across the quads through edge, laid back onto the surface."""
     ring = edge_ring(edge)
@@ -766,6 +839,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         self.rv3d = context.region_data
         self.mouse = (event.mouse_region_x, event.mouse_region_y)
         self.drag = None
+        self.contour = None         # C: contour mode (strokes across a limb make rings; rings bridge into a tube)
         self.patch = None           # F over a hole: a grid fill being previewed (wheel = density)
         self.slide = None           # Ctrl+Shift+MMB: an edge loop sliding along its ring
         self.bext = None            # Tab+MMB: the whole border being extended
@@ -788,7 +862,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             f"Quad Draw {where} · P switch:  Click dot / drag vertex (weld)  |  Shift+Click quad (by a corner: completes it)  |  "
             f"Shift+Drag relax  |  Ctrl by an edge: loop · by the border: extend  |  Tab+Drag strip  |  "
             f"X symmetry ({sym})  |  Ctrl+Shift+Click delete face · on an edge: its loop  |  Ctrl+Shift+MMB slide loop  |  "
-            f"Tab+MMB extend border  |  F by a hole: patch  |  [ ] brush  |  R relax all  |  Right click / Esc done")
+            f"Tab+MMB extend border  |  F by a hole: patch  |  C contours  |  [ ] brush  |  R relax all  |  Right click / Esc done")
 
     def to2d(self, p):
         r = location_3d_to_region_2d(self.region, self.rv3d, p)
@@ -975,6 +1049,35 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             self._status(context)
             self.region.tag_redraw()
             return {'RUNNING_MODAL'}
+        if event.value == 'PRESS' and event.type == 'C' and not event.ctrl and not event.alt:
+            self.contour = None if getattr(self, 'contour', None) else {"start": None, "last": None, "count": 8}
+            self._status(context)
+            if self.contour:
+                context.workspace.status_text_set(
+                    "Contours: drag across a limb to make a ring · the next ring bridges into a tube  |  "
+                    "Wheel points on the last ring  |  C or Esc back to Quad Draw")
+            self.region.tag_redraw()
+            return {'RUNNING_MODAL'}
+        if getattr(self, 'contour', None):
+            ct = self.contour
+            if event.type == 'ESC' and event.value == 'PRESS':
+                self.contour = None
+                self._status(context)
+                return {'RUNNING_MODAL'}
+            if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
+                ct["start"] = tuple(self.mouse)
+                return {'RUNNING_MODAL'}
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE' and ct["start"] is not None:
+                self._make_contour(context, ct["start"], tuple(self.mouse))
+                ct["start"] = None
+                return {'RUNNING_MODAL'}
+            if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and event.value == 'PRESS' and ct["last"]:
+                ct["count"] = max(4, min(64, ct["count"] + (2 if event.type == 'WHEELUPMOUSE' else -2)))
+                self._remake_contour(context)
+                return {'RUNNING_MODAL'}
+            if event.type == 'MOUSEMOVE':
+                self.region.tag_redraw()
+                return {'RUNNING_MODAL'}
         if event.value == 'PRESS' and event.type == 'F' and not event.ctrl and not event.alt:
             return self._start_patch(context)
         if event.value == 'PRESS' and event.type in {'R', 'L', 'X', 'LEFT_BRACKET', 'RIGHT_BRACKET'}:
@@ -1051,6 +1154,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                     x.select = False
                 hv.select = True
                 self.drag = hv.index
+                self._drag_depth = _world(obj, hv.co)     # on the plane: it keeps its own depth
             elif e is not None:
                 bm.verts.index_update()
                 for x in bm.verts:
@@ -1114,6 +1218,100 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         o, d = L.mouse_ray(context, self.region, self.rv3d, *self.mouse)
         n = (self.rv3d.view_rotation @ Vector((0.0, 0.0, -1.0))).normalized()
         return intersect_line_plane(o, o + d, mid, n)
+
+    def _ray_point(self, context, xy, near=None):
+        o, d = L.mouse_ray(context, self.region, self.rv3d, *xy)
+        return o, d
+
+    def _make_contour(self, context, a_xy, b_xy, redo=False):
+        """A ring where the stroke cuts the Live surface; bridged to the previous ring (a tube)."""
+        ct = self.contour
+        if (Vector(a_xy) - Vector(b_xy)).length < 8:
+            return
+        oa, da = self._ray_point(context, a_xy)
+        ob, db = self._ray_point(context, b_xy)
+        mid = ((a_xy[0] + b_xy[0]) / 2, (a_xy[1] + b_xy[1]) / 2)
+        om, dm = self._ray_point(context, mid)
+        hit = L.ray_live(context, om, dm)
+        near = hit[0] if hit is not None else om + dm * 5
+        depth = (near - om).dot(dm)
+        a_w, b_w = oa + da * depth, ob + db * depth
+        pts = contour_points(context, a_w, b_w, dm, near, ct["count"])
+        if pts is None:
+            self.report({'INFO'}, "Contours: the stroke must cross the Live part")
+            return
+        obj = self.obj
+        bm = self._bm()
+        ring = []
+        cen = sum(pts, Vector()) / len(pts)
+        for w in pts:
+            out = (w - cen).normalized() * OFFSET * _scale(obj)
+            ring.append(bm.verts.new(_local(obj, w + out)))
+        for i in range(len(ring)):
+            bm.edges.new((ring[i], ring[(i + 1) % len(ring)]))
+        bm.verts.index_update()
+        prev = ct.get("prev")
+        newf = []
+        pv = self._resolve(bm, prev) if prev else None
+        if pv and len(pv) == len(ring):
+            # line the rings up (nearest start, same direction), then join them with quads
+            k = min(range(len(ring)), key=lambda j: (ring[j].co - pv[0].co).length)
+            ring_r = ring[k:] + ring[:k]
+            fwd = sum((ring_r[j].co - pv[j].co).length for j in range(len(pv)))
+            rev = [ring_r[0]] + list(reversed(ring_r[1:]))
+            bwd = sum((rev[j].co - pv[j].co).length for j in range(len(pv)))
+            rr = ring_r if fwd <= bwd else rev
+            for j in range(len(pv)):
+                a, b = pv[j], pv[(j + 1) % len(pv)]
+                c, d = rr[(j + 1) % len(rr)], rr[j]
+                try:
+                    f = bm.faces.new((a, b, c, d))
+                    _orient(context, obj, f)
+                    newf.append(f)
+                except ValueError:
+                    pass
+        bm.verts.index_update()
+        ct["last"] = {"a": a_xy, "b": b_xy, "ring": [v.co.copy() for v in ring], "faces": len(newf)}
+        ct["prev"] = [v.co.copy() for v in ring]
+        if not redo:
+            ct["prev_before"] = prev
+        self._update()
+        bpy.ops.ed.undo_push(message="Quad Draw contour")
+
+    @staticmethod
+    def _resolve(bm, cos):
+        """The vertices sitting at these local positions (indices shift after deletes, positions don't)."""
+        if not cos:
+            return None
+        from mathutils.kdtree import KDTree
+        kd = KDTree(len(bm.verts))
+        for v in bm.verts:
+            kd.insert(v.co, v.index)
+        kd.balance()
+        bm.verts.ensure_lookup_table()
+        out = []
+        for c in cos:
+            co, i, d = kd.find(c)
+            if i is None or d > 1e-6:
+                return None
+            out.append(bm.verts[i])
+        return out
+
+    def _remake_contour(self, context):
+        """The wheel changes the points on the last ring: it is taken out and made again."""
+        ct = self.contour
+        last = ct["last"]
+        bm = self._bm()
+        bm.verts.ensure_lookup_table()
+        vs = self._resolve(bm, last["ring"]) or []
+        if vs:
+            bmesh.ops.delete(bm, geom=vs, context='VERTS')
+        self._update()
+        prev = ct.get("prev_before")
+        if prev and len(prev) != ct["count"]:
+            prev = None                                  # a tube needs the same count on both rings
+        ct["prev"] = prev
+        self._make_contour(context, last["a"], last["b"], redo=True)
 
     def _start_patch(self, context):
         """F by a hole (a closed border): fill it with a quad grid; the wheel changes the density."""
@@ -1370,6 +1568,18 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             self._update()
             return
         if self.drag is not None:
+            if _plane_mode[0] and getattr(self, "_drag_depth", None) is not None and hasattr(self, "_edge_plane_point"):
+                # model sheets: moving a point in a side view only changes what that view shows;
+                # the depth it got in the front view stays put (and the other way round)
+                p = self._edge_plane_point(context, self._drag_depth)
+                if p is not None:
+                    bm = self._bm()
+                    bm.verts.ensure_lookup_table()
+                    v = bm.verts[self.drag] if 0 <= self.drag < len(bm.verts) else None
+                    if v is not None and v.is_valid:
+                        v.co = _local(obj, p)
+                        self._update()
+                return
             hit = self._hit(context)
             bm = self._bm()                        # one handle, kept while the vertex is moved
             bm.verts.ensure_lookup_table()
@@ -1501,6 +1711,13 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             bm = self._bm()
             obj = self.obj
             self._draw_stats(bm, s)
+            ct = getattr(self, "contour", None)
+            if ct:                                       # contour mode: the stroke being drawn
+                if ct.get("start"):
+                    line(*ct["start"], mx, my, 2.5 * s, (0.25, 0.85, 0.95, 0.95))
+                ring(mx, my, 6 * s, 1.8 * s, (0.25, 0.85, 0.95, 0.95))
+                hud.text(mx + 12 * s, my + 10 * s, f"Contours · {ct['count']} points", 10 * s, (0.8, 0.95, 1, 1))
+                return
             col = (0.24, 0.55, 0.99, 1)
             corner = self._corner(bm) if self.shift and not self.ctrl and not self.brushing else None
             if corner is not None:

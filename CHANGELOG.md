@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.60.2: Contours for limbs; model sheet depth
+
+- C turns on Contours: drag a line across an arm, leg or any tube-like part of the Live surface and a ring of evenly spaced points wraps around it. The next stroke makes another ring and bridges the two into a tube. The wheel changes the points on the last ring. C or Esc goes back to Quad Draw.
+- Drawing on the plane over model sheets: dragging a point in a side view keeps the depth it got in the front view (and the other way round), so you can block in front and set depth from the side.
+
 ## 0.60.1: Quad Draw patches
 
 - F by a hole (a closed border with an even number of edges) fills it with a quad grid laid on the surface. Wheel turns the grid, Ctrl+wheel changes its shape, click/F/Enter keeps it, Esc or right click takes it out.
