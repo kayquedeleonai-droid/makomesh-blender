@@ -160,9 +160,29 @@ def more_open(area):
 
 
 def toggle_more(area):
-    d = P().state.setdefault("a2_more", {})
+    """Opens More (its last section, else the first) or closes it (back to the last category). Returns the
+    section the grid should show."""
+    st = P().state
+    d = st.setdefault("a2_more", {})
     k = _akey(area)
     d[k] = not d.get(k)
+    if d[k]:
+        secs = more_sections()
+        last = st.setdefault("a2_more_last", {}).get(k)
+        return last if last in secs else (secs[0] if secs else None)
+    return st.setdefault("a2_cat_last", {}).get(k, DEFAULT_SEC)
+
+
+def picked(area, sec):
+    """A tab or chip was clicked: categories close More, More sections keep it open (and are remembered)."""
+    st = P().state
+    k = _akey(area)
+    if sec in CAT_OF_SEC:
+        st.setdefault("a2_more", {})[k] = False
+        st.setdefault("a2_cat_last", {})[k] = sec
+    else:
+        st.setdefault("a2_more", {})[k] = True
+        st.setdefault("a2_more_last", {})[k] = sec
 
 
 def hist_open():
@@ -286,8 +306,10 @@ def _chips(context, area, iw, s):
     p = P()
     secs = more_sections()
     shown = shown_sections(context, area)
-    if not (more_open(area) or any(k in secs for k in shown)):
+    if not more_open(area) and not any(k in secs for k in shown):
         return [], 0
+    if any(k in CAT_OF_SEC for k in shown) and not any(k in secs for k in shown):
+        return [], 0                                 # a category is picked: no chips under the tabs
     out, cx, cy = [], 0.0, 0.0
     for sec in secs:
         name = p.TAB_NAMES.get(sec, SECTIONS[sec][1])

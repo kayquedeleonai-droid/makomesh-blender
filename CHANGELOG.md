@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.61.2: More is a real tab
+
+- The More tab works like the other tabs: it shows the extra sections as chips with the tools of the one picked. Clicking a category tab closes it, so the chips no longer sit under Create.
+- More remembers the last extra section; closing it goes back to the last category.
+
 ## 0.61.1: Black panel
 
 - The A2 panel is near-black by default, like the classic one. The charcoal look is still there: Display › Panel tone › Graphite.

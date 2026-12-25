@@ -4771,14 +4771,24 @@ def do_action(context, key, act, event=None):
             state["open"] = set(opn)                  # what a new viewport starts with
         state["active"] = sec
         A2.set_expanded(_key_area(context, key), False)
+        if A2.on():                                   # A2: a category tab closes More; a More chip keeps it open
+            A2.picked(_key_area(context, key), sec)
     elif kind == "a2_drawer":                         # A2 Pivot: open / close the options under the buttons
         area_ = _key_area(context, key)
         if act[1] in A2.EDIT_ONLY and context.mode != 'EDIT_MESH':
             toast("Flatten tools work on points: Edit Mode (Tab)")
         elif act[1]:
             A2.set_drawer(area_, act[1])
-    elif kind == "a2_more":                           # A2: the More tab shows the other sections as chips
-        A2.toggle_more(_key_area(context, key))
+    elif kind == "a2_more":                           # A2: the More tab is a tab: its chips and their tools
+        area_ = _key_area(context, key)
+        sec = A2.toggle_more(area_)
+        opn = _open_set(context, key)
+        opn.clear()
+        if sec:
+            opn.add(sec)
+            _fold_set(context, key).discard(sec)
+        state["scroll"][key] = 0.0
+        A2.set_expanded(area_, False)
     elif kind == "a2_expand":                         # A2: "+N" shows every tool of the tab, "Less" two rows again
         area_ = _key_area(context, key)
         A2.set_expanded(area_, not A2.expanded(area_))
