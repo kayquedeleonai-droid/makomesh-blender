@@ -1186,7 +1186,7 @@ def _click_away(context, mx, my):
     closes) and the part's balloon hides. Clicking a part brings its balloon back (until it has History steps)."""
     try:
         from . import panel as P
-        if P._find(mx, my)[1] is not None:           # on the Mako panel: that's the panel's business
+        if P._find(mx, my, context)[1] is not None:           # on the Mako panel: that's the panel's business
             return
     except Exception:
         pass
@@ -1199,6 +1199,10 @@ def _click_away(context, mx, my):
                 area, region = a, r
     if region is None:
         return
+    for r in area.regions:       # the toolbar, sidebar or header drawn over the view: their click, not the scene's
+        if r.type != 'WINDOW' and r.width > 1 and r.height > 1 and \
+                r.x <= mx < r.x + r.width and r.y <= my < r.y + r.height:
+            return
     hit = None
     try:
         from bpy_extras import view3d_utils

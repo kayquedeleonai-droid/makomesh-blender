@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.59.9: Each viewport keeps to itself
+
+- Opening a section, minimising the panel and edge-docked sections now only affect the viewport you did it in.
+- Docking right no longer hides the navigation gizmo or closes the sidebar in viewports where the panel is off.
+- Quad Draw leaves clicks over the Outliner, Properties, toolbar and sidebar alone, and ends cleanly if its object is undone away or deleted.
+- Slow tooltips appear again when several viewports show the panel.
+- Closed or joined viewports no longer leave an invisible panel that eats clicks.
+- Clicking the toolbar or sidebar no longer closes the History balloon.
+
 ## 0.59.8: Quad Draw is faster and safer
 
 - Hover and clicks find vertices and edges from a cached screen projection: on a 50k-vertex mesh, hover went from about a quarter second per frame to a few milliseconds.

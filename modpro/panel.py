@@ -664,6 +664,54 @@ def _set_collapsed(context, key, on):
     area.tag_redraw()
 
 
+_drawing_open = None
+
+
+def _open_set(context=None, key=None, area=None):
+    """The sections shown in this viewport's panel: each viewport has its own (state["open"] is what a new viewport
+    starts with, and the set used when there's no viewport to tell)."""
+    if area is None and key is not None and context is not None:
+        try:
+            area, _r = _area_region(context, key)
+        except (AttributeError, ReferenceError):
+            area = None
+    if area is None and context is not None:
+        area = getattr(context, "area", None)
+    try:
+        k = area.as_pointer() if area is not None else None
+    except (ReferenceError, AttributeError):
+        k = None
+    if k is None:
+        return state["open"]
+    oa = state.setdefault("open_areas", {})
+    if k not in oa:
+        oa[k] = set(state["open"])
+    return oa[k]
+
+
+def _open_now():
+    """The open sections of the viewport being drawn."""
+    return _drawing_open if _drawing_open is not None else state["open"]
+
+
+def _open_discard_all(sec):
+    state["open"].discard(sec)
+    for s_ in (state.get("open_areas") or {}).values():
+        s_.discard(sec)
+
+
+def _minimised(area):
+    """Minimised (only the top of the panel) in this viewport: each viewport has its own."""
+    ma = state.get("min_areas") or {}
+    try:
+        k = area.as_pointer() if area is not None else None
+    except (ReferenceError, AttributeError):
+        k = None
+    if k is not None and k in ma:
+        return ma[k]
+    return state["min"]
+
+
 def area_hidden(area):
     """The Mako panel is switched off in this viewport only (N over it)."""
     return area is not None and area.as_pointer() in state.setdefault("hidden_areas", set())
@@ -682,6 +730,7 @@ def toggle_area(area):
             _layout.pop(r.as_pointer(), None)
     invalidate()
     area.tag_redraw()
+    request_sync()          # its navigation gizmo comes back while the panel is off there (docked right)
     return k not in hid
 
 
@@ -865,7 +914,7 @@ def _panel_box_full(context, region, area=None):
                     left_off += r.width
         x = left_off
         h = region.height - (top_off - m)
-        if state["min"]:
+        if _minimised(area):
             h = min(h, _fixed_height(s))
         return (x, region.height - (top_off - m) - h, w, h)
     if not docked and ui.panel_fx >= 0:                    # floating where the user dropped it: same size anywhere
@@ -874,7 +923,7 @@ def _panel_box_full(context, region, area=None):
         avail = region.height - head
         h = ui.panel_fh if ui.panel_fh > 0 else avail * 0.78
         h = max(160 * s, min(h, avail - 2 * m))
-        if state["min"]:
+        if _minimised(area):
             h = min(h, _fixed_height(s))
         top = head + max(m, min(ui.panel_fy, avail - h - m))   # kept inside the view, never squeezed
         return (x, region.height - top - h, w, h)
@@ -882,7 +931,7 @@ def _panel_box_full(context, region, area=None):
     if x < 8 * s:
         return None
     h = region.height - top_off - m
-    if state["min"]:
+    if _minimised(area):
         h = min(h, _fixed_height(s))
     return (x, region.height - top_off - h, w, h)
 
@@ -936,6 +985,11 @@ def _sync_nav():
             if area.type != 'VIEW_3D':
                 continue
             sp = area.spaces.active
+            if hide and area_hidden(area):
+                # the panel is off in this viewport (N, e.g. a reference view): its sidebar and gizmo are its own
+                if wm.get("modpro_nav_hidden") and not sp.show_gizmo_navigate:
+                    sp.show_gizmo_navigate = True
+                continue
             if hide and close and sp.show_region_ui:
                 sp.show_region_ui = False
             if hide and sp.show_gizmo_navigate:
@@ -1021,7 +1075,7 @@ def _draw_tab_rows(c, order, x, yy, s):
         col, row = i % 8, i // 8
         tx = x + PAD * s + col * (t + 5 * s)
         ty = yy - (row + 1) * t - row * (5 * s + lab_h)
-        on = sec in state["open"] or sec in state["float"] or sec in state["edge"]
+        on = sec in _open_now() or sec in state["float"] or sec in state["edge"]
         hov = c.hit(tx, ty - lab_h, t, t + lab_h, ("tab", sec), clipped=False)
         hx = SEC_HEX[sec]
         if on:
@@ -1041,7 +1095,7 @@ def _draw_tab_rows(c, order, x, yy, s):
 
 
 def _draw_tab(c, sec, title, tx, ty, t, lab_h, s, label=True):
-    on = sec in state["open"] or sec in state["float"] or sec in state["edge"]
+    on = sec in _open_now() or sec in state["float"] or sec in state["edge"]
     hov = c.hit(tx - 3 * s, ty - lab_h, t + 6 * s, t + lab_h, ("tab", sec), clipped=False)
     hx = SEC_HEX[sec]
     if on:
@@ -1092,6 +1146,8 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     ui = context.window_manager.modpro_ui
     x, y, w, h = box
     key = region.as_pointer() if hasattr(region, "as_pointer") else 0
+    global _drawing_open
+    _drawing_open = _open_set(context, area=area or context.area)
     c = Ctx(s, mouse, None)
     gpu.state.blend_set('ALPHA')
     if _collapsed(area or context.area) and w < 60 * s:   # tucked away: only the tab (and what was taken out)
@@ -1107,7 +1163,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     if docked:
         rr(x, y, w, h, 0, (*PANEL[:3], 1.0))        # flush with the right edge, like a sidebar
         rr(x, y, 1, h, 0, LINE)
-        if state["min"]:
+        if _minimised(area or context.area):
             rr(x, y, w, 1, 0, LINE)
     else:
         card(x, y, w, h, 12 * s, PANEL, LINE)
@@ -1151,7 +1207,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
             _gear(ax + 13 * s, by + 15 * s, 6 * s, MUTED if not hov else TXT)
         else:
             col = MUTED if not hov else TXT
-            if state["min"]:
+            if _minimised(area or context.area):
                 chevron(ax + 13 * s, by + 15 * s, 4 * s, col, True)
             else:
                 rr(ax + 8 * s, by + 14.5 * s, 10 * s, 1.5 * s, 0, col)
@@ -1185,7 +1241,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     # section tabs, with their names: click shows that section below, Shift+click adds or removes one
     order = section_order()
     if ui.tab_rail:
-        if state["min"]:
+        if _minimised(area or context.area):
             _layout_store(key, region, box, c, None)
             if tip:
                 _draw_tip(c, x, s)
@@ -1196,7 +1252,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     else:
         yy = _draw_tab_rows(c, order, x, yy, s)
         t = _tab_size(s)
-    if state["min"]:
+    if _minimised(area or context.area):
         _layout_store(key, region, box, c, None)
         if tip:
             _draw_tip(c, x, s)
@@ -1774,7 +1830,7 @@ def _draw_scroll(context, c, region, box, key, x, y, w, yy, order, s, tip=True):
     _pinned_shadow = (pin_live or has_hist or has_pivot or hud_off) and scroll > 0.5
     tops, places = {}, []
     drag = state.get("drag_sec")
-    shown = [(k, v) for k, v in order if k in state["open"] and k not in state["float"] and k not in state["edge"]]
+    shown = [(k, v) for k, v in order if k in _open_now() and k not in state["float"] and k not in state["edge"]]
     if not shown:
         text(x + w / 2, cy - 22 * s, "Pick a section on the right" if context.window_manager.modpro_ui.tab_rail
              else "Pick a section above", 9.5 * s, MUTED, 'C')
@@ -1805,7 +1861,11 @@ def _draw_scroll(context, c, region, box, key, x, y, w, yy, order, s, tip=True):
     max_scroll = max(0.0, content_h - view_h + 10 * s)
     if scroll > max_scroll:
         state["scroll"][key] = max_scroll
-    pend = state.pop("scroll_to_sec", None)
+    pend = state.get("scroll_to_sec")
+    if isinstance(pend, tuple):                       # (viewport, section): only that viewport scrolls
+        pend = pend[1] if pend[0] == key else None
+    if pend is not None:
+        state.pop("scroll_to_sec", None)
     if pend in tops:
         state["scroll"][key] = min(tops[pend], max_scroll)
         invalidate()
@@ -2098,9 +2158,25 @@ def _edge_tiles(context, sec):
     return out
 
 
+def _edges_here(context):
+    """The edge bars this viewport shows: a bar lives on the viewport it was docked in (the others, e.g. side
+    views with references, stay clear). One whose viewport is gone, or loaded from the preferences, shows in all."""
+    edges = state["edge"]
+    owners = state.get("edge_area") or {}
+    if not edges or not owners:
+        return edges
+    try:
+        here = context.area.as_pointer() if context.area is not None else None
+        alive = {a.as_pointer() for a in context.window.screen.areas if a.type == 'VIEW_3D'}
+    except (AttributeError, ReferenceError):
+        return edges
+    return {k: v for k, v in edges.items() if owners.get(k) not in alive or owners.get(k) == here}
+
+
 def _draw_edges(context, c, region, s, panel_rect):
     """Sections docked to an edge of the view: compact bars of icon tiles (like Blender's toolbar)."""
-    if not state["edge"]:
+    edges = _edges_here(context)
+    if not edges:
         return []
     rects = []
     l_, r_, t_ = _view_margins(context, region)
@@ -2112,11 +2188,11 @@ def _draw_edges(context, c, region, s, panel_rect):
             l_ = max(l_, px + pw)
         elif px + pw > region.width - 2:
             r_ = max(r_, region.width - px)
-    order = [k for k, _v in section_order()] + [k for k in state["edge"] if k in HIDDEN_SECTIONS]
+    order = [k for k, _v in section_order()] + [k for k in edges if k in HIDDEN_SECTIONS]
     step = T + gap
     per_side = {}
     for side in ("LEFT", "RIGHT", "TOP", "BOTTOM"):
-        secs = [k for k in order if state["edge"].get(k) == side]
+        secs = [k for k in order if edges.get(k) == side]
         if secs:
             per_side[side] = [(k, _edge_tiles(context, k)) for k in secs]
 
@@ -2408,6 +2484,8 @@ def _layout_store(key, region, box, c, scroll_info):
 def _draw_tip(c, panel_x, s):
     tip = state.pop("tip", None)
     if tip is None or c.mouse is None:
+        if c.mouse is None and state.get("mouse"):
+            return          # the mouse is over another viewport's panel: leave its hover (tooltip timing) alone
         state["hover"] = None
         return
     title, desc, tx, ty = tip[:4]
@@ -3622,8 +3700,8 @@ def _signature(context, region, box, mouse, key):
     msg, t0 = state["toast"]
     return (tuple(round(v, 1) for v in box), region.width, region.height, round(scale(), 3),
             _hovered(_layout.get(key), mouse), tuple(uiv), _epoch,
-            frozenset(state["open"]), state.get("active"), tuple(sorted(state["scroll"].items())),
-            state.get("chip"), state["min"], state.get("upd_hide"), msg if msg and time.time() - t0 < 3.5 else "",
+            frozenset(_open_set(context, key)), state.get("active"), tuple(sorted(state["scroll"].items())),
+            state.get("chip"), _minimised(context.area), state.get("upd_hide"), msg if msg and time.time() - t0 < 3.5 else "",
             ob.name if ob is not None else "", context.mode, len(context.selected_objects),
             SUP.update.get("state"), len(_tex), tuple(sorted(state["float"].items())),
             tuple(sorted(state["edge"].items())), state.get("edge_hint"),
@@ -4164,6 +4242,8 @@ def draw_callback():
         if lay is None:
             _layout.pop(key, None)
             return
+        if key in _layout and context.window is not None:
+            _layout[key]["win"] = context.window.as_pointer()     # whose screen it belongs to (see _prune_layouts)
         ensure_running()
     except Exception as e:
         _layout.pop(key, None)
@@ -4205,7 +4285,31 @@ def panel_left(region):
 # interaction
 # ---------------------------------------------------------------------------
 
-def _find(mx, my):
+def _live_view_regions(context):
+    """(window pointer, pointers of its 3D views' drawing regions that exist now), or None."""
+    try:
+        win = context.window if context is not None else bpy.context.window
+        if win is None:
+            return None
+        return win.as_pointer(), {r.as_pointer() for a in win.screen.areas if a.type == 'VIEW_3D'
+                                  for r in a.regions if r.type == 'WINDOW'}
+    except (AttributeError, ReferenceError):
+        return None
+
+
+def _prune_layouts(context):
+    """Forget the panels of viewports of this window that were closed or joined: their old rects would go on
+    swallowing clicks over the viewport that took their place."""
+    live = _live_view_regions(context)
+    if live is None:
+        return
+    wp, keys = live
+    for k_ in [k for k, lay in _layout.items() if lay.get("win") == wp and k not in keys]:
+        _layout.pop(k_, None)
+
+
+def _find(mx, my, context=None):
+    _prune_layouts(context)
     for key, lay in _layout.items():
         rx, ry, rw, rh = lay["region"]
         if not (rx <= mx < rx + rw and ry <= my < ry + rh):
@@ -4264,6 +4368,7 @@ def do_action(context, key, act, event=None):
     kind = act[0]
     if kind == "tab":
         sec = act[1]
+        opn = _open_set(context, key)                 # this viewport's sections: the others keep theirs
         if sec in state["edge"]:                      # on an edge bar: point at it (double-click it to bring it back)
             toast(f"{SECTIONS[sec][1]} is on the {state['edge'][sec].lower()} edge · double-click its bar to bring it back")
             _flash(sec)
@@ -4272,18 +4377,21 @@ def do_action(context, key, act, event=None):
             state["collapsed"].discard(sec)
             _flash(sec)
         elif event is not None and event.shift:       # Shift+click: add or remove this one
-            if sec in state["open"]:
-                state["open"].discard(sec)
+            if sec in opn:
+                opn.discard(sec)
             else:
-                state["open"].add(sec)
+                opn.add(sec)
                 state["collapsed"].discard(sec)
-                state["scroll_to_sec"] = sec          # scrolled to once it has been drawn in its place
-        elif state["open"] == {sec}:                  # click the only one shown: hide it
-            state["open"] = set()
+                state["scroll_to_sec"] = (key, sec)   # scrolled to once it has been drawn in its place
+        elif opn == {sec}:                            # click the only one shown: hide it
+            opn.clear()
         else:                                         # click: show only this one
-            state["open"] = {sec}
+            opn.clear()
+            opn.add(sec)
             state["collapsed"].discard(sec)
             state["scroll"][key] = 0.0
+        if opn is not state["open"]:
+            state["open"] = set(opn)                  # what a new viewport starts with
         state["active"] = sec
     elif kind == "toggle":                            # a shown card's title: fold / unfold
         sec = act[1]
@@ -4368,7 +4476,7 @@ def do_action(context, key, act, event=None):
         toast(f"Mirror: {dict((v, n) for v, n, _d in MIRROR_SPACES)[act[1]]}")
         invalidate()
     elif kind == "sec_close":
-        state["open"].discard(act[1])
+        _open_set(context, key).discard(act[1])
         state["float"].pop(act[1], None)
     elif kind == "reset_layout":
         run_op(context, key, "modpro.reset_panel_layout", {}, "Reset")
@@ -4379,7 +4487,7 @@ def do_action(context, key, act, event=None):
         _set_collapsed(context, key, False)
     elif kind == "edge_dock_back":
         state["edge"].pop(act[1], None)
-        state["open"].add(act[1])
+        _open_set(context, key).add(act[1])
         save_section_layout()
     elif kind == "sec_float":                         # pop the section out into its own window
         sec = act[1]
@@ -4396,14 +4504,14 @@ def do_action(context, key, act, event=None):
             pass
         rg_ = lay["region"] if lay else (0, 0, 0, 0)
         state["float"][sec] = (fx_ + rg_[0], ft_ + rg_[1])     # kept in window coordinates
-        state["open"].discard(sec)
+        _open_discard_all(sec)
         state["collapsed"].discard(sec)
         save_section_layout()
     elif kind == "sec_dock":                          # back into the panel
         sec = act[1]
         state["float"].pop(sec, None)
         state["edge"].pop(sec, None)
-        state["open"].add(sec)
+        _open_set(context, key).add(sec)
         save_section_layout()
     elif kind == "search":
         run_op(context, key, "modpro.tool_search", {"mode": 'RUN'}, "Search")
@@ -4503,8 +4611,17 @@ def do_action(context, key, act, event=None):
             bpy.ops.wm.url_open(url=act[1])
         except RuntimeError:
             toast("Couldn't open the tutorial link")
-    elif kind == "min":
-        state["min"] = not state["min"]
+    elif kind == "min":                               # this viewport only (like the tuck arrow)
+        try:
+            area_, _r = _area_region(context, key)
+        except AttributeError:
+            area_ = None
+        area_ = area_ or getattr(context, "area", None)
+        if area_ is None:
+            state["min"] = not state["min"]
+        else:
+            state.setdefault("min_areas", {})[area_.as_pointer()] = not _minimised(area_)
+            invalidate()
     elif kind == "dock":
         ui.panel_dock = 'FLOAT' if ui.panel_dock in {'RIGHT', 'LEFT'} else 'RIGHT'
         state["scroll"].clear()
@@ -4663,7 +4780,7 @@ def _scroll_to(context, key, sec):
         if k == sec:
             return off
         off += 40 * s + 8 * s
-        if k in state["open"]:
+        if k in _open_set(context, key):
             off += _library_height(context, w, s) if k == "biblioteca" else _body_height(_cache_rec(context, k), w, s)
     return 0.0
 
@@ -4730,7 +4847,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                     if act in (("toggle", sec), ("tab", sec))), None)
         _tear(sec, src or (x, y + h - 60 * scale(), w, 40 * scale()))
         state["float"][sec] = (mx - 40 * scale(), my + 14 * scale())     # window coordinates
-        state["open"].discard(sec)
+        _open_discard_all(sec)
         state["collapsed"].discard(sec)
         state.pop("drag_sec", None)
         self.secdrag = None
@@ -4872,7 +4989,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 do_action(context, dkey, act, event)
             else:
                 target = None
-                key2, lay2, lx2, ly2 = _find(mx, my)
+                key2, lay2, lx2, ly2 = _find(mx, my, context)
                 if lay2 is not None:
                     for hx, hy, hw, hh, a in reversed(lay2["hits"]):
                         if hx <= lx2 <= hx + hw and hy <= ly2 <= hy + hh and a[0] in ("fav", "favadd"):
@@ -4971,7 +5088,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 state.pop("gap_dragging", None)
                 invalidate()
                 return {'RUNNING_MODAL'}
-        key, lay, lx, ly = _find(mx, my)
+        key, lay, lx, ly = _find(mx, my, context)
         if getattr(self, "floatdrag", None) is not None:
             dkey, sec, ox, oy, moved = self.floatdrag
             hkey = key if key is not None else dkey          # the viewport under the mouse now
@@ -5003,11 +5120,19 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 hint = state.pop("edge_hint", None)
                 if moved and hint and hint[0] == "PANEL":
                     state["float"].pop(sec, None)
-                    state["open"].add(sec)
+                    _open_set(context, hkey).add(sec)
                     toast(f"{SECTIONS[sec][1]} is back in the panel")
                 elif moved and hint:
                     state["float"].pop(sec, None)
                     state["edge"][sec] = hint[0]
+                    try:                                    # the bar belongs to the viewport it was dropped in
+                        area_, _r = _area_region(context, hkey)
+                    except AttributeError:
+                        area_ = None
+                    if area_ is not None:
+                        state.setdefault("edge_area", {})[sec] = area_.as_pointer()
+                    else:
+                        state.get("edge_area", {}).pop(sec, None)
                     toast(f"{SECTIONS[sec][1]} docked to the {hint[0].lower()} edge")
                 if not moved:
                     do_action(context, dkey, ("toggle", sec), event)
@@ -5306,10 +5431,12 @@ class MODPRO_OT_reset_panel_layout(bpy.types.Operator):
         state["edge"].clear()
         state.pop("float_rects", None)
         state["open"] = set()
+        state.pop("open_areas", None)
         state["collapsed"] = set()
         state["scroll"].clear()
         state["active"] = ""
         state["min"] = False
+        state.pop("min_areas", None)
         state["hist_open"] = True                       # clean panel: favorites, pivot rows, history; no section open
         ui.pivot_bar = True
         ui.tab_rail = True

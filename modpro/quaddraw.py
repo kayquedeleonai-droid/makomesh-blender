@@ -625,20 +625,28 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             bpy.types.SpaceView3D.draw_handler_remove(self._handle, 'WINDOW')
             self._handle = None
         context.workspace.status_text_set(None)
-        self.region.tag_redraw()
+        try:
+            self.region.tag_redraw()
+        except (ReferenceError, AttributeError):    # its viewport was closed meanwhile
+            pass
 
     def _follow_view(self, context, event):
         """Work in whichever 3D view the mouse is over (perspective, side, front…), not only the one
         Quad Draw started in."""
         win = context.window
         if win is None:
-            return
+            return None
         mx, my = event.mouse_x, event.mouse_y
+        inside = lambda r: r.x <= mx < r.x + r.width and r.y <= my < r.y + r.height
         for area in win.screen.areas:
-            if area.type != 'VIEW_3D':
+            if not (area.x <= mx < area.x + area.width and area.y <= my < area.y + area.height):
                 continue
+            if area.type != 'VIEW_3D':
+                return False                    # the Outliner, Properties…: their events, not Quad Draw's
+            if any(r.type != 'WINDOW' and r.width > 1 and r.height > 1 and inside(r) for r in area.regions):
+                return False                    # the toolbar, sidebar or header drawn over the view
             for r in area.regions:
-                if r.type == 'WINDOW' and r.x <= mx < r.x + r.width and r.y <= my < r.y + r.height:
+                if r.type == 'WINDOW' and inside(r):
                     rv = getattr(r, "data", None) or area.spaces.active.region_3d
                     if r != self.region:
                         try:
@@ -646,7 +654,9 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                         except (ReferenceError, AttributeError):
                             pass
                         self.region, self.rv3d = r, rv
-                    return
+                    return True
+            return False
+        return False
 
     def _over_ui(self, event):
         """The mouse is over Mako's own panel, a floating window, an edge bar or a balloon: those get the
@@ -672,8 +682,23 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         return False
 
     def modal(self, context, event):
+        try:                        # the mesh went away under the tool (undo past its start, deleted): end cleanly
+            self.obj.data.name
+        except (ReferenceError, AttributeError):
+            try:
+                self._finish(context)
+            except (ReferenceError, AttributeError):
+                pass
+            return {'CANCELLED'}
         if self.drag is None and self.edrag is None and self.press is None:     # mid-drag stay in the view it began in
-            self._follow_view(context, event)
+            if self._follow_view(context, event) is False and event.type != 'ESC':
+                if not getattr(self, "_ui_hover", False):
+                    self._ui_hover = True               # no cursor ring left behind in the view
+                    try:
+                        self.region.tag_redraw()
+                    except (ReferenceError, AttributeError):
+                        pass
+                return {'PASS_THROUGH'}                 # outside the 3D view: other editors get their events
             if event.type in {'LEFTMOUSE', 'MOUSEMOVE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and self._over_ui(event):
                 self._ui_hover = True
                 self.region.tag_redraw()
