@@ -51,8 +51,21 @@ def has(name):
     return bool(name) and path_of(name) is not None
 
 
+SATURATION = 1.3     # the menus' colors a step richer than the design file (the user asked for more saturated)
+
+
+def saturate(hex_, k=SATURATION):
+    """'#rrggbb' with its saturation multiplied by k (lightness kept, so contrast stays)."""
+    import colorsys
+    h = hex_.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    hh, ll, ss = colorsys.rgb_to_hls(r, g, b)
+    r, g, b = colorsys.hls_to_rgb(hh, ll, min(1.0, ss * k))
+    return "#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
+
+
 def cat_color(cat):
-    return CATEGORIES[cat][0] if cat in CATEGORIES else None
+    return saturate(CATEGORIES[cat][0]) if cat in CATEGORIES else None
 
 
 def for_tile(png_key, text=""):

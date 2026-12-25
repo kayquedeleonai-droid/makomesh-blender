@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.61.6: Darker, richer, the shark is back
+
+- The A2 panel is a shade darker and the category colors are more saturated.
+- The Mako shark is back as the logo in the panel's header.
+- Messages such as "Mako 0.62 is available" show just under the panel instead of covering the History bar.
+
 ## 0.61.5: The top buttons say what they do
 
 - A thin line under the Pivot buttons shows the name and job of the button under the mouse ("Mirror Y · mirror across Y", "Gizmo · gizmo axes"…), without making the panel bigger.

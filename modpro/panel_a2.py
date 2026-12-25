@@ -55,8 +55,8 @@ GRAPHITE = {"top": "26272b", "bot": "1e1f22", "border": "3a3c41", "inset": "2a2c
      "label": "a4aab3", "dim": "6b7079", "more_line": "4a4e56", "dot": "4b5059", "amber": "f5a524",
      "logo": "3b82f6", "chip": "3d4046"}
 # black: the same layout in near-black, like the classic panel (the default)
-BLACK = dict(GRAPHITE, top="141518", bot="0c0d0f", border="26282d", inset="16171a", btn="1c1e22", btn_line="2c2f35",
-             btn_hi="26292e", btn_line_hi="474b53", more_line="3a3e45", chip="25282d")
+BLACK = dict(GRAPHITE, top="0e0f11", bot="08090a", border="212328", inset="111214", btn="16171a", btn_line="25272c",
+             btn_hi="1f2125", btn_line_hi="40444b", more_line="34373e", chip="1f2125")
 G = dict(BLACK)
 
 
@@ -224,7 +224,7 @@ def sec_hex(sec):
     cat = CAT_OF_SEC.get(sec)
     if cat:
         return VI.cat_color(cat).lstrip("#")
-    return P().SEC_HEX.get(sec, "9ea4ad")
+    return VI.saturate(P().SEC_HEX.get(sec, "9ea4ad")).lstrip("#")
 
 
 def fav_hex(sec_title):
@@ -577,8 +577,9 @@ def _draw(context, region, area, c, box, key, s, tip):
     msg = p._toast_for(p._drawing_area)
     if msg:
         tw_ = min(p.tw(msg, 9.5 * s) + 24 * s, w - 2 * M * s)
-        p.card(x + (w - tw_) / 2, y + 10 * s, tw_, 24 * s, 8 * s, p.hexc("0b1f25", 0.97), p.hexc("4fd8ff", 0.85))
-        p.text(x + w / 2, y + 18 * s, msg, 9.5 * s, p.TXT, 'C')
+        ty_ = y - 30 * s if y - 30 * s > 4 * s else y + h + 6 * s    # under the box (over it at the bottom edge)
+        p.card(x + (w - tw_) / 2, ty_, tw_, 24 * s, 8 * s, p.hexc("0b1f25", 0.97), p.hexc("4fd8ff", 0.85))
+        p.text(x + w / 2, ty_ + 8 * s, msg, 9.5 * s, p.TXT, 'C')
     floats = p._draw_detached(context, c, region, s, box)
     p._layout_store(key, region, box, c, scroll_info)
     p._layout[key]["floats"] = floats
@@ -595,8 +596,9 @@ def _draw_head(context, c, area, x, top, w, s):
     c.hit(x, by - 4 * s, w, top - (by - 4 * s), ("panel_head",), clipped=False)     # drag the panel by its header
     lx, ly = x + 10 * s, by + 2 * s
     hov = c.hit(lx, ly, 22 * s, 22 * s, ("min",), clipped=False)
-    p.rr(lx, ly, 22 * s, 22 * s, 6 * s, p.hexc("5b9bff") if hov else col("logo"))
-    p.text(lx + 11 * s, ly + 7 * s, "M", 12 * s, (1, 1, 1, 1), 'C', bold=True)
+    if not p.image("mako_badge", lx - 2 * s, ly - 2 * s, 26 * s, 26 * s, 0.85 if hov else 1.0):   # the shark logo
+        p.rr(lx, ly, 22 * s, 22 * s, 6 * s, p.hexc("5b9bff") if hov else col("logo"))
+        p.text(lx + 11 * s, ly + 7 * s, "M", 12 * s, (1, 1, 1, 1), 'C', bold=True)
     if hov:
         _tip("Minimise" if not p._minimised(area) else "Show everything",
              "Keep only the header and the Pivot buttons" if not p._minimised(area) else "Bring the tools back", lx, ly)
