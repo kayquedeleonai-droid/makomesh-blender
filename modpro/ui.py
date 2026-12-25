@@ -1861,6 +1861,9 @@ class VIEW3D_PT_modpro_view(ModProPanel, bpy.types.Panel):
         box.label(text="Mako Panel", icon='WINDOW')
         box.prop(ui, "panel_show", text="Show in the viewport", toggle=True)
         box.row().prop(ui, "panel_style", expand=True)
+        tone = box.row()
+        tone.active = ui.panel_style == 'A2'
+        tone.prop(ui, "panel_tone", expand=True)
         sub = box.column()
         sub.active = ui.panel_style == 'CLASSIC'
         sub.prop(ui, "tab_rail")

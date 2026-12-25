@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.61.1: Black panel
+
+- The A2 panel is near-black by default, like the classic one. The charcoal look is still there: Display › Panel tone › Graphite.
+
 ## 0.61.0: The new Mako Mod panel (A2 · Graphite)
 
 - A compact graphite panel, 264 px wide, whose height hugs its content instead of running to the bottom of the view.

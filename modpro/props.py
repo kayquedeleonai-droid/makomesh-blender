@@ -207,6 +207,15 @@ def I(name, default, mn=1, mx=512, desc=""):
                        update=_upd, description=desc)
 
 
+def _panel_redraw():
+    try:
+        from . import panel, hud
+        panel.invalidate()
+        hud.tag_redraw()
+    except Exception:
+        pass
+
+
 class ModProSettings(bpy.types.PropertyGroup):
     kind: EnumProperty(name="Type", items=KIND_ITEMS, default='NONE')
     live: BoolProperty(name="Procedural", default=False, update=_upd,
@@ -427,6 +436,11 @@ class ModProUI(bpy.types.PropertyGroup):
                                "tool grid; the box is only as tall as what it shows"),
         ('CLASSIC', "Classic", "The original full-height panel with every section as a card")],
         description="How the Mako panel in the 3D view looks")
+    panel_tone: EnumProperty(name="Panel Tone", default='BLACK', items=[
+        ('BLACK', "Black", "Near-black panel, like the classic one"),
+        ('GRAPHITE', "Graphite", "Charcoal grey with a soft gradient")],
+        update=lambda self, context: _panel_redraw(),
+        description="The color of the A2 panel")
     pivot_bar: BoolProperty(name="Pivot Bar", default=True,
                             description="Origin, 3D cursor and mirror buttons always at the top of the Mako panel")
     use_classic_sidebar: BoolProperty(name="Classic Sidebar Menu", default=False,

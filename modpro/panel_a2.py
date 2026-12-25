@@ -49,10 +49,23 @@ CAT_NAME = {sec: name for _k, sec, name in CATS}
 DEFAULT_SEC = "criar"
 
 # graphite palette (A2-grafite.dc.html)
-G = {"top": "26272b", "bot": "1e1f22", "border": "3a3c41", "inset": "2a2c30", "btn": "303237", "btn_line": "43464c",
+GRAPHITE = {"top": "26272b", "bot": "1e1f22", "border": "3a3c41", "inset": "2a2c30", "btn": "303237", "btn_line": "43464c",
      "btn_hi": "3a3c42", "btn_line_hi": "5a5e66", "txt": "ececee", "muted": "9ea4ad", "tab": "8a909a",
      "label": "a4aab3", "dim": "6b7079", "more_line": "4a4e56", "dot": "4b5059", "amber": "f5a524",
-     "logo": "3b82f6"}
+     "logo": "3b82f6", "chip": "3d4046"}
+# black: the same layout in near-black, like the classic panel (the default)
+BLACK = dict(GRAPHITE, top="141518", bot="0c0d0f", border="26282d", inset="16171a", btn="1c1e22", btn_line="2c2f35",
+             btn_hi="26292e", btn_line_hi="474b53", more_line="3a3e45", chip="25282d")
+G = dict(BLACK)
+
+
+def _tone():
+    """Points G at the tone picked in Display (Black or Graphite)."""
+    try:
+        t = bpy.context.window_manager.modpro_ui.panel_tone
+    except Exception:
+        t = 'BLACK'
+    G.update(GRAPHITE if t == 'GRAPHITE' else BLACK)
 
 # pivot buttons: (icon, tooltip, accent hex, letter)
 AXIS_HEX = {"X": "f05252", "Y": "7bc043", "Z": "4f8ff7"}
@@ -89,12 +102,13 @@ def col(key, a=1.0):
 def graphite():
     """The classic drawing helpers read the panel's palette globals: while A2 draws, they are graphite."""
     p = P()
+    _tone()
     names = ("PANEL", "CARD", "CARD2", "LINE", "TXT", "MUTED", "DIM", "HOVER", "CARD_HI", "LINE_HI", "CHIP")
     saved = {n: getattr(p, n) for n in names}
     h = p.hexc
     p.PANEL, p.CARD, p.CARD2, p.LINE = h(G["top"], 0.97), h(G["btn"]), h(G["inset"]), h(G["btn_line"])
     p.TXT, p.MUTED, p.DIM = h(G["txt"]), h(G["muted"]), h(G["dim"])
-    p.HOVER, p.CARD_HI, p.LINE_HI, p.CHIP = h(G["btn_hi"]), h(G["btn_hi"]), h(G["btn_line_hi"]), h("3d4046")
+    p.HOVER, p.CARD_HI, p.LINE_HI, p.CHIP = h(G["btn_hi"]), h(G["btn_hi"]), h(G["btn_line_hi"]), h(G["chip"])
     card0 = p.card
 
     def card(x, y, w, h_, r, fill, border, b=1.0):
