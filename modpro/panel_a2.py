@@ -52,10 +52,10 @@ DEFAULT_SEC = "criar"
 # graphite palette (A2-grafite.dc.html)
 GRAPHITE = {"top": "26272b", "bot": "1e1f22", "border": "3a3c41", "inset": "2a2c30", "btn": "303237", "btn_line": "43464c",
      "btn_hi": "3a3c42", "btn_line_hi": "5a5e66", "txt": "ececee", "muted": "9ea4ad", "tab": "8a909a",
-     "label": "a4aab3", "dim": "6b7079", "more_line": "4a4e56", "dot": "4b5059", "amber": "f5a524",
+     "label": "a4aab3", "dim": "8d939d", "off": "6b7079", "more_line": "4a4e56", "dot": "4b5059", "amber": "f5a524",
      "logo": "3b82f6", "chip": "3d4046"}
 # black: the same layout in near-black, like the classic panel (the default)
-BLACK = dict(GRAPHITE, top="0e0f11", bot="08090a", border="212328", inset="111214", btn="16171a", btn_line="25272c",
+BLACK = dict(GRAPHITE, dim="80868f", top="0e0f11", bot="08090a", border="212328", inset="111214", btn="16171a", btn_line="25272c",
              btn_hi="1f2125", btn_line_hi="40444b", more_line="34373e", chip="1f2125")
 G = dict(BLACK)
 
@@ -577,9 +577,16 @@ def _draw(context, region, area, c, box, key, s, tip):
     msg = p._toast_for(p._drawing_area)
     if msg:
         tw_ = min(p.tw(msg, 9.5 * s) + 24 * s, w - 2 * M * s)
-        ty_ = y - 30 * s if y - 30 * s > 4 * s else y + h + 6 * s    # under the box (over it at the bottom edge)
-        p.card(x + (w - tw_) / 2, ty_, tw_, 24 * s, 8 * s, p.hexc("0b1f25", 0.97), p.hexc("4fd8ff", 0.85))
-        p.text(x + w / 2, ty_ + 8 * s, msg, 9.5 * s, p.TXT, 'C')
+        msg = _cut(msg, 9.5 * s, tw_ - 16 * s)
+        tx_ = x + (w - tw_) / 2
+        if y - 30 * s > 4 * s:                       # under the box
+            ty_ = y - 30 * s
+        else:                                        # the box reaches the bottom: beside it, at its bottom, so it
+            ty_ = y + 8 * s                          # never covers the History bar or runs into the view's header
+            tx_ = x - tw_ - 8 * s if x - tw_ - 8 * s > 4 * s or x + w + 8 * s + tw_ > region.width else x + w + 8 * s
+            tx_ = max(4 * s, tx_)
+        p.card(tx_, ty_, tw_, 24 * s, 8 * s, p.hexc("0b1f25", 0.97), p.hexc("4fd8ff", 0.85))
+        p.text(tx_ + tw_ / 2, ty_ + 8 * s, msg, 9.5 * s, p.TXT, 'C')
     floats = p._draw_detached(context, c, region, s, box)
     p._layout_store(key, region, box, c, scroll_info)
     p._layout[key]["floats"] = floats
@@ -603,38 +610,84 @@ def _draw_head(context, c, area, x, top, w, s):
         _tip("Minimise" if not p._minimised(area) else "Show everything",
              "Keep only the header and the Pivot buttons" if not p._minimised(area) else "Bring the tools back", lx, ly)
     upd_state = p._update_card_state()
-    if upd_state is None:
-        p.text(lx + 30 * s, by + 9 * s, "Mako Mod", 13 * s, col("txt"), bold=True)
-    else:
-        p._header_update_text(lx + 30 * s, by + 3 * s, s, upd_state)
     # buttons, right to left: Collapse, Dock, Settings, Update, Search
     bw, gap = 24 * s, 4 * s
     bx = x + w - 10 * s - bw
     dock_ = p._dock_of(area)
     docked = dock_ in {'RIGHT', 'LEFT'}
-    for act, icon, title, desc in ((("collapse",), "Collapse", "Tuck the panel away",
-                                    "A small tab stays on the edge · sections you took out stay"),
-                                   (("dock",), "Float" if docked else "Dock",
-                                    "Float" if docked else "Dock right",
-                                    "Let the panel float where you drag it" if docked else
-                                    "Fix the panel to the top right corner"),
-                                   (("gear",), "Settings", "Preferences", "Mako add-on preferences"),
-                                   (("upd_btn",), "Update", None, None),
-                                   (("search",), "Search", "Search tools", "Find any Mako tool by name (Ctrl Shift Space)")):
+    from . import support as SUP_
+    upd_name = ("Update to " + SUP_.update.get("version", "")) if SUP_.update.get("state") == "available" else \
+        ("Updating…" if SUP_.busy() else "Check updates")
+    hov_name = None
+    for act, icon, title, desc, short in ((("collapse",), "Collapse", "Tuck the panel away",
+                                           "A small tab stays on the edge · sections you took out stay", "Tuck away"),
+                                          (("dock",), "Float" if docked else "Dock",
+                                           "Float" if docked else "Dock right",
+                                           "Let the panel float where you drag it" if docked else
+                                           "Fix the panel to the top right corner", "Float" if docked else "Dock right"),
+                                          (("gear",), "Settings", "Preferences", "Mako add-on preferences", "Preferences"),
+                                          (("upd_btn",), "Update", None, None, upd_name),
+                                          (("search",), "Search", "Search tools",
+                                           "Find any Mako tool by name (Ctrl Shift Space)", "Search tools")):
         hov = c.hit(bx, by + 1 * s, bw, bw, act, clipped=False)
+        if hov:
+            hov_name = short
         if act[0] == "upd_btn":
             _draw_update_btn(c, bx, by + 1 * s, bw, hov, s)
         else:
             _btn(bx, by + 1 * s, bw, bw, 7 * s, hov, s=s)
-            _icon(icon, bx + bw / 2, by + 1 * s + bw / 2, 13 * s, col("txt") if hov else col("muted"))
+            ic_c = col("txt") if hov else col("muted")
+            if act[0] == "collapse":        # chevrons pointing at the edge the panel tucks into
+                _chevrons(bx + bw / 2, by + 1 * s + bw / 2, 3.2 * s, ic_c, -1 if dock_ == 'LEFT' else 1, s)
+            else:
+                _icon(icon, bx + bw / 2, by + 1 * s + bw / 2, 13 * s, ic_c)
             if hov:
                 _tip(title, desc, bx, by)
         bx -= bw + gap
+    # the title spot: the hovered button's name (the header buttons say what they do), else the name / update
+    tx_, room = lx + 30 * s, (bx + bw + gap) - (lx + 30 * s) - 6 * s
+    if hov_name:
+        p.text(tx_, by + 9 * s, _cut(hov_name, 10.5 * s, room), 10.5 * s, col("txt"), bold=True)
+    elif upd_state is None:
+        p.text(tx_, by + 9 * s, _cut("Mako Mod", 13 * s, room), 13 * s, col("txt"), bold=True)
+    else:
+        _update_text(tx_, by + 9 * s, room, s, upd_state)
     if upd_state is not None:
-        p._draw_fin_line(x + 12 * s, x + w - 12 * s, by - 5 * s, s, upd_state)
+        p._draw_fin_line(x + 12 * s, x + w - 12 * s, by - 4 * s, s, upd_state, fin_h=6 * s)
     if SUP.update.pop("announce", False):       # the user asked: say what the check found
         p.toast(f"Mako {SUP.update['version']} is available" if SUP.update["state"] == "available"
                 else f"Mako is up to date ({p._version()})")
+
+
+def _update_text(tx, ty, room, s, st):
+    """The update state in the title spot, short enough to never run under the header buttons (the version and the
+    details are in the Update button's tooltip)."""
+    p = P()
+    from . import support as SUP
+    cyan = p.hexc("4fd8ff")
+    if st == "done":
+        lab, val = "Updated", "\u2713"
+    elif st == "installing":
+        lab, val = "Installing…", ""
+    else:
+        lab, val = "Updating", f"{int(SUP.update.get('progress', 0) * 100)}%"
+    size = 10.5 * s
+    while size > 8.5 * s and p.tw(lab, size) + (p.tw(val, size) + 4 * s if val else 0) > room:
+        size -= 0.5 * s
+    lw = p.tw(lab, size)
+    vw = p.tw(val, size) + 4 * s if val else 0
+    p.text(tx, ty, _cut(lab, size, room - vw), size, col("txt"), bold=True)
+    if val and lw + vw <= room:
+        p.text(tx + lw + 4 * s, ty, val, size, cyan, bold=True)
+
+
+def _chevrons(cx, cy, d, c_, dirx, s):
+    """Two small chevrons pointing along dirx (+1 right, -1 left)."""
+    p = P()
+    for off in (-2.6 * s, 2.6 * s):
+        x0 = cx + off
+        p._aa_line([(x0 - dirx * d * 0.55, cy + d), (x0 + dirx * d * 0.55, cy), (x0 - dirx * d * 0.55, cy - d)],
+                   c_, 1.5 * s, closed=False)
 
 
 def _draw_update_btn(c, bx, by, bw, hov, s):
@@ -767,7 +820,7 @@ def _draw_pivot(context, c, area, x, top, w, s):
         if rest > 20 * s:
             p.text(cx0 + p.tw(t_, 8.5 * s) + 6 * s, cy, _cut(d_.split(" · ")[0], 8 * s, rest), 8 * s, col("muted"))
     else:
-        p.text(cx0 + cw / 2, cy, _cut(CAPTION_IDLE, 7.5 * s, cw), 7.5 * s, col("dim"), 'C')
+        p.text(cx0 + cw / 2, cy, _cut(CAPTION_IDLE, 8 * s, cw), 8 * s, col("dim"), "C")
     rows = _drawer_rows(context, area)
     if rows:
         ry = top - 1 * s - PV_PAD * s - 2 * PV_BTN * s - 5 * s - CAPTION_H * s - 4 * s
@@ -848,10 +901,10 @@ def _draw_favs(context, c, x, top, w, s):
             p.text(fx + t / 2, fy + FAV_H * s / 2 - 4.5 * s, "+", 12 * s, col("muted") if hov else col("dim"), 'C')
             if hov and not dragging:
                 _tip("Add a favorite", f"Key {i + 1} · or drag any tool here", fx, fy)
-        p.text(fx + t - 2.5 * s, fy + 2 * s, str(i + 1), 7.5 * s, col("tab"), 'R')
+        p.text(fx + t - 4 * s, fy + 3.5 * s, str(i + 1), 7 * s, col("tab"), 'R')   # inside the tile, clear of its border
     if row_hov and not dragging:
         # Save… / Load… show over the row's top edge while the mouse is on the favourites
-        p._fav_file_buttons(c, x + w + 2 * s, top + 1.5 * s, s)
+        p._fav_file_buttons(c, x + w, top + 1.5 * s, s, size=7.5 * s, pill=True)
 
 
 # ----- tabs ----------------------------------------------------------------
@@ -983,6 +1036,9 @@ def _draw_grid(context, c, area, x, top, w, s, clip=None):
         p.text(x + w / 2, yy - 28 * s, "Shift+click to show more than one", 8 * s, col("dim"), 'C')
 
 
+UNIT_TILES = {"unit_m": "m", "unit_cm": "cm", "unit_mm": "mm"}
+
+
 def _tile(context, c, sec, t, title, tx, ty, colw, s):
     p = P()
     ok = t["enabled"] and p._poll(t["idname"])
@@ -995,19 +1051,39 @@ def _tile(context, c, sec, t, title, tx, ty, colw, s):
         _btn(bx, by, CELL * s, CELL * s, 9 * s, hov, s=s)
     name = VI.for_tile(t.get("icon"), t["text"]) or (sec_icon(sec) if VI.has(sec_icon(sec)) else None)
     cc = p.hexc(hx, 1.0 if ok else 0.35)
-    if not (name and _icon(name, bx + CELL * s / 2, by + CELL * s / 2, 16 * s, cc)):
+    unit = UNIT_TILES.get(t.get("icon"))
+    if unit:                                # m / cm / mm: the unit itself reads better than one shared glyph
+        p.text(bx + CELL * s / 2, by + CELL * s / 2 - 4 * s, unit, 11 * s, cc, 'C', bold=True)
+    elif not (name and _icon(name, bx + CELL * s / 2, by + CELL * s / 2, 16 * s, cc)):
         p.image(t["icon"] or ("sec_" + sec), bx + CELL * s * 0.22, by + CELL * s * 0.22, CELL * s * 0.56,
                 CELL * s * 0.56, 1.0 if ok else 0.3)
     room = colw - 4 * s                     # a margin on both sides: names never touch their neighbours
-    fs = 8.5 * s
-    lines = [_cut(ln, fs, room) for ln in p.wrap(t["text"], fs, room, 2)]   # a long name takes two lines
-    lc = (col("txt") if hov else col("label")) if ok else col("dim")
+    lines, fs = _label_lines(t["text"], room, s)   # a long name takes two lines, a long word a smaller size
+    lc = (col("txt") if hov else col("label")) if ok else col("off")
     for i, ln in enumerate(lines):
         p.text(tx + colw / 2, ty + LABEL_H * s - (i + 1) * 10 * s + 1.5 * s, ln, fs, lc, 'C')
     if hov:
         _head, hint_all = p.split_title(title)
         why = hint_all or p._why_not(context, t["idname"])
         _tip(t["text"], p._op_desc(t["idname"]) if ok else "Not available now: " + why, tx, ty, (t["idname"], t["props"]))
+
+
+def _label_lines(txt, room, s):
+    """A tile's name in at most two lines: 8.5 px, or down to 7.5 px when a word (or the second line) would
+    otherwise be cut; only then is it cut with "…"."""
+    p = P()
+    size = 8.5 * s
+    while True:
+        lines = p.wrap(txt, size, room, 2)
+        fits = all(p.tw(ln, size) <= room and not ln.endswith("…") for ln in lines)
+        if fits or size <= 7.5 * s + 1e-6:
+            break
+        size -= 0.5 * s
+    if not fits and "/" in txt:             # "Show/Hide …": may break after the slash
+        lines2 = p.wrap(txt.replace("/", "/ "), size, room, 2)
+        if all(p.tw(ln, size) <= room and not ln.endswith("…") for ln in lines2):
+            lines = [ln.replace("/ ", "/") for ln in lines2]
+    return [_cut(ln, size, room) for ln in lines], size
 
 
 def _tab_font(tw_, s):

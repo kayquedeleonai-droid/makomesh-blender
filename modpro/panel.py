@@ -1286,6 +1286,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     _drawing_open = _open_set(context, area=area or context.area)
     _drawing_fold = _fold_set(context, area=area or context.area)
     c = Ctx(s, mouse, None)
+    state["_draw_region"] = types.SimpleNamespace(width=region.width, height=region.height)
     gpu.state.blend_set('ALPHA')
     if _collapsed(area or context.area) and w < 60 * s:   # tucked away: only the tab (and what was taken out)
         _draw_collapsed_tab(c, x, y, w, h, s, region)
@@ -1441,15 +1442,20 @@ def _drop_index(places, sec, y):
     return sum(1 for k, top, bot in places if k != sec and (top + bot) / 2 > y)
 
 
-def _fav_file_buttons(c, x_right, y, s):
+def _fav_file_buttons(c, x_right, y, s, size=None, pill=False):
     """Small Save… / Load… links, right-aligned at x_right."""
+    fs = size or 8 * s
     for name, act, tipt in (("Load…", ("fav_load",), ("Load Favorites", "Favorites from a file saved with Save…")),
                             ("Save…", ("fav_save",), ("Save Favorites", "Your favorites to a file: another computer, or sets per job"))):
         if name == "Save…" and not state.get("_has_favs"):
             continue
-        wd = tw(name, 8 * s) + 8 * s
+        wd = tw(name, fs) + 8 * s
         hov = c.hit(x_right - wd, y - 3 * s, wd, 13 * s, act, clipped=False)
-        text(x_right - 4 * s, y, name, 8 * s, TXT if hov else MUTED, 'R')
+        if pill:          # a small tab over the gap: reads as a button, not as stray text against the Pivot box
+            card(x_right - wd, y - 3.5 * s, wd, 13 * s, 6.5 * s, HOVER if hov else CARD2, LINE_HI if hov else LINE)
+            text(x_right - wd / 2, y, name, fs, TXT if hov else MUTED, 'C')
+        else:
+            text(x_right - 4 * s, y, name, fs, TXT if hov else MUTED, 'R')
         if hov:
             state["tip"] = tipt + (x_right - wd, y - 3 * s)
             state["tip_fast"] = True
@@ -1907,12 +1913,17 @@ def _pivot_button(c, t, bx, by, bw, s, letter=None, on=False):
     hov = c.hit(bx, by, bw, bw, ("op", t["idname"], t["props"], ok,
                                  t["text"] if not letter else f"Mirror {letter}", t.get("icon"), "simetria" if letter else "origem"))
     sec_col = SEC_HEX["simetria"]
+    vn = None
+    if A2.on():           # the A2 panel: the Pivot buttons' colours (amber tools, red / green / blue axes), vector icons
+        from . import vicons as VI
+        sec_col = A2.AXIS_HEX.get(letter, sec_col) if letter else A2.TOOL_HEX
+        vn = None if letter else VI.for_tile(t.get("icon"), t["text"])
     if not on:
         card(bx, by, bw, bw, 6 * s, HOVER if hov and ok else CARD, hexc(sec_col, 0.6) if hov and ok else LINE)
     a = 1.0 if ok else 0.4
     if letter:
         text(bx + bw / 2, by + bw / 2 - 4 * s, letter, 10 * s, (*hexc(sec_col)[:3], a), 'C', bold=True)
-    else:
+    elif not (vn and A2._icon(vn, bx + bw / 2, by + bw / 2, 14 * s, hexc(sec_col, a))):
         image(t["icon"], bx + 5 * s, by + 5 * s, bw - 10 * s, bw - 10 * s, a)
     if hov:
         name = t["text"] if not letter else f"Mirror {letter}"
@@ -2165,8 +2176,13 @@ def _draw_collapsed_tab(c, x, y, w, h, s, region):
     """The collapsed panel: a tab with the logo fin and an arrow; click to bring the panel back."""
     on_left = x + w / 2 < region.width / 2
     hov = c.hit(x, y, w, h, ("expand",), clipped=False)
-    rr(x, y, w, h, 7 * s, (*(HOVER if hov else PANEL)[:3], 0.97))
-    _box_outline(x, y, w, h, (*ACC[:3], 0.55) if hov else LINE)
+    if A2.on():           # rounded like the A2 box, with its border (no square outline over round corners)
+        with A2.graphite():
+            card(x, y, w, h, 7 * s, (*(A2.col("btn_hi") if hov else A2.col("top"))[:3], 0.97),
+                 A2.col("btn_line_hi") if hov else A2.col("border"), max(1.0, s))
+    else:
+        rr(x, y, w, h, 7 * s, (*(HOVER if hov else PANEL)[:3], 0.97))
+        _box_outline(x, y, w, h, (*ACC[:3], 0.55) if hov else LINE)
     _draw_fin(x + w / 2, y + h - 22 * s, 11 * s, (0.35, 0.75, 1.0, 1.0))
     cx, cy = x + w / 2, y + 18 * s
     d = 3.2 * s
@@ -2394,14 +2410,15 @@ def _draw_edges(context, c, region, s, panel_rect):
                 else:             # lines are rows; the first row hugs the edge
                     row_i = li if side == "BOTTOM" else len(lines) - 1 - li
                     tx, ty = bx + pad + pos, by + pad + row_i * step
-                col = hexc(SEC_HEX[sec])
+                col = hexc(_shex(sec).lstrip("#"))
                 if kind_ == "head":
                     hov = c.hit(tx, ty, T, T, ("edge_head", sec), clipped=False)
                     fa = _flash_amount(sec)
                     if fa > 0:
                         rr(tx - 4 * s, ty - 4 * s, T + 8 * s, T + 8 * s, 11 * s, (*col[:3], 0.55 * fa))
                     card(tx, ty, T, T, 8 * s, (*col[:3], 0.16), (*col[:3], 0.8 if hov else 0.5), 1.2 * s)
-                    image("sec_" + sec, tx + T * 0.2, ty + T * 0.2, T * 0.6, T * 0.6)
+                    if not _vicon("sec_" + sec, "", sec, tx + T * 0.22, ty + T * 0.22, T * 0.56):
+                        image("sec_" + sec, tx + T * 0.2, ty + T * 0.2, T * 0.6, T * 0.6)
                     if hov:
                         state["tip"] = (SECTIONS[sec][1], "Drag the bar away to float it · double-click to put it "
                                         "back in the panel", tx, ty)
@@ -2411,7 +2428,8 @@ def _draw_edges(context, c, region, s, panel_rect):
                     hov = c.hit(tx, ty, T, T, ("op", t["idname"], t["props"], ok, t["text"], t.get("icon"), sec),
                                 clipped=False)
                     card(tx, ty, T, T, 7 * s, HOVER if hov and ok else CARD, (*col[:3], 0.6) if hov and ok else LINE)
-                    if not image(t.get("icon"), tx + T * 0.18, ty + T * 0.18, T * 0.64, T * 0.64, 1.0 if ok else 0.35):
+                    if not (_vicon(t.get("icon"), t["text"], sec, tx + T * 0.24, ty + T * 0.24, T * 0.52, 1.0 if ok else 0.35)
+                            or image(t.get("icon"), tx + T * 0.18, ty + T * 0.18, T * 0.64, T * 0.64, 1.0 if ok else 0.35)):
                         text(tx + T / 2, ty + T / 2 - 3 * s, t["text"][:2], 8 * s, TXT if ok else DIM, 'C')
                     if hov:
                         state["tip"] = (t["text"], t.get("desc") or SECTIONS[sec][1], tx, ty, (t["idname"], t["props"]))
@@ -2703,7 +2721,7 @@ def _draw_tip(c, panel_x, s):
     x = panel_x - w - 8 * s
     y = ty
     pr = state.get("panel_rect_now")
-    reg_ = bpy.context.region
+    reg_ = bpy.context.region or state.get("_draw_region")      # the region being drawn (also off-screen)
     rw_ = reg_.width if reg_ else 10000
     if pr is None or not (pr[0] - 2 <= tx <= pr[0] + pr[2] + 2):
         # from a floating window or an edge bar: the tip goes next to the thing under the mouse, not by the panel
@@ -2718,8 +2736,16 @@ def _draw_tip(c, panel_x, s):
             x = bx0 + bw0 + 8 * s
             if x + w > rw_ - 4 * s:
                 x = bx0 - w - 8 * s
+    elif x < 4 * s:
+        # no room left of the panel (docked left, or a narrow view): to its right, else under the hovered thing,
+        # never over what the tip explains
+        if pr[0] + pr[2] + 8 * s + w <= rw_ - 4 * s:
+            x = pr[0] + pr[2] + 8 * s
+        else:
+            x, y = tx, ty - h - 6 * s
     x = max(4 * s, min(x, rw_ - w - 4 * s))
-    y = max(4 * s, min(y, reg_.height - h - 4 * s) if reg_ else y)
+    top_free = (reg_.height - state.get("_head_off", 0.0)) if reg_ else None     # below the view's header
+    y = max(4 * s, min(y, top_free - h - 4 * s) if reg_ else y)
     card(x, y, w, h, 8 * s, hexc("0b0c0e", 0.98), LINE_HI)
     if anim:
         t = tex(anim)
@@ -2762,7 +2788,7 @@ def _hist_obj(context):
 
 HROW = 26
 HIST_BTNS = (('UP', "Up"), ('DOWN', "Down"), ('DUPLICATE', "Copy"), ('DELETE', "Delete"),
-             ('RECORD', "Record edit"), ('BAKE', "Bake"))
+             ('RECORD', "Record"), ('BAKE', "Bake"))
 
 
 HIST_MAX_ROWS = 5      # pinned History shows this many rows; the wheel over them scrolls the rest
@@ -2856,8 +2882,6 @@ def _draw_curve_history(context, c, o, x, y, top, w, hh, s, open_):
     feat = hud.selected_feat.get(o.name)
     selm = _sel_mod(o)
     n = len(rows) - 1
-    label = f"{n} step{'s' if n != 1 else ''}" if n else "shape only"
-    text(x + w - 26 * s, top - hh / 2 - 3.5 * s, label, 8 * s, DIM, 'R')
     if not open_:
         return y
     hx = SEC_HEX["curvas"]
@@ -2876,7 +2900,7 @@ def _draw_curve_history(context, c, o, x, y, top, w, hh, s, open_):
         a = 1.0 if enabled else 0.35
         if is_mod:
             text(rx + 8 * s, yy + 8 * s, "M", 8 * s, hexc("a78bfa", 0.8))
-        image(ic, rx + 24 * s, yy + 4 * s, 16 * s, 16 * s, a)
+        _row_icon(ic, name, rx + 24 * s, yy + 4 * s, 16 * s, a, "a78bfa" if is_mod else A2.sec_hex("curvas"))
         text(rx + 46 * s, yy + 8 * s, wrap(name, 9.5 * s, rw - 110 * s, 1)[0], 9.5 * s,
              (TXT if sel else MUTED) if a == 1.0 else DIM)
         if key == "BASE":
@@ -2979,6 +3003,41 @@ def _curve_action(context, act):
     hud.tag_redraw()
 
 
+def _row_icon(ic, name, x, y, size, a, hex_):
+    """A History row's icon: the vector glyph in the A2 panel (tinted like its kind), else the PNG."""
+    if A2.on():
+        from . import vicons as VI
+        vn = VI.for_tile(ic if ic != "proc" else None, name.split(": ")[-1]) or ("edit_mode" if ic == "proc" else None)
+        if vn and VI.draw(vn, x, y, size, hexc(hex_.lstrip("#"), a)):
+            return
+    image(ic, x, y, size, size, a)
+
+
+def _hist_head(o, x, top, w, hh, s, sec, label):
+    """The History card's title row: icon, title, the part's name and, on the right, how many steps it has. The
+    name gets what room the count leaves (cut with "…"), so the two never run into each other."""
+    ix, iy = x + 10 * s, top - hh / 2 - 12 * s
+    if A2.on():                   # the same clock icon and title as the one-line History bar
+        A2._icon("History", ix + 7 * s, top - hh / 2, 13 * s, hexc(A2.G["amber"]))
+        text(ix + 20 * s, top - hh / 2 - 4 * s, "History", 11 * s, TXT, bold=True)
+        nx = ix + 20 * s + tw("History", 11 * s) + 8 * s
+    else:
+        hx = SEC_HEX[sec]
+        card(ix, iy, 24 * s, 24 * s, 6 * s, _mix(hexc(hx), CARD2, 0.16), hexc(hx, 0.35))
+        image("sec_" + sec, ix + 4 * s, iy + 4 * s, 16 * s, 16 * s)
+        text(ix + 34 * s, top - hh / 2 - 4 * s, "HISTORY", 10 * s, TXT, bold=True, spacing=0.6 * s)
+        nx = ix + 34 * s + tw("HISTORY", 10 * s) + 18 * s
+    lx = x + w - 26 * s
+    lab_w = tw(label, 8 * s)
+    room = lx - lab_w - 8 * s - nx
+    if room < 24 * s:             # too little room for both: the count wins, the name shows in full when open
+        label = wrap(label, 8 * s, max(lx - nx - 30 * s, 20 * s), 1)[0]
+        room = lx - tw(label, 8 * s) - 8 * s - nx
+    text(lx, top - hh / 2 - 3.5 * s, label, 8 * s, DIM, 'R')
+    if room >= 18 * s:
+        text(nx, top - hh / 2 - 4 * s, A2._cut(o.name, 9 * s, room), 9 * s, DIM)
+
+
 def _draw_history(context, c, x, top, w, s):
     from . import geomops as G
     from . import history
@@ -2992,12 +3051,8 @@ def _draw_history(context, c, x, top, w, s):
         hov = c.hit(x, top - hh, w, hh, ("hist_toggle",))
         if hov:
             rr(x + 1, top - hh + 1, w - 2, hh - 2, 9 * s, hexc("ffffff", 0.025))
-        ix, iy = x + 10 * s, top - hh / 2 - 12 * s
-        hx = SEC_HEX["curvas"]
-        card(ix, iy, 24 * s, 24 * s, 6 * s, _mix(hexc(hx), CARD2, 0.16), hexc(hx, 0.35))
-        image("sec_curvas", ix + 4 * s, iy + 4 * s, 16 * s, 16 * s)
-        text(ix + 34 * s, top - hh / 2 - 4 * s, "HISTORY", 10 * s, TXT, bold=True, spacing=0.6 * s)
-        text(ix + 34 * s + tw("HISTORY", 10 * s) + 18 * s, top - hh / 2 - 4 * s, o.name, 9 * s, DIM)
+        n_ = len(_curve_rows(o)) - 1
+        _hist_head(o, x, top, w, hh, s, "curvas", f"{n_} step{'s' if n_ != 1 else ''}" if n_ else "shape only")
         chevron(x + w - 14 * s, top - hh / 2, 3.5 * s, MUTED, open_)
         return _draw_curve_history(context, c, o, x, y, top, w, hh, s, open_)
     h = o.modpro_hist
@@ -3011,11 +3066,6 @@ def _draw_history(context, c, x, top, w, s):
     hov = c.hit(x, top - hh, w, hh, ("hist_toggle",))
     if hov:
         rr(x + 1, top - hh + 1, w - 2, hh - 2, 9 * s, hexc("ffffff", 0.025))
-    ix, iy = x + 10 * s, top - hh / 2 - 12 * s
-    card(ix, iy, 24 * s, 24 * s, 6 * s, _mix(hexc(hx), CARD2, 0.16), hexc(hx, 0.35))
-    image("sec_editar", ix + 4 * s, iy + 4 * s, 16 * s, 16 * s)
-    text(ix + 34 * s, top - hh / 2 - 4 * s, "HISTORY", 10 * s, TXT, bold=True, spacing=0.6 * s)
-    text(ix + 34 * s + tw("HISTORY", 10 * s) + 18 * s, top - hh / 2 - 4 * s, o.name, 9 * s, DIM)
     chevron(x + w - 14 * s, top - hh / 2, 3.5 * s, MUTED, open_)
     mods = _hist_mods(o)
     nm = len(mods)
@@ -3027,7 +3077,7 @@ def _draw_history(context, c, x, top, w, s):
         label += " · " + wrap(selm.name, 8 * s, 90 * s, 1)[0]
     elif not open_ and 0 <= h.active < n:
         label += " · " + wrap(h.steps[h.active].name, 8 * s, 90 * s, 1)[0]      # collapsed: which step is active
-    text(x + w - 26 * s, top - hh / 2 - 3.5 * s, label, 8 * s, DIM, 'R')
+    _hist_head(o, x, top, w, hh, s, "editar", label)
     if hov and n == 0:
         state["tip"] = ("History", "Every Mako edit on this part becomes a step here, editable later", x, top - hh)
     if not open_:
@@ -3061,7 +3111,7 @@ def _draw_history(context, c, x, top, w, s):
                 rr(rx, yy, rw, HROW * s - 2 * s, 6 * s, hexc("ffffff", 0.04))
             a = 1.0 if enabled else 0.35
             text(rx + 8 * s, yy + 8 * s, "M", 8 * s, hexc("a78bfa", 0.8))
-            image(ic, rx + 24 * s, yy + 4 * s, 16 * s, 16 * s, a)
+            _row_icon(ic, name, rx + 24 * s, yy + 4 * s, 16 * s, a, "a78bfa")
             text(rx + 46 * s, yy + 8 * s, wrap(name, 9.5 * s, rw - 110 * s, 1)[0], 9.5 * s,
                  (TXT if sel else MUTED) if a == 1.0 else DIM)
             text(rx + rw - 32 * s, yy + 8.5 * s, "live", 7.5 * s, DIM, 'R')
@@ -3081,7 +3131,7 @@ def _draw_history(context, c, x, top, w, s):
         a = 1.0 if enabled and not locked else 0.35
         if idx >= 0:
             text(rx + 8 * s, yy + 8 * s, f"{idx + 1}", 8.5 * s, DIM)
-        image(ic, rx + 24 * s, yy + 4 * s, 16 * s, 16 * s, a)
+        _row_icon(ic, name, rx + 24 * s, yy + 4 * s, 16 * s, a, A2.G["amber"])
         col = TXT if sel else MUTED
         text(rx + 46 * s, yy + 8 * s, wrap(name, 9.5 * s, rw - 110 * s, 1)[0], 9.5 * s,
              col if a == 1.0 else DIM)
@@ -3453,8 +3503,30 @@ def _draw_live(context, c, x, top, w, s):
 
 # ----- one section card -----------------------------------------------------
 
+def _shex(sec):
+    """A section's colour: the A2 panel's (saturated category colours) while it is on, else the classic one."""
+    return A2.sec_hex(sec) if A2.on() else SEC_HEX[sec]
+
+
+def _vicon(png_key, txt, sec, x, y, size, a=1.0):
+    """In the A2 panel, the vector glyph of a tool / section (tinted with its section colour) instead of the old
+    PNG; True when drawn (False: draw the PNG)."""
+    if not A2.on():
+        return False
+    from . import vicons as VI
+    vn = VI.for_tile(png_key, txt or "")
+    if not vn and png_key and png_key.startswith("sec_"):
+        vn = A2.sec_icon(png_key[4:]) if VI.has(A2.sec_icon(png_key[4:])) else None
+    if not vn:
+        return False
+    try:
+        return bool(VI.draw(vn, x, y, size, hexc(_shex(sec).lstrip("#"), a)))
+    except SystemError:           # no GPU (a background run): nothing is drawn either way
+        return False
+
+
 def _draw_section(context, c, sec, title, x, top, w, s, floating=False):
-    hx = SEC_HEX[sec]
+    hx = _shex(sec)
     open_ = sec not in _fold_now()
     hh = 40 * s
     if sec == "biblioteca":
@@ -3499,7 +3571,8 @@ def _draw_section(context, c, sec, title, x, top, w, s, floating=False):
                 rr(cx_ + 2 * s, cy_ - 5 * s, 4 * s, 10 * s, 0, gc)
         ix, iy = x + 10 * s, top - hh / 2 - 12 * s
         card(ix, iy, 24 * s, 24 * s, 6 * s, _mix(hexc(hx), CARD2, 0.16), hexc(hx, 0.35))
-        image("sec_" + sec, ix + 4 * s, iy + 4 * s, 16 * s, 16 * s)
+        if not _vicon("sec_" + sec, "", sec, ix + 4 * s, iy + 4 * s, 16 * s):
+            image("sec_" + sec, ix + 4 * s, iy + 4 * s, 16 * s, 16 * s)
         text(ix + 34 * s, top - hh / 2 - 4 * s, title.upper(), 10 * s, TXT, bold=True, spacing=0.6 * s)
         chevron(x + w - 64 * s, top - hh / 2, 3.5 * s, MUTED, open_)
         cnt = count_tools(sec, context)
@@ -3590,7 +3663,7 @@ def _draw_body(context, c, sec, rec, x, top, w, s):
         text(x + w / 2, yy - 22 * s, "Select a part to use these tools", 9.5 * s, DIM, 'C')
         return
     tw_, ib, th = _tile_geom(w, s)
-    hx = SEC_HEX[sec]
+    hx = _shex(sec)
     for gi, (title, ic, tiles) in enumerate(rec["groups"]):
         head, hint_all = split_title(title)
         hint = _group_hint(title, tiles) if title else ""
@@ -3616,9 +3689,9 @@ def _draw_body(context, c, sec, rec, x, top, w, s):
                 card(bx, by, ib, ib, 8 * s, _mix(hexc(hx), CARD, 0.14), hexc(hx, 0.75))
             else:
                 card(bx, by, ib, ib, 8 * s, CARD, LINE)
-            if not image(t["icon"] or ("sec_" + sec), bx + ib * 0.22, by + ib * 0.22, ib * 0.56, ib * 0.56,
-                         1.0 if ok else 0.3):
-                pass
+            if not _vicon(t["icon"], t["text"], sec, bx + ib * 0.26, by + ib * 0.26, ib * 0.48, 1.0 if ok else 0.35):
+                image(t["icon"] or ("sec_" + sec), bx + ib * 0.22, by + ib * 0.22, ib * 0.56, ib * 0.56,
+                      1.0 if ok else 0.3)
             for li, line in enumerate(wrap(t["text"], 8 * s, tw_ + 2 * s, 2)):
                 text(tx + tw_ / 2, by - 11 * s - li * 10 * s, line, 8 * s, MUTED if ok else DIM, 'C')
             if hov:
@@ -4214,7 +4287,7 @@ def _header_update_text(tx, ty, s, st):
         text(tx + tw(lab, 9 * s) + 5 * s, ty, f"{int(SUP.update.get('progress', 0) * 100)}%", 9 * s, cyan, bold=True)
 
 
-def _draw_fin_line(x0, x1, y, s, st):
+def _draw_fin_line(x0, x1, y, s, st, fin_h=None):
     """Update concept B: a hairline under the header fills up while the logo's fin skims along it."""
     from . import support as SUP
     cyan = hexc("4fd8ff")
@@ -4241,7 +4314,7 @@ def _draw_fin_line(x0, x1, y, s, st):
         d_ = (1.2 + ph * 2.0) * s
         rr(rx - d_ / 2, y - d_ / 2, d_, d_, d_ / 2, (*cyan[:3], 0.6 * (1 - ph)))
     bob = 0.6 * s * math.sin(t * 9)
-    _draw_fin(head - 2 * s, y + bob, 12 * s, (0.92, 0.97, 1.0, 1.0), 0.06 * math.sin(t * 7))
+    _draw_fin(head - 2 * s, y + bob, fin_h or 12 * s, (0.92, 0.97, 1.0, 1.0), 0.06 * math.sin(t * 7))
 
 
 def _header_reset_button(c, ax, ay, s):

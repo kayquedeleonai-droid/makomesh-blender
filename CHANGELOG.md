@@ -2,6 +2,14 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.61.7: UI polish pass
+
+- While updating, the header shows a short "Updating 42%" / "Installing…" / "Updated ✓" that never runs under the buttons.
+- Tooltips no longer cover what they explain when the panel is docked left or the view is narrow.
+- History: the object name no longer overlaps the step count; "Record" is readable; its rows, the Origin/Cursor options, floating windows and edge bars use the new icons and colors.
+- Tool names break at word boundaries (or after "/") before being cut; grey hint text has stronger contrast.
+- Pointing at a top button also names it in the header; favorite numbers sit inside their slots; Save/Load are proper buttons; m / cm / mm tiles show their own unit; the tucked tab is rounded and its arrow points the right way.
+
 ## 0.61.6: Darker, richer, the shark is back
 
 - The A2 panel is a shade darker and the category colors are more saturated.
