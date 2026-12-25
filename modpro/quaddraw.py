@@ -286,6 +286,120 @@ def edge_ring(e):
     return ring
 
 
+def edge_loop(e):
+    """The edge loop through e, in order (through 4-edge vertices; along the border through 3-edge ones)."""
+    def walk(cur, v):
+        out = []
+        while True:
+            if cur.is_boundary:
+                nxt = [x for x in v.link_edges if x is not cur and x.is_boundary]
+                if len(v.link_edges) != 3 or len(nxt) != 1:
+                    break
+                n = nxt[0]
+            else:
+                if len(v.link_edges) != 4 or v.is_boundary:
+                    break
+                faces = set(cur.link_faces)
+                cand = [x for x in v.link_edges if x is not cur and not (set(x.link_faces) & faces)]
+                if len(cand) != 1:
+                    break
+                n = cand[0]
+            if n is e:
+                return out, True
+            if n in out:
+                break
+            out.append(n)
+            v = n.other_vert(v)
+            cur = n
+        return out, False
+    fwd, closed = walk(e, e.verts[1])
+    if closed:
+        return [e] + fwd
+    back, _c = walk(e, e.verts[0])
+    return list(reversed(back)) + [e] + fwd
+
+
+def border_chain(e):
+    """The whole open border through a border edge, in order (Maya's Tab+MMB extends all of it)."""
+    def walk(cur, v):
+        out = []
+        while True:
+            nxt = [x for x in v.link_edges if x is not cur and (x.is_boundary or x.is_wire)]
+            if len(nxt) != 1:
+                break
+            n = nxt[0]
+            if n is e:
+                return out, True
+            if n in out:
+                break
+            out.append(n)
+            v = n.other_vert(v)
+            cur = n
+        return out, False
+    fwd, closed = walk(e, e.verts[1])
+    if closed:
+        return [e] + fwd
+    back, _c = walk(e, e.verts[0])
+    return list(reversed(back)) + [e] + fwd
+
+
+def loop_verts(loop):
+    """The vertices of an ordered edge list, in order."""
+    if not loop:
+        return []
+    if len(loop) == 1:
+        return list(loop[0].verts)
+    a, b = loop[0].verts
+    start = a if b in loop[1].verts else b
+    vs = [start]
+    for e in loop:
+        vs.append(e.other_vert(vs[-1]))
+    if vs[-1] is vs[0]:
+        vs.pop()
+    return vs
+
+
+def delete_loop(bm, e):
+    """Ctrl+Shift on an edge: an inner loop is dissolved; a border loop takes its faces with it."""
+    loop = edge_loop(e)
+    if e.is_boundary:
+        faces = list({f for x in loop for f in x.link_faces})
+        bmesh.ops.delete(bm, geom=faces, context='FACES_ONLY')
+    else:
+        bmesh.ops.dissolve_edges(bm, edges=loop, use_verts=True)
+    loose = [v for v in bm.verts if not v.link_edges]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    return len(loop)
+
+
+def slide_sides(loop):
+    """For each vertex of an edge loop, its neighbour on side A and on side B (quads keep the sides consistent)."""
+    vs = loop_verts(loop)
+    lset = set(loop)
+    sides = []
+    prev_a = None
+    for i, v in enumerate(vs):
+        others = [x for x in v.link_edges if x not in lset]
+        a = b = None
+        if i > 0 and prev_a is not None:
+            e_prev = loop[i - 1] if i - 1 < len(loop) else None
+            f = next((f for f in prev_a.link_faces if e_prev in f.edges), None) if e_prev is not None else None
+            if f is not None:
+                a = next((x for x in f.edges if v in x.verts and x is not e_prev and x not in lset), None)
+        if a is None and others:
+            if prev_a is not None and sides:
+                pv, pa = vs[i - 1], sides[-1][0]
+                ref = (pa.co - pv.co) if pa is not None else None
+                if ref is not None:
+                    others.sort(key=lambda x: -(x.other_vert(v).co - v.co).dot(ref))
+            a = others[0]
+        b = next((x for x in others if x is not a), None)
+        sides.append((a.other_vert(v) if a else None, b.other_vert(v) if b else None))
+        prev_a = a
+    return vs, sides
+
+
 def insert_loop(context, obj, bm, edge):
     """An edge loop across the quads through edge, laid back onto the surface."""
     ring = edge_ring(edge)
@@ -299,12 +413,33 @@ def insert_loop(context, obj, bm, edge):
     return len(ring)
 
 
+def mesh_stats(bm):
+    """Faces, triangles, n-gons and poles (inner vertices that don't have 4 edges) for the HUD."""
+    tris = quads = ngons = 0
+    for f in bm.faces:
+        k = len(f.verts)
+        if k == 3:
+            tris += 1
+        elif k == 4:
+            quads += 1
+        else:
+            ngons += 1
+    poles = []
+    for v in bm.verts:
+        if not v.link_faces or v.is_boundary:
+            continue
+        if len(v.link_edges) != 4:
+            poles.append(v.index)
+    return {"faces": len(bm.faces), "tris": tris, "quads": quads, "ngons": ngons, "poles": poles}
+
+
 class ScreenCache:
     """The mesh projected to the screen once per (view, mesh change): hover and picks on big meshes in ~1 ms
     instead of a Python loop over every vertex and edge each frame."""
 
     def __init__(self):
         self.key = None
+        self.cull = False
         self.xy = None
         self.edges = None
         self.ekey = None
@@ -323,6 +458,20 @@ class ScreenCache:
         ok = w > 1e-6
         xy[ok, 0] = region.width / 2 * (1 + h[ok, 0] / w[ok])
         xy[ok, 1] = region.height / 2 * (1 + h[ok, 1] / w[ok])
+        if self.cull and getattr(rv3d, "view_matrix", None) is not None and n:
+            # the back of the mesh (normals facing away from the eye) can't be hovered or picked
+            nr = np.array([v.normal[:] for v in bm.verts], dtype=np.float64).reshape(-1, 3)
+            nm = np.array(obj.matrix_world.to_3x3().inverted().transposed())
+            nw = nr @ nm.T
+            pw = co @ np.array(obj.matrix_world.to_3x3()).T + np.array(obj.matrix_world.translation)
+            vi = rv3d.view_matrix.inverted()
+            if getattr(rv3d, "is_perspective", True):
+                look = pw - np.array(vi.translation)
+            else:
+                look = np.tile(np.array(vi.to_3x3() @ Vector((0.0, 0.0, -1.0))), (n, 1))
+            has = (nr ** 2).sum(1) > 1e-12                 # loose dots have no normal: always pickable
+            back = has & ((nw * look).sum(1) > 0)
+            xy[back] = np.nan
         self.xy, self.key = xy, key
         if self.ekey != (rev, n, len(bm.edges)):
             bm.verts.index_update()
@@ -562,6 +711,8 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         self.rv3d = context.region_data
         self.mouse = (event.mouse_region_x, event.mouse_region_y)
         self.drag = None
+        self.slide = None           # Ctrl+Shift+MMB: an edge loop sliding along its ring
+        self.bext = None            # Tab+MMB: the whole border being extended
         self.edrag = None           # an edge being moved: (i, j, plane point, start point, orig a, orig b) in world
         self.shift = self.ctrl = self.alt = False
         self.tab = False
@@ -580,7 +731,8 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         context.workspace.status_text_set(
             f"Quad Draw {where} · P switch:  Click dot / drag vertex (weld)  |  Shift+Click quad (by a corner: completes it)  |  "
             f"Shift+Drag relax  |  Ctrl by an edge: loop · by the border: extend  |  Tab+Drag strip  |  "
-            f"X symmetry ({sym})  |  Alt+Click delete face  |  [ ] brush  |  R relax all  |  Right click / Esc done")
+            f"X symmetry ({sym})  |  Ctrl+Shift+Click delete face · on an edge: its loop  |  Ctrl+Shift+MMB slide loop  |  "
+            f"Tab+MMB extend border  |  [ ] brush  |  R relax all  |  Right click / Esc done")
 
     def to2d(self, p):
         r = location_3d_to_region_2d(self.region, self.rv3d, p)
@@ -690,7 +842,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             except (ReferenceError, AttributeError):
                 pass
             return {'CANCELLED'}
-        if self.drag is None and self.edrag is None and self.press is None:     # mid-drag stay in the view it began in
+        if self.drag is None and self.edrag is None and self.press is None and not getattr(self, 'slide', None) and not getattr(self, 'bext', None):     # mid-drag stay in the view it began in
             if self._follow_view(context, event) is False and event.type != 'ESC':
                 if not getattr(self, "_ui_hover", False):
                     self._ui_hover = True               # no cursor ring left behind in the view
@@ -706,6 +858,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         self._ui_hover = False
         self.mouse = (event.mouse_x - self.region.x, event.mouse_y - self.region.y)
         self.shift, self.ctrl, self.alt = event.shift, event.ctrl, event.alt
+        self.pressure = getattr(event, "pressure", 1.0) or 1.0     # tablet pen: harder = stronger relax
         if event.alt and _maya_nav() and event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE'}:
             self.alt = False                         # Maya navigation: Alt + mouse orbits / pans / zooms
             return {'PASS_THROUGH'}
@@ -721,7 +874,20 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         if event.type in {'LEFT_ALT', 'RIGHT_ALT', 'LEFT_CTRL', 'RIGHT_CTRL', 'LEFT_SHIFT', 'RIGHT_SHIFT'}:
             self.region.tag_redraw()
             return {'RUNNING_MODAL'}
+        if event.type == 'MIDDLEMOUSE' and event.value == 'PRESS' and not event.alt:
+            if event.ctrl and event.shift:
+                if self._start_slide(context):
+                    return {'RUNNING_MODAL'}
+            elif self.tab:
+                if self._start_border(context):
+                    return {'RUNNING_MODAL'}
+        if event.type == 'MIDDLEMOUSE' and event.value == 'RELEASE' and (getattr(self, 'slide', None) or getattr(self, 'bext', None)):
+            return self._end_mmb(context)
         if event.type == 'MOUSEMOVE':
+            if getattr(self, 'slide', None) or getattr(self, 'bext', None):
+                self._move_mmb(context)
+                self.region.tag_redraw()
+                return {'RUNNING_MODAL'}
             self._move(context)
             self.region.tag_redraw()
             return {'RUNNING_MODAL'}
@@ -774,7 +940,11 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         obj = self.obj
         self.press = (self.mouse[0], self.mouse[1], event.shift, event.ctrl)
         if (event.ctrl and event.shift) or (event.alt and not _maya_nav()):
-            delete_at(bm, self.to2d, self.mouse, obj)
+            le = self._loop_edge(bm)
+            if le is not None:
+                delete_loop(bm, le)
+            else:
+                delete_at(bm, self.to2d, self.mouse, obj)
             self.press = None
             self._update()
             bpy.ops.ed.undo_push(message="Quad Draw")
@@ -833,6 +1003,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             return None
         if not hasattr(self, "_sc"):
             self._sc, self._rev = ScreenCache(), 0
+        self._sc.cull = not _plane_mode[0]          # on a Live surface the back side is hidden; on the plane it's flat
         try:
             return self._sc.get(bm, self.obj, self.region, self.rv3d, self._rev)
         except Exception:
@@ -868,6 +1039,126 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         o, d = L.mouse_ray(context, self.region, self.rv3d, *self.mouse)
         n = (self.rv3d.view_rotation @ Vector((0.0, 0.0, -1.0))).normalized()
         return intersect_line_plane(o, o + d, mid, n)
+
+    def _loop_edge(self, bm):
+        """An edge right under the mouse (closer than a face's middle): Ctrl+Shift there deletes its loop."""
+        xy = self._fast(bm)
+        if xy is not None:
+            i = self._sc.edge(xy, self.mouse, 6)
+            if i is None:
+                return None
+            bm.verts.ensure_lookup_table()
+            a, b = self._sc.edges[i]
+            return bm.edges.get((bm.verts[int(a)], bm.verts[int(b)]))
+        return edges_near(bm, self.to2d, self.mouse, self.obj, maxdist=6)
+
+    def _start_slide(self, context):
+        bm = self._bm()
+        e = self._loop_edge(bm) or edges_near(bm, self.to2d, self.mouse, self.obj, maxdist=14)
+        if e is None:
+            return False
+        loop = edge_loop(e)
+        vs, sides = slide_sides(loop)
+        if not vs:
+            return False
+        bm.verts.index_update()
+        obj = self.obj
+        h = min(range(len(vs)), key=lambda i: (Vector(self.to2d(_world(obj, vs[i].co)) or (1e9, 1e9)) - Vector(self.mouse)).length)
+        self.slide = {"idx": [v.index for v in vs],
+                      "orig": [_world(obj, v.co) for v in vs],
+                      "a": [(_world(obj, s[0].co) if s[0] else None) for s in sides],
+                      "b": [(_world(obj, s[1].co) if s[1] else None) for s in sides],
+                      "h": h, "start": tuple(self.mouse)}
+        return True
+
+    def _start_border(self, context):
+        bm = self._bm()
+        obj = self.obj
+        es = nearest(border_edges(bm), self.to2d, self.mouse,
+                     lambda e: _world(obj, (e.verts[0].co + e.verts[1].co) / 2), 1, 120)
+        if not es:
+            return False
+        chain = border_chain(es[0])
+        old = loop_verts(chain)
+        res = bmesh.ops.extrude_edge_only(bm, edges=chain)
+        newv = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
+        pair = {}
+        for nv in newv:
+            for e in nv.link_edges:
+                o = e.other_vert(nv)
+                if o in old:
+                    pair[o] = nv
+        bm.verts.index_update()
+        mid = sum((_world(obj, v.co) for v in old), Vector()) / max(1, len(old))
+        start = self._edge_plane_point(context, mid)
+        if start is None:
+            return False
+        self.bext = {"new": [pair[o].index for o in old if o in pair],
+                     "orig": [_world(obj, o.co) for o in old if o in pair], "mid": mid, "start": start}
+        for x in bm.verts:
+            x.select = False
+        for nv in newv:
+            nv.select = True
+        self._update()
+        return True
+
+    def _place(self, context, w):
+        c = _closest(context, w)
+        return c[0] + c[1] * OFFSET * _scale(self.obj) if c is not None else w
+
+    def _move_mmb(self, context):
+        obj = self.obj
+        bm = self._bm()
+        bm.verts.ensure_lookup_table()
+        if self.slide:
+            sl = self.slide
+            h = sl["h"]
+            o = sl["orig"][h]
+            so = self.to2d(o)
+            sa = self.to2d(sl["a"][h]) if sl["a"][h] is not None else None
+            sb = self.to2d(sl["b"][h]) if sl["b"][h] is not None else None
+            ref = sa if sa is not None else sb
+            if so is None or ref is None:
+                return
+            d = Vector(ref) - Vector(so)
+            if d.length_squared < 1e-6:
+                return
+            t = (Vector(self.mouse) - Vector(sl["start"])).dot(d) / d.length_squared
+            if sa is None:
+                t = -t
+            t = max(-0.95, min(0.95, t))
+            for i, idx in enumerate(sl["idx"]):
+                if idx >= len(bm.verts):
+                    continue
+                tgt = sl["a"][i] if t >= 0 else sl["b"][i]
+                if tgt is None:
+                    continue
+                w = sl["orig"][i].lerp(tgt, abs(t))
+                bm.verts[idx].co = _local(obj, self._place(context, w))
+        elif self.bext:
+            be = self.bext
+            p = self._edge_plane_point(context, be["mid"])
+            if p is None:
+                return
+            dlt = p - be["start"]
+            for idx, w in zip(be["new"], be["orig"]):
+                if idx < len(bm.verts):
+                    bm.verts[idx].co = _local(obj, self._place(context, w + dlt))
+        self._update()
+
+    def _end_mmb(self, context):
+        bm = self._bm()
+        if self.bext:
+            bm.faces.ensure_lookup_table()
+            for f in bm.faces:
+                if any(v.select for v in f.verts):
+                    _orient(context, self.obj, f)
+            snap_center(context, self.obj, bm)
+        bm.normal_update()
+        self.slide = self.bext = None
+        self._update()
+        bpy.ops.ed.undo_push(message="Quad Draw")
+        return {'RUNNING_MODAL'}
 
     def _corner(self, bm):
         """An open corner to complete, unless a free dot sits under the mouse (then the 4 nearest fill)."""
@@ -948,7 +1239,8 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         moved = abs(self.mouse[0] - px) > 6 or abs(self.mouse[1] - py) > 6
         if sh and not ct and moved:
             self.brushing = True
-            relax_brush(context, obj, self._bm(), self.to2d, self.mouse, self.radius)
+            relax_brush(context, obj, self._bm(), self.to2d, self.mouse, self.radius,
+                        strength=0.5 * max(0.15, min(1.0, getattr(self, "pressure", 1.0))))
             self._update()
         elif (ct or self.tab) and not sh and self.strip is not None:
             bm = self._bm()
@@ -1014,6 +1306,47 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             bpy.ops.ed.undo_push(message="Quad Draw")
         return {'RUNNING_MODAL'}
 
+    def _stats(self, bm):
+        rev = getattr(self, "_rev", 0)
+        if getattr(self, "_stats_rev", None) != (rev, len(bm.verts), len(bm.faces)):
+            bm.verts.index_update()
+            self._stats_cache = mesh_stats(bm)
+            self._stats_rev = (rev, len(bm.verts), len(bm.faces))
+        return self._stats_cache
+
+    def _draw_stats(self, bm, s):
+        """Live diagnostics: face count, triangles, n-gons, poles; problem spots marked on the mesh."""
+        st = self._stats(bm)
+        obj = self.obj
+        if st["faces"] <= 4000:
+            bm.verts.ensure_lookup_table()
+            for i in st["poles"]:
+                if i < len(bm.verts):
+                    p = self.to2d(_world(obj, bm.verts[i].co))
+                    if p:
+                        hud.rrect(p[0] - 3 * s, p[1] - 3 * s, 6 * s, 6 * s, 3 * s, (0.98, 0.6, 0.2, 0.9))
+            for f in bm.faces:
+                k = len(f.verts)
+                if k != 4:
+                    c = self.to2d(_world(obj, f.calc_center_median()))
+                    if c:
+                        col = (0.97, 0.36, 0.36, 0.9) if k == 3 else (0.75, 0.45, 0.98, 0.9)
+                        ring(c[0], c[1], 5 * s, 1.6 * s, col)
+        x, y = 16 * s, 16 * s
+        hud.rrect(x - 8 * s, y - 7 * s, 330 * s, 24 * s, 7 * s, (0.08, 0.085, 0.095, 0.82))
+        parts = [("Faces", st["faces"], (0.93, 0.93, 0.94, 1)),
+                 ("Tris", st["tris"], (0.97, 0.45, 0.45, 1) if st["tris"] else (0.62, 0.65, 0.7, 1)),
+                 ("N-gons", st["ngons"], (0.78, 0.55, 0.99, 1) if st["ngons"] else (0.62, 0.65, 0.7, 1)),
+                 ("Poles", len(st["poles"]), (0.98, 0.65, 0.3, 1) if st["poles"] else (0.62, 0.65, 0.7, 1))]
+        for name, val, c in parts:
+            hud.text(x, y, name, 10 * s, (0.62, 0.65, 0.7, 1))
+            import blf
+            blf.size(0, 10 * s)
+            x += blf.dimensions(0, name + " ")[0]
+            hud.text(x, y, str(val), 10 * s, c)
+            blf.size(0, 10 * s)
+            x += blf.dimensions(0, str(val) + "    ")[0]
+
     def _draw(self):
         if bpy.context.region != self.region or getattr(self, "_ui_hover", False):
             return
@@ -1022,6 +1355,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             mx, my = self.mouse
             bm = self._bm()
             obj = self.obj
+            self._draw_stats(bm, s)
             col = (0.24, 0.55, 0.99, 1)
             corner = self._corner(bm) if self.shift and not self.ctrl and not self.brushing else None
             if corner is not None:
@@ -1065,7 +1399,13 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 b = self.to2d(mwl @ Vector((0, 0, 1)))
                 if a and b:
                     _ln(*a, *b, 1.2 * s, (0.65, 0.55, 0.99, 0.5))      # the mirror plane, edge-on hint
-            if self.alt or (self.ctrl and self.shift):  # delete: the face under the mouse goes red
+            le = self._loop_edge(bm) if (self.alt or (self.ctrl and self.shift)) and not getattr(self, 'slide', None) else None
+            if le is not None:                          # delete: on an edge, its whole loop goes red
+                for e in edge_loop(le):
+                    pa, pb = self.to2d(_world(obj, e.verts[0].co)), self.to2d(_world(obj, e.verts[1].co))
+                    if pa and pb:
+                        line(*pa, *pb, 3 * s, (0.97, 0.36, 0.36, 0.95))
+            elif self.alt or (self.ctrl and self.shift):  # delete: the face under the mouse goes red
                 f = face_under(bm, self.to2d, self.mouse, obj)
                 if f is not None:
                     pts = [self.to2d(_world(obj, v.co)) for v in f.verts]

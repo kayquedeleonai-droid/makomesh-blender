@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.60.0: Quad Draw diagnostics and Maya loop keys
+
+- Live diagnostics while drawing: face, triangle, n-gon and pole counts in the corner; poles, triangles and n-gons are marked on the mesh.
+- On a Live surface, vertices and edges on the far side of the mesh can't be hovered or picked by mistake.
+- Pen pressure drives the Shift relax brush.
+- Ctrl+Shift+click on an edge deletes its whole edge loop (a border loop takes its faces); on a face it still deletes the face. The loop lights up red first.
+- Ctrl+Shift+middle-drag slides an edge loop along its quads.
+- Tab+middle-drag extends the whole border at once.
+
 ## 0.59.9: Each viewport keeps to itself
 
 - Opening a section, minimising the panel and edge-docked sections now only affect the viewport you did it in.
