@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.59.8: Quad Draw is faster and safer
+
+- Hover and clicks find vertices and edges from a cached screen projection: on a 50k-vertex mesh, hover went from about a quarter second per frame to a few milliseconds.
+- Letting go of a vertex or edge no longer welds it onto its own neighbour (short edges used to collapse).
+- With Maya navigation on, Alt + mouse orbits, pans and zooms inside Quad Draw instead of deleting a face or ending the tool; Ctrl+Shift+click deletes.
+
 ## 0.59.7: Quad Draw moves edges
 
 - Hovering an edge in Quad Draw lights it up; click and drag moves the whole edge (both vertices together).

@@ -24,6 +24,10 @@ import bmesh
 import bpy
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector
+try:
+    import numpy as np
+except ImportError:          # pragma: no cover
+    np = None
 
 from . import live as L
 from . import hud
@@ -295,7 +299,71 @@ def insert_loop(context, obj, bm, edge):
     return len(ring)
 
 
-def weld(bm, v, to2d, obj, px=WELD_PX * 1.5):
+class ScreenCache:
+    """The mesh projected to the screen once per (view, mesh change): hover and picks on big meshes in ~1 ms
+    instead of a Python loop over every vertex and edge each frame."""
+
+    def __init__(self):
+        self.key = None
+        self.xy = None
+        self.edges = None
+        self.ekey = None
+
+    def get(self, bm, obj, region, rv3d, rev):
+        n = len(bm.verts)
+        key = (rev, n, len(bm.edges), tuple(tuple(r) for r in rv3d.perspective_matrix),
+               tuple(tuple(r) for r in obj.matrix_world), region.width, region.height)
+        if key == self.key:
+            return self.xy
+        co = np.array([v.co[:] for v in bm.verts], dtype=np.float64).reshape(-1, 3)
+        m = np.array(rv3d.perspective_matrix) @ np.array(obj.matrix_world)
+        h = np.hstack([co, np.ones((n, 1))]) @ m.T
+        w = h[:, 3]
+        xy = np.full((n, 2), np.nan)
+        ok = w > 1e-6
+        xy[ok, 0] = region.width / 2 * (1 + h[ok, 0] / w[ok])
+        xy[ok, 1] = region.height / 2 * (1 + h[ok, 1] / w[ok])
+        self.xy, self.key = xy, key
+        if self.ekey != (rev, n, len(bm.edges)):
+            bm.verts.index_update()
+            self.edges = np.array([(e.verts[0].index, e.verts[1].index) for e in bm.edges], dtype=np.int64).reshape(-1, 2)
+            self.ekey = (rev, n, len(bm.edges))
+        return xy
+
+    def vert(self, xy, mouse, px):
+        if xy is None or not len(xy):
+            return None
+        d = np.nansum((xy - np.array(mouse)) ** 2, axis=1)
+        d[np.isnan(xy[:, 0])] = np.inf
+        i = int(np.argmin(d))
+        return i if d[i] <= px * px else None
+
+    def edge(self, xy, mouse, px):
+        E = self.edges
+        if xy is None or E is None or not len(E):
+            return None
+        a, b = xy[E[:, 0]], xy[E[:, 1]]
+        ab = b - a
+        L2 = (ab ** 2).sum(1)
+        m = np.array(mouse)
+        with np.errstate(invalid='ignore', divide='ignore'):
+            t = np.clip(((m - a) * ab).sum(1) / np.where(L2 == 0, 1, L2), 0, 1)
+        d = ((a + ab * t[:, None] - m) ** 2).sum(1)
+        d[np.isnan(d)] = np.inf
+        i = int(np.argmin(d))
+        return i if d[i] < px * px else None
+
+
+def _maya_nav():
+    """Mako's Maya navigation is on (Alt + mouse moves the view, so Quad Draw leaves those clicks alone)."""
+    try:
+        from .marking import get_prefs
+        return bool(getattr(get_prefs(), "maya_nav", False))
+    except Exception:
+        return False
+
+
+def weld(bm, v, to2d, obj, px=WELD_PX * 1.5, exclude=()):
     """Merges v into the nearest other vertex closer than px on screen. Returns the vertex kept or None."""
     if not v.is_valid:
         return None
@@ -303,8 +371,9 @@ def weld(bm, v, to2d, obj, px=WELD_PX * 1.5):
     if pv is None:
         return None
     best, bd = None, px
+    skip = set(exclude)
     for o in bm.verts:
-        if o is v:
+        if o is v or o in skip:
             continue
         po = to2d(_world(obj, o.co))
         if po is None:
@@ -392,8 +461,9 @@ def weld_target(bm, v, to2d, obj, px=None):
     if pv is None:
         return None
     best, bd = None, px
+    skip = {o for e in v.link_edges for o in e.verts}     # same rule as weld: never its own neighbours
     for o in bm.verts:
-        if o is v:
+        if o is v or o in skip:
             continue
         po = to2d(_world(obj, o.co))
         if po is None:
@@ -546,6 +616,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         return bmesh.from_edit_mesh(self.obj.data)
 
     def _update(self):
+        self._rev = getattr(self, "_rev", 0) + 1          # the screen cache re-projects
         bmesh.update_edit_mesh(self.obj.data, loop_triangles=True, destructive=True)
 
     def _finish(self, context):
@@ -610,6 +681,11 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         self._ui_hover = False
         self.mouse = (event.mouse_x - self.region.x, event.mouse_y - self.region.y)
         self.shift, self.ctrl, self.alt = event.shift, event.ctrl, event.alt
+        if event.alt and _maya_nav() and event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE'}:
+            self.alt = False                         # Maya navigation: Alt + mouse orbits / pans / zooms
+            return {'PASS_THROUGH'}
+        if _maya_nav():
+            self.alt = False                         # and Alt never means delete then (Ctrl+Shift does)
         if event.type == 'TAB':                     # Maya's Tab: held, a drag extends a border edge
             self.tab = event.value == 'PRESS' or (event.value != 'RELEASE' and self.tab)
             self.region.tag_redraw()
@@ -639,6 +715,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             return self._key(context, event.type)
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
             return self._press(context, event)
+        self._rev = getattr(self, "_rev", 0) + 1      # undo or another tool may change the mesh
         return {'PASS_THROUGH'}
 
     # ------------------------------------------------------------ keys
@@ -671,7 +748,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         bm = self._bm()
         obj = self.obj
         self.press = (self.mouse[0], self.mouse[1], event.shift, event.ctrl)
-        if (event.ctrl and event.shift) or event.alt:
+        if (event.ctrl and event.shift) or (event.alt and not _maya_nav()):
             delete_at(bm, self.to2d, self.mouse, obj)
             self.press = None
             self._update()
@@ -696,15 +773,15 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 self._update()
                 self.press = (self.mouse[0], self.mouse[1], False, True)
         else:
-            near = nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(obj, v.co), 1, 12)
-            if near:
+            hv = self._vert_hover(bm)
+            e = self._edge_hover(bm) if hv is None else None
+            if hv is not None:
                 bm.verts.index_update()
                 for x in bm.verts:
                     x.select = False
-                near[0].select = True
-                self.drag = near[0].index
-            elif self._edge_hover(bm) is not None:
-                e = self._edge_hover(bm)
+                hv.select = True
+                self.drag = hv.index
+            elif e is not None:
                 bm.verts.index_update()
                 for x in bm.verts:
                     x.select = False
@@ -725,9 +802,40 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 bpy.ops.ed.undo_push(message="Quad Draw")
         return {'RUNNING_MODAL'}
 
+    def _fast(self, bm):
+        """Screen coords from the cache, or None where it can't be used (tests, no numpy, no real view)."""
+        if np is None or not hasattr(getattr(self, "rv3d", None), "perspective_matrix") or not hasattr(self.region, "width"):
+            return None
+        if not hasattr(self, "_sc"):
+            self._sc, self._rev = ScreenCache(), 0
+        try:
+            return self._sc.get(bm, self.obj, self.region, self.rv3d, self._rev)
+        except Exception:
+            return None
+
+    def _vert_hover(self, bm, px=12):
+        """The vertex under the mouse (within px), or None."""
+        xy = self._fast(bm)
+        if xy is None:
+            near = nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(self.obj, v.co), 1, px)
+            return near[0] if near else None
+        i = self._sc.vert(xy, self.mouse, px)
+        if i is None:
+            return None
+        bm.verts.ensure_lookup_table()
+        return bm.verts[i]
+
     def _edge_hover(self, bm):
         """The edge under the mouse (no vertex closer): it lights up and a press moves it whole."""
-        return edges_near(bm, self.to2d, self.mouse, self.obj, maxdist=8)
+        xy = self._fast(bm)
+        if xy is None:
+            return edges_near(bm, self.to2d, self.mouse, self.obj, maxdist=8)
+        i = self._sc.edge(xy, self.mouse, 8)
+        if i is None:
+            return None
+        bm.verts.ensure_lookup_table()
+        a, b = self._sc.edges[i]
+        return bm.edges.get((bm.verts[int(a)], bm.verts[int(b)]))
 
     def _edge_plane_point(self, context, mid):
         """Where the mouse ray meets the plane facing the view through the edge's start (steady while dragging)."""
@@ -844,9 +952,10 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             bm = self._bm()
             bm.verts.ensure_lookup_table()
             vs = [bm.verts[idx] for idx in self.edrag[:2] if 0 <= idx < len(bm.verts)]
-            for v in vs:
+            for v in vs:                            # never onto the edge's own other end or its neighbours
                 if v.is_valid:
-                    weld(bm, v, self.to2d, obj)
+                    near = {o for x in vs if x.is_valid for e in x.link_edges for o in e.verts}
+                    weld(bm, v, self.to2d, obj, exclude=near)
             bm.normal_update()
             snap_center(context, obj, bm)
             self.edrag = None
@@ -855,7 +964,8 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             bm = self._bm()
             bm.verts.ensure_lookup_table()
             v = bm.verts[self.drag] if self.drag < len(bm.verts) else None
-            if v is not None and weld(bm, v, self.to2d, obj) is not None:
+            near = {o for e in v.link_edges for o in e.verts} if v is not None else set()
+            if v is not None and weld(bm, v, self.to2d, obj, exclude=near) is not None:   # not onto its own neighbours
                 bm.normal_update()
             snap_center(context, obj, bm)
             self.drag = None
@@ -942,9 +1052,9 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                         line(c_[0] - 6 * s, c_[1] + 6 * s, c_[0] + 6 * s, c_[1] - 6 * s, 2.2 * s, (0.97, 0.36, 0.36, 0.95))
             elif self.drag is None and not (self.shift or self.ctrl or self.tab):
                 # over a vertex: it lights up, a press moves it
-                hv = nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(obj, v.co), 1, 12)
-                if hv:
-                    pt = self.to2d(_world(obj, hv[0].co))
+                hv = self._vert_hover(bm)
+                if hv is not None:
+                    pt = self.to2d(_world(obj, hv.co))
                     if pt:
                         ring(pt[0], pt[1], 8 * s, 2.0 * s, (1, 1, 1, 0.95))
                         _disc_ = hud.rrect(pt[0] - 3 * s, pt[1] - 3 * s, 6 * s, 6 * s, 3 * s, (1, 1, 1, 0.95))
