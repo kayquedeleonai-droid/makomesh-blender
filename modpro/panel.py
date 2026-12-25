@@ -633,7 +633,7 @@ def _jump_now():
                             continue
                     area.spaces.active.show_region_ui = False
                     area.tag_redraw()
-    request_sync(close_sidebar=ui.panel_dock == 'RIGHT')
+    request_sync(close_sidebar=True)      # only viewports docked right close their sidebar (see _sync_nav)
     hud.tag_redraw()
     return None
 
@@ -662,6 +662,106 @@ def _set_collapsed(context, key, on):
     state.setdefault("collapsed_areas", {})[area.as_pointer()] = on
     invalidate()
     area.tag_redraw()
+
+
+def _akey(area):
+    try:
+        return area.as_pointer() if area is not None else None
+    except (ReferenceError, AttributeError):
+        return None
+
+
+def _key_area(context, key):
+    """The 3D view whose drawing region is `key` (or the context's area, or None)."""
+    area = None
+    if key is not None and context is not None:
+        try:
+            area, _r = _area_region(context, key)
+        except (AttributeError, ReferenceError, TypeError):
+            area = None
+    if area is None and context is not None:
+        area = getattr(context, "area", None)
+    return area
+
+
+# ----- where the panel sits (dock side, floating position), per viewport ------------------------------------
+# The window-manager props are the default for viewports that have no place of their own; dragging / docking
+# in one viewport stores that viewport's own place (state["place_areas"][area pointer]) and leaves the others.
+_PLACE_DEFAULTS = {"panel_dock": 'RIGHT', "panel_fx": -1.0, "panel_fy": 0.0, "panel_fh": 0.0}
+
+
+def _pl(area, name):
+    """This viewport's panel_dock / panel_fx / panel_fy / panel_fh."""
+    k = _akey(area)
+    if k is not None:
+        o = (state.get("place_areas") or {}).get(k)
+        if o is not None and name in o:
+            return o[name]
+    try:
+        return getattr(bpy.context.window_manager.modpro_ui, name)
+    except AttributeError:
+        return _PLACE_DEFAULTS[name]
+
+
+def _dock_of(area):
+    return _pl(area, "panel_dock")
+
+
+def _set_place(context, area, **kw):
+    """Change the panel's place in this viewport only (no viewport known: the default for all)."""
+    k = _akey(area)
+    if k is None:
+        ui = context.window_manager.modpro_ui
+        for n, v in kw.items():
+            if getattr(ui, n) != v:
+                setattr(ui, n, v)
+        return
+    state.setdefault("place_areas", {}).setdefault(k, {}).update(kw)
+    invalidate()
+
+
+def clear_place_overrides(names=None):
+    """Forget the viewports' own places (all of them, or only the given props): they follow the default again."""
+    pa = state.get("place_areas")
+    if not pa:
+        return
+    if names is None:
+        pa.clear()
+    else:
+        for o in pa.values():
+            for n in names:
+                o.pop(n, None)
+    invalidate()
+
+
+# ----- folded section cards, per viewport -------------------------------------------------------------------
+_drawing_fold = None
+_drawing_area = None      # the 3D view being drawn (draw_panel)
+
+
+def _fold_set(context=None, key=None, area=None):
+    """The section cards folded to their title in this viewport (state["collapsed"] is what a viewport starts
+    with, and the set used when there's no viewport to tell)."""
+    if area is None:
+        area = _key_area(context, key)
+    k = _akey(area)
+    if k is None:
+        return state["collapsed"]
+    fa = state.setdefault("fold_areas", {})
+    if k not in fa:
+        fa[k] = set(state["collapsed"])
+    return fa[k]
+
+
+def _fold_now():
+    """The folded cards of the viewport being drawn."""
+    return _drawing_fold if _drawing_fold is not None else state["collapsed"]
+
+
+def _fold_discard_all(sec):
+    state["collapsed"].discard(sec)
+    for s_ in (state.get("fold_areas") or {}).values():
+        s_.discard(sec)
 
 
 _drawing_open = None
@@ -793,8 +893,7 @@ def panel_box(context, region, area=None):
         key = region.as_pointer()
     except Exception:
         return target
-    ui_ = context.window_manager.modpro_ui
-    dock = (ui_.panel_dock, _collapsed(area or context.area))
+    dock = (_dock_of(area or context.area), _collapsed(area or context.area))
     last = _dock_last.get(key)
     _dock_last[key] = (dock, target)
     now = time.time()
@@ -831,7 +930,7 @@ def _tuck_box(context, region, area, target, collapsing, dt, key):
         return target
     x, y, w, h = full
     s = scale()
-    left = context.window_manager.modpro_ui.panel_dock == 'LEFT'
+    left = _dock_of(area or context.area) == 'LEFT'
     away = (w + 24 * s) * (-1 if left else 1)
     if collapsing:
         if dt < TUCK_OUT:
@@ -887,7 +986,8 @@ def _panel_box_full(context, region, area=None):
         return None
     s = scale()
     area = area or context.area
-    docked = ui.panel_dock == 'RIGHT'
+    dock_ = _dock_of(area)
+    docked = dock_ == 'RIGHT'
     if docked and area is not None and any(r.type == 'UI' and r.width > 1 for r in area.regions):
         return None     # docked, the panel takes the sidebar's place: open sidebar (N) = panel hidden
     if ui.focus and docked:
@@ -906,7 +1006,7 @@ def _panel_box_full(context, region, area=None):
             right_off += 74 * s         # floating: keep the navigation gizmo and its buttons free
     w = _panel_w(s)
     state["_head_off"] = top_off - m        # the header regions above the view
-    if ui.panel_dock == 'LEFT':
+    if dock_ == 'LEFT':
         left_off = 0.0
         if area is not None and context.preferences.system.use_region_overlap:
             for r in area.regions:
@@ -917,15 +1017,17 @@ def _panel_box_full(context, region, area=None):
         if _minimised(area):
             h = min(h, _fixed_height(s))
         return (x, region.height - (top_off - m) - h, w, h)
-    if not docked and ui.panel_fx >= 0:                    # floating where the user dropped it: same size anywhere
-        x = max(0.0, min(ui.panel_fx, region.width - w))
+    fx_ = _pl(area, "panel_fx")
+    if not docked and fx_ >= 0:                    # floating where the user dropped it: same size anywhere
+        x = max(0.0, min(fx_, region.width - w))
         head = top_off - m
         avail = region.height - head
-        h = ui.panel_fh if ui.panel_fh > 0 else avail * 0.78
+        fh_ = _pl(area, "panel_fh")
+        h = fh_ if fh_ > 0 else avail * 0.78
         h = max(160 * s, min(h, avail - 2 * m))
         if _minimised(area):
             h = min(h, _fixed_height(s))
-        top = head + max(m, min(ui.panel_fy, avail - h - m))   # kept inside the view, never squeezed
+        top = head + max(m, min(_pl(area, "panel_fy"), avail - h - m))   # kept inside the view, never squeezed
         return (x, region.height - top - h, w, h)
     x = region.width - right_off - w
     if x < 8 * s:
@@ -979,11 +1081,13 @@ def _sync_nav():
     close, _close_sidebar = _close_sidebar, False
     wm = bpy.context.window_manager
     ui = wm.modpro_ui
-    hide = ui.panel_show and ui.panel_dock == 'RIGHT'
+    any_hide = False
     for win in wm.windows:
         for area in win.screen.areas:
             if area.type != 'VIEW_3D':
                 continue
+            hide = ui.panel_show and _dock_of(area) == 'RIGHT'      # each viewport by its own dock side
+            any_hide = any_hide or hide
             sp = area.spaces.active
             if hide and area_hidden(area):
                 # the panel is off in this viewport (N, e.g. a reference view): its sidebar and gizmo are its own
@@ -997,7 +1101,7 @@ def _sync_nav():
                 wm["modpro_nav_hidden"] = 1
             elif not hide and wm.get("modpro_nav_hidden") and not sp.show_gizmo_navigate:
                 sp.show_gizmo_navigate = True
-    if not hide and "modpro_nav_hidden" in wm:
+    if not any_hide and "modpro_nav_hidden" in wm:
         del wm["modpro_nav_hidden"]
     hud.tag_redraw()
     return None
@@ -1146,8 +1250,10 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     ui = context.window_manager.modpro_ui
     x, y, w, h = box
     key = region.as_pointer() if hasattr(region, "as_pointer") else 0
-    global _drawing_open
+    global _drawing_open, _drawing_fold, _drawing_area
+    _drawing_area = area or context.area
     _drawing_open = _open_set(context, area=area or context.area)
+    _drawing_fold = _fold_set(context, area=area or context.area)
     c = Ctx(s, mouse, None)
     gpu.state.blend_set('ALPHA')
     if _collapsed(area or context.area) and w < 60 * s:   # tucked away: only the tab (and what was taken out)
@@ -1159,7 +1265,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
             _draw_tip(c, x, s)
             _draw_ghost(s)
         return _layout.get(key)
-    docked = ui.panel_dock in {'RIGHT', 'LEFT'}
+    docked = _dock_of(area or context.area) in {'RIGHT', 'LEFT'}
     if docked:
         rr(x, y, w, h, 0, (*PANEL[:3], 1.0))        # flush with the right edge, like a sidebar
         rr(x, y, 1, h, 0, LINE)
@@ -1871,8 +1977,8 @@ def _draw_scroll(context, c, region, box, key, x, y, w, yy, order, s, tip=True):
         invalidate()
         hud.tag_redraw()
     # toast
-    msg, t0 = state["toast"]
-    if msg and time.time() - t0 < 3.5:
+    msg = _toast_for(_drawing_area)                  # only in the viewport where it happened
+    if msg:
         tw_ = min(tw(msg, 9.5 * s) + 24 * s, w - 2 * PAD * s)
         card(x + (w - tw_) / 2, y + 10 * s, tw_, 24 * s, 8 * s, hexc("0b1f25", 0.97), hexc("4fd8ff", 0.85))
         text(x + w / 2, y + 18 * s, msg, 9.5 * s, TXT, 'C')
@@ -2336,7 +2442,7 @@ def _draw_edge_hint(s):
 def _section_height(context, sec, w, s):
     """Height of a section's card (title + body), as _draw_section draws it."""
     hh = 40 * s
-    if sec in state["collapsed"]:
+    if sec in _fold_now():
         return hh
     if sec == "biblioteca":
         return hh + _library_height(context, w, s)
@@ -2481,6 +2587,54 @@ def _layout_store(key, region, box, c, scroll_info):
                     "scroll": scroll_info}
 
 
+TIP_DELAY = 0.45          # seconds the mouse rests on a button before its tooltip shows
+
+
+def _tip_kick(dt):
+    """Redraw only the viewport being drawn (where the tooltip is), once, dt seconds from now. Replaces the
+    old 8 Hz timer that redrew every 3D view for as long as the mouse rested on a button."""
+    try:
+        reg = bpy.context.region
+        k = reg.as_pointer() if reg is not None else None
+    except (AttributeError, ReferenceError):
+        k = None
+    state["tip_region"] = k
+    try:
+        if not bpy.app.timers.is_registered(_tip_tick):
+            bpy.app.timers.register(_tip_tick, first_interval=max(0.01, dt))
+    except (AttributeError, ValueError):
+        pass
+
+
+def _region_by_ptr(k):
+    try:
+        for win in bpy.context.window_manager.windows:
+            for a in win.screen.areas:
+                if a.type != 'VIEW_3D':
+                    continue
+                for r in a.regions:
+                    if r.as_pointer() == k:
+                        return a, r
+    except (AttributeError, ReferenceError):
+        pass
+    return None, None
+
+
+def _tip_tick():
+    if state.get("hover") is None:
+        return None
+    k = state.get("tip_region")
+    a, r = _region_by_ptr(k) if k is not None else (None, None)
+    if r is not None:
+        try:
+            r.tag_redraw()
+        except AttributeError:
+            a.tag_redraw()
+    elif a is not None:
+        a.tag_redraw()
+    return None
+
+
 def _draw_tip(c, panel_x, s):
     tip = state.pop("tip", None)
     if tip is None or c.mouse is None:
@@ -2494,8 +2648,10 @@ def _draw_tip(c, panel_x, s):
     if state.get("hover") != title:
         state["hover"], state["hover_t"] = title, time.time()
         if not fast:
+            _tip_kick(TIP_DELAY + 0.01)          # one redraw of this viewport when the tip is due
             return
-    if not fast and time.time() - state["hover_t"] < 0.45:
+    if not fast and time.time() - state["hover_t"] < TIP_DELAY:
+        _tip_kick(TIP_DELAY - (time.time() - state["hover_t"]) + 0.01)
         return
     anim = None
     if tool is not None:
@@ -2504,6 +2660,8 @@ def _draw_tip(c, panel_x, s):
             k = EX.find(tool[0], tool[1])
             if k is not None and tex("exp:" + k) is not None:
                 anim = "exp:" + k
+    if anim:
+        _tip_kick(1 / 8)                         # the explainer plays at 8 frames a second: this viewport only
     desc = (desc or "").split("\n")[0]
     lines = wrap(desc, 9 * s, 220 * s, 3) if desc else []
     aw, ah = (220 * s, 220 * s / 1.6) if anim else (0, 0)
@@ -3264,7 +3422,7 @@ def _draw_live(context, c, x, top, w, s):
 
 def _draw_section(context, c, sec, title, x, top, w, s, floating=False):
     hx = SEC_HEX[sec]
-    open_ = sec not in state["collapsed"]
+    open_ = sec not in _fold_now()
     hh = 40 * s
     if sec == "biblioteca":
         body_h = _library_height(context, w, s) if open_ else 0
@@ -3663,7 +3821,9 @@ def _dashed_button(c, x, y, w, h, label, action, s):
 
 _epoch = 0
 _frames = {}            # region pointer -> {"off", "size", "sig", "t", "tip", "fast"}
-_cache_ok = True        # turned off for the session if the GPU refuses offscreen drawing
+_cache_ok = True        # False while the offscreen path is off after an error (see _cache_off_until)
+_cache_off_until = 0.0  # time.time() until which the panel draws straight to the screen; then it tries again
+CACHE_RETRY = 3.0       # seconds before the offscreen cache is tried again after it failed
 _blit_sh = None
 
 
@@ -3673,9 +3833,64 @@ def invalidate(*_args):
     _epoch += 1
 
 
+_scene_sig_last = None
+_geo_t = 0.0            # last depsgraph update that changed nothing the panel shows (geometry, transforms)
+GEO_SETTLE = 0.35       # seconds after the last such update before the panel is refreshed once
+
+
+def _scene_sig():
+    """What the panel shows of the scene: active object, mode, selection, objects, the active one's modifiers."""
+    C = bpy.context
+    try:
+        vl = C.view_layer
+        ob = vl.objects.active
+        sel = tuple(sorted(o.name for o in vl.objects if o.select_get()))
+        scene = C.scene
+        mods = ()
+        hist = 0
+        mat = ""
+        if ob is not None:
+            mods = tuple((m.name, m.type, m.show_viewport, m.show_render) for m in getattr(ob, "modifiers", ()))
+            h_ = getattr(ob, "modpro_hist", None)
+            hist = (len(h_.steps), h_.active) if h_ is not None else 0
+            am = getattr(ob, "active_material", None)
+            mat = am.name if am is not None else ""
+        return (ob.name if ob is not None else "", ob.type if ob is not None else "", C.mode, sel,
+                len(scene.objects) if scene is not None else 0, len(bpy.data.objects), mods, hist, mat)
+    except (AttributeError, ReferenceError, RuntimeError, TypeError):
+        return None
+
+
+def _geo_settle_tick():
+    """Geometry / transforms changed (a vertex drag, a move): refresh the panel once it has settled."""
+    left = GEO_SETTLE - (time.time() - _geo_t)
+    if left > 0.01:
+        return left
+    invalidate()
+    try:
+        hud.tag_redraw()
+    except Exception:
+        pass
+    return None
+
+
 @bpy.app.handlers.persistent
 def _on_depsgraph(_scene, _depsgraph=None):
-    invalidate()
+    """Redraw the panel's cached image only when something it shows changed. Pure geometry / transform
+    updates (every frame of a vertex drag or a move) don't rebuild it in every viewport; they refresh it
+    once, a moment after they stop."""
+    global _scene_sig_last, _geo_t
+    sig = _scene_sig()
+    if sig is None or sig != _scene_sig_last:
+        _scene_sig_last = sig
+        invalidate()
+        return
+    _geo_t = time.time()
+    try:
+        if not bpy.app.timers.is_registered(_geo_settle_tick):
+            bpy.app.timers.register(_geo_settle_tick, first_interval=GEO_SETTLE)
+    except (AttributeError, ValueError):
+        invalidate()
 
 
 def _hovered(lay, mouse):
@@ -3697,15 +3912,14 @@ def _signature(context, region, box, mouse, key):
             v = getattr(ui, p.identifier, None)
             uiv.append(tuple(v) if hasattr(v, "__len__") and not isinstance(v, str) else v)
     ob = context.active_object
-    msg, t0 = state["toast"]
     return (tuple(round(v, 1) for v in box), region.width, region.height, round(scale(), 3),
             _hovered(_layout.get(key), mouse), tuple(uiv), _epoch,
             frozenset(_open_set(context, key)), state.get("active"), tuple(sorted(state["scroll"].items())),
-            state.get("chip"), _minimised(context.area), state.get("upd_hide"), msg if msg and time.time() - t0 < 3.5 else "",
+            state.get("chip"), _minimised(context.area), state.get("upd_hide"), _toast_for(context.area),
             ob.name if ob is not None else "", context.mode, len(context.selected_objects),
             SUP.update.get("state"), len(_tex), tuple(sorted(state["float"].items())),
             tuple(sorted(state["edge"].items())), state.get("edge_hint"),
-            frozenset(state["collapsed"]), state.get("drag_sec"), _view_state(context),
+            frozenset(_fold_set(context, key)), state.get("drag_sec"), _view_state(context),
             bool(state.get("drag_tool")), _anim_sig())
 
 
@@ -4109,6 +4323,67 @@ def _blit(tex, box, rw, rh):
     gpu.state.blend_set('ALPHA')
 
 
+def _cache_fail(e):
+    """The offscreen path failed: draw straight to the screen for CACHE_RETRY seconds, then try it again
+    (a passing GPU hiccup no longer turns the cache off for the whole session)."""
+    global _cache_ok, _cache_off_until
+    if _cache_ok:
+        print("Mako panel: frame cache off for a moment,", e)
+    _cache_ok = False
+    _cache_off_until = time.time() + CACHE_RETRY
+    free_frames()
+    _redraw_later(CACHE_RETRY + 0.05)
+
+
+def _live_regions():
+    """Pointers of every 3D view's drawing region in every window, or None when there's no window to tell."""
+    try:
+        wins = list(bpy.context.window_manager.windows)
+    except (AttributeError, ReferenceError):
+        return None
+    if not wins:
+        return None
+    keys = set()
+    for win in wins:
+        try:
+            for a in win.screen.areas:
+                if a.type != 'VIEW_3D':
+                    continue
+                for r in a.regions:
+                    if r.type == 'WINDOW':
+                        keys.add(r.as_pointer())
+        except (AttributeError, ReferenceError):
+            return None
+    return keys
+
+
+_prune_t = 0.0
+PRUNE_EVERY = 2.0
+
+
+def prune_frames(force=False):
+    """Free the cached images (and forget the layouts) of viewports that were closed or joined."""
+    global _prune_t
+    now = time.time()
+    if not force and now - _prune_t < PRUNE_EVERY:
+        return 0
+    _prune_t = now
+    live = _live_regions()
+    if live is None:
+        return 0
+    gone = [k for k in _frames if k not in live]
+    for k in gone:
+        try:
+            _frames[k]["off"].free()
+        except Exception:
+            pass
+        _frames.pop(k, None)
+    for d in (_layout, _resize, _dock_last, _dock_anim, state.get("mouse") or {}):
+        for k in [k for k in d if isinstance(k, int) and k not in live]:
+            d.pop(k, None)
+    return len(gone)
+
+
 def draw_cached(context, region, area, mouse):
     """draw_panel through the frame cache. Returns the layout like draw_panel."""
     global _cache_ok
@@ -4116,7 +4391,11 @@ def draw_cached(context, region, area, mouse):
         fast = context.preferences.addons[__package__].preferences.fast_panel
     except (KeyError, AttributeError):
         fast = True
-    if not _cache_ok or not fast:
+    if not _cache_ok:
+        if time.time() < _cache_off_until:
+            return draw_panel(context, region, area, mouse)
+        _cache_ok = True                                  # try the offscreen path again
+    if not fast:
         return draw_panel(context, region, area, mouse)
     box = panel_box(context, region, area)
     if box is None:
@@ -4142,8 +4421,7 @@ def draw_cached(context, region, area, mouse):
                 fr["off"].free()
             fr = _frames[key] = {"off": gpu.types.GPUOffScreen(rw, rh), "size": (rw, rh), "sig": None, "t": 0.0}
         except Exception as e:
-            print("Mako panel: frame cache off,", e)
-            _cache_ok = False
+            _cache_fail(e)
             return draw_panel(context, region, area, mouse)
         _resize.pop(key, None)
         _redraw_later(0.02)                     # use the new image from the next frame on
@@ -4171,15 +4449,8 @@ def draw_cached(context, region, area, mouse):
             bx0, bx1 = max(0.0, box[0] - m_), min(float(rw), box[0] + box[2] + m_)
             box = (bx0, box[1], bx1 - bx0, box[3])
         _blit(fr["off"].texture_color, (0, 0, rw, rh) if whole else box, rw, rh)
-    except Exception as e:      # offscreen drawing refused: draw directly from now on
-        print("Mako panel: frame cache off,", e)
-        _cache_ok = False
-        for f in _frames.values():
-            try:
-                f["off"].free()
-            except Exception:
-                pass
-        _frames.clear()
+    except Exception as e:      # offscreen drawing refused: draw directly for a few seconds, then try again
+        _cache_fail(e)
         return draw_panel(context, region, area, mouse)
     # tooltip, live on top
     if fr.get("tip") is not None:
@@ -4235,8 +4506,9 @@ def draw_callback():
             _layout.pop(key, None)
             ensure_running()
             return
+        prune_frames()                       # closed viewports give their cached images back
         sp = context.space_data
-        if ui.panel_dock == 'RIGHT' and getattr(sp, "show_gizmo_navigate", False):
+        if _dock_of(context.area) == 'RIGHT' and getattr(sp, "show_gizmo_navigate", False):
             request_sync()
         lay = draw_cached(context, region, context.area, state["mouse"].get(key))
         if lay is None:
@@ -4343,9 +4615,74 @@ def _log(where, e=None):
         pass
 
 
-def toast(msg):
+TOAST_S = 3.5             # seconds a toast stays
+_AUTO = object()
+_event_area = None        # pointer of the viewport the user last acted in (panel action / mouse event)
+
+
+def _note_event_area(area):
+    global _event_area
+    k = _akey(area)
+    if k is not None:
+        _event_area = k
+
+
+def _tag_area_ptr(k):
+    """Redraw the 3D view with this pointer (None: every 3D view)."""
+    if k is None:
+        hud.tag_redraw()
+        return
+    try:
+        for win in bpy.context.window_manager.windows:
+            for a in win.screen.areas:
+                if a.as_pointer() == k:
+                    a.tag_redraw()
+                    return
+    except (AttributeError, ReferenceError):
+        pass
+
+
+def toast(msg, area=_AUTO):
+    """A short message at the bottom of the panel, shown only in the viewport where the action happened
+    (area: a 3D view, its pointer, or None for every viewport; default: the viewport last acted in)."""
+    if area is _AUTO:
+        k = _event_area
+    elif isinstance(area, int):
+        k = area
+    else:
+        k = _akey(area)
     state["toast"] = (msg, time.time())
+    state["toast_area"] = k
     _log("toast: " + str(msg))
+    invalidate()
+    _tag_area_ptr(k)
+    try:                                   # it goes away by itself: one redraw when it expires, no polling
+        if bpy.app.timers.is_registered(_toast_end):
+            bpy.app.timers.unregister(_toast_end)
+        bpy.app.timers.register(_toast_end, first_interval=TOAST_S + 0.05)
+    except (AttributeError, ValueError):
+        pass
+
+
+def _toast_end():
+    msg, t0 = state["toast"]
+    if msg and time.time() - t0 < TOAST_S:
+        return TOAST_S - (time.time() - t0) + 0.05
+    invalidate()
+    _tag_area_ptr(state.get("toast_area"))
+    return None
+
+
+def _toast_for(area):
+    """The toast this viewport shows now ("" for none)."""
+    msg, t0 = state["toast"]
+    if not msg or time.time() - t0 >= TOAST_S:
+        return ""
+    k = state.get("toast_area")
+    ak = _akey(area)
+    if k is not None and ak is not None and ak != k:
+        return ""
+    return msg
 
 
 def run_op(context, key, idname, props, label=""):
@@ -4365,6 +4702,7 @@ def run_op(context, key, idname, props, label=""):
 def do_action(context, key, act, event=None):
     from . import library as L
     ui = context.window_manager.modpro_ui
+    _note_event_area(_key_area(context, key))        # its toasts show in this viewport
     kind = act[0]
     if kind == "tab":
         sec = act[1]
@@ -4374,31 +4712,33 @@ def do_action(context, key, act, event=None):
             _flash(sec)
             return None
         if sec in state["float"]:                     # it's floating: bring its window to attention, no change
-            state["collapsed"].discard(sec)
+            _fold_set(context, key).discard(sec)
             _flash(sec)
         elif event is not None and event.shift:       # Shift+click: add or remove this one
             if sec in opn:
                 opn.discard(sec)
             else:
                 opn.add(sec)
-                state["collapsed"].discard(sec)
+                _fold_set(context, key).discard(sec)
                 state["scroll_to_sec"] = (key, sec)   # scrolled to once it has been drawn in its place
         elif opn == {sec}:                            # click the only one shown: hide it
             opn.clear()
         else:                                         # click: show only this one
             opn.clear()
             opn.add(sec)
-            state["collapsed"].discard(sec)
+            _fold_set(context, key).discard(sec)
             state["scroll"][key] = 0.0
         if opn is not state["open"]:
             state["open"] = set(opn)                  # what a new viewport starts with
         state["active"] = sec
-    elif kind == "toggle":                            # a shown card's title: fold / unfold
+    elif kind == "toggle":                            # a shown card's title: fold / unfold (this viewport only)
         sec = act[1]
-        if sec in state["collapsed"]:
-            state["collapsed"].discard(sec)
+        fold = _fold_set(context, key)
+        if sec in fold:
+            fold.discard(sec)
         else:
-            state["collapsed"].add(sec)
+            fold.add(sec)
+        invalidate()
     elif kind in ("shade", "view_toggle"):
         sp = _view_space(context, key)
         if sp is not None:
@@ -4505,7 +4845,7 @@ def do_action(context, key, act, event=None):
         rg_ = lay["region"] if lay else (0, 0, 0, 0)
         state["float"][sec] = (fx_ + rg_[0], ft_ + rg_[1])     # kept in window coordinates
         _open_discard_all(sec)
-        state["collapsed"].discard(sec)
+        _fold_discard_all(sec)
         save_section_layout()
     elif kind == "sec_dock":                          # back into the panel
         sec = act[1]
@@ -4622,8 +4962,9 @@ def do_action(context, key, act, event=None):
         else:
             state.setdefault("min_areas", {})[area_.as_pointer()] = not _minimised(area_)
             invalidate()
-    elif kind == "dock":
-        ui.panel_dock = 'FLOAT' if ui.panel_dock in {'RIGHT', 'LEFT'} else 'RIGHT'
+    elif kind == "dock":                              # this viewport only
+        area_ = _key_area(context, key)
+        _set_place(context, area_, panel_dock='FLOAT' if _dock_of(area_) in {'RIGHT', 'LEFT'} else 'RIGHT')
         state["scroll"].clear()
         request_sync(close_sidebar=True)
     elif kind == "settings":
@@ -4785,6 +5126,20 @@ def _scroll_to(context, key, sec):
     return 0.0
 
 
+def _modal_timer_sync(op, context):
+    """The panel modal's event timer exists only while a section window is being carried."""
+    want = getattr(op, "floatdrag", None) is not None
+    tm = getattr(op, "timer", None)
+    try:
+        if want and tm is None:
+            op.timer = context.window_manager.event_timer_add(0.1, window=context.window)
+        elif not want and tm is not None:
+            context.window_manager.event_timer_remove(tm)
+            op.timer = None
+    except Exception:
+        pass
+
+
 KEYS = {'ONE': 0, 'TWO': 1, 'THREE': 2, 'FOUR': 3, 'FIVE': 4, 'SIX': 5, 'SEVEN': 6, 'EIGHT': 7}
 
 
@@ -4808,17 +5163,19 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         self.tabdrag = None
         self.floatdrag = None
         self.gapdrag = None
-        self.timer = context.window_manager.event_timer_add(0.12, window=context.window)
+        self.timer = None       # no polling: a timer runs only while a section window is carried (edge dwell)
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
     def _stop(self, context):
         global _running
         _running = False
-        try:
-            context.window_manager.event_timer_remove(self.timer)
-        except Exception:
-            pass
+        if getattr(self, "timer", None) is not None:
+            try:
+                context.window_manager.event_timer_remove(self.timer)
+            except Exception:
+                pass
+            self.timer = None
 
     def _pulled_out(self, dkey, sec, mx, my):
         """A section (title or tab) dragged out of the panel: it becomes a floating window under the mouse and the
@@ -4848,7 +5205,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         _tear(sec, src or (x, y + h - 60 * scale(), w, 40 * scale()))
         state["float"][sec] = (mx - 40 * scale(), my + 14 * scale())     # window coordinates
         _open_discard_all(sec)
-        state["collapsed"].discard(sec)
+        _fold_discard_all(sec)
         state.pop("drag_sec", None)
         self.secdrag = None
         self.floatdrag = (dkey, sec, 40 * scale(), -14 * scale(), True)
@@ -4873,10 +5230,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 _dock_last.pop(dkey, None)            # it follows the mouse: no glide while dragging
                 nx = bx0 + (rlx - x0)
                 ntop = btop0 + (rly - y0)                  # the panel's top edge, region coordinates
-                if ui.panel_dock != 'FLOAT':
-                    ui.panel_dock = 'FLOAT'
-                ui.panel_fx = max(0.0, nx)
-                ui.panel_fy = max(0.0, reg[3] - ntop - state.get("_head_off", 0.0))
+                _set_place(context, _key_area(context, dkey), panel_dock='FLOAT', panel_fx=max(0.0, nx),
+                           panel_fy=max(0.0, reg[3] - ntop - state.get("_head_off", 0.0)))   # this viewport only
                 edge = 28 * s
                 hint = 'LEFT' if rlx < edge + 40 * s and nx < edge else (
                     'RIGHT' if nx + _panel_w(s) > reg[2] - edge else None)
@@ -4897,7 +5252,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                     if not bpy.app.timers.is_registered(_dock_anim_tick):
                         bpy.app.timers.register(_dock_anim_tick, first_interval=0.01)
                 _dock_last.pop(dkey, None)
-                ui.panel_dock = hint[0]
+                _set_place(context, _key_area(context, dkey), panel_dock=hint[0])
                 state["scroll"].clear()
                 request_sync(close_sidebar=hint[0] == 'RIGHT')
                 toast("Panel docked " + ("left" if hint[0] == 'LEFT' else "right"))
@@ -5047,22 +5402,30 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             if area is not None and reg_ is not None:
                 shown = toggle_area(area)
                 sp = area.spaces.active
-                if shown and sp.show_region_ui and ui.panel_dock == 'RIGHT':
+                if shown and sp.show_region_ui and _dock_of(area) == 'RIGHT':
                     sp.show_region_ui = False          # the panel takes the sidebar's place again
                 hud.tag_redraw()
                 return {'RUNNING_MODAL'}
+        _modal_timer_sync(self, context)
         if event.type == 'TIMER':
+            # only while a section window is carried: arm the edge it rests by. Tooltips and toasts don't poll
+            # (they schedule their own one-shot redraws of their viewport: _tip_kick, _toast_end).
             if getattr(self, "floatdrag", None) is not None and self.floatdrag[4]:
                 dkey, _sec, _ox, _oy, _mv = self.floatdrag
                 reg = _layout.get(dkey, {}).get("region", (0, 0, 0, 0))
                 lm = getattr(self, "_last_mouse", None)
                 if lm and (state.get("edge_hint") or (None,))[0] != "PANEL":
                     self._float_edge_hint(reg, lm[0] - reg[0], lm[1] - reg[1])   # resting by an edge: arm it
-            if state.get("hover") is not None or time.time() - state["toast"][1] < 4:
-                hud.tag_redraw()
             return {'PASS_THROUGH'}
         mx, my = event.mouse_x, event.mouse_y
         self._last_mouse = (mx, my)
+        if event.type != 'MOUSEMOVE' or getattr(self, "_ev_area_xy", None) is None or \
+                abs(mx - self._ev_area_xy[0]) + abs(my - self._ev_area_xy[1]) > 24:
+            try:
+                self._ev_area_xy = (mx, my)
+                _note_event_area(_area_under(context, mx, my)[0])     # toasts go to the viewport in use
+            except (AttributeError, ReferenceError, TypeError):
+                pass
         if getattr(self, "gapdrag", None) is not None:
             x0, v0 = self.gapdrag
             ui_ = context.window_manager.modpro_ui
@@ -5433,6 +5796,7 @@ class MODPRO_OT_reset_panel_layout(bpy.types.Operator):
         state["open"] = set()
         state.pop("open_areas", None)
         state["collapsed"] = set()
+        state.pop("fold_areas", None)
         state["scroll"].clear()
         state["active"] = ""
         state["min"] = False
@@ -5445,6 +5809,7 @@ class MODPRO_OT_reset_panel_layout(bpy.types.Operator):
         state.setdefault("collapsed_areas", {}).clear()
         ui.panel_fx, ui.panel_fy, ui.panel_fh = -1.0, 0.0, 0.0
         ui.panel_dock = 'RIGHT'
+        clear_place_overrides()                         # every viewport's own place too
         save_section_layout()
         request_sync(close_sidebar=True)
         invalidate()

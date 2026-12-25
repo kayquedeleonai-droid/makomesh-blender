@@ -2,6 +2,13 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.60.3: Every viewport on its own; a lighter panel
+
+- Folding a section card, moving or docking the panel, and toasts now stay in the viewport where you did it. Reset Panel Layout puts every viewport back to the default.
+- The panel no longer redraws every viewport several times a second while the mouse rests on a button; tooltips redraw only their own viewport.
+- Moving vertices or objects no longer rebuilds the panel every frame in every viewport; it refreshes once you stop.
+- Panel images of closed viewports are freed, and a drawing error no longer turns the panel cache off until restart.
+
 ## 0.60.2: Contours for limbs; model sheet depth
 
 - C turns on Contours: drag a line across an arm, leg or any tube-like part of the Live surface and a ring of evenly spaced points wraps around it. The next stroke makes another ring and bridges the two into a tube. The wheel changes the points on the last ring. C or Esc goes back to Quad Draw.

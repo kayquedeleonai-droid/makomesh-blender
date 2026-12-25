@@ -454,7 +454,7 @@ def _install_step():
 def _note(msg):
     try:
         from . import panel as P
-        P.toast(msg)
+        P.toast(msg, area=None)         # from the updater, not from one viewport: every viewport shows it
         P.invalidate()
     except Exception:
         pass

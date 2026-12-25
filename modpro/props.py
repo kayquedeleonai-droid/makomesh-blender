@@ -301,6 +301,13 @@ def _panel_changed(self, context):
     panel.request_sync(close_sidebar=True)
 
 
+def _dock_changed(self, context):
+    """Panel Place set for everyone (sidebar / preferences): viewports drop their own dock side."""
+    _panel_changed(self, context)
+    from . import panel
+    panel.clear_place_overrides(("panel_dock",))
+
+
 def _arrange_update(self, context):
     from . import arrange
     arrange.on_change(self, context)
@@ -431,7 +438,7 @@ class ModProUI(bpy.types.PropertyGroup):
                                   "(the navigation gizmo is hidden while it is there)"),
         ('LEFT', "Docked Left", "Fixed to the left edge, next to the toolbar, full height"),
         ('FLOAT', "Floating", "A card you move by dragging its header (drop it on an edge to dock it)")],
-        update=lambda self, ctx: _panel_changed(self, ctx))
+        update=lambda self, ctx: _dock_changed(self, ctx))
     panel_fx: FloatProperty(default=-1.0, options={'HIDDEN'})      # floating: left edge (region px); -1 = by the gizmo
     panel_fy: FloatProperty(default=0.0, options={'HIDDEN'})       # floating: distance from the top (region px)
     panel_fh: FloatProperty(default=0.0, options={'HIDDEN'})       # floating height (0 = 78 % of the view)
