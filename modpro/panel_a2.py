@@ -255,8 +255,20 @@ def _drawer_rows(context, area):
     return DRAWERS.get(d, ())
 
 
+CAPTION_H = 13              # the line under the Pivot buttons: group names, or what the hovered one does
+CAPTION_IDLE = "Point at a button: its name and job show here"
+JOB = {"Origin": "move the origin · center, base, selection…", "Cursor": "move the 3D cursor · center, selection…",
+       "Mirror X": "mirror across X · right-click: options", "Mirror Y": "mirror across Y · right-click: options",
+       "Mirror Z": "mirror across Z · right-click: options", "Apply Location": "bake the position in",
+       "Apply Rotation": "bake the rotation in", "Apply Scale": "bake the scale in (1, 1, 1)",
+       "Wire": "wireframe view", "Solid": "solid view", "X-Ray": "see and select through (Alt+Z)",
+       "Flatten": "press points flat · Edit Mode", "Local": "flatten on the part's own axes · Edit Mode",
+       "Gizmo": "gizmo axes · fit, normal, local, global", "Align": "line parts up or space them evenly",
+       "History": "every edit on this part, editable later"}
+
+
 def _pivot_h(context, area, s):
-    h = 2 * PV_PAD + 2 * PV_BTN + 5
+    h = 2 * PV_PAD + 2 * PV_BTN + 5 + CAPTION_H
     n = len(_drawer_rows(context, area))
     if n:
         h += 7 + n * DR_ROW + (n - 1) * 4
@@ -720,6 +732,7 @@ def _draw_pivot(context, c, area, x, top, w, s):
     bw = (w - 2 * PV_PAD * s - 7 * PV_GAP * s) / 8
     row1, row2 = _pivot_specs(context, area)
     edit = context.mode == 'EDIT_MESH'
+    hovered = None
     for r, row in enumerate((row1, row2)):
         by = top - 1 * s - PV_PAD * s - (r + 1) * PV_BTN * s - r * 5 * s
         for i, (icon, letter, act, dr, on_, accent, title, desc) in enumerate(row):
@@ -740,10 +753,22 @@ def _draw_pivot(context, c, area, x, top, w, s):
             else:
                 _icon(icon, bx + bw / 2, by + PV_BTN * s / 2, 13 * s, cc)
             if hov:
+                hovered = (title, JOB.get(icon, desc))
                 _tip(title, desc, bx, by, (act[1], act[2]) if act is not None and act[0] == "op" else None)
+    # the caption: what the hovered button does, else the names of the button groups
+    cy = top - 1 * s - PV_PAD * s - 2 * PV_BTN * s - 5 * s - CAPTION_H * s + 3 * s
+    cx0, cw = x + PV_PAD * s + 2 * s, w - 2 * PV_PAD * s - 4 * s
+    if hovered:
+        t_, d_ = hovered
+        p.text(cx0, cy, t_, 8.5 * s, col("txt"), bold=True)
+        rest = cw - p.tw(t_, 8.5 * s) - 6 * s
+        if rest > 20 * s:
+            p.text(cx0 + p.tw(t_, 8.5 * s) + 6 * s, cy, _cut(d_.split(" · ")[0], 8 * s, rest), 8 * s, col("muted"))
+    else:
+        p.text(cx0 + cw / 2, cy, _cut(CAPTION_IDLE, 7.5 * s, cw), 7.5 * s, col("dim"), 'C')
     rows = _drawer_rows(context, area)
     if rows:
-        ry = top - 1 * s - PV_PAD * s - 2 * PV_BTN * s - 5 * s - 4 * s
+        ry = top - 1 * s - PV_PAD * s - 2 * PV_BTN * s - 5 * s - CAPTION_H * s - 4 * s
         p.rr(x + 8 * s, ry, w - 16 * s, 1, 0, col("border"))
         ry -= 3 * s
         for i, name in enumerate(rows):

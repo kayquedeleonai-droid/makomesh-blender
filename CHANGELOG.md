@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.61.5: The top buttons say what they do
+
+- A thin line under the Pivot buttons shows the name and job of the button under the mouse ("Mirror Y · mirror across Y", "Gizmo · gizmo axes"…), without making the panel bigger.
+
 ## 0.61.4: Names with room to breathe
 
 - Tool names under the icons keep a margin on both sides and wrap onto two lines instead of running into each other ("Make Live", "Quad Draw", "Relax on Surface"…).
