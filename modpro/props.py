@@ -422,6 +422,11 @@ class ModProUI(bpy.types.PropertyGroup):
     tab_rail: BoolProperty(name="Section Tabs on the Side", default=True,
                            description="Section tabs in a column on the panel's edge, one below the other, so the "
                                        "sections get the whole height (off: two rows at the top)")
+    panel_style: EnumProperty(name="Panel Style", default='A2', items=[
+        ('A2', "A2 · Graphite", "The compact charcoal panel: Pivot buttons, favorites, six category tabs and a "
+                               "tool grid; the box is only as tall as what it shows"),
+        ('CLASSIC', "Classic", "The original full-height panel with every section as a card")],
+        description="How the Mako panel in the 3D view looks")
     pivot_bar: BoolProperty(name="Pivot Bar", default=True,
                             description="Origin, 3D cursor and mirror buttons always at the top of the Mako panel")
     use_classic_sidebar: BoolProperty(name="Classic Sidebar Menu", default=False,

@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.61.0: The new Mako Mod panel (A2 · Graphite)
+
+- A compact graphite panel, 264 px wide, whose height hugs its content instead of running to the bottom of the view.
+- New line icons for every tool, one color per category: Create amber, Curves cyan, Deform violet, Cuts coral, Measure lime, Retopo pink.
+- Two pivot rows (Origin, Cursor, Mirror X/Y/Z, Apply L/R/S; Wire, Solid, X-Ray, Flatten, Local, Gizmo, Align, History). One-action buttons click straight through; right-click opens their options. Origin, Cursor, Flatten, Local, Gizmo and Align open their options on click.
+- Favorites 1–8 above six category tabs; the other sections sit behind a "More" tab. Up to 12 tools show at once, the rest behind "+N".
+- History is one line at the bottom and opens into the full card.
+- The classic panel is still there: Display › Panel style › Classic.
+
 ## 0.60.3: Every viewport on its own; a lighter panel
 
 - Folding a section card, moving or docking the panel, and toasts now stay in the viewport where you did it. Reset Panel Layout puts every viewport back to the default.

@@ -1860,7 +1860,10 @@ class VIEW3D_PT_modpro_view(ModProPanel, bpy.types.Panel):
         box = layout.box()
         box.label(text="Mako Panel", icon='WINDOW')
         box.prop(ui, "panel_show", text="Show in the viewport", toggle=True)
-        box.prop(ui, "tab_rail")
+        box.row().prop(ui, "panel_style", expand=True)
+        sub = box.column()
+        sub.active = ui.panel_style == 'CLASSIC'
+        sub.prop(ui, "tab_rail")
         box.prop(ui, "pivot_bar")
         box.prop(ui, "use_classic_sidebar")
         box.operator("modpro.reset_panel_layout", icon='LOOP_BACK')

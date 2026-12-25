@@ -17,6 +17,7 @@ from mathutils import Matrix
 from gpu_extras.batch import batch_for_shader
 
 from . import hud
+from . import panel_a2 as A2
 from .icons import SECTIONS
 
 PW = 352            # panel width (design px, times the UI scale): room for the tab names
@@ -1006,6 +1007,8 @@ def _panel_box_full(context, region, area=None):
             right_off += 74 * s         # floating: keep the navigation gizmo and its buttons free
     w = _panel_w(s)
     state["_head_off"] = top_off - m        # the header regions above the view
+    if A2.on():
+        return _panel_box_a2(context, region, area, dock_, top_off, right_off, m, w, s)
     if dock_ == 'LEFT':
         left_off = 0.0
         if area is not None and context.preferences.system.use_region_overlap:
@@ -1036,6 +1039,32 @@ def _panel_box_full(context, region, area=None):
     if _minimised(area):
         h = min(h, _fixed_height(s))
     return (x, region.height - top_off - h, w, h)
+
+
+def _panel_box_a2(context, region, area, dock_, top_off, right_off, m, w, s):
+    """A2: a card whose height hugs its content (never stretched to the bottom). Docked right / left it sits in
+    that top corner; floating, where the user dropped it."""
+    head = top_off - m
+    gap = 16 * s
+    hug = A2.min_height(context, area, s) if _minimised(area) else A2.content_height(context, area, s)
+    avail = region.height - head
+    h = max(min(hug, avail - 2 * gap), min(hug, 60 * s))
+    if dock_ == 'LEFT':
+        left_off = 0.0
+        if area is not None and context.preferences.system.use_region_overlap:
+            for r in area.regions:
+                if r.type == 'TOOLS' and r.width > 1:
+                    left_off += r.width
+        return (left_off + gap, region.height - head - gap - h, w, h)
+    fx_ = _pl(area, "panel_fx")
+    if dock_ != 'RIGHT' and fx_ >= 0:
+        x = max(0.0, min(fx_, region.width - w))
+        top = head + max(m, min(_pl(area, "panel_fy"), avail - h - m))
+        return (x, region.height - top - h, w, h)
+    x = region.width - (right_off - m) - w - gap
+    if x < 8 * s:
+        return None
+    return (x, region.height - head - gap - h, w, h)
 
 
 # docked on the right edge, the panel takes the place of the navigation gizmo: it is hidden while docked
@@ -1115,6 +1144,8 @@ def _rail_on():
 
 
 def _panel_w(s):
+    if A2.on():
+        return A2.W * s
     return (PW_RAIL if _rail_on() else PW) * s
 
 
@@ -1265,6 +1296,8 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
             _draw_tip(c, x, s)
             _draw_ghost(s)
         return _layout.get(key)
+    if A2.on():
+        return A2.draw(context, region, area or context.area, c, box, key, s, tip)
     docked = _dock_of(area or context.area) in {'RIGHT', 'LEFT'}
     if docked:
         rr(x, y, w, h, 0, (*PANEL[:3], 1.0))        # flush with the right edge, like a sidebar
@@ -1572,15 +1605,37 @@ def _draw_pivot(context, c, x, top, w, s):
     card(x, y, w, h, 10 * s, CARD2, LINE)
     bw, gap, lab = 26 * s, 4 * s, 52 * s
     ry = top - 8 * s - bw
-    for r, (label, items) in enumerate(PIVOT_ROWS):
-        rowy = ry - r * (bw + 4 * s)
-        text(x + 10 * s, rowy + 9 * s, label, 7.5 * s, MUTED, spacing=0.8 * s)
-        bx = x + 10 * s + lab
-        for sec_, idn, v in items:
-            bx = _pivot_button(c, _pivot_tile(context, sec_, idn, v), bx, rowy, bw, s) + gap
-    # third row: mirror X Y Z and where it mirrors around
-    rowy = ry - 2 * (bw + 4 * s)
-    text(x + 10 * s, rowy + 9 * s, "MIRROR", 7.5 * s, MUTED, spacing=0.8 * s)
+    edit = context.mode == 'EDIT_MESH'
+    rows = PIVOT_CLASSIC_EDIT if edit else PIVOT_CLASSIC
+    for r, name in enumerate(rows):
+        PIVOT_ROW[name](context, c, x, ry - r * (bw + 4 * s), w, bw, gap, lab, s)
+    return y
+
+
+# the classic Pivot card's rows, top to bottom (Edit Mode swaps Align / Spread for Flatten / Local / Gizmo)
+PIVOT_CLASSIC = ("ORIGIN", "CURSOR", "MIRROR", "AROUND", "APPLY", "VIEW", "SELECT", "ALIGN", "SPREAD")
+PIVOT_CLASSIC_EDIT = ("ORIGIN", "CURSOR", "MIRROR", "AROUND", "APPLY", "VIEW", "SELECT", "FLATTEN", "LOCAL", "GIZMO")
+
+
+def _row_label(c, x, rowy, label, s):
+    text(x + 10 * s, rowy + 9 * s, label, 7.5 * s, MUTED, spacing=0.8 * s)
+
+
+def _pv_row_origin(context, c, x, rowy, w, bw, gap, lab, s, which=0):
+    label, items = PIVOT_ROWS[which]
+    _row_label(c, x, rowy, label, s)
+    bx = x + 10 * s + lab
+    for sec_, idn, v in items:
+        bx = _pivot_button(c, _pivot_tile(context, sec_, idn, v), bx, rowy, bw, s) + gap
+
+
+def _pv_row_cursor(context, c, x, rowy, w, bw, gap, lab, s):
+    _pv_row_origin(context, c, x, rowy, w, bw, gap, lab, s, which=1)
+
+
+def _pv_row_mirror(context, c, x, rowy, w, bw, gap, lab, s):
+    """Mirror X Y Z, then Bisect / Flip Side as on/off chips."""
+    _row_label(c, x, rowy, "MIRROR", s)
     bx = x + 10 * s + lab
     from .hs_tools import find_mirror
     ob = context.active_object
@@ -1591,7 +1646,6 @@ def _draw_pivot(context, c, x, top, w, s):
             card(bx, rowy, bw, bw, 6 * s, hexc(SEC_HEX["simetria"], 0.22), hexc(SEC_HEX["simetria"], 0.9), 1.3 * s)
         bx = _pivot_button(c, _pivot_tile(context, sec_, idn, v), bx, rowy, bw, s, letter=v, on=on_) + gap
     ui = context.window_manager.modpro_ui
-    # Bisect / Flip Side, as on/off chips
     bx += 6 * s
     tw2 = (x + w - 10 * s - bx - gap) / 2
     for name_, key_, on_, desc_ in (("Bisect", "bisect", ui.mirror_bisect, "Cut away what crosses the mirror plane"),
@@ -1606,19 +1660,38 @@ def _draw_pivot(context, c, x, top, w, s):
             state["tip"] = (name_ + (" (on)" if on_ else " (off)"), desc_, bx, rowy)
             state["tip_fast"] = True
         bx += tw2 + gap
-    # around what it mirrors
-    rowy = ry - 3 * (bw + 4 * s)
-    text(x + 10 * s, rowy + 9 * s, "AROUND", 7.5 * s, MUTED, spacing=0.8 * s)
-    cur = ui.mirror_pivot
-    sx = x + 10 * s + lab
-    sw = x + w - 10 * s - sx
+
+
+def _segments_row(c, sx, rowy, sw, bw, items, cur, act, col, tipf, s):
+    """A segmented control: one of items (value, name, desc) is on."""
     card(sx, rowy, sw, bw, 6 * s, CARD, LINE)
-    seg = sw / len(MIRROR_SPACES)
+    seg = sw / len(items)
+    for k, (val, name, desc) in enumerate(items):
+        gx = sx + k * seg
+        hov = c.hit(gx, rowy, seg, bw, (act, val))
+        on = cur == val
+        if on:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, (*col[:3], 0.22), (*col[:3], 0.8))
+        elif hov:
+            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, HOVER, LINE)
+        text(gx + seg / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, (1, 1, 1, 1) if on else (TXT if hov else MUTED), "C", bold=on)
+        if hov:
+            state["tip"] = tipf(name, desc) + (gx, rowy)
+            state["tip_fast"] = True
+
+
+def _pv_row_around(context, c, x, rowy, w, bw, gap, lab, s):
+    _row_label(c, x, rowy, "AROUND", s)
+    ui = context.window_manager.modpro_ui
+    sx = x + 10 * s + lab
     col = hexc(SEC_HEX["simetria"])
+    col = (*col[:3], 1.0)
+    card(sx, rowy, x + w - 10 * s - sx, bw, 6 * s, CARD, LINE)
+    seg = (x + w - 10 * s - sx) / len(MIRROR_SPACES)
     for k, (val, name, desc) in enumerate(MIRROR_SPACES):
         gx = sx + k * seg
         hov = c.hit(gx, rowy, seg, bw, ("mirror_space", val))
-        on = cur == val
+        on = ui.mirror_pivot == val
         if on:
             card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, hexc(SEC_HEX["simetria"], 0.22), hexc(SEC_HEX["simetria"], 0.7))
         elif hov:
@@ -1627,9 +1700,10 @@ def _draw_pivot(context, c, x, top, w, s):
         if hov:
             state["tip"] = (f"Mirror: {name}", desc, gx, rowy)
             state["tip_fast"] = True
-    # apply transforms
-    rowy = ry - 4 * (bw + 4 * s)
-    text(x + 10 * s, rowy + 9 * s, "APPLY", 7.5 * s, MUTED, spacing=0.8 * s)
+
+
+def _pv_row_apply(context, c, x, rowy, w, bw, gap, lab, s):
+    _row_label(c, x, rowy, "APPLY", s)
     bx = x + 10 * s + lab
     aw = (x + w - 10 * s - bx - 3 * gap) / len(APPLY_BTNS)
     ok = context.mode == 'OBJECT'
@@ -1641,16 +1715,18 @@ def _draw_pivot(context, c, x, top, w, s):
             state["tip"] = (title, desc if ok else "Object Mode only", bx, rowy)
             state["tip_fast"] = True
         bx += aw + gap
-    # how the viewport shows the geometry
-    rowy = ry - 5 * (bw + 4 * s)
-    text(x + 10 * s, rowy + 9 * s, "VIEW", 7.5 * s, MUTED, spacing=0.8 * s)
+
+
+def _pv_row_view(context, c, x, rowy, w, bw, gap, lab, s):
+    """How the viewport shows the geometry: shading, wireframe overlay, X-ray."""
+    _row_label(c, x, rowy, "VIEW", s)
     vs = _view_state(context) or ("SOLID", False, False)
     bx = x + 10 * s + lab
     tgw = 46 * s
     sw = x + w - 10 * s - bx - 2 * (tgw + gap)
+    vcol = hexc(SEC_HEX["visual"])
     card(bx, rowy, sw, bw, 6 * s, CARD, LINE)
     seg = sw / len(SHADE_BTNS)
-    vcol = hexc(SEC_HEX["visual"])
     for k, (val, name, desc) in enumerate(SHADE_BTNS):
         gx = bx + k * seg
         hov = c.hit(gx, rowy, seg, bw, ("shade", val))
@@ -1664,8 +1740,15 @@ def _draw_pivot(context, c, x, top, w, s):
             state["tip"] = (desc, "Z also switches it", gx, rowy)
             state["tip_fast"] = True
     bx += sw + gap
+    _view_toggles(c, bx, rowy, tgw, bw, gap, vs, s)
+
+
+def _view_toggles(c, bx, rowy, tgw, bw, gap, vs, s, which=("wire", "xray")):
+    vcol = hexc(SEC_HEX["visual"])
     for flag, name, title, desc, on in (("wire", "Edges", "Wireframe Overlay", "Shows the edges of every part on top of the shading", vs[1]),
                                          ("xray", "X-Ray", "X-Ray", "See and select through the parts (Alt+Z)", vs[2])):
+        if flag not in which:
+            continue
         hov = c.hit(bx, rowy, tgw, bw, ("view_toggle", flag))
         card(bx, rowy, tgw, bw, 6 * s, (*vcol[:3], 0.25) if on else (HOVER if hov else CARD),
              (*vcol[:3], 0.8) if on else LINE)
@@ -1674,96 +1757,65 @@ def _draw_pivot(context, c, x, top, w, s):
             state["tip"] = (title, desc, bx, rowy)
             state["tip_fast"] = True
         bx += tgw + gap
-    # what a click or a box selects: only the visible side, or through the part
-    rowy = ry - 6 * (bw + 4 * s)
-    text(x + 10 * s, rowy + 9 * s, "SELECT", 7.5 * s, MUTED, spacing=0.8 * s)
+    return bx
+
+
+def _pv_row_select(context, c, x, rowy, w, bw, gap, lab, s):
+    """What a click or a box selects: only the visible side, or through the part."""
+    _row_label(c, x, rowy, "SELECT", s)
+    vs = _view_state(context) or ("SOLID", False, False)
     bx = x + 10 * s + lab
-    sw = x + w - 10 * s - bx
-    card(bx, rowy, sw, bw, 6 * s, CARD, LINE)
-    seg = sw / len(SELECT_BTNS)
-    cur = "THROUGH" if vs[2] else "VISIBLE"
-    scol = hexc(SEC_HEX["editar"])
-    for k, (val, name, desc) in enumerate(SELECT_BTNS):
-        gx = bx + k * seg
-        hov = c.hit(gx, rowy, seg, bw, ("select_mode", val))
-        on = cur == val
-        if on:
-            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, (*scol[:3], 0.22), (*scol[:3], 0.8))
-        elif hov:
-            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, HOVER, LINE)
-        text(gx + seg / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, (1, 1, 1, 1) if on else (TXT if hov else MUTED), 'C', bold=on)
-        if hov:
-            state["tip"] = (f"Select: {name}", desc, gx, rowy)
-            state["tip_fast"] = True
-    _draw_arrange_rows(context, c, x, ry, w, bw, gap, lab, s)
-    return y
+    _segments_row(c, bx, rowy, x + w - 10 * s - bx, bw, SELECT_BTNS, "THROUGH" if vs[2] else "VISIBLE", "select_mode",
+                  hexc(SEC_HEX["editar"]), lambda n, d: (f"Select: {n}", d), s)
 
 
-def _draw_arrange_rows(context, c, x, ry, w, bw, gap, lab, s):
-    """ALIGN: line the selected parts up on X / Y / Z (low sides, centres, high sides) on the active one.
-    SPREAD: lay them in a row along an axis with a gap you drag; ↺ puts them back where they started."""
-    ui = context.window_manager.modpro_ui
-    acol = hexc(SEC_HEX["origem"])
+def _arrange_ok(context):
     edit = context.mode == 'EDIT_MESH'
-    ok = edit or (context.mode == 'OBJECT' and len([o for o in context.selected_objects]) >= 2)
-    tc = (TXT, MUTED) if ok else (DIM, DIM)
+    return edit or (context.mode == 'OBJECT' and len([o for o in context.selected_objects]) >= 2)
 
-    def axis_btn(bx, rowy, ax, on, act, title, desc):
-        hov = c.hit(bx, rowy, bw, bw, act)
-        col_ = {"X": (0.95, 0.33, 0.38, 1), "Y": (0.55, 0.83, 0.25, 1), "Z": (0.33, 0.55, 0.98, 1)}[ax]
-        if on:
-            card(bx, rowy, bw, bw, 6 * s, (*col_[:3], 0.25), (*col_[:3], 0.9), 1.3 * s)
-        else:
-            card(bx, rowy, bw, bw, 6 * s, HOVER if hov and ok else CARD, (*col_[:3], 0.6) if hov and ok else LINE)
-        text(bx + bw / 2, rowy + bw / 2 - 3.5 * s, ax, 9 * s, (1, 1, 1, 1) if on else (col_ if ok else DIM), 'C', bold=True)
-        if hov:
-            state["tip"] = (title, desc if ok else "Select two or more parts in Object Mode", bx, rowy)
-            state["tip_fast"] = True
-        return bx + bw + gap
 
-    def axis_btn_edit(bx, rowy, ax):
-        """Edit Mode: ALIGN X / Y / Z puts the selected points on one level on that world axis."""
-        return axis_btn(bx, rowy, ax, False, ("align_axis", ax), f"Flatten on {ax}",
-                        f"Give the selected points the same {ax} (world): all on one level "
-                        f"{AXIS_WORDS[ax]}, without needing the local axis. Min / Mid / Max: at which level")
+def _axis_btn(context, c, bx, rowy, bw, gap, ax, on, act, title, desc, s):
+    ok = _arrange_ok(context)
+    hov = c.hit(bx, rowy, bw, bw, act)
+    col_ = {"X": (0.95, 0.33, 0.38, 1), "Y": (0.55, 0.83, 0.25, 1), "Z": (0.33, 0.55, 0.98, 1)}[ax]
+    if on:
+        card(bx, rowy, bw, bw, 6 * s, (*col_[:3], 0.25), (*col_[:3], 0.9), 1.3 * s)
+    else:
+        card(bx, rowy, bw, bw, 6 * s, HOVER if hov and ok else CARD, (*col_[:3], 0.6) if hov and ok else LINE)
+    text(bx + bw / 2, rowy + bw / 2 - 3.5 * s, ax, 9 * s, (1, 1, 1, 1) if on else (col_ if ok else DIM), 'C', bold=True)
+    if hov:
+        state["tip"] = (title, desc if ok else "Select two or more parts in Object Mode", bx, rowy)
+        state["tip_fast"] = True
+    return bx + bw + gap
 
-    if edit:
-        _draw_flatten_rows(context, c, x, ry, w, bw, gap, lab, s, axis_btn, acol)
-        return
-    # ALIGN
-    rowy = ry - 7 * (bw + 4 * s)
-    text(x + 10 * s, rowy + 9 * s, "ALIGN", 7.5 * s, MUTED, spacing=0.8 * s)
+
+def _anchor_row(context, c, bx, rowy, sw, bw, s, tipf):
+    ui = context.window_manager.modpro_ui
+    _segments_row(c, bx, rowy, sw, bw, ALIGN_ANCHORS, ui.align_anchor, "align_anchor", hexc(SEC_HEX["origem"]), tipf, s)
+
+
+def _pv_row_align(context, c, x, rowy, w, bw, gap, lab, s):
+    """ALIGN: line the selected parts up on X / Y / Z (low sides, centres, high sides) on the active one."""
+    ui = context.window_manager.modpro_ui
+    _row_label(c, x, rowy, "ALIGN", s)
     bx = x + 10 * s + lab
     for ax, on in (("X", ui.align_x), ("Y", ui.align_y), ("Z", ui.align_z)):
-        if edit:
-            bx = axis_btn_edit(bx, rowy, ax)
-            continue
-        bx = axis_btn(bx, rowy, ax, on, ("align_axis", ax), f"Align {ax}",
-                      f"Line the selected parts up {AXIS_WORDS[ax]}, on the active one (click again: back)")
+        bx = _axis_btn(context, c, bx, rowy, bw, gap, ax, on, ("align_axis", ax), f"Align {ax}",
+                       f"Line the selected parts up {AXIS_WORDS[ax]}, on the active one (click again: back)", s)
     bx += 6 * s
-    sw = x + w - 10 * s - bx
-    card(bx, rowy, sw, bw, 6 * s, CARD, LINE)
-    seg = sw / len(ALIGN_ANCHORS)
-    for k, (val, name, desc) in enumerate(ALIGN_ANCHORS):
-        gx = bx + k * seg
-        hov = c.hit(gx, rowy, seg, bw, ("align_anchor", val))
-        on = ui.align_anchor == val
-        if on:
-            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, (*acol[:3], 0.22), (*acol[:3], 0.8))
-        elif hov:
-            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, HOVER, LINE)
-        text(gx + seg / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, (1, 1, 1, 1) if on else (TXT if hov else MUTED), 'C', bold=on)
-        if hov:
-            state["tip"] = (f"Align by: {name}", desc, gx, rowy)
-            state["tip_fast"] = True
-    # SPREAD
-    rowy = ry - 8 * (bw + 4 * s)
-    text(x + 10 * s, rowy + 9 * s, "SPREAD", 7.5 * s, MUTED, spacing=0.8 * s)
+    _anchor_row(context, c, bx, rowy, x + w - 10 * s - bx, bw, s, lambda n, d: (f"Align by: {n}", d))
+
+
+def _pv_row_spread(context, c, x, rowy, w, bw, gap, lab, s):
+    """SPREAD: lay them in a row along an axis with a gap you drag; ↺ puts them back where they started."""
+    ui = context.window_manager.modpro_ui
+    acol = hexc(SEC_HEX["origem"])
+    _row_label(c, x, rowy, "SPREAD", s)
     bx = x + 10 * s + lab
     for ax in ("X", "Y", "Z"):
-        bx = axis_btn(bx, rowy, ax, ui.spread_axis == ax, ("spread_axis", ax), f"Spread along {ax}",
-                      f"Lay the selected parts in a row {AXIS_WORDS[ax]}, the gap between them set on the right "
-                      "(click again: back)")
+        bx = _axis_btn(context, c, bx, rowy, bw, gap, ax, ui.spread_axis == ax, ("spread_axis", ax), f"Spread along {ax}",
+                       f"Lay the selected parts in a row {AXIS_WORDS[ax]}, the gap between them set on the right "
+                       "(click again: back)", s)
     bx += 6 * s
     rw_ = bw
     gw = x + w - 10 * s - bx - rw_ - gap
@@ -1794,14 +1846,14 @@ def _draw_arrange_rows(context, c, x, ry, w, bw, gap, lab, s):
         state["tip_fast"] = True
 
 
-def _draw_flatten_rows(context, c, x, ry, w, bw, gap, lab, s, axis_btn, acol):
+def _pv_row_flatten(context, c, x, rowy, w, bw, gap, lab, s):
     """Edit Mode: press the selected points flat onto one plane, like scaling them to 0 on one axis (Maya's
     trick), without needing the right axis set up. Each one is a History step."""
-    ui = context.window_manager.modpro_ui
-    rowy = ry - 7 * (bw + 4 * s)
-    text(x + 10 * s, rowy + 9 * s, "FLATTEN", 7.5 * s, MUTED, spacing=0.8 * s)
+    acol = hexc(SEC_HEX["origem"])
+    _row_label(c, x, rowy, "FLATTEN", s)
     bx = x + 10 * s + lab
-    wide = (bw * 2 + gap)
+    # Auto / View are two buttons wide when there is room (narrow panels: what is left after X Y Z)
+    wide = min(bw * 2 + gap, (x + w - 10 * s - bx - 6 * s - 3 * (bw + gap)) / 2 - gap)
     for val, name, desc in (("AUTO", "Auto", "Onto the plane the points lie closest to: no axis needed (a row "
                              "across a part: its ups and downs are pressed out)"),
                             ("VIEW", "View", "Flat in depth, as you see them now: like scaling to 0 on the depth "
@@ -1815,56 +1867,37 @@ def _draw_flatten_rows(context, c, x, ry, w, bw, gap, lab, s, axis_btn, acol):
         bx += wide + gap
     bx += 6 * s
     for ax in ("X", "Y", "Z"):
-        bx = axis_btn(bx, rowy, ax, False, ("flat", ax), f"Flatten on world {ax}",
-                      f"The selected points all get the same {ax} (world): like scaling to 0 on {ax}. "
-                      "Min / Mid / Max below: at which level")
-    # LOCAL: the part's own axes, + the level
-    rowy = ry - 8 * (bw + 4 * s)
-    text(x + 10 * s, rowy + 9 * s, "LOCAL", 7.5 * s, MUTED, spacing=0.8 * s)
+        bx = _axis_btn(context, c, bx, rowy, bw, gap, ax, False, ("flat", ax), f"Flatten on world {ax}",
+                       f"The selected points all get the same {ax} (world): like scaling to 0 on {ax}. "
+                       "Min / Mid / Max below: at which level", s)
+
+
+def _pv_row_local(context, c, x, rowy, w, bw, gap, lab, s):
+    """LOCAL: the part's own axes, + the level."""
+    _row_label(c, x, rowy, "LOCAL", s)
     bx = x + 10 * s + lab
     for ax in ("X", "Y", "Z"):
-        bx = axis_btn(bx, rowy, ax, False, ("flat", "L" + ax), f"Flatten on local {ax}",
-                      f"Flat across the part's own {ax} axis (it turns with the part)")
+        bx = _axis_btn(context, c, bx, rowy, bw, gap, ax, False, ("flat", "L" + ax), f"Flatten on local {ax}",
+                       f"Flat across the part's own {ax} axis (it turns with the part)", s)
     bx += 6 * s
-    sw = x + w - 10 * s - bx
-    card(bx, rowy, sw, bw, 6 * s, CARD, LINE)
-    seg = sw / len(ALIGN_ANCHORS)
-    for k, (val, name, desc) in enumerate(ALIGN_ANCHORS):
-        gx = bx + k * seg
-        hov = c.hit(gx, rowy, seg, bw, ("align_anchor", val))
-        on = ui.align_anchor == val
-        if on:
-            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, (*acol[:3], 0.22), (*acol[:3], 0.8))
-        elif hov:
-            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, HOVER, LINE)
-        text(gx + seg / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, (1, 1, 1, 1) if on else (TXT if hov else MUTED), 'C', bold=on)
-        if hov:
-            state["tip"] = (f"Level: {name}", "Where the flattened points end up: at the lowest point, the "
-                            "middle or the highest", gx, rowy)
-            state["tip_fast"] = True
-    # GIZMO: the axes the move / scale gizmo uses; Fit rebuilds them from the selected points
-    rowy = ry - 9 * (bw + 4 * s)
-    text(x + 10 * s, rowy + 9 * s, "GIZMO", 7.5 * s, MUTED, spacing=0.8 * s)
+    _anchor_row(context, c, bx, rowy, x + w - 10 * s - bx, bw, s,
+                lambda n, d: (f"Level: {n}", "Where the flattened points end up: at the lowest point, the "
+                              "middle or the highest"))
+
+
+def _pv_row_gizmo(context, c, x, rowy, w, bw, gap, lab, s):
+    """GIZMO: the axes the move / scale gizmo uses; Fit rebuilds them from the selected points."""
+    _row_label(c, x, rowy, "GIZMO", s)
     slot = context.scene.transform_orientation_slots[0]
     curg = "FIT" if slot.type not in {'GLOBAL', 'LOCAL', 'NORMAL'} else slot.type
     sx = x + 10 * s + lab
-    sw = x + w - 10 * s - sx
-    card(sx, rowy, sw, bw, 6 * s, CARD, LINE)
-    seg = sw / len(GIZMO_BTNS)
-    gcol = hexc(SEC_HEX["editar"])
-    for k, (val, name, desc) in enumerate(GIZMO_BTNS):
-        gx = sx + k * seg
-        hov = c.hit(gx, rowy, seg, bw, ("gizmo", val))
-        on = curg == val
-        if on:
-            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, (*gcol[:3], 0.22), (*gcol[:3], 0.8))
-        elif hov:
-            card(gx + 2 * s, rowy + 2 * s, seg - 4 * s, bw - 4 * s, 5 * s, HOVER, LINE)
-        text(gx + seg / 2, rowy + bw / 2 - 3.5 * s, name, 8.5 * s, (1, 1, 1, 1) if on else (TXT if hov else MUTED),
-             'C', bold=on)
-        if hov:
-            state["tip"] = (f"Gizmo: {name}", desc, gx, rowy)
-            state["tip_fast"] = True
+    _segments_row(c, sx, rowy, x + w - 10 * s - sx, bw, GIZMO_BTNS, curg, "gizmo", hexc(SEC_HEX["editar"]),
+                  lambda n, d: (f"Gizmo: {n}", d), s)
+
+
+PIVOT_ROW = {"ORIGIN": _pv_row_origin, "CURSOR": _pv_row_cursor, "MIRROR": _pv_row_mirror, "AROUND": _pv_row_around,
+             "APPLY": _pv_row_apply, "VIEW": _pv_row_view, "SELECT": _pv_row_select, "ALIGN": _pv_row_align,
+             "SPREAD": _pv_row_spread, "FLATTEN": _pv_row_flatten, "LOCAL": _pv_row_local, "GIZMO": _pv_row_gizmo}
 
 
 def _pivot_button(c, t, bx, by, bw, s, letter=None, on=False):
@@ -2102,7 +2135,7 @@ def _draw_detached(context, c, region, s, panel_rect, tab_rect=None):
     rects += _draw_edges(context, c, region, s, panel_rect or tab_rect)
     state["detached_rects"] = list(rects)
     _draw_peel(s)
-    if panel_rect is not None:
+    if panel_rect is not None and not A2.on():
         rects.append(_draw_collapse_arrow(c, region, panel_rect, s))
     return rects
 
@@ -3920,7 +3953,7 @@ def _signature(context, region, box, mouse, key):
             SUP.update.get("state"), len(_tex), tuple(sorted(state["float"].items())),
             tuple(sorted(state["edge"].items())), state.get("edge_hint"),
             frozenset(_fold_set(context, key)), state.get("drag_sec"), _view_state(context),
-            bool(state.get("drag_tool")), _anim_sig())
+            bool(state.get("drag_tool")), _anim_sig(), A2.sig(context.area))
 
 
 # ---------------------------------------------------------------------------
@@ -4447,7 +4480,11 @@ def draw_cached(context, region, area, mouse):
         if not whole:          # the panel plus a strip on each side: the tuck arrow sits just outside it
             m_ = 20 * scale()
             bx0, bx1 = max(0.0, box[0] - m_), min(float(rw), box[0] + box[2] + m_)
-            box = (bx0, box[1], bx1 - bx0, box[3])
+            if A2.on():        # the A2 card's drop shadow falls below it
+                by0, by1 = max(0.0, box[1] - m_), min(float(rh), box[1] + box[3] + m_)
+                box = (bx0, by0, bx1 - bx0, by1 - by0)
+            else:
+                box = (bx0, box[1], bx1 - bx0, box[3])
         _blit(fr["off"].texture_color, (0, 0, rw, rh) if whole else box, rw, rh)
     except Exception as e:      # offscreen drawing refused: draw directly for a few seconds, then try again
         _cache_fail(e)
@@ -4721,6 +4758,8 @@ def do_action(context, key, act, event=None):
                 opn.add(sec)
                 _fold_set(context, key).discard(sec)
                 state["scroll_to_sec"] = (key, sec)   # scrolled to once it has been drawn in its place
+        elif opn == {sec} and A2.on():                # A2: a tab stays picked (the grid is never empty)
+            pass
         elif opn == {sec}:                            # click the only one shown: hide it
             opn.clear()
         else:                                         # click: show only this one
@@ -4731,6 +4770,21 @@ def do_action(context, key, act, event=None):
         if opn is not state["open"]:
             state["open"] = set(opn)                  # what a new viewport starts with
         state["active"] = sec
+        A2.set_expanded(_key_area(context, key), False)
+    elif kind == "a2_drawer":                         # A2 Pivot: open / close the options under the buttons
+        area_ = _key_area(context, key)
+        if act[1] in A2.EDIT_ONLY and context.mode != 'EDIT_MESH':
+            toast("Flatten tools work on points: Edit Mode (Tab)")
+        elif act[1]:
+            A2.set_drawer(area_, act[1])
+    elif kind == "a2_more":                           # A2: the More tab shows the other sections as chips
+        A2.toggle_more(_key_area(context, key))
+    elif kind == "a2_expand":                         # A2: "+N" shows every tool of the tab, "Less" two rows again
+        area_ = _key_area(context, key)
+        A2.set_expanded(area_, not A2.expanded(area_))
+        state["scroll"][key] = 0.0
+    elif kind == "a2_hist":                           # A2: the History bar opens into the steps and back
+        state["a2_hist_open"] = not state.get("a2_hist_open", False)
     elif kind == "toggle":                            # a shown card's title: fold / unfold (this viewport only)
         sec = act[1]
         fold = _fold_set(context, key)
@@ -5714,6 +5768,13 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             do_action(context, key, ("fav", KEYS[event.type]), event)
             return {'RUNNING_MODAL'}
         if event.type == 'RIGHTMOUSE' and event.value == 'PRESS':
+            dr_ = next((act for hx, hy, hw, hh, act in reversed(lay["hits"])
+                        if act[0] == "a2_drawer" and hx <= lx <= hx + hw and hy <= ly <= hy + hh), None)
+            if dr_ is not None:              # A2 Pivot: right-click a button opens its options
+                do_action(context, key, dr_, event)
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
             for hx, hy, hw, hh, act in reversed(lay["hits"]):
                 if hx <= lx <= hx + hw and hy <= ly <= hy + hh:
                     if act[0] in ("fav", "fav_del"):
@@ -5802,6 +5863,8 @@ class MODPRO_OT_reset_panel_layout(bpy.types.Operator):
         state["min"] = False
         state.pop("min_areas", None)
         state["hist_open"] = True                       # clean panel: favorites, pivot rows, history; no section open
+        for k_ in ("a2_drawer", "a2_expand", "a2_more", "a2_hist_open"):    # A2: drawers shut, two rows, More closed
+            state.pop(k_, None)
         ui.pivot_bar = True
         ui.tab_rail = True
         ui.panel_show = True
