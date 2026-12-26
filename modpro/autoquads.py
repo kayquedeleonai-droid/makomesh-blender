@@ -19,7 +19,7 @@ import bpy
 import bmesh
 import numpy as np
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
@@ -419,7 +419,7 @@ def _mirror_apply(pairs, seam, axis):
 # ---------------------------------------------------------------------------------------------------------------
 
 def auto_quads(context, src, target_faces=4000, keep_sharp=True, sharp_angle=math.radians(35), symmetry='NONE',
-               guide=None, adaptive=0.0, relax=6, proxy_cap=None, seed=0, voxel_div=3.0):
+               guide=None, adaptive=0.0, relax=6, proxy_cap=None, seed=0, voxel_div=3.0, flow='QUADRIFLOW'):
     """Returns (object, report) or (None, message)."""
     T = {}
     t0 = time.time()
@@ -451,14 +451,54 @@ def auto_quads(context, src, target_faces=4000, keep_sharp=True, sharp_angle=mat
     t = time.time()
     area = _area(hm, scale)
     L = math.sqrt(area / max(16, target_faces))
-    work, rep = R.smart_retopo(context, proxy, L, keep_sharp, symmetry, relax, seed, voxel_div=voxel_div)
+    work, rep = None, None
+    T["flow"] = "quadriflow"
+    if flow == 'FIELD' and symmetry == 'NONE':
+        # our own field-aligned layout: guide strokes and hard edges steer the field itself
+        bvh0 = BVHTree.FromObject(src, dg)
+        surf0 = FrameBVH(bvh0, scale)
+        glines = []
+        if guide is not None:
+            glines = guide_polylines(guide, place_m.inverted())
+        try:
+            work, rep = field_retopo(context, src, proxy, L, scale_m, place_m, surf0, segs=segs, lines=glines)
+        except Exception as ex:
+            import traceback
+            traceback.print_exc()
+            work, rep = None, str(ex)
+        if work is not None:
+            T["flow"] = "field"
+        else:
+            T["field_fail"] = rep
+    steer = None
+    if guide is not None:
+        # the strokes steer QuadriFlow's field (pressed into its proxy as creases), not just snap afterwards; in the
+        # proxy's own frame
+        to_proxy = (R._frames(proxy)[0]) @ proxy.matrix_world.inverted()
+        steer = []
+        for pts in guide_polylines(guide, Matrix()):
+            steer.append([to_proxy @ p for p in pts])
+        if symmetry in {'X', 'Y', 'Z'}:
+            a = 'XYZ'.index(symmetry)
+            for pts in list(steer):
+                m = [p.copy() for p in pts]
+                for p in m:
+                    p[a] = -p[a]
+                steer.append(m)
+    if work is None:
+        work, rep = R.smart_retopo(context, proxy, L, keep_sharp, symmetry, relax, seed, voxel_div=voxel_div,
+                                   steer=steer)
     T["quadriflow"] = time.time() - t
     pdata = proxy.data
     bpy.data.objects.remove(proxy)
     if pdata.users == 0:
         bpy.data.meshes.remove(pdata)
     if work is None:
+        op_, nm_, _x = R.manifold_census(hm)
         bpy.data.meshes.remove(hm)
+        if op_ or nm_:
+            rep = (f"Could not rebuild: the mesh is not closed ({op_} open edges, {nm_} non-manifold edges) and the "
+                   f"automatic repair was not enough. Try fewer faces, or Voxel Remesh / fill the holes first")
         return None, rep
     # 3. back onto the original surface
     t = time.time()
@@ -550,6 +590,135 @@ def auto_quads(context, src, target_faces=4000, keep_sharp=True, sharp_angle=mat
     for k in ("faces", "quads", "dev_pct", "seconds"):
         work[f"modpro_retopo_{k}"] = out[k]
     return work, out
+
+
+def _guide_tangents(V, lines, radius):
+    """(n, 3) tangents (NaN = free) of the vertices within radius of a polyline."""
+    T = np.full((len(V), 3), np.nan)
+    D = np.full(len(V), np.inf)
+    for pts in lines:
+        P = np.array([p[:] for p in pts], dtype=np.float64)
+        for a, b in zip(P[:-1], P[1:]):
+            d = b - a
+            L2 = float(d @ d)
+            if L2 < 1e-20:
+                continue
+            lo = np.minimum(a, b) - radius
+            hi = np.maximum(a, b) + radius
+            m = np.nonzero(((V >= lo) & (V <= hi)).all(1))[0]
+            if not len(m):
+                continue
+            t = np.clip(((V[m] - a) @ d) / L2, 0.0, 1.0)
+            dist = np.linalg.norm(V[m] - (a + t[:, None] * d), axis=1)
+            ok = (dist < radius) & (dist < D[m])
+            T[m[ok]] = d / math.sqrt(L2)
+            D[m[ok]] = dist[ok]
+    return T
+
+
+def field_retopo(context, src, proxy, L, scale_m, place_m, surf, segs=(), lines=(), curv=0.6):
+    """Auto Quads' own layout: a fine watertight copy of the proxy, a cross field that follows the curvature, the
+    hard edges and the guide strokes, a lattice of 2L, polygons from it, split once -> all quads of about L.
+    Returns (object, report) or (None, why)."""
+    from . import fieldquads as FQ
+    t0 = time.time()
+    pm = bpy.data.meshes.new_from_object(proxy.evaluated_get(context.evaluated_depsgraph_get()))
+    pm.transform(scale_m)
+    tmp = bpy.data.objects.new("_aq_fine", pm)
+    context.scene.collection.objects.link(tmp)
+    try:
+        r = tmp.modifiers.new("v", 'REMESH')
+        r.mode = 'VOXEL'
+        r.voxel_size = L / 2.0
+        r.use_smooth_shade = False
+        fm = bpy.data.meshes.new_from_object(tmp.evaluated_get(context.evaluated_depsgraph_get()))
+    finally:
+        bpy.data.objects.remove(tmp)
+        bpy.data.meshes.remove(pm)
+    if len(fm.polygons) < 16:
+        bpy.data.meshes.remove(fm)
+        return None, "the shape is too small for this density"
+    V = np.empty(len(fm.vertices) * 3)
+    fm.vertices.foreach_get("co", V)
+    V = V.reshape(-1, 3)
+    F = triangles(fm).astype(np.int64)
+    bpy.data.meshes.remove(fm)
+
+    def project(X):
+        P = np.empty_like(X)
+        NN = np.zeros_like(X)
+        for i, x in enumerate(X.tolist()):
+            hit = surf.find_nearest(Vector(x))
+            if hit[0] is not None:
+                P[i] = hit[0][:]
+                NN[i] = hit[1][:]
+            else:
+                P[i] = x
+                NN[i] = (0.0, 0.0, 1.0)
+        return P, NN
+    V, _n = project(V)
+    tang = np.full((len(V), 3), np.nan)
+    if segs:
+        tang = _guide_tangents(V, [[a, b] for a, b in segs], L * 0.3)
+    if lines:
+        g = _guide_tangents(V, lines, L * 0.35)
+        m = ~np.isnan(g[:, 0])
+        tang[m] = g[m]                      # strokes win over hard edges
+    res = FQ.surface_quads(V, F, 2.0 * L, tang, curv=curv, project=project)
+    if res is None:
+        return None, "the field layout could not close"
+    S, polys, info = res
+    bm = bmesh.new()
+    vs = [bm.verts.new(p) for p in S.tolist()]
+    for f in polys:
+        try:
+            bm.faces.new([vs[i] for i in f])
+        except ValueError:
+            pass
+    for _r in range(4):
+        dbl = [v for v in bm.verts if len(v.link_edges) == 2 and len(v.link_faces) == 2]
+        if not dbl:
+            break
+        bmesh.ops.dissolve_verts(bm, verts=dbl)
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    if not bm.faces or any(not e.is_manifold for e in bm.edges):
+        bm.free()
+        return None, "the field layout left open edges"
+    bm.verts.index_update()
+    P0 = np.array([v.co[:] for v in bm.verts])
+    pl = [[v.index for v in f.verts] for f in bm.faces]
+    bm.free()
+    P2, quads, _kind = FQ.cc_split(P0, pl)
+    P2, _n = project(P2)
+    me = bpy.data.meshes.new(f"{src.name} Retopo")
+    bm = bmesh.new()
+    vs = [bm.verts.new(p) for p in P2.tolist()]
+    for q in quads:
+        try:
+            bm.faces.new([vs[i] for i in q])
+        except ValueError:
+            pass
+    bm.normal_update()
+    bm.to_mesh(me)
+    bm.free()
+    work = bpy.data.objects.new(f"{src.name} Retopo", me)
+    for coll in (src.users_collection or [context.collection]):
+        coll.objects.link(work)
+        break
+    work.matrix_world = place_m
+    for o in list(context.selected_objects):
+        o.select_set(False)
+    work.select_set(True)
+    context.view_layer.objects.active = work
+    poles = 0
+    vdeg = np.zeros(len(P2), int)
+    for q in quads:
+        for i in q:
+            vdeg[i] += 1
+    poles = int(((vdeg != 4) & (vdeg > 0)).sum())
+    return work, {"poles": poles, "seconds": time.time() - t0, "field": info}
 
 
 def triangles(me):
@@ -696,9 +865,24 @@ symmetry, your Quad Draw strokes as guides, more quads where it bends. Works on 
         else:
             src = o
         g = guide_object(context, src, self.guide) if self.use_guides else None
-        work, rep = auto_quads(context, src, self.target_faces, self.keep_sharp, self.sharp_angle, self.symmetry,
-                               g, self.adaptive, self.relax, seed=self.seed)
+        sel = [x for x in context.selected_objects if x is not src]
+        try:
+            work, rep = auto_quads(context, src, self.target_faces, self.keep_sharp, self.sharp_angle,
+                                   self.symmetry, g, self.adaptive, self.relax, seed=self.seed)
+        except Exception as ex:
+            import traceback
+            traceback.print_exc()
+            work, rep = None, f"Auto Quads failed: {ex}"
         if work is None:
+            # never leave the user with nothing selected: the source comes back, active and selected
+            src.hide_set(False)
+            for x in context.selected_objects:
+                x.select_set(False)
+            for x in sel:
+                if x.name in context.view_layer.objects:
+                    x.select_set(True)
+            src.select_set(True)
+            context.view_layer.objects.active = src
             self.report({'WARNING'}, rep)
             return {'CANCELLED'}
         for x in context.selected_objects:

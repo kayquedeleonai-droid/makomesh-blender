@@ -809,8 +809,12 @@ class MODPRO_OT_add_cutter(bpy.types.Operator):
         if target.get(CUTTER_TAG) is not None:
             self.report({'WARNING'}, "Select the part to be cut, not a cutter")
             return {'CANCELLED'}
-        frame = selection_frame(target) if context.mode == 'EDIT_MESH' else None
+        was_edit = context.mode == 'EDIT_MESH'
+        frame = selection_frame(target) if was_edit else None
         _object_mode(context)
+        if was_edit:      # a cutter is its own object (a live Boolean): say why Edit Mode was left
+            self.report({'INFO'}, "Cutters are separate objects (a live Boolean): left Edit Mode, the cutter sits "
+                                  "on your selection. Tab back into the part to keep editing")
         if frame:
             m, w, d = frame
             cutter = create_primitive(context, self.kind, m, w, d, self.fit, on_surface=False, name="Cutter")

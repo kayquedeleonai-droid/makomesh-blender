@@ -32,6 +32,11 @@ from mathutils.kdtree import KDTree
 
 SRC_KEY = "modpro_qcage_src"
 CORNER_ANGLE = math.radians(35.0)      # a hard line turning more than this at a vertex is a corner
+FIELD_LOG = []                          # (patch, faces, True | why not) of the last field layout
+FIELD_DEBUG = None                      # set to {} to keep per-patch field data (tests / renders)
+COONS_DEBUG = False
+SKIP_NOTCHED_TUBES = True
+ORIENT_ITERS = 60                       # non-linear smoothing sweeps of the cross field
 MIN_LOOP_SEGS = 4                       # a closed hard loop keeps at least this many sides (x2 after the split)
 
 
@@ -325,6 +330,7 @@ class Remesher:
         self.bvh_all = BVHTree.FromBMesh(bm)
         self._counts = None
         self._pending = None
+        self.equalize_open = False
         self._sizing(detail, by)
 
     # -- sizing: smaller edges where the design curves --------------------------------------------------------
@@ -492,6 +498,68 @@ class Remesher:
                     v.co = ch.eval(v[self.L_t])
         return changed
 
+    def _chain_edges(self, k):
+        out = []
+        for e in self.bm.edges:
+            if not e[self.L_feat]:
+                continue
+            a, b = e.verts
+            ka, kb = a[self.L_kind], b[self.L_kind]
+            if ka == K_LINE and kb == K_LINE:
+                if a[self.L_chain] == k and b[self.L_chain] == k:
+                    out.append(e)
+            elif ka == K_LINE or kb == K_LINE:
+                v = a if ka == K_LINE else b
+                if v[self.L_chain] == k:
+                    out.append(e)
+            elif ka == K_CORNER and kb == K_CORNER:
+                if corner_line(self.chains, a.co, b.co)[0] == k:
+                    out.append(e)
+        return out
+
+    def equalize_lines(self):
+        """Open hard lines (corner to corner) get round(length / size) evenly spaced edges too: the field layout of
+        the patches on both sides then meets them one quad per edge."""
+        for k, ch in enumerate(self.chains):
+            if ch.closed:
+                continue
+            target = max(1, int(round(ch.length / max(ch.size, 1e-9))))
+            for _guard in range(64):
+                es = self._chain_edges(k)
+                n = len(es)
+                if n == target or not es:
+                    break
+                if n < target:
+                    e = max(es, key=lambda x: x.calc_length())
+                    if self.split_edge(e) is None:
+                        break
+                else:
+                    done = False
+                    for e in sorted(es, key=lambda x: x.calc_length()):
+                        self._counts = None
+                        res = self._collapse_plan(e, {}, relaxed=True)
+                        if res is None:
+                            continue
+                        keep, gone, co, layers = res
+                        state = (keep[self.L_kind], keep[self.L_chain], keep[self.L_t])
+                        keep.co = co
+                        gone.co = co
+                        bmesh.ops.weld_verts(self.bm, targetmap={gone: keep})
+                        if keep.is_valid:
+                            keep[self.L_kind], keep[self.L_chain], keep[self.L_t] = state
+                            for lay, val in layers:
+                                keep[lay] = val
+                        done = True
+                        break
+                    if not done:
+                        break
+            vs = sorted({v for e in self._chain_edges(k) for v in e.verts if v[self.L_kind] == K_LINE},
+                        key=lambda v: v[self.L_t])
+            m = len(vs)
+            for i, v in enumerate(vs):
+                v[self.L_t] = ch.length * (i + 1) / (m + 1)
+                v.co = ch.eval(v[self.L_t])
+
     def _line_mid(self, a, b):
         """(chain, t) of the midpoint of a hard edge between a and b."""
         ka, kb = a[self.L_kind], b[self.L_kind]
@@ -572,7 +640,7 @@ class Remesher:
             total += len(plans)
         return total
 
-    def _collapse_plan(self, e, sz):
+    def _collapse_plan(self, e, sz, relaxed=False):
         self._pending = None
         a, b = e.verts
         if len(e.link_faces) != 2 and not e[self.L_feat]:
@@ -620,7 +688,7 @@ class Remesher:
         # a hard edge must not be welded onto another hard edge (two lines through one vertex)
         if not feat and keep[self.L_kind] != K_FREE and gone[self.L_kind] != K_FREE:
             return None
-        lim = min(sz.get(a, self.h), sz.get(b, self.h)) * 4.0 / 3.0
+        lim = min(sz.get(a, self.h), sz.get(b, self.h)) * (4.0 / 3.0 if not relaxed else 3.0)
         ef = set(e.link_faces)
         for x in gone.link_edges:
             o = x.other_vert(gone)
@@ -796,11 +864,469 @@ class Remesher:
             self.flip()
             self.relax(0.6 if it < iterations - 1 else 0.4)
         self.equalize_loops()
+        if self.equalize_open:
+            self.equalize_lines()
         self.flip()
         self.fix_line_fans()
         self.relax(0.3)
         self.relax(0.3)
         self.bm.normal_update()
+
+
+# ---------------------------------------------------------------------------
+# Field-aligned layout of every patch (fieldquads): loops follow the hard edges and the curvature
+# ---------------------------------------------------------------------------
+
+def _patch_border_loops(fs):
+    """Border loops of a set of faces as vertex lists, in the faces' winding (half-edges without a twin)."""
+    fset = set(fs)
+    nxt = {}
+    for f in fs:
+        for l in f.loops:
+            e = l.edge
+            if sum(1 for g in e.link_faces if g in fset) == 1:
+                if l.vert in nxt:
+                    return None
+                nxt[l.vert] = l.link_loop_next.vert
+    loops, seen = [], set()
+    for v0 in list(nxt):
+        if v0 in seen:
+            continue
+        loop, v = [], v0
+        while v not in seen:
+            seen.add(v)
+            loop.append(v)
+            v = nxt.get(v)
+            if v is None:
+                return None
+        if v is not v0:
+            return None
+        loops.append(loop)
+    return loops
+
+
+def field_layout(R, H, levels=1, curv=0.5, min_interior=6, log=None):
+    """Re-lay every patch of the remeshed triangles as field-aligned quads (see fieldquads). The patch borders (the
+    hard-edge sampling shared with the neighbour patches) are kept, so a patch that fails just keeps its triangles.
+    Returns the number of patches re-laid."""
+    import numpy as np
+    from . import fieldquads as FQ
+    bm = R.bm
+    Lk, Lc, Lt, Lf, Lp = R.L_kind, R.L_chain, R.L_t, R.L_feat, R.L_patch
+    by = {}
+    for f in bm.faces:
+        by.setdefault(f[Lp], []).append(f)
+    done = 0
+    for p, fs in sorted(by.items()):
+        try:
+            ok = _field_patch(bm, R, p, fs, H, levels, curv, min_interior, np, FQ)
+        except Exception as ex:          # a patch that can't be laid out keeps its triangles
+            import traceback
+            ok = f"error {ex!r} " + traceback.format_exc()[-300:]
+        if log is not None:
+            log.append((p, len(fs), ok))
+        done += 1 if ok is True else 0
+    bm.normal_update()
+    return done
+
+
+def _field_patch(bm, R, p, fs, H, levels, curv, min_interior, np, FQ):
+    Lk, Lc, Lt, Lf, Lp = R.L_kind, R.L_chain, R.L_t, R.L_feat, R.L_patch
+    if any(len(f.verts) != 3 for f in fs):
+        return "L3: if any(len(f.verts) != 3 for f in fs):"
+    loops = _patch_border_loops(fs)
+    if loops is None:
+        return "L6: if loops is None:"
+    border = {v for lp in loops for v in lp}
+    bm.verts.index_update()
+    verts = sorted({v for f in fs for v in f.verts}, key=lambda v: v.index)
+    interior = [v for v in verts if v not in border]
+    tree = R.bvh.get(p)
+    if tree is None:
+        return "no surface"
+    if _coons_patch(bm, R, p, fs, loops, verts, interior, border, tree, np, FQ):
+        return True
+    if SKIP_NOTCHED_TUBES and getattr(tree, "curved", False) and len(loops) == 2 and \
+            any(v[Lk] == K_CORNER for lp in loops for v in lp):
+        lmax = max(sum((lp[i].co - lp[i - 1].co).length for i in range(len(lp))) for lp in loops)
+        if sum(f.calc_area() for f in fs) < lmax * 6 * H:
+            return "notched tube (hole wall cut by another hole): the isotropic layout holds its edges better"
+    if len(interior) < min_interior:
+        return "L11: if len(interior) < min_interior:"
+    tree = R.bvh.get(p)
+    if tree is None:
+        return "L14: if tree is None:"
+    # patch area must hold a few lattice cells
+    area = sum(f.calc_area() for f in fs)
+    if area < 6 * H * H:
+        return "L18: if area < 6 * H * H:"
+    loc = {v: i for i, v in enumerate(verts)}
+    V = np.array([v.co[:] for v in verts], dtype=np.float64)
+    F = np.array([[loc[v] for v in f.verts] for f in fs], dtype=np.int64)
+    is_b = np.zeros(len(V), bool)
+    for v in border:
+        is_b[loc[v]] = True
+    is_corner = np.zeros(len(V), bool)
+    free_b = np.zeros(len(V), bool)        # border of a small round hole: the layout runs past it
+    for lp in loops:
+        ln = sum((lp[i].co - lp[i - 1].co).length for i in range(len(lp)))
+        if ln < 12.0 * H and not any(v[Lk] == K_CORNER for v in lp):
+            for v in lp:
+                free_b[loc[v]] = True
+    # corners of the border: hard-line corners, or where the border turns
+    for lp in loops:
+        if free_b[loc[lp[0]]]:
+            continue
+        n = len(lp)
+        for i, v in enumerate(lp):
+            a, b = lp[i - 1].co, lp[(i + 1) % n].co
+            d1, d2 = v.co - a, b - v.co
+            if v[Lk] == K_CORNER or d1.length < 1e-12 or d2.length < 1e-12 or d1.angle(d2, 0.0) > CORNER_ANGLE:
+                is_corner[loc[v]] = True
+    feat_pair = {}
+    for f in fs:
+        for e in f.edges:
+            a, b = loc[e.verts[0]], loc[e.verts[1]]
+            feat_pair[(min(a, b), max(a, b))] = e
+    vlist = list(verts)
+
+    def mid0(i, j):
+        e = feat_pair.get((i, j))
+        a, b = vlist[i], vlist[j]
+        if e is not None and is_b[i] and is_b[j] and (e[Lf] or e.is_boundary):
+            ch, t = R._line_mid(a, b)
+            if ch is not None:
+                return np.array(R.chains[ch].eval(t)[:])
+            return (V[i] + V[j]) * 0.5
+        hit = tree.find_nearest(Vector(((V[i] + V[j]) * 0.5).tolist()))[0]
+        return np.array(hit[:]) if hit is not None else (V[i] + V[j]) * 0.5
+
+    # fine mesh: 1-to-4 splits; border midpoints stay on the hard lines
+    Vf, Ff = V, F
+    bf = is_b.copy()
+    cf = is_corner.copy()
+    ff = free_b.copy()
+    for lev in range(levels):
+        Eo = FQ.topology(Ff)
+        cnt = {}
+        for t in Ff.tolist():
+            for k in range(3):
+                a, b = t[k], t[(k + 1) % 3]
+                key = (min(a, b), max(a, b))
+                cnt[key] = cnt.get(key, 0) + 1
+        bedge = {k for k, c in cnt.items() if c == 1}
+        if lev == 0:
+            fn = mid0
+        else:
+            Vprev = Vf
+
+            def fn(i, j, Vprev=Vprev, bedge=bedge):
+                m = (Vprev[i] + Vprev[j]) * 0.5
+                if (min(i, j), max(i, j)) in bedge:
+                    return m
+                hit = tree.find_nearest(Vector(m.tolist()))[0]
+                return np.array(hit[:]) if hit is not None else m
+        Vn, Fn, Ee, n0 = FQ.subdivide(Vf, Ff, fn)
+        nb = np.zeros(len(Vn), bool)
+        nb[:n0] = bf
+        nb[n0:] = [(int(a), int(b)) in bedge for a, b in Ee.tolist()]
+        nc = np.zeros(len(Vn), bool)
+        nc[:n0] = cf
+        nfr = np.zeros(len(Vn), bool)
+        nfr[:n0] = ff
+        nfr[n0:] = [bool(ff[int(a)] and ff[int(b)]) for a, b in Ee.tolist()]
+        Vf, Ff, bf, cf, ff = Vn, Fn, nb, nc, nfr
+    # lattice spacing: the patch's own border spacing (the lines are evenly split), so the rows meet it 1:1
+    il = sorted(e.calc_length() for f in fs for e in f.edges if not e[Lf])
+    if il:
+        H = min(H, max(0.5 * H, il[len(il) // 2]))      # the remesher made curved patches finer
+    bl = [(lp[i].co - lp[i - 1].co).length for lp in loops if not free_b[loc[lp[0]]] for i in range(len(lp))]
+    if bl:
+        bl.sort()
+        Hb = bl[len(bl) // 2]
+        if 0.75 * H < Hb < 1.33 * H:
+            H = Hb
+    E = FQ.topology(Ff)
+    N = FQ.vertex_normals(Vf, Ff)
+    # border tangents (along the border loops of the fine mesh)
+    cnt = {}
+    for t in Ff.tolist():
+        for k in range(3):
+            a, b = t[k], t[(k + 1) % 3]
+            cnt[(a, b)] = cnt.get((a, b), 0) + 1
+    bn = {}
+    for (a, b) in cnt:
+        if (b, a) not in cnt:
+            bn.setdefault(a, []).append(b)
+            bn.setdefault(b, []).append(a)
+    tang = np.full((len(Vf), 3), np.nan)
+    for i, nbs in bn.items():
+        if len(nbs) != 2 or cf[i] or ff[i]:
+            continue
+        d = Vf[nbs[0]] - Vf[nbs[1]]
+        d = d - N[i] * np.dot(d, N[i])
+        ln = np.linalg.norm(d)
+        if ln > 1e-12:
+            tang[i] = d / ln
+    Q, _e1, _e2 = FQ.cross_field(Vf, N, E, tang, curv=curv, H=H)
+    Q = FQ.smooth_orientations(Vf, N, Q, E, fixed=~np.isnan(tang[:, 0]), iters=ORIENT_ITERS)
+    adj = FQ.adjacency(E, len(Vf))
+    O, T = FQ.position_field(Vf, N, Q, E, H, line_dir=tang, adj=adj)
+    P, NN, QQ, _faces, vc, cadj = FQ.extract(Vf, N, Q, T, O, E, H, exclude=bf)
+    # sites: the patch's border vertices (shared with the next patch) + the lattice clusters inside
+    bverts = [v for lp in loops for v in lp]
+    nb_ = len(bverts)
+    from mathutils.kdtree import KDTree as _KD
+    bpos = Vf[bf]
+    kdb = _KD(max(1, len(bpos)))
+    for i, co in enumerate(bpos.tolist()):
+        kdb.insert(co, i)
+    kdb.balance()
+    near = set()
+    for c in {int(c) for c in vc.tolist() if c >= 0}:
+        _co, _i, d = kdb.find(P[c].tolist())
+        if d is not None and d < 0.5 * H:
+            near.add(c)
+    vc = np.array([-1 if c in near else c for c in vc.tolist()])
+    used_c = sorted({int(c) for c in vc.tolist() if c >= 0})
+    cmap = {c: nb_ + k for k, c in enumerate(used_c)}
+    S = np.zeros((nb_ + len(used_c), 3))
+    SN = np.zeros_like(S)
+    for k, v in enumerate(bverts):
+        S[k] = v.co[:]
+    for c, k in cmap.items():
+        hit, nrm, _i, _d = tree.find_nearest(Vector(P[c].tolist()))
+        S[k] = hit[:] if hit is not None else P[c]
+        SN[k] = nrm[:] if nrm is not None else NN[c]
+    lab = np.array([cmap.get(int(c), -1) if c >= 0 else -1 for c in vc.tolist()])
+    # fine border vertices: the nearest border vertex along the border
+    bidx = {loc[v]: k for k, v in enumerate(bverts)}          # T_H local index -> site (fine index == T_H index)
+    fb = {}
+    for (a_, b_) in cnt:
+        if (b_, a_) not in cnt:
+            fb[a_] = b_
+    seen_b = set()
+    for s0 in list(fb):
+        if s0 in seen_b:
+            continue
+        loop, v = [], s0
+        while v not in seen_b and v in fb:
+            seen_b.add(v)
+            loop.append(v)
+            v = fb[v]
+        marks = [i for i, x in enumerate(loop) if x in bidx]
+        if not marks:
+            return "border without vertices"
+        m = len(loop)
+        for t, i in enumerate(marks):
+            j = marks[(t + 1) % len(marks)]
+            span = (j - i) % m or m
+            for d in range(span):
+                x = loop[(i + d) % m]
+                lab[x] = bidx[loop[i]] if d <= span // 2 else bidx[loop[j]]
+    lab[bf & (lab < 0)] = -1
+    for i in np.nonzero(~bf)[0].tolist():
+        if lab[i] >= 0 and lab[i] < nb_:
+            lab[i] = -1
+    lab = FQ.grow_labels(Vf, Ff, lab, adj)
+    for k, v in enumerate(bverts):
+        SN[k] = tree.find_nearest(v.co)[1][:] if tree.find_nearest(v.co)[1] is not None else (0, 0, 1)
+    tris = FQ.voronoi_dual(Ff, lab)
+    tris = FQ.manifold_faces(tris, S, SN)
+    border_he = set()
+    for lp in loops:
+        for i in range(len(lp)):
+            border_he.add((bidx[loc[lp[i]]], bidx[loc[lp[(i + 1) % len(lp)]]]))
+    tris = FQ.repair_flips(tris, S, SN, border_he)
+    tris = [t for t in tris if FQ.face_ok(t, S, SN, 0.3)]
+    faces_ = [list(t) for t in tris]
+    for _round in range(5):
+        hf = FQ.fill_holes(faces_, border_he, S, SN)
+        if hf is None:
+            return "tangled hole"
+        polys, fans = hf
+        add_p, add_n = [], []
+        nS = len(S)
+        for loop in fans:
+            c = S[loop].mean(0)
+            hit, nrm, _i, _d = tree.find_nearest(Vector(c.tolist()))
+            add_p.append(hit[:] if hit is not None else c)
+            add_n.append(nrm[:] if nrm is not None else SN[loop].mean(0))
+            for i in range(len(loop)):
+                faces_.append([nS, loop[i], loop[(i + 1) % len(loop)]])
+            nS += 1
+        if add_p:
+            S = np.concatenate([S, np.array(add_p)])
+            SN = np.concatenate([SN, np.array(add_n)])
+        faces_ += [list(pl) for pl in polys]
+        tri_ = FQ.repair_flips([f for f in faces_ if len(f) == 3], S, SN, border_he)
+        faces_ = tri_ + [f for f in faces_ if len(f) != 3]
+        bad = [f for f in faces_ if not FQ.face_ok(f, S, SN)]
+        if not bad:
+            break
+        # take the folded spot out with its neighbours and fill it again (one fan)
+        badv = {x for f in bad for x in f}
+        faces_ = [f for f in faces_ if not badv.intersection(f)]
+    allf_i = FQ.pair_faces(faces_, S, SN)
+    if FIELD_DEBUG is not None:
+        FIELD_DEBUG[p] = dict(V=Vf, F=Ff, Q=Q, O=O, P=S, faces=[f for f in allf_i if len(f) == 4],
+                              raw=[f for f in allf_i if len(f) != 4], rl=None, bf=bf,
+                              loops=[[v.co[:] for v in lp] for lp in loops], adj=[set() for _ in range(len(S))])
+
+    if FIELD_DEBUG is not None:
+        FIELD_DEBUG[p] = dict(V=Vf, F=Ff, Q=Q, O=O, P=S, faces=[f for f in allf_i if len(f) == 4],
+                              raw=[f for f in allf_i if len(f) != 4], rl=None, bf=bf,
+                              bad=[f for f in allf_i if not FQ.face_ok(f, S, SN)],
+                              loops=[[v.co[:] for v in lp] for lp in loops], adj=[set() for _ in range(len(S))])
+
+    def tag(i):
+        return bverts[i] if i < nb_ else ('c', i)
+    allf = [[tag(i) for i in f] for f in allf_i]
+    P = S
+
+    def pos(x):
+        return Vector(P[x[1]].tolist()) if isinstance(x, tuple) else x.co
+    he = set()
+    for f in allf:
+        key = [x if isinstance(x, tuple) else ('v', loc[x]) for x in f]
+        if len(set(key)) != len(key):
+            return "repeated vertex"
+        for i in range(len(key)):
+            h = (key[i], key[(i + 1) % len(key)])
+            if h in he:
+                return "edge used twice"
+            he.add(h)
+        pts = [pos(x) for x in f]
+        c = sum(pts, Vector()) / len(pts)
+        nrm = Vector()
+        for i in range(len(pts)):
+            nrm += pts[i].cross(pts[(i + 1) % len(pts)])
+        if nrm.length < 1e-14:
+            return "degenerate face"
+        hit, sn, _i, _d = tree.find_nearest(c)
+        if sn is None or nrm.normalized().dot(sn) < 0.2:
+            return "face against the surface"
+    for lp in loops:
+        for i in range(len(lp)):
+            if (('v', loc[lp[i]]), ('v', loc[lp[(i + 1) % len(lp)]])) not in he:
+                return "border edge missing"
+    for (a_, b_) in he:
+        if (b_, a_) not in he and not (a_[0] == 'v' and b_[0] == 'v'):
+            return "open edge inside"
+    vset = {x for h in he for x in h}
+    eset = {frozenset(h) for h in he}
+    chi_new = len(vset) - len(eset) + len(allf)
+    pe = {e for f in fs for e in f.edges}
+    chi_old = len(verts) - len(pe) + len(fs)
+    if chi_new != chi_old:
+        return f"topology {chi_new} != {chi_old}"
+    _commit_patch(bm, R, p, fs, interior, border, allf, P)
+    return True
+
+
+def _commit_patch(bm, R, p, fs, interior, border, allf, P):
+    """Replace the patch's triangles by allf (vertex lists: existing border BMVerts or ('c', i) = new vertex at
+    P[i])."""
+    Lk, Lf, Lp = R.L_kind, R.L_feat, R.L_patch
+    cv = {}
+    for f in allf:
+        for x in f:
+            if isinstance(x, tuple) and x[1] not in cv:
+                nv = bm.verts.new(P[x[1]].tolist())
+                nv[Lk] = K_FREE
+                cv[x[1]] = nv
+    bmesh.ops.delete(bm, geom=list(fs), context='FACES_ONLY')
+    for v in interior:
+        if v.is_valid and not v.link_faces:
+            bm.verts.remove(v)
+    for f in allf:
+        vs = [cv[x[1]] if isinstance(x, tuple) else x for x in f]
+        try:
+            nf = bm.faces.new(vs)
+        except ValueError:
+            continue
+        nf[Lp] = p
+        nf.smooth = True
+    loose = [e for e in bm.edges if not e.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='EDGES')
+
+
+def _coons_patch(bm, R, p, fs, loops, verts, interior, border, tree, np, FQ):
+    """A four-sided patch whose opposite sides have the same number of edges becomes a plain grid (transfinite
+    interpolation, put on the surface): no pole at all."""
+    if len(loops) != 1:
+        return False
+    lp = loops[0]
+    n = len(lp)
+    Lk = R.L_kind
+    cs = []
+    for i, v in enumerate(lp):
+        a, b = lp[i - 1].co, lp[(i + 1) % n].co
+        d1, d2 = v.co - a, b - v.co
+        if v[Lk] == K_CORNER or d1.length < 1e-12 or d2.length < 1e-12 or d1.angle(d2, 0.0) > CORNER_ANGLE:
+            cs.append(i)
+    if len(cs) != 4:
+        if COONS_DEBUG: print("coons corners", len(cs))
+        return False
+    sides = []
+    for k in range(4):
+        i0, i1 = cs[k], cs[(k + 1) % 4]
+        m = (i1 - i0) % n
+        sides.append([lp[(i0 + t) % n] for t in range(m + 1)])
+    n0, n1 = len(sides[0]) - 1, len(sides[1]) - 1
+    if n0 != len(sides[2]) - 1 or n1 != len(sides[3]) - 1 or n0 < 1 or n1 < 1:
+        if COONS_DEBUG: print("coons sides", [len(x) - 1 for x in sides])
+        return False
+    G = [[None] * (n1 + 1) for _ in range(n0 + 1)]
+    for i in range(n0 + 1):
+        G[i][0] = sides[0][i]
+        G[i][n1] = sides[2][n0 - i]
+    for j in range(n1 + 1):
+        G[n0][j] = sides[1][j]
+        G[0][j] = sides[3][n1 - j]
+
+    def arc(side):
+        acc = [0.0]
+        for a, b in zip(side, side[1:]):
+            acc.append(acc[-1] + (b.co - a.co).length)
+        tot = acc[-1] or 1.0
+        return [x / tot for x in acc]
+    u0, u2 = arc([G[i][0] for i in range(n0 + 1)]), arc([G[i][n1] for i in range(n0 + 1)])
+    v3, v1 = arc([G[0][j] for j in range(n1 + 1)]), arc([G[n0][j] for j in range(n1 + 1)])
+    P = []
+    idx = {}
+    c00, cn0, c0n, cnn = G[0][0].co, G[n0][0].co, G[0][n1].co, G[n0][n1].co
+    for i in range(1, n0):
+        for j in range(1, n1):
+            v = (1 - i / n0) * v3[j] + (i / n0) * v1[j]
+            u = (1 - j / n1) * u0[i] + (j / n1) * u2[i]
+            pt = ((1 - v) * G[i][0].co + v * G[i][n1].co + (1 - u) * G[0][j].co + u * G[n0][j].co -
+                  ((1 - u) * (1 - v) * c00 + u * (1 - v) * cn0 + (1 - u) * v * c0n + u * v * cnn))
+            hit = tree.find_nearest(pt)[0]
+            idx[(i, j)] = len(P)
+            P.append((hit if hit is not None else pt)[:])
+    P = np.array(P) if P else np.zeros((0, 3))
+
+    def node(i, j):
+        if 0 < i < n0 and 0 < j < n1:
+            return ('c', idx[(i, j)])
+        return G[i][j]
+
+    def co(x):
+        return Vector(P[x[1]].tolist()) if isinstance(x, tuple) else x.co
+    allf = []
+    for i in range(n0):
+        for j in range(n1):
+            f = [node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1)]
+            pts = [co(x) for x in f]
+            nrm = (pts[2] - pts[0]).cross(pts[3] - pts[1])
+            hit, sn, _i, _d = tree.find_nearest(sum(pts, Vector()) / 4)
+            if nrm.length < 1e-14 or sn is None or nrm.normalized().dot(sn) < 0.3:
+                return False
+            allf.append(f)
+    _commit_patch(bm, R, p, fs, interior, border, allf, P)
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -825,6 +1351,15 @@ def pair_triangles(bm, L_feat, L_kind=None):
                 opp = l.link_loop_next.link_loop_next.vert
                 bmesh.utils.face_split(f, v, opp)
                 break
+
+
+def _dissolve_doublets(bm, Lk):
+    """A free vertex shared by only two faces (a doublet) is dissolved: the two faces become one."""
+    for _r in range(4):
+        dbl = [v for v in bm.verts if v[Lk] == K_FREE and len(v.link_edges) == 2 and len(v.link_faces) == 2]
+        if not dbl:
+            break
+        bmesh.ops.dissolve_verts(bm, verts=dbl)
 
 
 def cc_split(bm, chains, L):
@@ -1408,14 +1943,16 @@ def prepare(bm):
 
 
 def edge_length_for(area, target_faces, size):
-    """Final quad edge length for a target face count (0 = auto: about 24 quads along the longest side)."""
+    """Final quad edge length for a target face count (0 = auto: about 24 quads along the longest side, at most
+    ~6000 quads before the holding loops)."""
     if target_faces and target_faces > 0:
         return math.sqrt(area / target_faces)
-    return size / 24.0
+    return max(size / 24.0, math.sqrt(area / 6000.0))
 
 
 def build_cage(src_bm, angle=math.radians(30.0), use_marks=True, target_faces=0, detail=0.5, support='SUPPORT',
-               support_width=0.18, fit=True, relax=10, iterations=8, clean_loops=True):
+               support_width=0.18, fit=True, relax=10, iterations=8, clean_loops=True, flow='FIELD', field_levels=1,
+               field_curv=0.5):
     """Design bmesh (already in the working frame) -> (cage bmesh, layers, info). src_bm is changed (prepared)."""
     t0 = time.time()
     size = prepare(src_bm)
@@ -1436,9 +1973,15 @@ def build_cage(src_bm, angle=math.radians(30.0), use_marks=True, target_faces=0,
         wpid[f.index] = p
     work = src_bm.copy()
     R = Remesher(work, wfeat, chains, winfo, wpid, npatch, h, detail)
+    R.equalize_open = flow == 'FIELD'
     R.run(iterations)
     L = (R.L_kind, R.L_chain, R.L_t, R.L_feat, R.L_patch)
+    nfield = 0
+    if flow == 'FIELD':
+        FIELD_LOG.clear()
+        nfield = field_layout(R, h, levels=field_levels, curv=field_curv, log=FIELD_LOG)
     pair_triangles(work, R.L_feat, R.L_kind)
+    _dissolve_doublets(work, R.L_kind)
     cage, L2 = cc_split(work, chains, L)
     work.free()
     quad_relax(cage, chains, L2, R.bvh, iterations=relax)
@@ -1463,6 +2006,7 @@ def build_cage(src_bm, angle=math.radians(30.0), use_marks=True, target_faces=0,
         e.smooth = not (support == 'CREASE' and e[L2[3]])
     cage.normal_update()
     info = {"edge": Lq, "hard_edges": len(feat), "lines": len(chains), "patches": npatch, "tubes": tubes,
+            "field_patches": nfield,
             "seconds": time.time() - t0}
     return cage, L2, info
 
@@ -1590,22 +2134,133 @@ def subdivided_bm(me, levels=2):
     return bm
 
 
+def input_kind(me):
+    """'KEEP' when the design is already a light, mostly-quad mesh (a cube, a base mesh, Suzanne): it is cleaned and
+    given holding loops instead of being remeshed. 'REMESH' for boolean results / triangle soups / dense meshes."""
+    nf = len(me.polygons)
+    if nf == 0:
+        return 'REMESH'
+    quads = sum(1 for p in me.polygons if p.loop_total == 4)
+    return 'KEEP' if nf <= 5000 and quads >= 0.9 * nf else 'REMESH'
+
+
+def auto_target(me, size_edge_faces=0):
+    """Default density from the input: a few times its own face count, within 400..6000 quads."""
+    return int(max(400, min(6000, len(me.polygons) * 4)))
+
+
+def keep_cage(src_bm, angle=math.radians(30.0), use_marks=True, support='SUPPORT', support_width=0.18):
+    """Topology-preserving cage: Clean to Quads (split once to all quads only if triangles / n-gons are left), then
+    holding loops on the hard edges (a square-profile two-segment bevel: the edge stays where it is, a loop runs on
+    each side, corners become three quads) or creases where a bevel would leave n-gons. On a light, smooth model
+    (Suzanne) only really hard edges (above 50 degrees, or marked) are held. Returns (cage bmesh, None, info)."""
+    t0 = time.time()
+    bm = src_bm.copy()
+    clean_to_quads(bm, angle, all_quads=False)
+    if any(len(f.verts) != 4 for f in bm.faces):
+        clean_to_quads(bm, angle, all_quads=True)
+    cl = bm.edges.layers.float.get("crease_edge") or bm.edges.layers.float.new("crease_edge")
+    ang = max(angle, math.radians(50.0))
+    feat = [e for e in hard_edges(bm, ang, use_marks) if len(e.link_faces) == 2]
+    used = support
+    if feat and support == 'SUPPORT':
+        trial = bm.copy()
+        tl = trial.edges.layers.float.get("crease_edge")
+        trial.edges.ensure_lookup_table()
+        bm.edges.index_update()
+        tfeat = [trial.edges[e.index] for e in feat]
+        bmesh.ops.bevel(trial, geom=tfeat, offset=max(3.0, support_width * 100.0 * 0.7), offset_type='PERCENT',
+                        segments=2, profile=1.0, affect='EDGES', clamp_overlap=True)
+        vmax0 = max((len(v.link_edges) for v in bm.verts), default=4)
+        if all(len(f.verts) == 4 for f in trial.faces) and \
+                max((len(v.link_edges) for v in trial.verts), default=4) <= max(6, vmax0):
+            bm.free()
+            bm = trial
+            cl = tl
+        else:
+            trial.free()
+            used = 'CREASE'           # a bevel would leave n-gons / star poles here: crease the edges instead
+    if feat and used == 'CREASE':
+        for e in feat:
+            if e.is_valid:
+                e[cl] = 1.0
+    for f in bm.faces:
+        f.smooth = True
+    bm.normal_update()
+    info = {"edge": 0.0, "hard_edges": len(feat), "lines": 0, "patches": 0, "tubes": 0, "field_patches": 0,
+            "seconds": time.time() - t0, "mode": "keep", "support_used": used}
+    return bm, None, info
+
+
 def quad_cage(context, src, **kw):
-    """Build '<name> Cage' next to the design (hidden as reference). Returns (object, info) or (None, message)."""
+    """Build '<name> Cage' next to the design (hidden as reference). Returns (object, info) or (None, message).
+    mode: 'AUTO' (keep the topology of a light quad mesh, remesh the rest), 'KEEP' or 'REMESH'."""
     add_subd = kw.pop("add_subd", True)
+    mode = kw.pop("mode", 'AUTO')
     src_bm, scale_m, place_m = _source(context, src)
     if len(src_bm.faces) < 4:
         src_bm.free()
         return None, "The design has no faces"
+    from . import validate as _val
     try:
-        cage, L, info = build_cage(src_bm, **kw)
-    except Exception as ex:          # never leave a half-made object behind
+        src_h = _val.health(src_bm, time_box=1.0)        # the design's own faults don't count against the cage
+    except Exception:
+        src_h = {"self_x": 0, "non_manifold": 0}
+    sx0, nm0 = src_h.get("self_x", 0) or 0, src_h.get("non_manifold", 0) or 0
+    auto = mode == 'AUTO'
+    if auto:
+        tmp = bpy.data.meshes.new("_qc_kind")
+        src_bm.to_mesh(tmp)
+        mode = input_kind(tmp)
+        bpy.data.meshes.remove(tmp)
+    if mode == 'KEEP':
+        cage, L, info = keep_cage(src_bm, kw.get("angle", math.radians(30.0)), kw.get("use_marks", True),
+                                  kw.get("support", 'SUPPORT'), kw.get("support_width", 0.18))
+        info.update(stats(cage, src_bm, kw.get("angle", math.radians(30.0))))
+        grow = max(1.0, info["faces"] / max(1, len(src_bm.faces)))
+        clean = (info["self_x"] <= sx0 * grow * 1.5 and
+                 info["non_manifold"] <= nm0 * grow + max(2, int(info["faces"] * 0.002)) and
+                 info["quads_pct"] >= 99.0)
+        if clean or not auto:
+            src_bm.free()
+            return _cage_object(context, src, cage, info, place_m, add_subd)
+        cage.free()                      # the holding loops would fold here: remesh instead
+    # the field layout is tried first; a cage that comes out tangled (self-intersections, holes) is rebuilt with the
+    # plain isotropic layout, and the cleanest one is kept (the field one on a tie)
+    attempts = [dict(kw)]
+    if kw.get("flow", "FIELD") == "FIELD":
+        attempts += [dict(kw, flow='ISOTROPIC')]
+    best, best_bad, err = None, None, None
+    for a in attempts:
+        try:
+            cage, L, info = build_cage(src_bm, **a)
+            info.update(stats(cage, src_bm, kw.get("angle", math.radians(30.0))))
+        except Exception as ex:          # never leave a half-made object behind
+            import traceback
+            traceback.print_exc()
+            err = ex
+            continue
+        info["flow"] = 0 if a.get("flow", "FIELD") != "FIELD" else a.get("field_levels", 1)
+        bad = (max(0, info["self_x"] - sx0) + max(0, info["non_manifold"] - nm0) +
+               (1 if info["quads_pct"] < 99.0 else 0))
+        if best is None or bad < best_bad:
+            if best is not None:
+                best[0].free()
+            best, best_bad = (cage, L, info), bad
+        else:
+            cage.free()
+        if bad == 0:
+            break
+    if best is None:
         src_bm.free()
-        import traceback
-        traceback.print_exc()
-        return None, f"Quad Cage failed: {ex}"
-    info.update(stats(cage, src_bm, kw.get("angle", math.radians(30.0))))
+        return None, f"Quad Cage failed: {err}"
+    cage, L, info = best
+    info["mode"] = "remesh"
     src_bm.free()
+    return _cage_object(context, src, cage, info, place_m, add_subd)
+
+
+def _cage_object(context, src, cage, info, place_m, add_subd):
     me = bpy.data.meshes.new(f"{src.name} Cage")
     for name in ("qc_kind", "qc_chain", "qc_t"):
         lay = cage.verts.layers.int.get(name) or cage.verts.layers.float.get(name)
@@ -1634,7 +2289,7 @@ def quad_cage(context, src, **kw):
         m.boundary_smooth = 'PRESERVE_CORNERS'
     obj[SRC_KEY] = src.name
     for k, v in info.items():
-        if isinstance(v, (int, float)):
+        if isinstance(v, (int, float, str)):
             obj[f"modpro_qcage_{k}"] = v
     for o in list(context.selected_objects):
         o.select_set(False)
@@ -1731,9 +2386,13 @@ The design stays as a hidden reference: run it again on the cage to redo it with
     bl_label = "Quad Cage"
     bl_options = {'REGISTER', 'UNDO'}
 
+    mode: EnumProperty(name="Topology", default='AUTO', items=[
+        ('AUTO', "Auto", "Keep the topology of a light, mostly-quad mesh; remesh boolean results and dense meshes"),
+        ('KEEP', "Keep Topology", "Clean to quads and add holding loops: the existing quads stay"),
+        ('REMESH', "Remesh", "New field-aligned quads at the density below")])
     target_faces: IntProperty(name="Density (faces)", default=0, min=0, soft_max=20000,
-                              description="About how many quads before the holding loops (0 = auto: ~24 along the "
-                                          "longest side)")
+                              description="About how many quads before the holding loops (0 = auto, from the "
+                                          "input's size and face count)")
     detail: FloatProperty(name="Detail on Curvature", default=0.5, min=0.0, max=1.0, subtype='FACTOR',
                           description="Smaller quads where the surface curves (holes, rounded sides)")
     angle: FloatProperty(name="Hard Edge Angle", default=math.radians(30.0), min=math.radians(1.0),
@@ -1759,8 +2418,20 @@ The design stays as a hidden reference: run it again on the cage to redo it with
         lay = self.layout
         lay.use_property_split = True
         col = lay.column()
-        col.prop(self, "target_faces")
-        col.prop(self, "detail")
+        col.prop(self, "mode")
+        o = context.active_object
+        src = source_of(o) or o
+        kind = self.mode
+        if kind == 'AUTO' and src is not None and src.type == 'MESH':
+            kind = input_kind(src.data)
+            col.label(text=f"Auto: {'keeping the topology' if kind == 'KEEP' else 'remeshing'}", icon='INFO')
+        sub = col.column()
+        sub.active = kind != 'KEEP'
+        sub.prop(self, "target_faces")
+        if self.target_faces == 0 and src is not None and src.type == 'MESH':
+            got = o.get("modpro_qcage_faces") if o is not None else None
+            sub.label(text=f"Auto density: ≈{int(got) if got else auto_target(src.data)} faces")
+        sub.prop(self, "detail")
         col.separator()
         col.prop(self, "angle")
         col.prop(self, "use_marks")
@@ -1785,7 +2456,7 @@ The design stays as a hidden reference: run it again on the cage to redo it with
                 bpy.data.meshes.remove(data)
         else:
             src = o
-        obj, info = quad_cage(context, src, angle=self.angle, use_marks=self.use_marks,
+        obj, info = quad_cage(context, src, mode=self.mode, angle=self.angle, use_marks=self.use_marks,
                               target_faces=self.target_faces, detail=self.detail, support=self.support,
                               support_width=self.support_width, fit=self.fit, relax=self.relax,
                               add_subd=self.add_subd)
@@ -1794,7 +2465,8 @@ The design stays as a hidden reference: run it again on the cage to redo it with
                 src.hide_set(True)
             self.report({'WARNING'}, info)
             return {'CANCELLED'}
-        self.report({'INFO'}, f"Quad Cage: {info['faces']} faces, {info['quads_pct']:.0f}% quads, "
+        how = "kept the topology" if info.get("mode") == "keep" else "remeshed"
+        self.report({'INFO'}, f"Quad Cage ({how}): {info['faces']} faces, {info['quads_pct']:.0f}% quads, "
                               f"{info['seconds']:.1f} s. The design is hidden (Cage → Design brings it back)")
         return {'FINISHED'}
 

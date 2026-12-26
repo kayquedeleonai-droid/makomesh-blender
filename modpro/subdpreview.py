@@ -1,4 +1,7 @@
-"""Subdivision preview per object, like Maya's 1 / 2 / 3.
+"""Subdivision preview per object, like Maya's 1 / 2 / 3 (the "SubD Preview" tile + cage overlay).
+
+The preview itself and its keys are smooth.py's (one implementation, one set of keys): this module adds the cage
+wire with creased edges in orange over the smooth result.
 
 Alt+1 = cage (no preview) · Alt+2 = smooth preview + the cage wire on top · Alt+3 = smooth preview only.
 Page Up / Page Down = preview level (of the selected parts that have the preview on).
@@ -14,8 +17,10 @@ import gpu
 from bpy.props import EnumProperty, IntProperty
 from gpu_extras.batch import batch_for_shader
 
-MOD_NAME = "Mako SubD Preview"
-KEY = "modpro_subd_preview"
+from . import smooth as _smooth
+
+MOD_NAME = _smooth.SMOOTH_NAME          # one modifier, one implementation (smooth.py)
+KEY = _smooth.PREVIEW_KEY
 MODES = [('CAGE', "Cage (1)", "No smooth preview"),
          ('BOTH', "Cage + Smooth (2)", "Smooth preview with the cage wire on top"),
          ('SMOOTH', "Smooth (3)", "Smooth preview only")]
@@ -23,40 +28,31 @@ MAX_CAGE_EDGES = 200_000
 
 
 def preview_mod(obj, create=False):
-    m = obj.modifiers.get(MOD_NAME)
-    if m is None and create:
-        m = obj.modifiers.new(MOD_NAME, 'SUBSURF')
-        m.levels = 2
-        m.render_levels = 0
-        m.show_render = False
-        m.show_on_cage = False
-        m.show_in_editmode = True
-        m.show_only_control_edges = True
-        try:
-            m.use_creases = True
-            m.use_custom_normals = False
-        except AttributeError:
-            pass
-        m.show_expanded = False
+    """The shared preview modifier (smooth.py), only while it is shown."""
+    m = _smooth.smooth_mod(obj, create=create)
+    if m is not None and not create and not m.show_viewport:
+        return None
     return m
 
 
 def set_mode(obj, mode, level=None):
-    """Put one object in cage / both / smooth. Returns the modifier (or None in cage mode)."""
+    """Put one object in cage / both / smooth via smooth.py. Cage removes the preview modifier."""
     if obj.type != 'MESH':
         return None
     if mode == 'CAGE':
-        m = preview_mod(obj)
+        _smooth.set_preview(obj, '1')
+        m = _smooth.smooth_mod(obj)
         if m is not None:
             obj.modifiers.remove(m)
-        if KEY in obj:
-            del obj[KEY]
         return None
-    m = preview_mod(obj, create=True)
-    m.show_viewport = True
-    if level is not None:
+    _smooth.set_preview(obj, '2' if mode == 'BOTH' else '3')
+    if mode == 'BOTH':
+        obj.show_wire = False                 # the overlay below draws the cage (creases in orange)
+        obj[KEY] = 'BOTH'
+    m = _smooth.smooth_mod(obj)
+    if level is not None and m is not None:
         m.levels = max(0, min(6, level))
-    obj[KEY] = mode
+        m.render_levels = m.levels
     return m
 
 
@@ -69,6 +65,7 @@ def change_level(obj, delta):
     if m is None:
         return None
     m.levels = max(0, min(6, m.levels + delta))
+    m.render_levels = m.levels
     return m.levels
 
 
@@ -134,7 +131,7 @@ def _draw():
             if o.mode == 'EDIT':
                 continue                      # Blender draws the cage itself in Edit Mode
             plain, creased = cached_lines(o)
-            if plain:
+            if plain and not o.show_wire:        # Blender already draws the wire when it is on
                 sh.uniform_float("lineWidth", 1.2)
                 sh.uniform_float("color", (0.05, 0.05, 0.06, 0.85))
                 batch_for_shader(sh, 'LINES', {"pos": plain}).draw(sh)
@@ -221,7 +218,7 @@ class MODPRO_OT_subd_level(bpy.types.Operator):
 
 
 classes = (MODPRO_OT_subd_preview, MODPRO_OT_subd_level)
-addon_keymaps = []
+addon_keymaps = _smooth.addon_keymaps      # the keys live in smooth.py (no duplicates)
 
 
 def register():
@@ -230,27 +227,9 @@ def register():
     _handle[0] = bpy.types.SpaceView3D.draw_handler_add(_draw, (), 'WINDOW', 'POST_VIEW')
     if _on_depsgraph not in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
-    kc = bpy.context.window_manager.keyconfigs.addon
-    if kc:
-        for kmname in ("Object Mode", "Mesh"):
-            km = kc.keymaps.new(name=kmname, space_type='EMPTY')
-            for key, mode in (('ONE', 'CAGE'), ('TWO', 'BOTH'), ('THREE', 'SMOOTH')):
-                kmi = km.keymap_items.new(MODPRO_OT_subd_preview.bl_idname, key, 'PRESS', alt=True)
-                kmi.properties.mode = mode
-                addon_keymaps.append((km, kmi))
-            for key, d in (('PAGE_UP', 1), ('PAGE_DOWN', -1)):
-                kmi = km.keymap_items.new(MODPRO_OT_subd_level.bl_idname, key, 'PRESS')
-                kmi.properties.delta = d
-                addon_keymaps.append((km, kmi))
 
 
 def unregister():
-    for km, kmi in addon_keymaps:
-        try:
-            km.keymap_items.remove(kmi)
-        except (ReferenceError, RuntimeError):
-            pass
-    addon_keymaps.clear()
     if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)
     _lines_cache.clear()

@@ -39,6 +39,13 @@ CARDS = (
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.71.0": ("Cleaner quads, Maya-friendly keys", [
+        "Quad Cage: field-aligned layout with half the poles; Keep topology cleans light meshes.",
+        "Auto Quads: guide strokes steer the flow; non-closed meshes are repaired or the reason is shown.",
+        "Smart Inset: Alt keeps navigation, outset is O, type values, Ctrl+Z cancels; inner vertices follow the rim.",
+        "Edit Mode: Create tiles add into the mesh you're editing; Maya keys: E rotates, Ctrl+E extrudes.",
+        "Quad Draw: smooth hover on 2M-triangle meshes; Export runs Studio QC first with Export Anyway.",
+    ]),
     "0.70.0": ("Every overlay closes like it should", [
         "N key: Blender's sidebar again; turn the panel on N back on in Preferences.",
         "One layer at a time: a drawer, card or menu closes on a click anywhere outside it, in any view, or Esc.",

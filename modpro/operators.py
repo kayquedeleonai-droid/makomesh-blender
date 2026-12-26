@@ -1,7 +1,7 @@
 """Operadores do Mako."""
 
 import bpy
-from bpy.props import EnumProperty, StringProperty, FloatProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty, FloatProperty
 
 from .placement import selection_frame
 
@@ -100,21 +100,29 @@ class MODPRO_OT_add(bpy.types.Operator):
 
     kind: EnumProperty(items=KIND_ITEMS[1:], name="Type")
     fit: FloatProperty(name="Size on Selection", default=0.5, min=0.05, max=3.0, subtype='FACTOR')
+    into_mesh: BoolProperty(name="Into the Edited Mesh", default=False, options={'SKIP_SAVE'},
+                            description="In Edit Mode: add the primitive into the mesh being edited (like Shift+A) "
+                                        "instead of a new procedural part on the selection. On by default when "
+                                        "clicked in Edit Mode")
 
     @classmethod
     def description(cls, context, props):
         n = NICE_NAMES.get(props.kind, '')
-        return (f"Create a procedural {n}. In Edit Mode it spawns on the selection, "
-                f"aligned to the normal with its base centered; otherwise at the 3D cursor")
+        return (f"Create a procedural {n} at the 3D cursor. In Edit Mode it is added into the edited mesh, on the "
+                f"selection, aligned to its normal")
 
     def invoke(self, context, event):
         self.fit = context.window_manager.modpro_ui.fit
+        if context.mode == 'EDIT_MESH' and not self.properties.is_property_set("into_mesh"):
+            self.into_mesh = True              # a click in Edit Mode adds into the mesh, as Blender's Shift+A
         return self.execute(context)
 
     def execute(self, context):
         frame = None
         src = context.active_object
         if context.mode == 'EDIT_MESH' and src and src.type == 'MESH':
+            if self.into_mesh:
+                return self._into_mesh(context, src)
             frame = selection_frame(src)
         _object_mode(context)
         if frame:
@@ -122,6 +130,49 @@ class MODPRO_OT_add(bpy.types.Operator):
             create_primitive(context, self.kind, m, w, d, self.fit)
         else:
             create_primitive(context, self.kind)
+        return {'FINISHED'}
+
+    def _into_mesh(self, context, src):
+        """Edit Mode, like Blender's Shift+A: the primitive is added INTO the edited mesh (on the selection, facing
+        out, or at the 3D cursor when nothing is selected); you stay in Edit Mode with the new part selected."""
+        if self.kind in CURVE_KINDS:
+            self.report({'WARNING'}, "Curves are separate objects: Tab to Object Mode to add one")
+            return {'CANCELLED'}
+        frame = selection_frame(src)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        try:
+            if frame:
+                m, w, d = frame
+                tmp = create_primitive(context, self.kind, m, w, d, self.fit)
+            else:
+                tmp = create_primitive(context, self.kind)
+            dg = context.evaluated_depsgraph_get()
+            me = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg), depsgraph=dg)
+            me.transform(src.matrix_world.inverted() @ tmp.matrix_world)
+            data = tmp.data
+            bpy.data.objects.remove(tmp)
+            if data is not None and data.users == 0 and isinstance(data, bpy.types.Mesh):
+                bpy.data.meshes.remove(data)
+        finally:
+            for o in context.selected_objects:
+                o.select_set(False)
+            src.select_set(True)
+            context.view_layer.objects.active = src
+            bpy.ops.object.mode_set(mode='EDIT')
+        import bmesh
+        bm = bmesh.from_edit_mesh(src.data)
+        for el in (bm.verts, bm.edges, bm.faces):
+            for x in el:
+                x.select = False
+        old = set(bm.verts)
+        bm.from_mesh(me)                       # appends
+        bpy.data.meshes.remove(me)
+        for v in bm.verts:
+            if v not in old:
+                v.select = True
+        bm.select_flush(True)
+        bmesh.update_edit_mesh(src.data)
+        self.report({'INFO'}, f"{NICE_NAMES.get(self.kind, 'Part')} added to {src.name} (still in Edit Mode)")
         return {'FINISHED'}
 
 

@@ -1,4 +1,7 @@
-"""Sub-D like Maya: Smooth Preview (1 / 2 / 3, Page Up / Page Down) and automatic support loops."""
+"""Sub-D like Maya: Smooth Preview (1 / 2 / 3, Page Up / Page Down) and automatic support loops.
+
+This is the ONE smooth-preview implementation and the only owner of its keys (Alt+1/2/3 or 1/2/3 in Maya mode,
+Page Up / Page Down). subdpreview.py (the "SubD Preview" tile, cage wire + crease overlay) calls into it."""
 
 import bpy
 from bpy.props import EnumProperty, FloatProperty, IntProperty
@@ -21,6 +24,11 @@ def smooth_mod(o, create=False):
         m.render_levels = 2
         m.quality = 3
         m.use_limit_surface = True
+        m.show_render = False             # a viewport preview (Maya's 3): apply it to keep it in renders/exports
+        try:
+            m.use_creases = True
+        except AttributeError:
+            pass
         # keep it before Weighted Normal / Triangulate, after mirror, bevel, booleans...
         idx = len(o.modifiers) - 1
         target = next((i for i, x in enumerate(o.modifiers) if x.type in LAST_TYPES and x != m), None)
@@ -29,10 +37,16 @@ def smooth_mod(o, create=False):
     return m
 
 
+PREVIEW_KEY = "modpro_subd_preview"       # 'BOTH' / 'SMOOTH' (read by subdpreview's overlay)
+
+
 def preview_state(o):
     m = o.modifiers.get(SMOOTH_NAME)
     if m is None or not m.show_viewport:
         return '1'
+    k = o.get(PREVIEW_KEY)
+    if k in ('BOTH', 'SMOOTH'):
+        return '2' if k == 'BOTH' else '3'
     return '2' if o.show_wire else '3'
 
 
@@ -44,10 +58,13 @@ def set_preview(o, mode):
             m.show_viewport = False
             m.show_render = False
         o.show_wire = False
+        if PREVIEW_KEY in o:
+            del o[PREVIEW_KEY]
         return
     m = smooth_mod(o, create=True)
     m.show_viewport = True
-    m.show_render = True
+    m.show_render = False
+    o[PREVIEW_KEY] = 'BOTH' if mode == '2' else 'SMOOTH'
     m.show_in_editmode = True
     m.show_only_control_edges = True
     if mode == '2':
@@ -156,6 +173,7 @@ addon_keymaps = []
 
 
 def add_keymaps(style='ALT'):
+    """The only smooth-preview keys (subdpreview.py registers none): one item per key per keymap."""
     remove_keymaps()
     if style == 'OFF':
         return

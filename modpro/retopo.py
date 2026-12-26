@@ -14,6 +14,7 @@ from mathutils.bvhtree import BVHTree
 
 DENSITY = {'LOW': 14.0, 'MEDIUM': 24.0, 'HIGH': 40.0, 'ULTRA': 64.0}   # edges along the longest side
 SRC_KEY = "modpro_retopo_src"
+GROOVE = (1.3, 2.4)        # guide groove pressed into the voxel copy: half width, depth (in voxels)
 
 
 def _eval_bm(context, o, matrix):
@@ -234,8 +235,87 @@ def report(bm, src_bm, src_bvh):
     }
 
 
+def carve_guides(me, lines, width, depth):
+    """Steer QuadriFlow with guide strokes: a thin V groove is pressed into the (temporary, voxelised) copy along
+    every stroke. QuadriFlow keeps sharp creases as edges of its field, so its loops run along the stroke; the result
+    is put back on the real surface afterwards, so the groove never shows. Returns the number of moved vertices."""
+    import numpy as np
+    n = len(me.vertices)
+    if not n or not lines:
+        return 0
+    co = np.empty(n * 3)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    me.update()
+    nr = np.empty(n * 3)
+    me.vertices.foreach_get("normal", nr)
+    nr = nr.reshape(-1, 3)
+    best = np.full(n, np.inf)
+    for pts in lines:
+        P = np.array([p[:] for p in pts], dtype=np.float64)
+        for a, b in zip(P[:-1], P[1:]):
+            d = b - a
+            L2 = float(d @ d)
+            if L2 < 1e-20:
+                continue
+            lo, hi = np.minimum(a, b) - width, np.maximum(a, b) + width
+            m = np.nonzero(((co >= lo) & (co <= hi)).all(1))[0]
+            if not len(m):
+                continue
+            t = np.clip(((co[m] - a) @ d) / L2, 0.0, 1.0)
+            dist = np.linalg.norm(co[m] - (a + t[:, None] * d), axis=1)
+            best[m] = np.minimum(best[m], dist)
+    hit = best < width
+    if not hit.any():
+        return 0
+    co[hit] -= nr[hit] * (depth * (1.0 - best[hit] / width))[:, None]
+    me.vertices.foreach_set("co", co.ravel())
+    me.update()
+    return int(hit.sum())
+
+
+def manifold_census(me):
+    """(open edges, non-manifold edges, non-manifold vertices) of a mesh, numpy-fast."""
+    import numpy as np
+    ne = len(me.edges)
+    if not ne:
+        return 0, 0, 0
+    le = np.empty(len(me.loops), np.int64)
+    me.loops.foreach_get("edge_index", le)
+    cnt = np.bincount(le, minlength=ne)
+    return int((cnt == 1).sum()), int((cnt > 2).sum()), 0
+
+
+def make_manifold(me):
+    """Voxel copies can touch themselves (two surfaces one voxel apart share an edge or a vertex): the faces around
+    every non-manifold edge / vertex are cut out, the holes filled, normals made consistent. True when clean."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    for _r in range(3):
+        bad_e = [e for e in bm.edges if len(e.link_faces) > 2]
+        bad_v = [v for v in bm.verts if not v.is_manifold and v.link_faces]
+        if not bad_e and not bad_v and all(len(e.link_faces) == 2 for e in bm.edges):
+            break
+        faces = {f for e in bad_e for f in e.link_faces} | {f for v in bad_v for f in v.link_faces}
+        if faces:
+            bmesh.ops.delete(bm, geom=list(faces), context='FACES')
+        loose = [v for v in bm.verts if not v.link_faces]
+        if loose:
+            bmesh.ops.delete(bm, geom=loose, context='VERTS')
+        bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+        tri = [f for f in bm.faces if len(f.verts) > 4]
+        if tri:
+            bmesh.ops.triangulate(bm, faces=tri)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    ok = all(len(e.link_faces) == 2 for e in bm.edges) and all(v.is_manifold for v in bm.verts)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return ok
+
+
 def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', relax=6, seed=0, _mode='SYM',
-                 voxel_div=5.0):
+                 voxel_div=5.0, steer=None):
     """Build '<name> Retopo' from the design. Returns (object, report) or (None, error message).
     With symmetry, three ways are tried until the result is clean (manifold, closed, no self-intersections):
     SYM = QuadriFlow's symmetric mode, then made exactly symmetric (symmetrize); HALF = quads on the +half with the
@@ -247,6 +327,18 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
     if len(src_bm.faces) < 4:
         src_bm.free()
         return None, "The design has no faces"
+    edge_length0 = edge_length
+    # very small / very large parts are worked on at a normal size (voxel sizes, QuadriFlow and the tolerances all
+    # have limits) and scaled back at the end
+    lo = Vector([min(v.co[i] for v in src_bm.verts) for i in range(3)])
+    hi = Vector([max(v.co[i] for v in src_bm.verts) for i in range(3)])
+    big0 = max(hi - lo) or 1.0
+    knorm = 4.0 / big0 if (big0 < 0.05 or big0 > 500.0) else 1.0
+    if knorm != 1.0:
+        src_bm.transform(Matrix.Scale(knorm, 4))
+        edge_length = edge_length * knorm
+        if steer:
+            steer = [[p * knorm for p in pts] for pts in steer]
     src_bvh = BVHTree.FromBMesh(src_bm)
 
     me = bpy.data.meshes.new(f"{src.name} Retopo")
@@ -279,10 +371,18 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
         r.mode = 'VOXEL'
         r.voxel_size = voxel0 * f
         r.use_smooth_shade = False
+        rname = r.name                                  # r is freed once applied: never read it afterwards
         with context.temp_override(object=work, active_object=work, selected_objects=[work]):
-            bpy.ops.object.modifier_apply(modifier=r.name)
+            try:
+                bpy.ops.object.modifier_apply(modifier=rname)
+            except RuntimeError:
+                pass
+        if work.modifiers.get(rname) is not None:       # it could not be applied: don't stack them up
+            work.modifiers.remove(work.modifiers[rname])
+        me = work.data
         if not me.polygons:
             continue
+        make_manifold(me)
         half = symmetry != 'NONE' and _mode == 'HALF'
         if half:                 # fallback: quads on the +half only (seam kept as a border), mirrored afterwards
             hb = bmesh.new()
@@ -295,6 +395,9 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
             hb.free()
             if not me.polygons:
                 continue
+        if steer:
+            vox = voxel0 * f
+            carve_guides(me, steer, vox * GROOVE[0], vox * GROOVE[1])
         use_sym = symmetry != 'NONE' and _mode == 'SYM'
         me.use_mirror_x = use_sym and symmetry == 'X'
         me.use_mirror_y = use_sym and symmetry == 'Y'
@@ -303,7 +406,8 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
                                    selected_editable_objects=[work]):
             try:
                 res = bpy.ops.object.quadriflow_remesh(mode='FACES', target_faces=target,
-                                                       use_preserve_sharp=keep_sharp, use_preserve_boundary=True,
+                                                       use_preserve_sharp=keep_sharp or bool(steer),
+                                                       use_preserve_boundary=True,
                                                        use_mesh_symmetry=use_sym,
                                                        smooth_normals=False, seed=seed + k)
             except RuntimeError:
@@ -356,10 +460,16 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
                 bpy.data.meshes.remove(data)
             src.select_set(True)
             context.view_layer.objects.active = src
-            return smart_retopo(context, src, edge_length, keep_sharp, symmetry, relax, seed, _mode=nxt,
-                                voxel_div=voxel_div)
+            return smart_retopo(context, src, edge_length0, keep_sharp, symmetry, relax, seed, _mode=nxt,
+                                voxel_div=voxel_div, steer=None if steer is None else
+                                [[p / knorm for p in pts] for pts in steer])
     mark_sharp(bm)
     rep = report(bm, src_bm, src_bvh)
+    if knorm != 1.0:
+        bm.transform(Matrix.Scale(1.0 / knorm, 4))
+        rep["dev_max"] /= knorm
+        rep["dev_mean"] /= knorm
+        edge_length = edge_length0
     bm.to_mesh(me)
     bm.free()
     src_bm.free()

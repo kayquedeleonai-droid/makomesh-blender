@@ -211,7 +211,10 @@ class MODPRO_OT_make_live(bpy.types.Operator):
             self.report({'WARNING'}, "Select a mesh to make live")
             return {'CANCELLED'}
         if context.mode != 'OBJECT':
-            bpy.ops.object.mode_set(mode='OBJECT')
+            # the part being edited can't be the surface its own vertices stick to: explain, stay in Edit Mode
+            self.report({'WARNING'}, "Make Live picks the surface other parts stick to: Tab to Object Mode and "
+                                     "select that part (the mesh you are editing can't stick to itself)")
+            return {'CANCELLED'}
         set_live(context, obj)
         self.report({'INFO'}, f"{obj.name} is live: moved parts and vertices now stick to it")
         return {'FINISHED'}

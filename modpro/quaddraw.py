@@ -847,8 +847,15 @@ def mesh_stats(bm):
 
 
 class ScreenCache:
-    """The mesh projected to the screen once per (view, mesh change): hover and picks on big meshes in ~1 ms
-    instead of a Python loop over every vertex and edge each frame."""
+    """The mesh projected to the screen once per (view, mesh change): hover and picks on big meshes in ~1-10 ms
+    instead of a Python loop over every vertex and edge each frame.
+
+    - mesh data (coordinates, normals, edges) is read with foreach_get from the edit mesh synced once per mesh
+      change (a Python loop over 1M vertices took seconds), and kept until the mesh changes;
+    - the projection is redone only when the view changes, and not while the view is moving (navigation frames
+      skip the hover; the first still frame projects);
+    - a pick only looks at the points inside a small screen box around the mouse (vectorised box test, then the
+      exact distance on the few candidates), edges by their screen midpoint box."""
 
     def __init__(self):
         self.key = None
@@ -856,24 +863,83 @@ class ScreenCache:
         self.xy = None
         self.edges = None
         self.ekey = None
+        self.mkey = None
+        self.co = None
+        self.nr = None
+        self.mid = None
+        self.half = None
+        self._pending_view = None
 
-    def get(self, bm, obj, region, rv3d, rev):
+    def _mesh(self, bm, obj, rev):
         n = len(bm.verts)
-        key = (rev, n, len(bm.edges), bool(self.cull), tuple(tuple(r) for r in rv3d.perspective_matrix),
-               tuple(tuple(r) for r in obj.matrix_world), region.width, region.height)
+        mkey = (rev, n, len(bm.edges))
+        if mkey == self.mkey and self.co is not None:
+            return
+        tkey = (n, len(bm.edges), len(bm.faces))         # topology: the edge list only changes with it
+        co = E = None
+        me = getattr(obj, "data", None)
+        self.nr = None                                   # normals: read lazily (only for back-face culling)
+        self._nr_src = None
+        if n > 2000 and me is not None and getattr(obj, "mode", None) == 'EDIT':
+            try:
+                obj.update_from_editmode()
+                if len(me.vertices) == n and len(me.edges) == len(bm.edges):
+                    co = np.empty(n * 3, np.float32)        # float32: Blender's own layout, a plain copy
+                    me.vertices.foreach_get("co", co)
+                    co = co.reshape(-1, 3)
+                    self._nr_src = me
+                    if self.edges is not None and getattr(self, "tkey", None) == tkey:
+                        E = self.edges
+                    else:
+                        E = np.empty(len(me.edges) * 2, np.int32)
+                        me.edges.foreach_get("vertices", E)
+                        E = E.reshape(-1, 2)
+            except (RuntimeError, AttributeError, ReferenceError):
+                co = None
+        if co is None:
+            bm.verts.index_update()
+            co = np.array([v.co[:] for v in bm.verts], dtype=np.float32).reshape(-1, 3)
+            self.nr = np.array([v.normal[:] for v in bm.verts], dtype=np.float32).reshape(-1, 3)
+            E = np.array([(e.verts[0].index, e.verts[1].index) for e in bm.edges], dtype=np.int32).reshape(-1, 2)
+        self.co, self.edges = co, E
+        self.mkey = mkey
+        self.ekey = mkey
+        self.tkey = tkey
+        self.key = None
+
+    def _normals(self):
+        if self.nr is None and self._nr_src is not None:
+            n = len(self.co)
+            nr = np.empty(n * 3, np.float32)
+            self._nr_src.vertices.foreach_get("normal", nr)
+            self.nr = nr.reshape(-1, 3)
+        return self.nr
+
+    def get(self, bm, obj, region, rv3d, rev, skip_moving=True):
+        n = len(bm.verts)
+        view = (bool(self.cull), tuple(tuple(r) for r in rv3d.perspective_matrix),
+                tuple(tuple(r) for r in obj.matrix_world), region.width, region.height)
+        key = (rev, n, len(bm.edges)) + view
         if key == self.key:
             return self.xy
-        co = np.array([v.co[:] for v in bm.verts], dtype=np.float64).reshape(-1, 3)
+        self._mesh(bm, obj, rev)
+        if skip_moving and n > 200000 and self.key is not None and self.key[3:] != view:
+            # the view is moving (navigation): don't re-project a big mesh every frame, wait for it to stop
+            if self._pending_view != view:
+                self._pending_view = view
+                return np.zeros((0, 2), np.float32)       # nothing hovered this frame (not the slow path)
+        self._pending_view = None
+        co = self.co
         m = np.array(rv3d.perspective_matrix) @ np.array(obj.matrix_world)
-        h = np.hstack([co, np.ones((n, 1))]) @ m.T
-        w = h[:, 3]
-        xy = np.full((n, 2), np.nan)
+        h = co @ m[:3, :3].T + m[:3, 3]
+        w = co @ m[3, :3] + m[3, 3]
+        xy = np.full((n, 2), np.nan, dtype=np.float32)
         ok = w > 1e-6
         xy[ok, 0] = region.width / 2 * (1 + h[ok, 0] / w[ok])
         xy[ok, 1] = region.height / 2 * (1 + h[ok, 1] / w[ok])
         if self.cull and getattr(rv3d, "view_matrix", None) is not None and n:
             # the back of the mesh (normals facing away from the eye) can't be hovered or picked
-            nr = np.array([v.normal[:] for v in bm.verts], dtype=np.float64).reshape(-1, 3)
+            nr = self._normals()
             nm = np.array(obj.matrix_world.to_3x3().inverted().transposed())
             nw = nr @ nm.T
             pw = co @ np.array(obj.matrix_world.to_3x3()).T + np.array(obj.matrix_world.translation)
@@ -886,34 +952,114 @@ class ScreenCache:
             back = has & ((nw * look).sum(1) > 0)
             xy[back] = np.nan
         self.xy, self.key = xy, key
-        if self.ekey != (rev, n, len(bm.edges)):
-            bm.verts.index_update()
-            self.edges = np.array([(e.verts[0].index, e.verts[1].index) for e in bm.edges], dtype=np.int64).reshape(-1, 2)
-            self.ekey = (rev, n, len(bm.edges))
+        self._grid = None
+        self._queries = 0
+        E = self.edges
+        if E is not None and len(E):
+            a, b = xy[E[:, 0]], xy[E[:, 1]]
+            self.mid = (a + b) * 0.5
+            self.half = np.abs(b - a).max(1) * 0.5        # box half-size of each edge on screen
+        else:
+            self.mid = self.half = None
         return xy
+
+    CELL = 32.0           # screen grid cell (px); picks use px <= CELL / 2
+
+    def _build_grid(self, region_w=None):
+        """Screen-space grid (built on the second pick of a still view, so navigation never pays for it): vertices
+        and short edges sorted by cell; long edges stay in a small list tested directly."""
+        xy = self.xy
+        C = self.CELL
+        ok = ~np.isnan(xy[:, 0])
+        cx = np.floor(xy[:, 0] / C)
+        cy = np.floor(xy[:, 1] / C)
+        span = 4096
+        vk = np.where(ok, (cy + 2048) * span + (cx + 2048), -1).astype(np.int64)
+        vo = np.argsort(vk, kind='stable')
+        g = {"vk": vk[vo], "vo": vo, "span": span}
+        if self.mid is not None:
+            mid, half = self.mid, self.half
+            okm = ~np.isnan(mid[:, 0])
+            short = okm & (half <= C * 0.5)
+            ek = np.where(short, (np.floor(mid[:, 1] / C) + 2048) * span + (np.floor(mid[:, 0] / C) + 2048),
+                          -1).astype(np.int64)
+            eo = np.argsort(ek, kind='stable')
+            g["ek"], g["eo"] = ek[eo], eo
+            g["long"] = np.nonzero(okm & ~short)[0]
+        self._grid = g
+
+    def _cells(self, keys, order, mx, my):
+        C, span = self.CELL, self._grid["span"]
+        cx, cy = int(np.floor(mx / C)) + 2048, int(np.floor(my / C)) + 2048
+        out = []
+        for dy in (-1, 0, 1):
+            lo = (cy + dy) * span + cx - 1
+            a = np.searchsorted(keys, lo, 'left')
+            b = np.searchsorted(keys, lo + 2, 'right')
+            if b > a:
+                out.append(order[a:b])
+        return np.concatenate(out) if out else np.zeros(0, np.int64)
+
+    def _use_grid(self, px):
+        self._queries = getattr(self, "_queries", 0) + 1
+        if px > self.CELL * 0.5 or self.xy is None or len(self.xy) < 50000:
+            return False
+        if getattr(self, "_grid", None) is None and self._queries >= 2:
+            self._build_grid()
+        return getattr(self, "_grid", None) is not None
 
     def vert(self, xy, mouse, px):
         if xy is None or not len(xy):
             return None
-        d = np.nansum((xy - np.array(mouse)) ** 2, axis=1)
-        d[np.isnan(xy[:, 0])] = np.inf
-        i = int(np.argmin(d))
-        return i if d[i] <= px * px else None
+        mx, my = float(mouse[0]), float(mouse[1])
+        if xy is self.xy and self._use_grid(px):
+            cand = self._cells(self._grid["vk"], self._grid["vo"], mx, my)
+        else:
+            with np.errstate(invalid='ignore'):
+                box = (np.abs(xy[:, 0] - mx) <= px) & (np.abs(xy[:, 1] - my) <= px)
+            cand = np.nonzero(box)[0]
+        if not len(cand):
+            return None
+        d = (xy[cand, 0] - mx) ** 2 + (xy[cand, 1] - my) ** 2
+        d = np.where(np.isnan(d), np.inf, d)
+        k = int(np.argmin(d))
+        return int(cand[k]) if d[k] <= px * px else None
 
     def edge(self, xy, mouse, px):
         E = self.edges
-        if xy is None or E is None or not len(E):
+        if xy is None or E is None or not len(E) or not len(xy):
             return None
-        a, b = xy[E[:, 0]], xy[E[:, 1]]
+        mx, my = float(mouse[0]), float(mouse[1])
+        if self.mid is None or len(self.mid) != len(E):
+            a, b = xy[E[:, 0]], xy[E[:, 1]]
+            self.mid = (a + b) * 0.5
+            self.half = np.abs(b - a).max(1) * 0.5
+        if xy is self.xy and self._use_grid(px) and "ek" in self._grid:
+            g = self._grid
+            cand = self._cells(g["ek"], g["eo"], mx, my)
+            lg = g["long"]
+            if len(lg):
+                with np.errstate(invalid='ignore'):
+                    lim = self.half[lg] + px
+                    box = (np.abs(self.mid[lg, 0] - mx) <= lim) & (np.abs(self.mid[lg, 1] - my) <= lim)
+                cand = np.concatenate([cand, lg[box]])
+        else:
+            with np.errstate(invalid='ignore'):
+                lim = self.half + px
+                box = (np.abs(self.mid[:, 0] - mx) <= lim) & (np.abs(self.mid[:, 1] - my) <= lim)
+            cand = np.nonzero(box)[0]
+        if not len(cand):
+            return None
+        a, b = xy[E[cand, 0]].astype(np.float64), xy[E[cand, 1]].astype(np.float64)
         ab = b - a
         L2 = (ab ** 2).sum(1)
-        m = np.array(mouse)
+        m = np.array((mx, my))
         with np.errstate(invalid='ignore', divide='ignore'):
             t = np.clip(((m - a) * ab).sum(1) / np.where(L2 == 0, 1, L2), 0, 1)
         d = ((a + ab * t[:, None] - m) ** 2).sum(1)
         d[np.isnan(d)] = np.inf
-        i = int(np.argmin(d))
-        return i if d[i] < px * px else None
+        k = int(np.argmin(d))
+        return int(cand[k]) if d[k] < px * px else None
 
 
 def _maya_nav():

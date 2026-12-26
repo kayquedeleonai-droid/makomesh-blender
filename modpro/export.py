@@ -275,6 +275,13 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
                                         "weighted normals never are)")
     cage_units: EnumProperty(name="Units", items=[('CM', "Centimeters", "Film / Maya default (1 unit = 1 cm)"),
                                                   ('M', "Meters", "Blender units (1 unit = 1 m)")], default='CM')
+    qc_first: EnumProperty(name="Studio QC first", default='AUTO', items=[
+        ('AUTO', "Auto", "On once this scene works with a Studio QC profile (you ran, loaded or saved one)"),
+        ('ON', "On", "Check the parts with the scene's Studio QC profile before writing the file"),
+        ('OFF', "Off", "Export without the check")],
+        description="Check the parts with the scene's Studio QC profile before writing the file: a failing part "
+                    "stops the export and shows the report (Select / Export anyway)")
+    force: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
     check_ext: BoolProperty(default=True, options={'HIDDEN'})
     filter_glob: StringProperty(default="*.glb;*.fbx;*.stl;*.obj;*.usd;*.usdc;*.usda;*.abc", options={'HIDDEN'})
 
@@ -296,6 +303,11 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
         col = self.layout.column()
         col.prop(self, "preset")
         col.prop(self, "selected_only")
+        row = col.row(align=True)
+        row.prop(self, "qc_first")
+        sub = row.row()
+        sub.active = qc_wanted(context, self.qc_first)
+        sub.label(text=context.scene.modpro_qc_profile)
         if self.preset == 'STL':
             col.prop(self, "stl_units")
         if self.preset in CAGE_PRESETS:
@@ -314,6 +326,21 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
         if not objs:
             self.report({'WARNING'}, "Nothing to export (select parts, or turn off Selected Only)")
             return {'CANCELLED'}
+        if qc_wanted(context, self.qc_first) and not self.force:
+            rep = qc_gate(context, objs)
+            if rep is not None and not rep["passed"]:
+                PENDING.clear()
+                PENDING.update(preset=self.preset, filepath=path, selected_only=self.selected_only,
+                               stl_units=self.stl_units, keep_mods=set(self.keep_mods), cage_units=self.cage_units,
+                               report=rep)
+                bad = [n for n, r in rep["parts"].items() if not r["passed"]]
+                self.report({'WARNING'}, f"Studio QC ({rep['profile']}): {len(bad)} part(s) fail — "
+                                         f"{', '.join(bad[:3])}. Not exported: see the report (Export anyway)")
+                try:
+                    bpy.ops.modpro.export_qc_report('INVOKE_DEFAULT')
+                except RuntimeError:
+                    pass
+                return {'CANCELLED'}
         try:
             run_export(context, self.preset, path, objs, self.stl_units, set(self.keep_mods), self.cage_units)
         except Exception as ex:          # exporter errors reach the user, not a traceback
@@ -331,6 +358,103 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
             msg += " · watertight ✓"
         self.report({'INFO'}, msg)
         return {'FINISHED'}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Studio QC before export
+# ---------------------------------------------------------------------------------------------------------------
+
+PENDING = {}          # the export waiting behind a failed QC (for "Export anyway")
+
+
+def qc_wanted(context, mode):
+    """Is the Studio QC check on for this export? Auto = on once the scene uses a studio profile."""
+    if mode == 'ON':
+        return True
+    if mode == 'OFF':
+        return False
+    return bool(getattr(context.scene, "modpro_qc_export", False))
+
+
+def qc_gate(context, objs):
+    """Run the scene's Studio QC profile on the mesh parts about to be exported. Returns
+    {"profile", "passed", "parts": {name: {"passed", "results"}}} or None when there is no profile / no mesh."""
+    try:
+        from . import qc_profiles as QP
+        prof = QP.get_profile(context.scene.modpro_qc_profile)
+    except Exception:
+        return None
+    if prof is None:
+        return None
+    parts = {}
+    for o in objs:
+        if o.type != 'MESH':
+            continue
+        try:
+            results, passed = QP.run(o, prof)
+        except (RuntimeError, ReferenceError, ValueError) as ex:
+            results, passed = [{"key": "ERROR", "label": f"QC could not run: {ex}", "status": 'WARN', "count": 0,
+                                "detail": ""}], True
+        parts[o.name] = {"passed": passed, "results": results}
+    if not parts:
+        return None
+    return {"profile": prof.get("name", ""), "passed": all(p["passed"] for p in parts.values()), "parts": parts}
+
+
+class MODPRO_OT_export_qc_report(bpy.types.Operator):
+    """Studio QC stopped the export: what fails, part by part, with Select buttons and Export Anyway"""
+    bl_idname = "modpro.export_qc_report"
+    bl_label = "Export: Studio QC report"
+    bl_options = {'INTERNAL'}
+
+    def invoke(self, context, event):
+        if not PENDING:
+            return {'CANCELLED'}
+        return context.window_manager.invoke_popup(self, width=440)
+
+    def execute(self, context):
+        return {'FINISHED'}
+
+    def draw(self, context):
+        from . import qc_profiles as QP
+        rep = PENDING.get("report") or {}
+        lay = self.layout
+        lay.label(text=f"Studio QC · {rep.get('profile', '')} · not exported", icon='ERROR')
+        for name, part in rep.get("parts", {}).items():
+            box = lay.box()
+            box.label(text=f"{name}: {'pass' if part['passed'] else 'FAIL'}",
+                      icon='CHECKMARK' if part["passed"] else 'CANCEL')
+            for r in part["results"]:
+                if r["status"] not in ('FAIL', 'WARN'):
+                    continue
+                row = box.row(align=True)
+                row.label(text=r["label"], icon=QP.STATUS_ICON.get(r["status"], 'DOT'))
+                row.label(text=r["detail"] or str(r["count"]))
+                if r["count"] and QP.ELEM.get(r["key"]):
+                    op = row.operator("modpro.qc_select_part", text="Select")
+                    op.obj = name
+                    op.key = r["key"]
+        row = lay.row(align=True)
+        row.operator("modpro.export_qc_force", text="Export Anyway", icon='EXPORT')
+        row.operator("modpro.qc_run", text="Open Studio QC", icon='CHECKMARK')
+
+
+class MODPRO_OT_export_qc_force(bpy.types.Operator):
+    """Write the file even though Studio QC failed (the report stays on the parts)"""
+    bl_idname = "modpro.export_qc_force"
+    bl_label = "Export Anyway"
+    bl_options = {'REGISTER'}
+
+    @classmethod
+    def poll(cls, context):
+        return bool(PENDING) and context.mode == 'OBJECT'
+
+    def execute(self, context):
+        p = dict(PENDING)
+        PENDING.clear()
+        return bpy.ops.modpro.export(preset=p["preset"], filepath=p["filepath"], selected_only=p["selected_only"],
+                                     stl_units=p["stl_units"], keep_mods=p["keep_mods"], cage_units=p["cage_units"],
+                                     force=True)
 
 
 class _CageExport:
@@ -365,7 +489,8 @@ the ones you keep, centimeters by default"""
     preset = 'ABC_CAGE'
 
 
-classes = (MODPRO_OT_export, MODPRO_OT_export_usd_cage, MODPRO_OT_export_abc_cage)
+classes = (MODPRO_OT_export, MODPRO_OT_export_usd_cage, MODPRO_OT_export_abc_cage, MODPRO_OT_export_qc_report,
+           MODPRO_OT_export_qc_force)
 
 
 def register():

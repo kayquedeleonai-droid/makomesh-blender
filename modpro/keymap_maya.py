@@ -64,8 +64,20 @@ def _prefs():
     return get_prefs()
 
 
+def _extrude_ctrl(on):
+    """Maya: E = Rotate tool, so Mako's extrude step (E) moves to Ctrl+E while the Maya keys are on."""
+    try:
+        from . import interactive
+        for _km, kmi in interactive.addon_keymaps:
+            if kmi.idname == "modpro.step_drag" and kmi.type == 'E':
+                kmi.ctrl = on
+    except (ReferenceError, RuntimeError, ImportError):
+        pass
+
+
 def add_tool_keys():
     remove_tool_keys()
+    _extrude_ctrl(True)
     kc = bpy.context.window_manager.keyconfigs.addon
     if not kc:
         return 0
@@ -79,6 +91,8 @@ def add_tool_keys():
 
 
 def remove_tool_keys():
+    if _kmis:
+        _extrude_ctrl(False)
     for km, kmi in _kmis:
         try:
             km.keymap_items.remove(kmi)

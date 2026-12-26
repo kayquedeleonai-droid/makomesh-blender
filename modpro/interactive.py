@@ -185,7 +185,12 @@ def add_keymaps(on=True):
     if not kc:
         return
     km = kc.keymaps.new(name="Mesh", space_type='EMPTY')
-    for key, op, ctrl in (('E', 'EXTRUDE', False), ('I', 'INSET', False), ('B', 'BEVEL', True)):
+    try:                     # Maya keys: E is the Rotate tool, the extrude step moves to Ctrl+E (as in Maya)
+        from . import keymap_maya
+        maya = keymap_maya.is_active()
+    except Exception:
+        maya = False
+    for key, op, ctrl in (('E', 'EXTRUDE', maya), ('I', 'INSET', False), ('B', 'BEVEL', True)):
         kmi = km.keymap_items.new(MODPRO_OT_step_drag.bl_idname, key, 'PRESS', ctrl=ctrl)
         kmi.properties.op = op
         addon_keymaps.append((km, kmi))

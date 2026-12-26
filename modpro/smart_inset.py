@@ -997,6 +997,8 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     _run_blender(bm, [bm.faces[i] for i in fidx], T, depth, individual, outset, even, relative, boundary)
     # the same inset on the caller's bmesh (keeps every layer: UVs, shape keys...); matched to `bm` at the end
     uvfit = _uv_fits(target, faces) if mode == 'SPREAD' else {}
+    vl0 = target.verts.layers.int.get("_si_vid")
+    region_co = {v[vl0]: v.co.copy() for f in faces for v in f.verts} if (mode == 'SPREAD' and not individual) else {}
     _run_blender(target, faces, T, depth, individual, outset, even, relative, boundary)
     bm.verts.index_update()
     bm.faces.index_update()
@@ -1261,8 +1263,80 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
         if bad_f:
             bmesh.ops.dissolve_degenerate(target, dist=size * 1e-7,
                                           edges=list({e for f in bad_f for e in f.edges}))
+    if region_co and not targetmap and not skip:
+        st["interior_moved"] = _spread_interior(target, region_co, uvfit)
     target.normal_update()
     return _inner(bm)
+
+
+def _spread_interior(target, region_co, uvfit=None, iters=400):
+    """Spread with vertices inside the region: Blender's inset moves only the rim of the region, so the first row of
+    inner faces gets squeezed (the rim 'thins'). The inner vertices follow the rim instead: their move is the
+    harmonic interpolation (mean-value weights, Gauss-Seidel) of the rim's move, so every row shrinks in proportion.
+    Checked: if any inner face would flip, nothing moves. Returns the number of vertices moved."""
+    lay = target.faces.layers.int.get("_si_inner")
+    vl = target.verts.layers.int.get("_si_vid")
+    if lay is None or vl is None:
+        return 0
+    inner = [f for f in target.faces if f[lay] == 1]
+    if not inner:
+        return 0
+    iset = set(inner)
+    rim = set()
+    for f in inner:
+        for e in f.edges:
+            if sum(1 for g in e.link_faces if g in iset) == 1:
+                rim.update(e.verts)
+    verts = {v for f in inner for v in f.verts}
+    interior = [v for v in verts if v not in rim]
+    if not interior:
+        return 0
+    disp = {}
+    for v in rim:
+        o = region_co.get(v[vl])
+        if o is None:
+            return 0
+        disp[v] = v.co - o
+    if max((d.length for d in disp.values()), default=0.0) < 1e-12:
+        return 0
+    base = {v: region_co.get(v[vl], v.co).copy() for v in interior}
+    nb = {v: [e.other_vert(v) for e in v.link_edges if e.other_vert(v) in verts] for v in interior}
+    for v in interior:
+        disp[v] = Vector((0.0, 0.0, 0.0))
+    for _it in range(iters):
+        delta = 0.0
+        for v in interior:
+            ns = nb[v]
+            if not ns:
+                continue
+            acc = Vector((0.0, 0.0, 0.0))
+            wsum = 0.0
+            for u in ns:
+                w = 1.0 / max((base.get(u, region_co.get(u[vl], u.co)) - base[v]).length, 1e-12)
+                acc += disp[u] * w
+                wsum += w
+            nd = acc / wsum
+            delta = max(delta, (nd - disp[v]).length)
+            disp[v] = nd
+        if delta < 1e-9:
+            break
+    old = {f: f.normal.copy() for f in inner}
+    prev = {v: v.co.copy() for v in interior}
+    for v in interior:
+        v.co = base[v] + disp[v]
+    for f in inner:
+        f.normal_update()
+        if old[f].length > 0.5 and f.normal.dot(old[f]) < 0.2:
+            for v in interior:            # a fold: keep Blender's positions
+                v.co = prev[v]
+            for g in inner:
+                g.normal_update()
+            return 0
+    for sl in target.verts.layers.shape.values():          # shape keys move along with the base
+        for v in interior:
+            v[sl] = v[sl] + (v.co - prev[v])
+    # UVs stay: the rim keeps its source's UVs (Blender's inset), so the texture shrinks with the rows, evenly
+    return len(interior)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1460,21 +1534,62 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
             f = lambda v: fmt(context.scene, v)          # noqa: E731
         except Exception:
             f = lambda v: f"{v:.4f}"                      # noqa: E731
+        num = getattr(self, "num", "")
+        tgt = getattr(self, "num_target", 'T')
+        th = f"[{num}|]" if num and tgt == 'T' else f(self.thickness)
+        dp = f"[{num}|]" if num and tgt == 'D' else f(self.depth)
         if context.area:
             context.area.header_text_set(
-                f"Smart Inset  Thickness {f(self.thickness)}  Depth {f(self.depth)}"
-                f"  ·  {'Individual' if self.individual else 'Region'} (wheel/B)"
-                f"  ·  Outset {'on' if self.outset else 'off'} (Alt)  ·  Even {'on' if self.even else 'off'} (E)"
-                f"  ·  {self.mode.title()} (C)  ·  Ctrl depth · Shift precise · click/Enter ok · Esc cancel")
+                f"Smart Inset  Thickness {th}  Depth {dp}  ·  type a value (Tab: thickness/depth, Backspace)"
+                f"  ·  {'Individual' if self.individual else 'Region'} (B)"
+                f"  ·  Outset {'on' if self.outset else 'off'} (O)  ·  Even {'on' if self.even else 'off'} (E)"
+                f"  ·  {self.mode.title()} (C)  ·  Ctrl depth · Shift precise · Alt+mouse navigates"
+                f"  ·  click/Enter ok · Esc/RMB/Ctrl+Z cancel")
+
+    NUM_KEYS = {'ZERO': '0', 'ONE': '1', 'TWO': '2', 'THREE': '3', 'FOUR': '4', 'FIVE': '5', 'SIX': '6',
+                'SEVEN': '7', 'EIGHT': '8', 'NINE': '9', 'NUMPAD_0': '0', 'NUMPAD_1': '1', 'NUMPAD_2': '2',
+                'NUMPAD_3': '3', 'NUMPAD_4': '4', 'NUMPAD_5': '5', 'NUMPAD_6': '6', 'NUMPAD_7': '7',
+                'NUMPAD_8': '8', 'NUMPAD_9': '9', 'PERIOD': '.', 'NUMPAD_PERIOD': '.', 'COMMA': '.'}
+
+    def _apply_num(self, context):
+        """Typed value -> thickness or depth (in scene units)."""
+        txt = getattr(self, "num", "")
+        try:
+            v = float(txt) if txt not in ("", "-", ".", "-.") else None
+        except ValueError:
+            v = None
+        if v is not None:
+            try:
+                us = context.scene.unit_settings
+                if us.system != 'NONE' and us.scale_length > 0:
+                    v = v / us.scale_length
+            except Exception:
+                pass
+            if getattr(self, "num_target", 'T') == 'D':
+                self.depth = v
+            else:
+                self.thickness = max(1e-4, abs(v))
+        self._refresh(context)
 
     def modal(self, context, event):
+        num = getattr(self, "num", "")
+        # Maya / emulated navigation: Alt + mouse never touches the tool, it goes to the view
+        if event.alt and event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE', 'MOUSEMOVE',
+                                        'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'TRACKPADPAN', 'TRACKPADZOOM'}:
+            self._reanchor = True
+            return {'PASS_THROUGH'}
+        if event.type in {'LEFT_ALT', 'RIGHT_ALT', 'OSKEY'}:
+            return {'PASS_THROUGH'}
         if event.type == 'MOUSEMOVE':
+            if num:                                       # a typed value wins over the mouse (like Blender)
+                return {'RUNNING_MODAL'}
             m = Vector((event.mouse_region_x, event.mouse_region_y))
             d = (m - self.c2d).length
-            if event.ctrl != self.ctrl or event.shift != self.shift:      # re-anchor: no jump on Ctrl/Shift
-                self.ctrl, self.shift = event.ctrl, event.shift
+            if (event.ctrl != self.ctrl or event.shift != self.shift or getattr(self, "_reanchor", False)):
+                self.ctrl, self.shift = event.ctrl, event.shift     # re-anchor: no jump on Ctrl/Shift/navigation
                 self.anchor = d
                 self.base_t, self.base_d = self.thickness, self.depth
+                self._reanchor = False
             k = self.px * (0.1 if event.shift else 1.0)
             if event.ctrl:
                 self.depth = self.base_d + (d - self.anchor) * k
@@ -1483,13 +1598,34 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
             self._refresh(context)
             return {'RUNNING_MODAL'}
         if event.value == 'PRESS':
-            if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'B', 'I'}:
+            if event.type == 'Z' and (event.ctrl or getattr(event, "oskey", False)):
+                return self._end(context, False)          # Ctrl+Z steps back: the inset is undone
+            if event.type in self.NUM_KEYS and not event.ctrl:
+                self.num = num + self.NUM_KEYS[event.type]
+                self._apply_num(context)
+                return {'RUNNING_MODAL'}
+            if event.type in {'MINUS', 'NUMPAD_MINUS'}:
+                self.num = num[1:] if num.startswith("-") else "-" + num
+                self._apply_num(context)
+                return {'RUNNING_MODAL'}
+            if event.type == 'BACK_SPACE':
+                self.num = num[:-1]
+                if not self.num:
+                    self._reanchor = True
+                self._apply_num(context)
+                return {'RUNNING_MODAL'}
+            if event.type == 'TAB':
+                self.num_target = 'D' if getattr(self, "num_target", 'T') == 'T' else 'T'
+                self.num = ""
+                self._refresh(context)
+                return {'RUNNING_MODAL'}
+            if event.type in {'B', 'I'}:
                 self.individual = not self.individual
                 if self.individual:
                     self.outset = False
                 self._refresh(context)
                 return {'RUNNING_MODAL'}
-            if event.type in {'LEFT_ALT', 'RIGHT_ALT', 'O'}:
+            if event.type == 'O':
                 if not self.individual:
                     self.outset = not self.outset
                 self._refresh(context)
@@ -1506,7 +1642,9 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
                 return self._end(context, True)
             if event.type in {'ESC', 'RIGHTMOUSE'}:
                 return self._end(context, False)
-        if event.type in {'MIDDLEMOUSE', 'TRACKPADPAN', 'TRACKPADZOOM'}:
+        if event.type in {'MIDDLEMOUSE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'TRACKPADPAN', 'TRACKPADZOOM',
+                          'NDOF_MOTION'}:
+            self._reanchor = True
             return {'PASS_THROUGH'}
         return {'RUNNING_MODAL'}
 

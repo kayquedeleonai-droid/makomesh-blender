@@ -2,6 +2,17 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.71.0
+
+- **Quad Cage**: field-aligned layout (cross field from curvature, borders and strokes); about half the poles overall and two thirds fewer on curved areas, 0 on hard edges. Four-sided patches become clean grids. New Topology option: Auto / Keep / Remesh — light, mostly-quad meshes are cleaned and given holding loops instead of remeshed (default cube: 5,578 → 54 faces).
+- **Auto Quads**: guide strokes steer the flow; non-closed meshes are repaired automatically or the exact reason is shown, and the selection is always restored.
+- **Smart Inset**: Alt + mouse is navigation again (outset moved to O); typed values; Ctrl+Z cancels; vertices inside the region follow the rim.
+- **Edit Mode**: Create tiles add the primitive into the edited mesh; curves, Make Live and cutters explain instead of silently leaving Edit Mode.
+- **Keys**: one smooth-preview implementation owns Alt+1/2/3 and PageUp/Down; with Maya keys E is Rotate and the extrude step is Ctrl+E.
+- **Quad Draw**: hover on a 2M-triangle mesh drops from ~220 ms to a few ms.
+- **Export**: Studio QC runs first (Auto / On / Off), with a report, Select buttons and Export Anyway.
+- Fixed a crash in Smart Retopo / Auto Quads when the voxel step could not be applied.
+
 ## 0.70.0
 
 - **Every overlay closes like it should**: drawers, cards and menus close on a click anywhere outside them, in any view, or Esc; only one is open at a time; keys don't fire behind them.
