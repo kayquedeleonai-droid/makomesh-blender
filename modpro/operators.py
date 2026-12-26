@@ -435,7 +435,9 @@ class MODPRO_OT_extrude(ModProEditOp, bpy.types.Operator):
         if em and not (vm or fm):
             return 'EDGE' if has_e else 'AUTO'
         if vm and not (em or fm):
-            return 'VERT'
+            # Vertex mode is Blender's default: a face (or edge) whose corners are all selected must extrude as
+            # that face / edge, like Blender's and Maya's extrude, not as loose vertices with wire spikes.
+            return 'AUTO' if (has_f or has_e) else 'VERT'
         return 'AUTO'                  # several modes on: faces first, then edges, then vertices
 
     def _auto_dir(self, context, elem):

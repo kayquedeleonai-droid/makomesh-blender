@@ -2,6 +2,14 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.63.1: Fixes from the modeling stress test
+
+- Check Mesh no longer freezes Blender on non-symmetric or non-manifold parts.
+- Smart Retopo works on meshes over 4000 vertices again (and leaves nothing half-made on failure).
+- USD Cage export can run (its button was always disabled).
+- Extrude in vertex select mode no longer extrudes loose vertices into spikes when faces are selected.
+- Changing a cylinder's Radius no longer turns it into a cone: Top Radius follows unless you tapered it.
+
 ## 0.63.0: The redesigned panel and 14 new tools
 
 Panel

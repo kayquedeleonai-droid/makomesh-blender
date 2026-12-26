@@ -307,13 +307,10 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
         return {'FINISHED'}
 
 
-class MODPRO_OT_export_usd_cage(bpy.types.Operator):
-    """USD Cage (film): the subdivision cage with Catmull-Clark scheme and edge / vertex creases, no modifiers
-applied except the ones you keep, centimeters by default"""
-    bl_idname = "modpro.export_usd_cage"
-    bl_label = "USD Cage (film)"
+class _CageExport:
+    """Shared body of the cage exporters. Not registered: subclassing a *registered* operator class makes Blender
+    lose the parent's Python class (its poll then always fails and the button greys out)."""
     bl_options = {'REGISTER'}
-    preset = 'USD_CAGE'
 
     @classmethod
     def poll(cls, context):
@@ -326,7 +323,15 @@ applied except the ones you keep, centimeters by default"""
         return bpy.ops.modpro.export(preset=self.preset)
 
 
-class MODPRO_OT_export_abc_cage(MODPRO_OT_export_usd_cage):
+class MODPRO_OT_export_usd_cage(_CageExport, bpy.types.Operator):
+    """USD Cage (film): the subdivision cage with Catmull-Clark scheme and edge / vertex creases, no modifiers
+applied except the ones you keep, centimeters by default"""
+    bl_idname = "modpro.export_usd_cage"
+    bl_label = "USD Cage (film)"
+    preset = 'USD_CAGE'
+
+
+class MODPRO_OT_export_abc_cage(_CageExport, bpy.types.Operator):
     """Alembic Cage: the subdivision cage in Alembic's subdivision schema with creases, no modifiers applied except
 the ones you keep, centimeters by default"""
     bl_idname = "modpro.export_abc_cage"

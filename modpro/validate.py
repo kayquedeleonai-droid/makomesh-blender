@@ -101,8 +101,13 @@ def _start_loops(fa, fb, ea, eb, vmap):
 
 def _flood(queue, vmap, fmap, side_a):
     ok = True
-    while queue:
+    tried = set()          # face pairs already attempted: a failed pair can re-queue its neighbours, which re-queue
+    while queue:           # it, so without this the queue grows without end on non-symmetric / non-manifold meshes
         na, nb, ea, eb = queue.popleft()
+        key = (na, nb, ea, eb)
+        if key in tried:
+            continue
+        tried.add(key)
         if na in fmap:
             if fmap[na] is not nb:
                 ok = False

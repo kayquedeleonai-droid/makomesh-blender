@@ -161,7 +161,7 @@ def report(bm, src_bm, src_bvh):
     quads = sum(1 for f in bm.faces if len(f.verts) == 4)
     poles = sum(1 for v in bm.verts if not v.is_boundary and len(v.link_edges) not in (4,))
     res_bvh = BVHTree.FromBMesh(bm)
-    dev = [res_bvh.find_nearest(v.co)[3] or 0.0 for v in src_bm.verts[:: max(1, len(src_bm.verts) // 4000)]]
+    dev = [res_bvh.find_nearest(v.co)[3] or 0.0 for v in list(src_bm.verts)[:: max(1, len(src_bm.verts) // 4000)]]
     size = max((max(v.co[i] for v in src_bm.verts) - min(v.co[i] for v in src_bm.verts)) for i in range(3)) or 1.0
     return {
         "faces": faces,

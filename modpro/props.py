@@ -193,8 +193,23 @@ def _upd(self, context):
             sync_panel_cutters(obj)
 
 
-def F(name, default, mn=0.0, mx=None, unit='LENGTH', desc=""):
-    kw = dict(name=name, default=default, min=mn, update=_upd, description=desc, step=10, precision=3)
+def _upd_radius(self, context):
+    """A straight cylinder stays straight: when Top Radius matched the old Radius, it follows the new one
+    (otherwise changing Radius on a cylinder silently turned it into a cone)."""
+    obj = self.id_data
+    prev = obj.get("_mk_rprev") if isinstance(obj, bpy.types.Object) else None
+    if self.kind == 'CYLINDER' and prev is not None and abs(self.radius_top - prev) < 1e-6 \
+            and abs(self.radius_top - self.radius) > 1e-9:
+        obj["_mk_rprev"] = self.radius
+        self.radius_top = self.radius          # its own update rebuilds the part
+        return
+    if isinstance(obj, bpy.types.Object):
+        obj["_mk_rprev"] = self.radius
+    _upd(self, context)
+
+
+def F(name, default, mn=0.0, mx=None, unit='LENGTH', desc="", update=None):
+    kw = dict(name=name, default=default, min=mn, update=update or _upd, description=desc, step=10, precision=3)
     if unit:
         kw['subtype'] = 'DISTANCE'
     if mx is not None:
@@ -228,7 +243,7 @@ class ModProSettings(bpy.types.PropertyGroup):
     seg_y: I("Segments Y", 1)
     seg_z: I("Segments Z", 1)
 
-    radius: F("Radius", 1.0, 0.0001)
+    radius: F("Radius", 1.0, 0.0001, update=_upd_radius)
     radius_top: F("Top Radius", 1.0, 0.0, desc="Use 0 for a pointed cone")
     minor_radius: F("Minor Radius", 0.25, 0.0001)
     height: F("Height", 2.0, 0.0001)
