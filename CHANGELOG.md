@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.61.10: Clearer icons
+
+- 26 icons redrawn so none look alike at panel size: Vent, Spring, Mirror X/Y/Z (one shared glyph), Apply Location/Rotation/Scale, Flatten vs Push, Smooth vs Wave, Inset, Hole, Retopo, Deform, Lattice, Grid, Make Live, Local, Torus, Ellipse, Wire, Solid, Sphere.
+
 ## 0.61.9: Fixes from the QA pass
 
 - Contours (C) now make rings when you drag; Esc goes back to Quad Draw instead of closing it.
