@@ -110,6 +110,10 @@ def apply(context=None):
             marking.add_nav_keymaps(kc, SimpleNamespace(maya_frame=True))
             _fallback.extend(marking.addon_keymaps[n0:])
     add_tool_keys()
+    try:                                      # B = soft selection, as in Maya
+        bpy.context.scene.modpro_soft_bkey = True
+    except AttributeError:
+        pass
     return MAYA_CHANGES
 
 
@@ -131,6 +135,10 @@ def revert(context=None):
                 pass
         _fallback.clear()
     remove_tool_keys()
+    try:
+        bpy.context.scene.modpro_soft_bkey = False     # B back to Blender's box select
+    except AttributeError:
+        pass
     _save_state({"active": False, "prev": prev})
 
 

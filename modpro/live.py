@@ -19,7 +19,9 @@ from mathutils import Matrix, Vector
 from .placement import _frame
 
 SNAP_KEYS = ("use_snap", "snap_elements_base", "snap_elements_individual", "use_snap_align_rotation",
-             "snap_target", "use_snap_self", "use_snap_backface_culling", "use_snap_translate")
+             "snap_target", "use_snap_self", "use_snap_backface_culling", "use_snap_translate",
+             "use_snap_edit", "use_snap_nonedit", "use_snap_selectable", "use_snap_rotate", "use_snap_scale",
+             "use_snap_peel_object", "snap_face_nearest_steps")
 
 
 def live_object(context=None):
@@ -178,11 +180,18 @@ def set_live(context, obj):
     ts = scene.tool_settings
     ts.use_snap = True
     ts.snap_elements_base = {'FACE'}
-    ts.snap_elements_individual = {'FACE_PROJECT'}
+    ts.snap_elements_individual = {'FACE_PROJECT'}   # "Project individual elements" onto the live part
     ts.use_snap_align_rotation = True
     ts.snap_target = 'CENTER'       # objetos grudam pela origem
     ts.use_snap_self = False
     ts.use_snap_backface_culling = True
+    for k, v in (("use_snap_translate", True), ("use_snap_edit", True), ("use_snap_nonedit", True),
+                 ("use_snap_selectable", False)):      # the live part is unselectable but must still be a target
+        try:
+            setattr(ts, k, v)
+        except (AttributeError, TypeError):
+            pass
+    live_all_reset()
 
 
 class MODPRO_OT_make_live(bpy.types.Operator):
@@ -233,6 +242,211 @@ class MODPRO_OT_live_off(bpy.types.Operator):
 
     def execute(self, context):
         set_live(context, None)
+        return {'FINISHED'}
+
+
+# ---------------------------------------------------------------------------
+# Live for every tool (Maya: anything that moves vertices keeps them on the live surface)
+# ---------------------------------------------------------------------------
+# Snapping (Face Project) covers G with the mouse. Rotate, scale, extrude, slide, smooth and proportional
+# (soft selection) moves are not projected by Blender, so after any edit that moved vertices we pull the vertices
+# that moved (and new ones) onto the closest point of the live surface. Selection-only changes move nothing and are
+# left alone; undo/redo only refresh the reference positions.
+
+_coords = {}            # object name -> list of local vertex positions after the last sync
+_flags = {"pending": False, "resync": False}
+PERSISTENT_MODALS = {"MODPRO_OT_hud_modal", "MODPRO_OT_panel_modal"}
+LIVE_ALL_MAX_VERTS = 400_000
+MOVE_EPS = 1e-7
+
+
+def live_all_reset():
+    _coords.clear()
+
+
+def _live_all_on(scene):
+    return getattr(scene, "modpro_live_all", True) and getattr(scene, "modpro_live", None) is not None
+
+
+def _edit_objects(context, live):
+    objs = getattr(context, "objects_in_mode", None) or ([context.edit_object] if context.edit_object else [])
+    return [o for o in objs if o is not None and o.type == 'MESH' and o != live and o.mode == 'EDIT']
+
+
+def _surface(context, live):
+    """(bvh in the live part's local space, matrix_world) of what you see of the live part."""
+    from mathutils.bvhtree import BVHTree
+    dg = context.evaluated_depsgraph_get()
+    ev = live.evaluated_get(dg)
+    return BVHTree.FromObject(ev, dg), live.matrix_world.copy()
+
+
+def project_points(context, points_w, live=None, offset=0.0, surf=None):
+    """Closest point on the live surface for each world point (None where there is no surface)."""
+    live = live or live_object(context)
+    if live is None:
+        return [None] * len(points_w)
+    bvh, mw = surf or _surface(context, live)
+    mwi = mw.inverted()
+    nm = mwi.to_3x3().transposed()
+    out = []
+    for p in points_w:
+        loc, nor, _i, _d = bvh.find_nearest(mwi @ p)
+        if loc is None:
+            out.append(None)
+            continue
+        w = mw @ loc
+        if offset:
+            w = w + (nm @ nor).normalized() * offset
+        out.append(w)
+    return out
+
+
+def stick_verts(context, obj, bm, verts, live=None, surf=None):
+    """Put these vertices of obj (Edit Mode bmesh) on the live surface. Returns how many moved."""
+    live = live or live_object(context)
+    if live is None or not verts:
+        return 0
+    mw = obj.matrix_world
+    mwi = mw.inverted()
+    off = getattr(context.scene, "modpro_live_offset", 0.0)
+    hits = project_points(context, [mw @ v.co for v in verts], live, off, surf)
+    n = 0
+    for v, h in zip(verts, hits):
+        if h is not None:
+            v.co = mwi @ h
+            n += 1
+    return n
+
+
+def sync_live(context, project=True):
+    """Compare every edit object with its last known positions: vertices that moved (or are new) go onto the live
+    surface. project=False only stores the positions (after undo, on entering Edit Mode). Returns how many stuck."""
+    import bmesh
+    live = live_object(context)
+    if live is None:
+        _coords.clear()
+        return 0
+    surf = None
+    total = 0
+    seen = set()
+    for obj in _edit_objects(context, live):
+        seen.add(obj.name)
+        bm = bmesh.from_edit_mesh(obj.data)
+        if len(bm.verts) > LIVE_ALL_MAX_VERTS:
+            continue
+        bm.verts.ensure_lookup_table()
+        old = _coords.get(obj.name)
+        if old is None and len(obj.data.vertices):
+            # first look since Edit Mode began: the object-mode mesh still holds the positions from then
+            old = [tuple(v.co) for v in obj.data.vertices]
+        moved = []
+        if project and old is not None and len(bm.verts) >= len(old):
+            for i, v in enumerate(bm.verts):
+                if i >= len(old):
+                    moved.append(v)                     # new vertices (extrude, duplicate, cuts)
+                else:
+                    o = old[i]
+                    c = v.co
+                    if abs(c.x - o[0]) > MOVE_EPS or abs(c.y - o[1]) > MOVE_EPS or abs(c.z - o[2]) > MOVE_EPS:
+                        moved.append(v)
+        if moved:
+            if surf is None:
+                surf = _surface(context, live)
+            total += stick_verts(context, obj, bm, moved, live, surf)
+            bmesh.update_edit_mesh(obj.data, loop_triangles=True, destructive=False)
+        _coords[obj.name] = [tuple(v.co) for v in bm.verts]
+    for k in list(_coords):
+        if k not in seen:
+            del _coords[k]
+    return total
+
+
+def _busy(context):
+    wm = context.window_manager
+    for win in getattr(wm, "windows", []):
+        for op in getattr(win, "modal_operators", []):
+            if op.bl_idname not in PERSISTENT_MODALS:
+                return True
+    return False
+
+
+def _tick():
+    ctx = bpy.context
+    try:
+        if _busy(ctx):
+            return 0.12                             # still dragging: look again when the tool is done
+    except (AttributeError, ReferenceError):
+        pass
+    _flags["pending"] = False
+    try:
+        if ctx.mode != 'EDIT_MESH' or not _live_all_on(ctx.scene):
+            _coords.clear()
+            return None
+        resync = _flags["resync"]
+        _flags["resync"] = False
+        n = sync_live(ctx, project=not resync)
+        if n:
+            try:
+                bpy.ops.ed.undo_push(message="Live: stick to surface")
+            except RuntimeError:
+                pass
+    except (ReferenceError, RuntimeError, AttributeError):
+        pass
+    return None
+
+
+@bpy.app.handlers.persistent
+def _on_depsgraph(scene, depsgraph):
+    if not _live_all_on(scene):
+        return
+    if not any(u.is_updated_geometry for u in depsgraph.updates):
+        return
+    if not _flags["pending"]:
+        _flags["pending"] = True
+        bpy.app.timers.register(_tick, first_interval=0.05)
+
+
+@bpy.app.handlers.persistent
+def _on_undo(scene, *_a):
+    _flags["resync"] = True                         # undo/redo: take the positions as they are
+
+
+class MODPRO_OT_live_all_tools(bpy.types.Operator):
+    """Live for every tool: rotate, scale, extrude, slide and soft-selection moves keep the vertices on the live
+surface (toggle)"""
+    bl_idname = "modpro.live_all_tools"
+    bl_label = "Live for All Tools"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        sc = context.scene
+        sc.modpro_live_all = not sc.modpro_live_all
+        live_all_reset()
+        self.report({'INFO'}, "Live for all tools: " + ("on" if sc.modpro_live_all else "off (G snapping only)"))
+        return {'FINISHED'}
+
+
+class MODPRO_OT_live_stick_selection(bpy.types.Operator):
+    """Put the selected vertices on the live surface now (closest point, like a Shrinkwrap on the selection)"""
+    bl_idname = "modpro.live_stick_selection"
+    bl_label = "Stick Selection to Live"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return live_object(context) is not None and context.mode == 'EDIT_MESH'
+
+    def execute(self, context):
+        import bmesh
+        live = live_object(context)
+        n = 0
+        for obj in _edit_objects(context, live):
+            bm = bmesh.from_edit_mesh(obj.data)
+            n += stick_verts(context, obj, bm, [v for v in bm.verts if v.select], live)
+            bmesh.update_edit_mesh(obj.data)
+        sync_live(context, project=False)
+        self.report({'INFO'}, f"{n} vertices on {live.name}")
         return {'FINISHED'}
 
 
@@ -346,7 +560,7 @@ class MODPRO_OT_place_on_live(bpy.types.Operator):
 
 
 classes = (MODPRO_OT_make_live, MODPRO_OT_live_off, MODPRO_OT_live_wire, MODPRO_OT_stick_to_live,
-           MODPRO_OT_place_on_live)
+           MODPRO_OT_place_on_live, MODPRO_OT_live_all_tools, MODPRO_OT_live_stick_selection)
 
 
 def _wire_update(self, context):
@@ -362,9 +576,31 @@ def register():
     bpy.types.Scene.modpro_live_wire = EnumProperty(name="Live Wireframe", items=WIRE_MODES, default='AUTO',
                                                     update=_wire_update,
                                                     description="Wireframe on the live part (Auto: not on dense sculpts)")
+    bpy.types.Scene.modpro_live_all = bpy.props.BoolProperty(
+        name="Live for All Tools", default=True,
+        description="Rotate, scale, extrude, slide and soft-selection moves keep the vertices on the live surface")
+    bpy.types.Scene.modpro_live_offset = FloatProperty(
+        name="Live Offset", default=0.0, subtype='DISTANCE',
+        description="Keep the vertices this far above the live surface (along its normal)")
+    if _on_depsgraph not in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
+    for hl in (bpy.app.handlers.undo_post, bpy.app.handlers.redo_post, bpy.app.handlers.load_post):
+        if _on_undo not in hl:
+            hl.append(_on_undo)
 
 
 def unregister():
+    if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)
+    for hl in (bpy.app.handlers.undo_post, bpy.app.handlers.redo_post, bpy.app.handlers.load_post):
+        if _on_undo in hl:
+            hl.remove(_on_undo)
+    if bpy.app.timers.is_registered(_tick):
+        bpy.app.timers.unregister(_tick)
+    _flags["pending"] = False
+    _coords.clear()
+    del bpy.types.Scene.modpro_live_offset
+    del bpy.types.Scene.modpro_live_all
     del bpy.types.Scene.modpro_live_wire
     del bpy.types.Scene.modpro_live
     for c in reversed(classes):

@@ -2,6 +2,17 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.65.0: Maya parity for modeling
+
+- Make Live for all tools: with a Live surface, moves, rotates, scales, extrudes, slides, smoothing and soft-selection keep the vertices on it (your snap settings come back when Live is off). Option: Live for All Tools, Live Offset; button Stick Selection to Live.
+- Soft Select like Maya: Surface / Volume / Global falloff, 7 curve presets, X symmetry, falloff colors on the vertices. In Edit Mode, B taps it on/off and B+drag sets the radius — when Maya keys are on (or the "B Key (Maya)" option); otherwise B stays Blender's box select.
+- Studio QC: UV overlaps and flips, n-gons in deforming areas, loops around holes, naming rules, frozen transforms, baked history, triangle budget; profiles Game prop / Film hero subD / Creature rig-ready, save/load as JSON, optional check on save.
+- Multi-Cut: Shift snaps to 10% steps with a readout, Ctrl previews a loop, middle-drag slides the new cut.
+- Bridge (segments, twist, smoothness) and Append to Polygon (click a border edge, then points, Enter).
+- SubD Preview: Alt+1 cage, Alt+2 cage + smooth, Alt+3 smooth, Page Up/Down level; creased edges shown.
+- Topology guard: Lock Topology warns when vertex count or order changes; Transfer by ID copies positions from a mesh with the same order.
+- Decals: click a face to place a decal that hugs it; wheel scales, Ctrl+wheel spins; Panel Line, Vent Grille, Warning Stripe presets (no image files) or your own image.
+
 ## 0.64.4: Fixes from the QA review
 
 - Sheet Rig: opening the split editor on a sheet made of several images (or converted from old Front/Side photos) and pressing Enter no longer deletes the views of the other images.

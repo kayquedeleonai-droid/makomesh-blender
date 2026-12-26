@@ -543,6 +543,238 @@ def select_issue(obj, issue):
 
 
 # ---------------------------------------------------------------------------
+# Studio QC checks (used by the QC profiles: qc_profiles.py)
+# ---------------------------------------------------------------------------
+
+def _uv_layer(bm):
+    return bm.loops.layers.uv.active
+
+
+def _uv_area(f, uvl):
+    uv = [l[uvl].uv for l in f.loops]
+    a = 0.0
+    for i in range(len(uv)):
+        p, q = uv[i], uv[(i + 1) % len(uv)]
+        a += p.x * q.y - q.x * p.y
+    return a * 0.5
+
+
+def uv_flipped(bm):
+    """Faces whose UVs are mirrored (negative area in UV space). [] when there are no UVs."""
+    uvl = _uv_layer(bm)
+    if uvl is None:
+        return []
+    return [f for f in bm.faces if _uv_area(f, uvl) < -1e-12]
+
+
+def uv_overlaps(bm, time_box=TIME_BOX):
+    """Faces whose UVs overlap another face's UVs (shared borders don't count). Bucketed on a grid; stops after
+    time_box seconds (partial result)."""
+    from mathutils.geometry import intersect_tri_tri_2d
+    uvl = _uv_layer(bm)
+    if uvl is None:
+        return []
+    tris = []                                     # (face, (a, b, c), bbox)
+    for f in bm.faces:
+        uv = [l[uvl].uv.copy() for l in f.loops]
+        if len(uv) < 3:
+            continue
+        c = sum(uv, Vector((0, 0))) / len(uv)
+        uv = [c + (p - c) * 0.995 for p in uv]    # shrink a hair: touching borders are not overlaps
+        for i in range(1, len(uv) - 1):
+            t = (uv[0], uv[i], uv[i + 1])
+            xs = [p.x for p in t]
+            ys = [p.y for p in t]
+            tris.append((f, t, (min(xs), min(ys), max(xs), max(ys))))
+    if not tris:
+        return []
+    n = max(4, int(len(tris) ** 0.5))
+    x0 = min(t[2][0] for t in tris)
+    y0 = min(t[2][1] for t in tris)
+    span = max(max(t[2][2] for t in tris) - x0, max(t[2][3] for t in tris) - y0, 1e-9)
+    cell = span / n
+    grid = {}
+    for k, (_f, _t, bb) in enumerate(tris):
+        for gx in range(int((bb[0] - x0) / cell), int((bb[2] - x0) / cell) + 1):
+            for gy in range(int((bb[1] - y0) / cell), int((bb[3] - y0) / cell) + 1):
+                grid.setdefault((gx, gy), []).append(k)
+    t_end = time.perf_counter() + time_box
+    bad = set()
+    tested = set()
+    for ks in grid.values():
+        if time.perf_counter() > t_end:
+            break
+        for i in range(len(ks)):
+            fa, ta, ba = tris[ks[i]]
+            for j in range(i + 1, len(ks)):
+                fb, tb, bb = tris[ks[j]]
+                if fa is fb or (fa in bad and fb in bad):
+                    continue
+                if ba[0] > bb[2] or bb[0] > ba[2] or ba[1] > bb[3] or bb[1] > ba[3]:
+                    continue
+                key = (ks[i], ks[j])
+                if key in tested:
+                    continue
+                tested.add(key)
+                if intersect_tri_tri_2d(*ta, *tb):
+                    bad.add(fa)
+                    bad.add(fb)
+    return [f for f in bm.faces if f in bad]
+
+
+def mask_verts(obj, bm, group=""):
+    """The deforming area: vertices of the vertex group (weight > 0), else the selected vertices, else None
+    (= the whole mesh)."""
+    if group and obj is not None:
+        vg = obj.vertex_groups.get(group)
+        dl = bm.verts.layers.deform.active
+        if vg is not None and dl is not None:
+            return {v for v in bm.verts if v[dl].get(vg.index, 0.0) > 0.0}
+    sel = {v for v in bm.verts if v.select}
+    return sel if 0 < len(sel) < len(bm.verts) else None      # everything selected marks nothing
+
+
+def ngons_in_mask(obj, bm, group=""):
+    m = mask_verts(obj, bm, group)
+    return [f for f in bm.faces if len(f.verts) > 4 and (m is None or any(v in m for v in f.verts))]
+
+
+def boundary_loops(bm):
+    """Every hole as an ordered list of vertices (closed border loops only)."""
+    seen = set()
+    loops = []
+    for e0 in bm.edges:
+        if e0 in seen or len(e0.link_faces) != 1:
+            continue
+        seen.add(e0)
+        chain = [e0.verts[0]]
+        prev, v = e0, e0.verts[1]
+        closed = False
+        while True:
+            if v is chain[0]:
+                closed = True
+                break
+            chain.append(v)
+            nxt = [x for x in v.link_edges if x is not prev and len(x.link_faces) == 1 and x not in seen]
+            if not nxt:
+                break
+            prev = nxt[0]
+            seen.add(prev)
+            v = prev.other_vert(v)
+        if closed and len(chain) >= 3:
+            loops.append(chain)
+    return loops
+
+
+def concentric_loops(bm, ring_verts, max_rings=16):
+    """How many clean concentric edge loops surround this hole (eyes, mouth): ring after ring, every face between
+    two rings is a quad that spans them (2 + 2 vertices) and the next ring closes on itself."""
+    ring = set(ring_verts)
+    visited = set(ring)
+    used = set()
+    count = 0
+    for _k in range(max_rings):
+        faces = {f for v in ring for f in v.link_faces} - used
+        if not faces:
+            break
+        nxt_edges = []
+        ok = True
+        nxt = set()
+        for f in faces:
+            if len(f.verts) != 4:
+                ok = False
+                break
+            inside = [v for v in f.verts if v in ring]
+            outside = [v for v in f.verts if v not in visited]
+            if len(inside) != 2 or len(outside) != 2:
+                ok = False
+                break
+            nxt.update(outside)
+            nxt_edges.append(frozenset(outside))
+        if not ok or not nxt:
+            break
+        deg = {}
+        for e in set(nxt_edges):
+            for v in e:
+                deg[v] = deg.get(v, 0) + 1
+        if len(set(nxt_edges)) != len(faces) or any(d != 2 for d in deg.values()) or len(deg) != len(nxt):
+            break
+        # single cycle
+        adj = {}
+        for e in nxt_edges:
+            a, b = tuple(e)
+            adj.setdefault(a, []).append(b)
+            adj.setdefault(b, []).append(a)
+        start = next(iter(nxt))
+        stack, comp = [start], {start}
+        while stack:
+            x = stack.pop()
+            for y in adj[x]:
+                if y not in comp:
+                    comp.add(y)
+                    stack.append(y)
+        if len(comp) != len(nxt):
+            break
+        count += 1
+        used |= faces
+        visited |= nxt
+        ring = nxt
+    return count
+
+
+def hole_loop_report(obj, bm, group=""):
+    """[(hole verts, concentric loop count)] for the marked holes: border loops touching the vertex group, else the
+    selection (a partial one). [] when no hole is marked."""
+    m = mask_verts(obj, bm, group)
+    if not m:
+        return []
+    return [(h, concentric_loops(bm, h)) for h in boundary_loops(bm) if any(v in m for v in h)]
+
+
+def name_ok(name, pattern):
+    import re
+    if not pattern:
+        return True
+    try:
+        return re.fullmatch(pattern, name) is not None
+    except re.error:
+        return False
+
+
+def transforms_frozen(obj, location=False, tol=1e-5):
+    if any(abs(a) > tol for a in obj.rotation_euler) or any(abs(c - 1.0) > tol for c in obj.scale):
+        return False
+    if obj.rotation_mode == 'QUATERNION' and any(abs(a - b) > tol for a, b in zip(obj.rotation_quaternion,
+                                                                               (1, 0, 0, 0))):
+        return False
+    if location and any(abs(c) > tol for c in obj.location):
+        return False
+    return True
+
+
+def history_left(obj, allowed=()):
+    """What is still 'live history' (Maya: construction history): modifiers not in allowed (types) and Mako History
+    steps."""
+    out = [m.name for m in obj.modifiers if m.type not in set(allowed)]
+    h = getattr(obj, "modpro_hist", None)
+    if h is not None and (len(getattr(h, "steps", ())) or getattr(h, "base_mesh", None) is not None):
+        out.append("Mako History")
+    return out
+
+
+def tri_count(obj, evaluated=True):
+    if evaluated:
+        dg = bpy.context.evaluated_depsgraph_get()
+        ev = obj.evaluated_get(dg)
+        me = ev.to_mesh()
+        try:
+            return sum(len(p.vertices) - 2 for p in me.polygons)
+        finally:
+            ev.to_mesh_clear()
+    return sum(len(p.vertices) - 2 for p in obj.data.polygons)
+
+
+# ---------------------------------------------------------------------------
 # Operators
 # ---------------------------------------------------------------------------
 

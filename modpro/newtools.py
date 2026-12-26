@@ -68,3 +68,30 @@ NEW_TOOLS += [   # Mako Sheet Rig (sheet.py)
     ("retopo", "Model Sheet", "modpro.sheet_open", "ref_photo",
      "Step 0: the model sheet. Opens the split editor, or adds a sheet (old photo references are converted)"),
 ]
+NEW_TOOLS += [   # Maya parity (live.py, softsel.py, qc_profiles.py, bridge.py, subdpreview.py, topoguard.py, decals.py)
+    ("editar", "Live for All Tools", "modpro.live_all_tools", "magnet",
+     "With a live part: rotate, scale, extrude, slide and soft-selection moves keep the vertices on its surface "
+     "(Maya Make Live). Click again: only G snaps"),
+    ("editar", "Stick to Live", "modpro.live_stick_selection", "magnet",
+     "Put the selected vertices on the live surface now (closest point)"),
+    ("editar", "Soft Select", "modpro.soft_select", "proportional",
+     "Soft selection (Maya B): on/off. Hold B and drag in Edit Mode = radius. Surface / Volume / Global falloff, "
+     "curve presets and X symmetry in Adjust Last Operation"),
+    ("editar", "Bridge", "modpro.bridge", "bridge",
+     "Faces between two selected border loops: segments, twist, smoothness (Maya Bridge)"),
+    ("editar", "Append to Polygon", "modpro.append_polygon", "face",
+     "Click a border edge, then points (or border vertices): Enter builds the face (Maya)"),
+    ("visual", "SubD Preview", "modpro.subd_preview", "Subdivision",
+     "Smooth preview with the cage wire and creases: Alt+1 cage · Alt+2 cage + smooth · Alt+3 smooth · "
+     "Page Up/Down level (1/2/3 stay Blender's select modes)"),
+    ("retopo", "Studio QC", "modpro.qc_run", "cleanup",
+     "QC profiles (Game prop, Film hero subD, Creature rig-ready or your JSON): UV overlaps / flips, n-gons in "
+     "deforming areas, loops around eyes/mouth, naming, frozen transforms, history, poly budget. Select buttons"),
+    ("retopo", "Lock Topology", "modpro.topo_lock", "lock",
+     "Blend-shape safe: warns as soon as an operation changes the vertex count or order. Click again to unlock"),
+    ("retopo", "Transfer by ID", "modpro.transfer_by_id", "shape_key",
+     "Copy vertex positions from the other selected mesh with the same vertex order (as a shape key or direct)"),
+    ("acabamento", "Decal", "modpro.decal_place", "decal",
+     "Click a face: a decal that hugs it (panel line, vent grille, warning stripe, or your image). Wheel = size, "
+     "Ctrl+wheel = spin"),
+]
