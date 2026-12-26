@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.65.1
+
+- **Command palette** (Alt+Space): fuzzy search for every tool, recent tools first, Ctrl+1–8 sets a favorite.
+- **Shortcut sheet** (hold ? or F1, tap to pin): the keys for your current settings and mode.
+- **Tour and What's new**: four short cards on first run; after an update, a card lists what changed.
+- **Profiles**: Hard-surface, Retopo and Sheet layouts; save your own, switch, import/export JSON to share with a team.
+- **History preview** (API): a ghost of the part at any step, built on a throw-away mesh.
+- New docs: manual (15 pages), video scripts and a demo scene script in `docs/`.
+
 ## 0.65.0: Maya parity for modeling
 
 - Make Live for all tools: with a Live surface, moves, rotates, scales, extrudes, slides, smoothing and soft-selection keep the vertices on it (your snap settings come back when Live is off). Option: Live for All Tools, Live Offset; button Stick Selection to Live.

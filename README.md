@@ -1,36 +1,63 @@
-# Mako Mesh
+<p align="center"><img src="branding/mako_mesh_icon_256.png" width="96" alt="Mako Mesh"></p>
 
-A Blender add-on (Blender 4.2+, tested on 5.3) for fast hard-surface and organic modeling: an editable construction History, live cuts and G2 bevels, Panel Lines, Smooth Subdivide, rigs, nature, simulation, a parts and materials library, and a fast panel drawn in the 3D view.
+<h1 align="center">Mako Mesh</h1>
+<p align="center"><b>Hard-surface modeling for Blender, with a History you can edit.</b><br>
+Blender 4.2+ · tested on 5.3.1 · GPL-3.0-or-later</p>
+
+---
+
+Mako Mesh puts a fast, compact panel inside the 3D view and turns every Edit Mode action into a step you can change later. Model a part, go back to the third step, make the extrude deeper — everything after it rebuilds. Around that core: live cuts, smart bevels, an inset that never folds, Maya-grade Quad Draw retopology and a Sheet Rig for modeling on a model sheet.
+
+## Highlights
+
+- **Editable History** — extrude, inset, bevel, flatten, bridge… each one a step. Change values, reorder, turn off, copy to other parts; hover a step to see a ghost of the part at that point.
+- **Smart Inset** — Blender's inset, minus the overlaps: short edges merge, crowded vertices stop before crossing.
+- **Quad Draw** — dots, quads, loops, strips, relax brush, patches, contours, live symmetry, on a sculpt or on a plane.
+- **Sheet Rig** — one model sheet in; front, side, back and top split onto their axes, each visible only in its view.
+- **Instant Cut & live cutters** — draw a cut and it's done; or keep the cutter live and move it later. Clean + Bevel fixes boolean leftovers.
+- **Check Mesh & Export Ready** — rig-ready checks with Select buttons; one-click GLB / FBX (Unity, Unreal) / STL / OBJ / USD and Alembic cages.
+- **Find anything** — **Alt+Space** command palette, **?** shortcut sheet, favorites on **1–8**, workspace profiles you can share with a team.
 
 ## Install
 
-1. Download the newest `Mako-Mesh-<version>.zip` from [Releases](../../releases).
-2. In Blender: Edit → Preferences → Get Extensions → ⌄ menu → **Install from Disk…**, and choose the zip.
+1. Download `Mako-Mesh-<version>.zip` from [Releases](../../releases).
+2. Blender: *Edit › Preferences › Get Extensions › ⌄ › Install from Disk…* and pick the zip.
+3. A short tour opens in the 3D view. Press **Alt+Space** and type what you need.
 
 ## Updates
 
-Mako checks for new versions by itself when Blender starts (Preferences → System → Network → **Allow Online Access** must be on). When there is one, a green banner appears in the Mako panel. **Update** installs it in the same session, and your favorites, section order, theme and preferences are kept.
+Mako checks for new versions when Blender starts (needs *Preferences › System › Network › Allow Online Access*). A banner in the panel offers **Update**: it installs in the same session and keeps your favorites, profiles, theme and preferences. After an update, a card lists what's new.
 
-You can also add the repository to Blender: Preferences → Get Extensions → Repositories → **+** → Add Remote Repository, URL:
+You can also add the repository to Blender: *Get Extensions › Repositories › + › Add Remote Repository*:
 
 ```
 https://kayquedeleonai-droid.github.io/makomesh-blender/index.json
 ```
 
-## Publishing a new version
+## Learn
 
-1. Change the add-on in `modpro/`.
-2. Raise `version` in `modpro/blender_manifest.toml` and add a section on top of `CHANGELOG.md`; its first line becomes the update note.
-3. Push to `main`.
+- [Manual](docs/manual/index.md) — one page per tool group, every shortcut, short how-tos.
+- Hold **?** (or **F1**) over the viewport for every key, with the ones for your mode highlighted.
+- One-minute videos: History · Sheet Rig · Smart Inset · Quad Draw · Instant Cut · Dense meshes.
+- Demo scene: `python docs/tools/make_demo_scene.py` (run with Blender) builds a model sheet and a half-modeled prop to practise on.
 
-The workflow in `.github/workflows/publish.yml` builds the zip, creates the GitHub Release and publishes `index.json` on GitHub Pages. The first time, set the Pages source: Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+## Shortcuts you'll use daily
 
-## Layout
+| Keys | |
+|---|---|
+| **Alt+Space** | Command palette |
+| **1–8** | Favorites |
+| **? / F1** | Shortcut sheet |
+| **E · I · Ctrl+B** | Extrude · Smart Inset · Bevel as History steps |
+| **'** | Hide the model sheet in this viewport |
+| **Shift+Alt+A** | Pie menu |
 
-- `modpro/`: the add-on (its extension id stays `modpro`, so files and settings from older versions keep working).
-- `tools/make_repo.py`: builds the extension repository (`index.json` + zip).
-- `tools/*.py`: generators for the theme previews and the sculpt icon concepts.
+## For developers
+
+- `modpro/` — the add-on. Its extension id stays `modpro` so settings and files from every older version keep working.
+- `tools/make_repo.py` — builds the extension repository (`index.json` + zip).
+- **Publishing**: raise `version` in `modpro/blender_manifest.toml`, add a section on top of `CHANGELOG.md` (its first line is the update note and the What's new card's title), push to `main`. `.github/workflows/publish.yml` builds the zip, creates the Release and publishes `index.json` on GitHub Pages.
 
 ## License
 
-Mako Mesh is free software under the **GNU General Public License v3.0 or later** (see [LICENSE](LICENSE)), the licence Blender add-ons must use. You may use, study, share and change it; versions you distribute must stay under the same licence and come with their source.
+Mako Mesh is free software under the **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)), the license Blender add-ons that use Blender's Python API must use. You may use, study, share and change it; versions you distribute must stay under the same license and come with their source.
