@@ -8,6 +8,7 @@ fire & smoke. Everything can be played, baked, and frozen into normal meshes.
 from math import radians
 
 import bpy
+from .editcheck import guard_poll
 import bmesh
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from mathutils import Matrix, Vector
@@ -34,9 +35,24 @@ def _ensure_world(scene):
 def _with(obj, fn):
     """Run an operator on one object as if it were the only selected/active one."""
     ctx = bpy.context
-    with ctx.temp_override(object=obj, active_object=obj, selected_objects=[obj],
-                           selected_editable_objects=[obj]):
-        return fn()
+    vl = ctx.view_layer
+    prev = vl.objects.active
+    swap = (4, 3, 0) <= bpy.app.version < (5, 2, 0) and prev is not obj  # 4.3-5.1: rigid body constraint ops read the view layer (4.2 crashes with it)
+    if swap:
+        try:
+            vl.objects.active = obj
+        except (RuntimeError, TypeError, ValueError):
+            swap = False
+    try:
+        with ctx.temp_override(object=obj, active_object=obj, selected_objects=[obj],
+                               selected_editable_objects=[obj]):
+            return fn()
+    finally:
+        if swap:
+            try:
+                vl.objects.active = prev
+            except (RuntimeError, TypeError, ValueError, ReferenceError):
+                pass
 
 
 # ---------------------------------------------------------------------------
@@ -221,17 +237,37 @@ def keep_result(objs):
     return n
 
 
+def _drop_fresh(objs):
+    for o in objs:
+        try:
+            if has_snapshot(o):
+                _drop_snapshot(o)
+        except ReferenceError:
+            pass
+
+
 def tracked(execute):
     """Wrap an operator's execute: snapshot the parts it touches, tag everything it creates."""
     def wrapper(self, context):
         sel = list(context.selected_objects)
         act = context.view_layer.objects.active
+        fresh = []                            # snapshots made for this call (dropped again if it cancels)
         for o in sel:
             if o.type == 'MESH' or o.type == 'CURVE':
+                had = has_snapshot(o)
                 snapshot(o)
+                if not had and has_snapshot(o):
+                    fresh.append(o)
         before = set(bpy.data.objects)
         phys_before = {o.name for o in bpy.data.objects if _has_physics(o)}
-        result = execute(self, context)
+        try:
+            result = execute(self, context)
+        except Exception:
+            _drop_fresh(fresh)
+            raise
+        if 'CANCELLED' in result:
+            _drop_fresh(fresh)                # nothing was done: leave no "Mako Orig" copy behind
+            return result
         owner = act.name if act is not None and act.name in bpy.data.objects else (sel[0].name if sel else "")
         if owner and owner in bpy.data.objects and bpy.data.objects[owner].get(MADE_KEY) is not None:
             owner = bpy.data.objects[owner][MADE_KEY]
@@ -422,13 +458,14 @@ def add_rigid(context, objs, preset, shape=None):
         rb.use_margin = True
 
 
+@guard_poll
 class MODPRO_OT_sim_rigid(bpy.types.Operator):
     """Make the selected parts rigid bodies"""
     bl_idname = "modpro.sim_rigid"
     bl_label = "Rigid Body"
     bl_options = {'REGISTER', 'UNDO'}
 
-    preset: EnumProperty(items=[
+    preset: EnumProperty(name="Preset", items=[
         ('ACTIVE', "Falls", "Falls and collides"),
         ('PASSIVE', "Ground / Static", "Doesn't move, others collide with it"),
         ('BOUNCY', "Bouncy", "Light and bouncy, like rubber"),
@@ -509,6 +546,7 @@ def settle(context, movers, frames=120, floor=True, others=None, blast=None, pre
     return finals
 
 
+@guard_poll
 class MODPRO_OT_sim_settle(bpy.types.Operator):
     """Drop the selected parts and let them settle naturally on the ground and other parts, then freeze them"""
     bl_idname = "modpro.sim_settle"
@@ -554,7 +592,7 @@ class MODPRO_OT_sim_soft(bpy.types.Operator):
     bl_label = "Soft Body"
     bl_options = {'REGISTER', 'UNDO'}
 
-    preset: EnumProperty(items=[('JELLY', "Jelly", ""), ('RUBBER', "Rubber", ""), ('DOUGH', "Dough", "")])
+    preset: EnumProperty(name="Preset", items=[('JELLY', "Jelly", ""), ('RUBBER', "Rubber", ""), ('DOUGH', "Dough", "")])
 
     @classmethod
     def poll(cls, context):
@@ -724,7 +762,7 @@ class MODPRO_OT_sim_cloth(bpy.types.Operator):
     bl_label = "Cloth"
     bl_options = {'REGISTER', 'UNDO'}
 
-    kind: EnumProperty(items=[('FLAG', "Flag", ""), ('DRAPE', "Drape", ""), ('INFLATE', "Inflate", "")])
+    kind: EnumProperty(name="Kind", items=[('FLAG', "Flag", ""), ('DRAPE', "Drape", ""), ('INFLATE', "Inflate", "")])
     fabric: EnumProperty(name="Fabric", default='COTTON', items=[
         ('SILK', "Silk", ""), ('COTTON', "Cotton", ""), ('LEATHER', "Leather", ""), ('RUBBER', "Rubber", "")])
     strength: FloatProperty(name="Wind / Pressure", default=0.0, min=0.0,
@@ -797,7 +835,7 @@ class MODPRO_OT_sim_force(bpy.types.Operator):
     bl_label = "Force"
     bl_options = {'REGISTER', 'UNDO'}
 
-    kind: EnumProperty(items=[('WIND', "Wind", "Blows in one direction"),
+    kind: EnumProperty(name="Kind", items=[('WIND', "Wind", "Blows in one direction"),
                               ('TURBULENCE', "Turbulence", "Random gusts and swirls"),
                               ('VORTEX', "Vortex", "Spins things around"),
                               ('FORCE', "Explode", "Pushes everything away from a point"),
@@ -917,7 +955,7 @@ class MODPRO_OT_sim_particles(bpy.types.Operator):
     bl_label = "Particles"
     bl_options = {'REGISTER', 'UNDO'}
 
-    preset: EnumProperty(items=[('SPARKS', "Sparks", ""), ('DUST', "Dust", ""), ('RAIN', "Rain", ""),
+    preset: EnumProperty(name="Preset", items=[('SPARKS', "Sparks", ""), ('DUST', "Dust", ""), ('RAIN', "Rain", ""),
                                 ('DEBRIS', "Debris", ""), ('SCATTER', "Scatter", "")])
     count: IntProperty(name="Count", default=0, min=0, description="0 = preset")
 
@@ -984,7 +1022,7 @@ class MODPRO_OT_sim_fire(bpy.types.Operator):
     bl_label = "Fire & Smoke"
     bl_options = {'REGISTER', 'UNDO'}
 
-    style: EnumProperty(items=[('FIRE', "Fire", ""), ('SMOKE', "Smoke", ""), ('BOTH', "Fire + Smoke", "")])
+    style: EnumProperty(name="Style", items=[('FIRE', "Fire", ""), ('SMOKE', "Smoke", ""), ('BOTH', "Fire + Smoke", "")])
     resolution: IntProperty(name="Detail", default=64, min=16, max=512,
                             description="Domain resolution: higher = more detail, slower")
 
@@ -1042,9 +1080,9 @@ class MODPRO_OT_sim_fire(bpy.types.Operator):
 class MODPRO_OT_sim_fluid_bake(bpy.types.Operator):
     """Bake the fire/smoke of the selected domain (can take a while)"""
     bl_idname = "modpro.sim_fluid_bake"
-    bl_label = "Bake Fire/Smoke"
+    bl_label = "Bake Fire/Smoke Domain"
 
-    clear: BoolProperty(default=False)
+    clear: BoolProperty(name="Clear", default=False)
 
     @classmethod
     def poll(cls, context):
@@ -1088,7 +1126,7 @@ class MODPRO_OT_sim_bake(bpy.types.Operator):
     bl_label = "Bake"
     bl_options = {'REGISTER'}
 
-    clear: BoolProperty(default=False)
+    clear: BoolProperty(name="Clear", default=False)
 
     def execute(self, context):
         if self.clear:
@@ -1179,7 +1217,7 @@ class MODPRO_OT_sim_reset_geo(bpy.types.Operator):
     bl_label = "Reset Geometry"
     bl_options = {'REGISTER', 'UNDO'}
 
-    scope: EnumProperty(items=[('SELECTED', "Selected", "Reset the selected parts (and what their simulation created)"),
+    scope: EnumProperty(name="Scope", items=[('SELECTED', "Selected", "Reset the selected parts (and what their simulation created)"),
                                ('ALL', "All", "Reset every simulated part in the file")])
 
     @classmethod

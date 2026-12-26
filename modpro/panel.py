@@ -66,6 +66,7 @@ state = {"edge": {}, "open": set(), "active": "", "scroll": {}, "mouse": {}, "ho
 _layout = {}        # region pointer -> {"rect", "hits", "clip", "win"}
 _draw_handle = None
 _retired = False
+_ticks = set()                             # pending panel timers (closures), removed on unregister
 _token = None
 _running = False
 _start_pending = False
@@ -1234,7 +1235,9 @@ def _sync_nav():
     _sync_pending = False
     close, _close_sidebar = _close_sidebar, False
     wm = bpy.context.window_manager
-    ui = wm.modpro_ui
+    ui = getattr(wm, "modpro_ui", None)
+    if _retired or ui is None:                  # the add-on was disabled while this was pending
+        return None
     any_hide = False
     for win in wm.windows:
         for area in win.screen.areas:
@@ -1538,9 +1541,9 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     image("search", x + PAD * s + 10 * s, yy - sh_ + 9 * s, 14 * s, 14 * s, 0.8)
     text(x + PAD * s + 32 * s, yy - sh_ + 11 * s, "Search tools…", 10.5 * s, MUTED)
     kx = x + w - PAD * s - 8 * s
-    kw_ = tw("Ctrl Shift Space", 8 * s) + 12 * s
+    kw_ = tw("Ctrl+Shift+Space", 8 * s) + 12 * s
     card(kx - kw_, yy - sh_ + 8 * s, kw_, 16 * s, 4 * s, PANEL, LINE)
-    text(kx - kw_ / 2, yy - sh_ + 12.5 * s, "Ctrl Shift Space", 8 * s, DIM, 'C')
+    text(kx - kw_ / 2, yy - sh_ + 12.5 * s, "Ctrl+Shift+Space", 8 * s, DIM, 'C')
     yy -= sh_ + 14 * s
 
     # favourites
@@ -1703,8 +1706,8 @@ def _set_xray(sp, on):
 
 
 SELECT_BTNS = (("VISIBLE", "Visible only", "Clicks and box select pick only what you see: the faces at the back "
-                "are left alone (X-ray off, in Solid and in Wire)"),
-               ("THROUGH", "Through", "Clicks and box select go through the part and pick the back too (X-ray on)"))
+                "are left alone (X-Ray off, in Solid and in Wire)"),
+               ("THROUGH", "Through", "Clicks and box select go through the part and pick the back too (X-Ray on)"))
 
 
 def _pivot_height(s):
@@ -1720,7 +1723,7 @@ GIZMO_BTNS = (("FIT", "Fit", "Rebuild a local gizmo from the selected points: X 
 
 
 ALIGN_ANCHORS = (("MIN", "Min", "Line up their low sides (left, front, bottom)"),
-                 ("CENTER", "Mid", "Line up their centres"),
+                 ("CENTER", "Mid", "Line up their centers"),
                  ("MAX", "Max", "Line up their high sides (right, back, top)"))
 AXIS_WORDS = {"X": "side to side", "Y": "front to back (depth)", "Z": "up and down"}
 
@@ -1992,8 +1995,8 @@ def _pv_row_flatten(context, c, x, rowy, w, bw, gap, lab, s):
     bx = x + 10 * s + lab
     # Auto / View are two buttons wide when there is room (narrow panels: what is left after X Y Z)
     wide = min(bw * 2 + gap, (x + w - 10 * s - bx - 6 * s - 3 * (bw + gap)) / 2 - gap)
-    for val, name, desc in (("AUTO", "Auto", "Onto the plane the points lie closest to: no axis needed (a row "
-                             "across a part: its ups and downs are pressed out)"),
+    for val, name, desc in (("AUTO", "Auto", "Onto the plane the points lie closest to: no axis needed (for a row "
+                             "across a part, its ups and downs are flattened)"),
                             ("VIEW", "View", "Flat in depth, as you see them now: like scaling to 0 on the depth "
                              "axis")):
         hov = c.hit(bx, rowy, wide, bw, ("flat", val))
@@ -2355,6 +2358,8 @@ def _anim_redraw(dur):
     state["anim_tick_on"] = True
 
     def tick():
+        if _retired:                        # add-on disabled: stop
+            return None
         invalidate()
         hud.tag_redraw()
         if time.time() > state.get("anim_until", 0.0):
@@ -2363,6 +2368,7 @@ def _anim_redraw(dur):
             hud.tag_redraw()
             return None
         return 1 / 60
+    _ticks.add(tick)
     bpy.app.timers.register(tick, first_interval=0.0)
 
 
@@ -2433,6 +2439,8 @@ def _flash(sec):
     state["flash"] = (sec, time.time())
 
     def tick():
+        if _retired:                        # add-on disabled: stop
+            return None
         invalidate()
         hud.tag_redraw()
         f = state.get("flash")
@@ -2442,6 +2450,7 @@ def _flash(sec):
             hud.tag_redraw()
             return None
         return 1 / 30
+    _ticks.add(tick)
     bpy.app.timers.register(tick, first_interval=0.01)
 
 
@@ -3500,9 +3509,14 @@ def _draw_history(context, c, x, top, w, s):
             _aa_line([(xc - k_, yc - k_), (xc + k_, yc + k_)], colx, 1.5 * s, closed=False)
             _aa_line([(xc - k_, yc + k_), (xc + k_, yc - k_)], colx, 1.5 * s, closed=False)
             if dh:
-                state["tip"] = ("Delete step", "Remove this step and rebuild the part · also: right-click "
-                                "the step, or Del with the mouse over it", dx_, yy)
+                state["tip"] = ("Delete step", "Remove this step and rebuild the part · also: Del with the mouse "
+                                "over it, or right-click > Delete Step", dx_, yy)
                 state["tip_fast"] = True
+        if hov and idx >= 0 and not (show_x and state.get("tip", (None,))[0] == "Delete step"):
+            word_, why_ = history.status(h, idx)
+            bits_ = [b_ for b_ in (why_ or history.step_summary(h.steps[idx], 3),) if b_]
+            bits_.append("Right-click: rename, turn off, bake up to here…")
+            state["tip"] = (f"{idx + 1}. {name}", " · ".join(bits_), rx, yy)
         if idx >= 0:
             ex = rx + rw - 24 * s
             eh = c.hit(ex, yy, 22 * s, HROW * s - 2 * s, ("heye", idx))
@@ -3515,12 +3529,14 @@ def _draw_history(context, c, x, top, w, s):
     if 0 <= h.active < n and selm is None:
         if history.is_locked(h, h.active):
             yy -= 26 * s
-            _chip(c, x + 10 * s, yy, w - 20 * s, 24 * s, "Locked by a Blender edit · Unlock (drop that edit)",
-                  ("hist", 'UNLOCK'), s, hexc("f87171"))
+            if _chip(c, x + 10 * s, yy, w - 20 * s, 24 * s,
+                     f"Locked by hand edit {history.last_checkpoint(h) + 1} · Unlock (drop that edit)",
+                     ("hist", 'UNLOCK'), s, hexc("f87171")):
+                state["tip"] = ("Locked", history.lock_reason(h, h.active) + " (right-click the step)", x, yy)
             yy -= 4 * s
         elif h.steps[h.active].broken:
             yy -= 26 * s
-            text(x + w / 2, yy + 8 * s, "Couldn't find where to apply this step", 9 * s, hexc("f87171"), 'C')
+            text(x + w / 2, yy + 8 * s, "Not found after an earlier change · skipped", 9 * s, hexc("f87171"), 'C')
             yy -= 4 * s
     # buttons: the step's actions, then (a row of its own) the part's whole history
     yy -= 26 * s
@@ -4368,6 +4384,8 @@ def _scene_sig():
 
 def _geo_settle_tick():
     """Geometry / transforms changed (a vertex drag, a move): refresh the panel once it has settled."""
+    if _retired:
+        return None
     left = GEO_SETTLE - (time.time() - _geo_t)
     if left > 0.01:
         return left
@@ -4438,8 +4456,11 @@ def _hist_sig(context):
         if o.type == 'CURVE':
             return ("C", len(_curve_rows(o)))
         h = o.modpro_hist
-        steps = tuple((s.name, s.enabled if hasattr(s, "enabled") else True) for s in h.steps)
-        return (o.name, steps, h.active, tuple(m.name for m in _hist_mods(o)), getattr(_sel_mod(o), "name", ""))
+        steps = tuple((s.name, s.enabled if hasattr(s, "enabled") else True, getattr(s, "broken", False))
+                      for s in h.steps)
+        from . import history as _H
+        return (o.name, steps, h.active, _H.last_checkpoint(h), tuple((m.name, m.show_viewport) for m in _hist_mods(o)),
+                getattr(_sel_mod(o), "name", ""), o.modpro.kind if hasattr(o, "modpro") else "")
     except (AttributeError, ReferenceError):
         return None
 
@@ -4500,6 +4521,8 @@ def _kick_panel(tries=[0]):
     tries[0] = 0
 
     def tick():
+        if _retired:                        # add-on disabled: stop
+            return None
         tries[0] += 1
         try:
             wm = bpy.context.window_manager
@@ -4513,6 +4536,7 @@ def _kick_panel(tries=[0]):
         except Exception as e:
             print("Mako panel start:", e)
         return 0.5 if tries[0] < 10 else None
+    _ticks.add(tick)
     bpy.app.timers.register(tick, first_interval=0.1)
 
 
@@ -5032,12 +5056,15 @@ def _redraw_later(dt):
     _redraw_later.pending = True
 
     def tick():
+        if _retired:                        # add-on disabled: stop
+            return None
         _redraw_later.pending = False
         try:
             hud.tag_redraw()
         except Exception:
             pass
         return None
+    _ticks.add(tick)
     bpy.app.timers.register(tick, first_interval=dt)
 
 
@@ -6497,6 +6524,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         if event.value == 'PRESS' and event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'ESC'}:
             ok_ = A2.open_key() if A2.on() else None
             armed = time.time() - state.get("hist_confirm", 0.0) < A2.CONFIRM_S
+            if not armed and state.get("hist_confirm", 0.0):
+                state["hist_confirm"] = 0.0             # Delete History's confirm ran out: it is plainly disarmed
             if ok_ is not None or armed:
                 if event.type == 'ESC':
                     close_overlays()
@@ -6669,7 +6698,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         do_action(context, key, ("fav_del", act[1]), event)
                         hud.tag_redraw()
                     elif act[0] in ("hstep", "hdel") and act[1] >= 0:
-                        do_action(context, key, ("hdel", act[1]), event)
+                        _hist_menu(context, key, act[1])        # a menu (Rename, Bake up to here…), not a delete
                         invalidate()
                         hud.tag_redraw()
                     break
@@ -6699,6 +6728,28 @@ def _hist_preview_hover(context, lay, lx, ly):
             HPV.hide()
     except Exception as e:
         _log("hist preview", e)
+
+
+def _hist_menu(context, key, idx):
+    """Right-click a History step: pick it and open its menu (Rename, Duplicate, Turn Off, Bake up to Here, Copy to
+    Selected, Delete)."""
+    o = _hist_obj(context)
+    if o is None or o.type != 'MESH' or not 0 <= idx < len(o.modpro_hist.steps):
+        return
+    hud.selected_mod.pop(o.name, None)
+    o.modpro_hist.active = idx
+    try:
+        area, region = _area_region(context, key)
+    except Exception:
+        area = region = None
+    try:
+        if area is not None and region is not None:
+            with context.temp_override(area=area, region=region):
+                bpy.ops.wm.call_menu(name="MODPRO_MT_history_step")
+        else:
+            bpy.ops.wm.call_menu(name="MODPRO_MT_history_step")
+    except (RuntimeError, TypeError) as e:
+        toast(f"History: {str(e).splitlines()[-1].replace('Error: ', '')[:60]}")
 
 
 def _hist_drop(context, key, idx, ly):
@@ -7060,6 +7111,13 @@ def unregister():
         except (ReferenceError, RuntimeError):
             pass
     _keymaps.clear()
+    for _t in (_sync_nav, _preload_step, _geo_settle_tick, *list(_ticks)):   # timers still pending must not fire after disable
+        try:
+            if bpy.app.timers.is_registered(_t):
+                bpy.app.timers.unregister(_t)
+        except (ValueError, RuntimeError):
+            pass
+    _ticks.clear()
     if _on_load in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(_on_load)
     for hl in (bpy.app.handlers.depsgraph_update_post, bpy.app.handlers.undo_post, bpy.app.handlers.redo_post):

@@ -415,6 +415,144 @@ def _mirror_apply(pairs, seam, axis):
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# open meshes: capped internally, the caps taken off the result, the borders kept
+# ---------------------------------------------------------------------------------------------------------------
+
+def cap_holes(me):
+    """Fill every open border of `me` (in place, a temporary copy) with triangulated caps. Returns
+    (number of borders filled, set of cap face indices)."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    edges = [e for e in bm.edges if e.is_boundary]
+    if not edges:
+        bm.free()
+        return 0, set()
+    lay = bm.faces.layers.int.new("aq_cap")
+    new = bmesh.ops.holes_fill(bm, edges=edges, sides=0)["faces"]
+    for f in new:
+        f[lay] = 1
+    big = [f for f in new if len(f.verts) > 3]
+    if big:
+        bmesh.ops.triangulate(bm, faces=big, quad_method='BEAUTY', ngon_method='BEAUTY')
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.faces.index_update()
+    caps = {f.index for f in bm.faces if f[lay]}
+    bm.faces.layers.int.remove(lay)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return len(new), caps
+
+
+def border_segments(me, scale):
+    """(A, B) numpy arrays of the open-border edges of `me`, in the scaled frame."""
+    co, ev, le, ls, lt, pn = mesh_arrays(me)
+    cnt = np.bincount(le, minlength=len(ev)) if len(le) else np.zeros(0, int)
+    b = np.nonzero(cnt == 1)[0]
+    s = np.array(scale, np.float64)
+    return co[ev[b, 0]].astype(np.float64) * s, co[ev[b, 1]].astype(np.float64) * s
+
+
+def drop_caps(bm, cap_bm, caps, surf=None, L=0.0):
+    """Delete the result faces that sit on a cap of the capped copy (nearest face of the copy is a cap face), then
+    the dangling bits. Returns the number of faces removed."""
+    if not caps:
+        return 0
+    bvh = BVHTree.FromBMesh(cap_bm)
+    open_bvh = None
+    if surf is not None:
+        open_bvh = surf
+    kill = set()
+    for f in bm.faces:
+        c = f.calc_center_median()
+        hit = bvh.find_nearest(c)
+        if hit[0] is None or hit[2] not in caps:
+            continue
+        if open_bvh is not None and L > 0:
+            h2 = open_bvh.find_nearest(c)
+            if h2[0] is not None and h2[3] < L * 0.25:
+                continue                    # still on the real surface (next to the border)
+        kill.add(f)
+    # a lone face or two is noise (a cap hidden inside the volume): only real areas over a cap go
+    seen = set()
+    for f0 in list(kill):
+        if f0 in seen:
+            continue
+        comp, stack = [], [f0]
+        seen.add(f0)
+        while stack:
+            f = stack.pop()
+            comp.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g in kill and g not in seen:
+                        seen.add(g)
+                        stack.append(g)
+        if len(comp) < 3:
+            kill.difference_update(comp)
+    kill = list(kill)
+    n = len(kill)
+    if kill:
+        bmesh.ops.delete(bm, geom=kill, context='FACES')
+    for _r in range(4):
+        # faces hanging on by one edge, and bow-tie vertices where two removed areas touch
+        bad = [f for f in bm.faces if sum(1 for e in f.edges if e.is_boundary) >= len(f.edges) - 1]
+        bad += [f for v in bm.verts if v.link_faces and not v.is_manifold for f in v.link_faces[:1]]
+        bad = list(set(bad))
+        if not bad:
+            break
+        bmesh.ops.delete(bm, geom=bad, context='FACES')
+        n += len(bad)
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    return n
+
+
+def snap_border(bm, A, B):
+    """Put every open-border vertex of the result on the closest open-border edge of the original."""
+    if not len(A):
+        return 0
+    D = B - A
+    L2 = np.maximum((D * D).sum(1), 1e-20)
+    n = 0
+    for v in bm.verts:
+        if not v.is_boundary:
+            continue
+        p = np.array(v.co[:])
+        t = np.clip(((p - A) * D).sum(1) / L2, 0.0, 1.0)
+        Q = A + t[:, None] * D
+        k = int(np.argmin(((Q - p) ** 2).sum(1)))
+        v.co = Q[k].tolist()
+        n += 1
+    return n
+
+
+def _field_fallback(context, src, proxy, L, scale_m, place_m, segs, symmetry, dg, scale):
+    """field_retopo on the (closed) proxy; with symmetry the result is cut at the plane, its + half mirrored and
+    welded (retopo.symmetrize). Returns (object, report) or (None, why)."""
+    surf = FrameBVH(BVHTree.FromObject(src, dg), scale)
+    work, rep = field_retopo(context, src, proxy, L, scale_m, place_m, surf, segs=segs)
+    if work is None or symmetry not in {'X', 'Y', 'Z'}:
+        return work, rep
+    bm = bmesh.new()
+    bm.from_mesh(work.data)
+    R.symmetrize(bm, symmetry, L, snap_all=False)
+    bm.to_mesh(work.data)
+    bm.free()
+    work.data.update()
+    return work, rep
+
+
+def find_result(src):
+    """The Auto Quads result already made from src (redo in place reuses it)."""
+    for o in bpy.data.objects:
+        if o is not src and o.type == 'MESH' and o.get("modpro_aq_result") and R.source_of(o) == src:
+            return o
+    return None
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # the pipeline
 # ---------------------------------------------------------------------------------------------------------------
 
@@ -432,15 +570,29 @@ def auto_quads(context, src, target_faces=4000, keep_sharp=True, sharp_angle=mat
     if tris < 4:
         bpy.data.meshes.remove(hm)
         return None, "The mesh has no faces"
+    # 0. open meshes (Suzanne, scans, AI meshes): every hole is capped on a temporary copy, the quads are built on
+    # the closed copy, then the cap faces are taken off the result and its borders put on the original's borders
+    t = time.time()
+    op0, nm0, _x = R.manifold_census(hm)
+    cm = hm.copy()
+    nholes, caps = cap_holes(cm) if op0 else (0, set())
+    cap_bm = None
+    bA = bB = np.zeros((0, 3))
+    if nholes:
+        cap_bm = bmesh.new()
+        cap_bm.from_mesh(cm)
+        cap_bm.transform(scale_m)
+        bA, bB = border_segments(hm, scale)
+    T["caps"] = time.time() - t
     # 1. proxy
     t = time.time()
     cap = proxy_cap or int(max(60000, min(300000, target_faces * 24)))
-    proxy = bpy.data.objects.new(f"{src.name} AQ proxy", hm.copy())
+    proxy = bpy.data.objects.new(f"{src.name} AQ proxy", cm)
     proxy.matrix_world = src.matrix_world.copy()
     (src.users_collection[0] if src.users_collection else context.collection).objects.link(proxy)
     if tris > cap:                                  # vertex clustering in numpy: seconds, not minutes
         L0 = math.sqrt(_area(hm, scale) / max(16, target_faces))
-        cluster_proxy(hm, proxy.data, scale, L0 / voxel_div / 1.4)
+        cluster_proxy(cm, proxy.data, scale, L0 / voxel_div / 1.4)
     T["proxy"] = time.time() - t
     T["proxy_tris"] = tri_count(proxy.data)
     # hard edges of the original (numpy), in the retopo frame
@@ -488,6 +640,21 @@ def auto_quads(context, src, target_faces=4000, keep_sharp=True, sharp_angle=mat
     if work is None:
         work, rep = R.smart_retopo(context, proxy, L, keep_sharp, symmetry, relax, seed, voxel_div=voxel_div,
                                    steer=steer)
+    if work is None:
+        # QuadriFlow refused every voxel grid (it happens on some sculpts and capped scans): Auto Quads' own field
+        # layout does not depend on it
+        qf_why = rep
+        try:
+            work, rep = _field_fallback(context, src, proxy, L, scale_m, place_m, segs, symmetry, dg, scale)
+        except Exception as ex:
+            import traceback
+            traceback.print_exc()
+            work, rep = None, qf_why
+        if work is not None:
+            T["flow"] = "field (QuadriFlow refused)"
+        else:
+            print("Auto Quads: field fallback:", rep)
+            rep = qf_why
     T["quadriflow"] = time.time() - t
     pdata = proxy.data
     bpy.data.objects.remove(proxy)
@@ -496,9 +663,14 @@ def auto_quads(context, src, target_faces=4000, keep_sharp=True, sharp_angle=mat
     if work is None:
         op_, nm_, _x = R.manifold_census(hm)
         bpy.data.meshes.remove(hm)
-        if op_ or nm_:
-            rep = (f"Could not rebuild: the mesh is not closed ({op_} open edges, {nm_} non-manifold edges) and the "
-                   f"automatic repair was not enough. Try fewer faces, or Voxel Remesh / fill the holes first")
+        if cap_bm is not None:
+            cap_bm.free()
+        if nm_:
+            rep = (f"Could not rebuild: the mesh has {nm_} non-manifold edges (faces sharing an edge three ways) "
+                   f"and the automatic repair was not enough. Try fewer faces, or Check Mesh → fix first")
+        elif op_:
+            rep = (f"Could not rebuild: the mesh has {op_} open edges that could not be capped. "
+                   f"Try fewer faces, or fill the holes first")
         return None, rep
     # 3. back onto the original surface
     t = time.time()
@@ -506,6 +678,11 @@ def auto_quads(context, src, target_faces=4000, keep_sharp=True, sharp_angle=mat
     surf = FrameBVH(bvh, scale)
     bm = bmesh.new()
     bm.from_mesh(work.data)
+    dropped = 0
+    if cap_bm is not None:
+        dropped = drop_caps(bm, cap_bm, caps, FrameBVH(BVHTree.FromObject(src, dg), scale), L)
+        cap_bm.free()
+        snap_border(bm, bA, bB)
     bm.verts.ensure_lookup_table()
     pairs, seam = _pairs(bm, symmetry) if symmetry in {'X', 'Y', 'Z'} else ([], [])
     for v in bm.verts:
@@ -576,7 +753,8 @@ def auto_quads(context, src, target_faces=4000, keep_sharp=True, sharp_angle=mat
     # the result belongs to the original
     work.name = f"{src.name} Retopo"
     work.data.name = work.name
-    work[R.SRC_KEY] = src.name
+    R.link_source(work, src)
+    work["modpro_aq_result"] = 1
     src.hide_set(True)
     src.hide_render = True
     src["modpro_retopo_hidden"] = True
@@ -586,6 +764,7 @@ def auto_quads(context, src, target_faces=4000, keep_sharp=True, sharp_angle=mat
         "dev_mean": sum(dev) / len(dev) if dev else 0.0,
         "source_tris": tris, "sharp_kept": kept, "folded": left[0], "slivers": left[1], "guides": nguides, "seconds": time.time() - t0, "steps": T,
         "edge": L,
+        "holes": nholes, "cap_faces_removed": dropped, "open_edges": op0,
     }
     for k in ("faces", "quads", "dev_pct", "seconds"):
         work[f"modpro_retopo_{k}"] = out[k]
@@ -823,6 +1002,25 @@ def _sharp_kept(bm, segs, L, samples=3000):
     return ok / len(pts) * 100
 
 
+def _swap_into(context, prev, work):
+    """Give the previous result object the new mesh (its name, collections, modifiers and materials stay)."""
+    old = prev.data
+    new = work.data
+    for m in old.materials:
+        if m is not None and m.name not in {x.name for x in new.materials if x}:
+            new.materials.append(m)
+    for k in list(work.keys()):
+        prev[k] = work[k]
+    prev.matrix_world = work.matrix_world.copy()
+    bpy.data.objects.remove(work)
+    prev.data = new
+    if old.users == 0:
+        bpy.data.meshes.remove(old)
+    new.name = prev.name
+    prev.hide_set(False)
+    return prev
+
+
 class MODPRO_OT_auto_quads(bpy.types.Operator):
     """One click from a dense sculpt, scan or AI mesh to clean quads: target face count, hard edges kept,
 symmetry, your Quad Draw strokes as guides, more quads where it bends. Works on millions of triangles"""
@@ -856,14 +1054,25 @@ symmetry, your Quad Draw strokes as guides, more quads where it bends. Works on 
     def execute(self, context):
         o = context.active_object
         src = R.source_of(o)
-        if src is not None:                         # redo from the design
-            data = o.data
-            bpy.data.objects.remove(o)
-            if data.users == 0:
-                bpy.data.meshes.remove(data)
+        prev = None
+        if src is not None and not R.in_view_layer(context, src):
+            self.report({'WARNING'}, R.EXCLUDED_MSG.format(name=src.name))
+            return {'CANCELLED'}
+        if src is not None:                         # redo from the design, in place: the same object gets new quads
+            prev = o if o.get("modpro_aq_result") else None
+            if prev is None:
+                data = o.data
+                bpy.data.objects.remove(o)
+                if data.users == 0:
+                    bpy.data.meshes.remove(data)
             src.hide_set(False)
         else:
             src = o
+            prev = find_result(src)                 # run again on the design: refresh its result, no "Retopo.001"
+        if prev is not None and not R.in_view_layer(context, prev):
+            prev = None                             # a result in an excluded collection is left alone
+        if prev is not None:
+            prev.hide_set(True)
         g = guide_object(context, src, self.guide) if self.use_guides else None
         sel = [x for x in context.selected_objects if x is not src]
         try:
@@ -873,6 +1082,10 @@ symmetry, your Quad Draw strokes as guides, more quads where it bends. Works on 
             import traceback
             traceback.print_exc()
             work, rep = None, f"Auto Quads failed: {ex}"
+        if work is not None and prev is not None and prev.name in bpy.data.objects:
+            work = _swap_into(context, prev, work)
+        elif prev is not None and prev.name in bpy.data.objects:
+            prev.hide_set(False)
         if work is None:
             # never leave the user with nothing selected: the source comes back, active and selected
             src.hide_set(False)
@@ -890,6 +1103,8 @@ symmetry, your Quad Draw strokes as guides, more quads where it bends. Works on 
         work.select_set(True)
         context.view_layer.objects.active = work
         sk = f" · hard edges {rep['sharp_kept']:.0f}%" if rep.get("sharp_kept") is not None else ""
+        if rep.get("holes"):
+            sk += f" · {rep['holes']} open borders kept"
         gd = f" · {rep['guides']} guide strokes" if rep["guides"] else ""
         self.report({'INFO'}, f"{rep['source_tris']:,} tris → {rep['faces']:,} faces ({rep['quads']:.0f}% quads)"
                               f"{sk}{gd} in {rep['seconds']:.1f} s")

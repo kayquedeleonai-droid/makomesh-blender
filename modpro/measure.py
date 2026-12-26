@@ -114,6 +114,12 @@ def fmt(scene, meters):
     us = scene.unit_settings
     meters = meters * (us.scale_length or 1.0)
     unit = real_unit(scene)
+    if unit is None and us.system == 'IMPERIAL':
+        try:                                    # feet and inches, as Blender shows them
+            return bpy.utils.units.to_string('IMPERIAL', 'LENGTH', meters, precision=3,
+                                             split_unit=bool(us.use_separate))
+        except Exception:
+            pass
     if unit is None:
         lu = us.length_unit if us.system == 'METRIC' else 'ADAPTIVE'
         unit = {'METERS': 'M', 'CENTIMETERS': 'CM', 'MILLIMETERS': 'MM'}.get(lu)
@@ -146,6 +152,50 @@ AXIS_COLORS = ((0.96, 0.36, 0.38, 1), (0.55, 0.86, 0.32, 1), (0.35, 0.6, 0.98, 1
 EDGE_COLOR = (1.0, 0.82, 0.3, 1)
 
 
+# Edit Mode selection, found once and reused by both draw callbacks and the next redraws: the mesh is walked again
+# only when the selection changes (a select tool), the counts change, or (after edits) at most every SEL_REFRESH s.
+# Positions are always read fresh from the cached elements, so moving the selection shows live values.
+_sel_cache = {}           # mesh pointer -> [key, edges, verts, time found, dirty]
+SEL_REFRESH = 0.3
+
+
+def _selected(me, bm, max_edges):
+    import time
+    from itertools import islice
+    key = (me.total_vert_sel, me.total_edge_sel, len(bm.verts), len(bm.edges), max_edges)
+    c = _sel_cache.get(me.as_pointer())
+    now = time.perf_counter()
+    if c is not None and c[0] == key and (not c[4] or now - c[3] < SEL_REFRESH):
+        if all(e.is_valid for e in c[1]) and all(v.is_valid for v in c[2]):
+            return c[1], c[2]
+    # the counts say how many there are: stop walking as soon as they are all found
+    edges = (list(islice((e for e in bm.edges if e.select), min(max_edges, me.total_edge_sel)))
+             if me.total_edge_sel else [])
+    vs = list(islice((v for v in bm.verts if v.select), 2)) if (me.total_edge_sel == 0 and me.total_vert_sel == 2) else []
+    _sel_cache[me.as_pointer()] = [key, edges, vs, now, False]
+    return edges, vs
+
+
+@bpy.app.handlers.persistent
+def _sel_changed(scene, depsgraph):
+    """Selection changes reach the depsgraph as shading updates of the mesh: forget that mesh's selection.
+    Geometry updates (moving, editing) only mark it to be re-read within SEL_REFRESH."""
+    if not _sel_cache:
+        return
+    for u in depsgraph.updates:
+        idb = u.id
+        if not isinstance(idb, bpy.types.Mesh):
+            continue
+        key = idb.original.as_pointer() if getattr(idb, "original", None) is not None else idb.as_pointer()
+        c = _sel_cache.get(key)
+        if c is None:
+            continue
+        if u.is_updated_shading:
+            _sel_cache.pop(key, None)
+        elif u.is_updated_geometry:
+            c[4] = True
+
+
 def measure_items(context, max_objects=8, max_edges=200):
     """Lines (pairs of points, color) and labels (point, text, color) for the selection."""
     scene = context.scene
@@ -155,15 +205,17 @@ def measure_items(context, max_objects=8, max_edges=200):
         for o in context.objects_in_mode:
             if o.type != 'MESH':
                 continue
-            bm = bmesh.from_edit_mesh(o.data)
+            me = o.data
+            if me.total_vert_sel == 0:
+                continue                        # nothing selected: no walk over the mesh at all
+            bm = bmesh.from_edit_mesh(me)
             mw = o.matrix_world
-            edges = [e for e in bm.edges if e.select][:max_edges]
+            edges, vs = _selected(me, bm, max_edges)
             for e in edges:
                 a, b = mw @ e.verts[0].co, mw @ e.verts[1].co
                 lines.append((a, b, EDGE_COLOR))
                 labels.append(((a + b) / 2, fmt(scene, (b - a).length), EDGE_COLOR))
-            vs = [v for v in bm.verts if v.select]
-            if len(vs) == 2 and not any(e.select for e in bm.edges):
+            if len(vs) == 2 and me.total_edge_sel == 0:
                 a, b = mw @ vs[0].co, mw @ vs[1].co
                 lines.append((a, b, (1, 1, 1, 1)))
                 labels.append(((a + b) / 2, fmt(scene, (b - a).length), (1, 1, 1, 1)))
@@ -269,6 +321,17 @@ def _draw_labels(ctx=None):
 CHECK = []   # (object name, problem, fixable)
 
 
+def _scale_fixable(o):
+    """Fix (apply scale) is safe: the data isn't shared, or every object sharing it has the same scale."""
+    from .origin import data_users
+    us = data_users(o)
+    if len(us) <= 1:
+        return True
+    if o.modpro.live and o.modpro.kind != 'NONE':
+        return False
+    return all(all(abs(a - b) <= 1e-6 * max(1.0, abs(b)) for a, b in zip(u.scale, o.scale)) for u in us)
+
+
 def scale_problems(context):
     out = []
     scene = context.scene
@@ -282,10 +345,12 @@ def scale_problems(context):
         if not o.visible_get():
             continue
         sc = o.scale
+        fixable = _scale_fixable(o)
+        shared = "" if fixable else " (mesh shared with linked duplicates: make it single-user to fix)"
         if any(c < 0 for c in sc):
-            out.append((o.name, "Negative (mirrored) scale: normals and bevels can break", True))
+            out.append((o.name, "Negative (mirrored) scale: normals and bevels can break" + shared, fixable))
         elif any(abs(c - 1.0) > 1e-4 for c in sc):
-            out.append((o.name, f"Unapplied scale {_num(sc.x)} × {_num(sc.y)} × {_num(sc.z)}", True))
+            out.append((o.name, f"Unapplied scale {_num(sc.x)} × {_num(sc.y)} × {_num(sc.z)}" + shared, fixable))
         dmax = max(o.dimensions)
         if 0 < dmax < 0.001:
             out.append((o.name, f"Tiny: {fmt(scene, dmax)} (smaller than 1 mm)", False))
@@ -364,7 +429,7 @@ class MODPRO_OT_real_scale(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     unit: EnumProperty(name="Unit", items=UNIT_ITEMS, default='CM')
-    off: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE'})
+    off: bpy.props.BoolProperty(name="Off", default=False, options={'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, props):
@@ -412,6 +477,7 @@ class MODPRO_OT_set_real_size(bpy.types.Operator):
     def execute(self, context):
         from .origin import _apply_scale
         done = 0
+        warn = []
         for o in [o for o in context.selected_objects if o.type in {'MESH', 'CURVE'}]:
             cur = self._current(o)
             if cur <= 1e-9:
@@ -419,9 +485,14 @@ class MODPRO_OT_set_real_size(bpy.types.Operator):
             f = self.size / cur
             o.scale = o.scale * f
             context.view_layer.update()
-            _apply_scale(o)
+            why = _apply_scale(o)
+            if isinstance(why, str):
+                warn.append(why.split(":")[0] + ": size set, scale left unapplied (its mesh is shared)")
             done += 1
         context.view_layer.update()
+        if warn:
+            self.report({'WARNING'}, f"{done} part(s) set to {fmt(context.scene, self.size)}. " + "; ".join(warn[:3]))
+            return {'FINISHED'}
         self.report({'INFO'}, f"{done} part(s) set to {fmt(context.scene, self.size)}")
         return {'FINISHED'}
 
@@ -430,8 +501,9 @@ class MODPRO_OT_scale_check(bpy.types.Operator):
     """Look for parts with unapplied or mirrored scale, absurd sizes, and bevels bigger than the part"""
     bl_idname = "modpro.scale_check"
     bl_label = "Scale Check"
+    bl_options = {'REGISTER', 'UNDO'}
 
-    fix: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE'})
+    fix: bpy.props.BoolProperty(name="Fix", default=False, options={'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, props):
@@ -447,7 +519,7 @@ class MODPRO_OT_scale_check(bpy.types.Operator):
             for name, _p, fixable in list(CHECK):
                 o = bpy.data.objects.get(name)
                 if fixable and o is not None:
-                    _apply_scale(o)
+                    _apply_scale(o)          # shared data with different scales isn't listed as fixable
             context.view_layer.update()
         CHECK[:] = scale_problems(context)
         context.window_manager.modpro_ui.scale_checked = True
@@ -460,8 +532,9 @@ class MODPRO_OT_select_named(bpy.types.Operator):
     """Select this part"""
     bl_idname = "modpro.select_named"
     bl_label = "Select"
+    bl_options = {'REGISTER', 'UNDO'}
 
-    name: StringProperty()
+    name: StringProperty(name="Part", description="The part to select")
 
     def execute(self, context):
         o = bpy.data.objects.get(self.name)
@@ -491,7 +564,9 @@ class MODPRO_OT_size_reference(bpy.types.Operator):
                 if me.users == 0:
                     bpy.data.meshes.remove(me)
             return {'FINISHED'}
-        make_human(context)
+        us = context.scene.unit_settings
+        k = us.scale_length if (us.system != 'NONE' and us.scale_length and us.scale_length > 0) else 1.0
+        make_human(context, height=1.75 / k)        # 1.75 real meters, whatever the Unit Scale
         return {'FINISHED'}
 
 
@@ -499,6 +574,7 @@ class MODPRO_OT_ruler(bpy.types.Operator):
     """Blender's ruler: drag to measure distances and angles anywhere"""
     bl_idname = "modpro.ruler"
     bl_label = "Ruler"
+    bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
         if context.mode not in {'OBJECT', 'EDIT_MESH'}:
@@ -518,12 +594,17 @@ classes = (MODPRO_OT_real_scale, MODPRO_OT_set_real_size, MODPRO_OT_scale_check,
 def register():
     for c in classes:
         bpy.utils.register_class(c)
+    if _sel_changed not in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.append(_sel_changed)
     if not bpy.app.background:
         _handles.append(bpy.types.SpaceView3D.draw_handler_add(_draw_lines, (), 'WINDOW', 'POST_VIEW'))
         _handles.append(bpy.types.SpaceView3D.draw_handler_add(_draw_labels, (), 'WINDOW', 'POST_PIXEL'))
 
 
 def unregister():
+    if _sel_changed in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.remove(_sel_changed)
+    _sel_cache.clear()
     for h, kind in zip(_handles, ('POST_VIEW', 'POST_PIXEL')):
         try:
             bpy.types.SpaceView3D.draw_handler_remove(h, 'WINDOW')

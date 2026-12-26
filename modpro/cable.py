@@ -31,7 +31,7 @@ def _upd(self, context):
 
 
 class ModProCable(bpy.types.PropertyGroup):
-    is_cable: BoolProperty(default=False)
+    is_cable: BoolProperty(default=False, update=lambda self, context: _invalidate())
     end_a: PointerProperty(type=bpy.types.Object)
     end_b: PointerProperty(type=bpy.types.Object)
     slack: FloatProperty(name="Slack", default=1.15, min=1.0, max=4.0, update=_upd,
@@ -353,15 +353,39 @@ def signature(obj):
     return tuple(parts)
 
 
+_cable_cache = {"key": None, "names": ()}
+
+
+def _invalidate(*_args):
+    _cable_cache["key"] = None
+
+
 def cables(scene=None):
-    return [o for o in bpy.data.objects if o.type == 'MESH' and o.modpro_cable.is_cable]
+    """Cable objects. The full scan of bpy.data.objects runs only when objects were added or removed (or after
+    load / undo / a cable was made): every depsgraph update asks for this list."""
+    objs = bpy.data.objects
+    key = len(objs)
+    if _cable_cache["key"] != key:
+        _cable_cache["names"] = tuple(o.name for o in objs if o.type == 'MESH' and o.modpro_cable.is_cable)
+        _cable_cache["key"] = key
+    out = []
+    for n in _cable_cache["names"]:
+        o = objs.get(n)
+        if o is None or o.type != 'MESH' or not o.modpro_cable.is_cable:
+            _cable_cache["key"] = None              # renamed / changed: scan again next time
+            continue
+        out.append(o)
+    return out
 
 
 @persistent
 def _on_depsgraph(scene, depsgraph):
     if _busy:
         return
-    for o in cables():
+    cs = cables()
+    if not cs:
+        return
+    for o in cs:
         try:
             if o.name not in scene.objects or o.mode == 'EDIT':
                 continue
@@ -445,6 +469,7 @@ def make_cable(context, a, b, radius=None, **params):
     for k, v in params.items():
         setattr(cab, k, v)
     cab.is_cable = True
+    _invalidate()
     rebuild(obj, context)
     return obj
 
@@ -610,7 +635,7 @@ class MODPRO_OT_cable_action(bpy.types.Operator):
     bl_label = "Cable"
     bl_options = {'REGISTER', 'UNDO'}
 
-    action: EnumProperty(items=[('ENDS', "Move Ends", ""), ('REMOVE', "Remove", ""), ('FREEZE', "Freeze", ""),
+    action: EnumProperty(name="Action", items=[('ENDS', "Move Ends", ""), ('REMOVE', "Remove", ""), ('FREEZE', "Freeze", ""),
                                 ('SETTLE', "Settle", ""), ('RESEED', "Shuffle", "")])
 
     @classmethod
@@ -664,11 +689,23 @@ def register():
     bpy.types.Object.modpro_cable = PointerProperty(type=ModProCable)
     if _on_depsgraph not in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
+    for hl in (bpy.app.handlers.load_post, bpy.app.handlers.undo_post, bpy.app.handlers.redo_post):
+        if _on_reload not in hl:
+            hl.append(_on_reload)
+    _invalidate()
+
+
+@persistent
+def _on_reload(*_args):
+    _invalidate()
 
 
 def unregister():
     if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)
+    for hl in (bpy.app.handlers.load_post, bpy.app.handlers.undo_post, bpy.app.handlers.redo_post):
+        if _on_reload in hl:
+            hl.remove(_on_reload)
     del bpy.types.Object.modpro_cable
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

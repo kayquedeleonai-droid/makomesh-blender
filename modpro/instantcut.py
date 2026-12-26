@@ -3,7 +3,7 @@
 The shape is pushed through the part along the view (the cutter is a prism that follows the view's perspective) and
 becomes a regular Mako cutter: it uses the Cuts settings (Cut / Union / Intersect / Slice / Panel, seam bevel), can be
 moved later, and Apply Cuts bakes it. R / C / F (or Tab) switch rectangle / circle / freehand while drawing, Ctrl
-snaps the rectangle to a square, Esc / right click cancels.
+snaps the rectangle to a square, Esc / right-click cancels.
 """
 
 from math import cos, pi, sin

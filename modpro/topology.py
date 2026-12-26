@@ -442,7 +442,7 @@ class MODPRO_OT_bevel_limit(bpy.types.Operator):
     bl_label = "Bevel Limit"
     bl_options = {'REGISTER', 'UNDO'}
 
-    mode: EnumProperty(items=[('ANGLE', "By Angle", "Rounds every corner above the angle"),
+    mode: EnumProperty(name="Mode", items=[('ANGLE', "By Angle", "Rounds every corner above the angle"),
                               ('WEIGHT', "By Weight", "Only edges marked with bevel weight")])
 
     @classmethod

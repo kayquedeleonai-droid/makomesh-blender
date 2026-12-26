@@ -7,7 +7,7 @@ import bpy
 from bpy.props import EnumProperty
 from mathutils import Vector
 
-from .nature import S, _math, _new_group, get_input, set_input
+from .nature import S, _math, _new_group, get_input, set_input, set_subtypes
 
 GROUP = "Mako SDF Blend"
 SLOTS = 8
@@ -27,11 +27,11 @@ def sdf_group():
         ("Blend", 'NodeSocketFloat', 0.05, 0.0, None, "Radius of the rounded joins between parts"),
         ("Fillet Passes", 'NodeSocketInt', 2, 0, 64, "Extra rounding of inner corners (in voxels)"),
         ("Smooth", 'NodeSocketInt', 0, 0, 32, "Soften everything, edges too"),
-        ("Grow", 'NodeSocketFloat', 0.0, None, None, "Make the result thicker (+) or thinner (-)"),
+        ("Grow", 'NodeSocketFloat', 0.0, None, None, "Make the result thicker (+) or thinner (−)"),
         ("Adaptivity", 'NodeSocketFloat', 0.0, 0.0, 1.0, "Fewer faces on flat areas"),
     ]
     g = _new_group(GROUP, ins)
-    for s in g.interface.items_tree:
+    for s in list(g.interface.items_tree):   # snapshot: changing items while iterating crashes 4.4
         if s.name in {"Voxel Size", "Grow", "Blend"} and hasattr(s, "subtype"):
             s.subtype = 'DISTANCE'
     N, L = g.nodes, g.links
@@ -267,6 +267,11 @@ move or scale one and the blend follows. Shift+click: the active part is carved 
 
     @classmethod
     def poll(cls, context):
+        from .nature import needs_blender
+        why = needs_blender(5, 3)            # SDF grid nodes came in 5.0; unions with empty grids work from 5.3
+        if why:
+            cls.poll_message_set(why)
+            return False
         return context.mode == 'OBJECT' and sum(1 for o in context.selected_objects if o.type == 'MESH') >= 1
 
     def invoke(self, context, event):
@@ -274,6 +279,10 @@ move or scale one and the blend follows. Shift+click: the active part is carved 
         return self.execute(context)
 
     def execute(self, context):
+        # SDF grid nodes exist from 5.0, but before 5.3 a union with an empty grid (an unused part slot) is empty
+        if bpy.app.version < (5, 3, 0) or not hasattr(bpy.types, "GeometryNodeSDFGridOffset"):
+            self.report({'WARNING'}, "SDF Blend needs Blender 5.3 or later")
+            return {'CANCELLED'}
         parts = [o for o in context.selected_objects if o.type == 'MESH' and sdf_mod(o) is None]
         holder = next((holder_of(o) for o in context.selected_objects if holder_of(o) is not None), None)
         act = context.active_object
@@ -302,7 +311,7 @@ class MODPRO_OT_sdf_part(bpy.types.Operator):
     bl_label = "SDF Part"
     bl_options = {'REGISTER', 'UNDO'}
 
-    action: EnumProperty(items=[('ADD', "Add", ""), ('SUBTRACT', "Subtract", ""), ('REMOVE', "Remove", "")])
+    action: EnumProperty(name="Action", items=[('ADD', "Add", ""), ('SUBTRACT', "Subtract", ""), ('REMOVE', "Remove", "")])
 
     @classmethod
     def poll(cls, context):
@@ -328,7 +337,7 @@ class MODPRO_OT_sdf_part(bpy.types.Operator):
 class MODPRO_OT_sdf_apply(bpy.types.Operator):
     """Turn the blend into a plain mesh and delete its parts"""
     bl_idname = "modpro.sdf_apply"
-    bl_label = "Apply Blend"
+    bl_label = "Apply SDF Blend"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod

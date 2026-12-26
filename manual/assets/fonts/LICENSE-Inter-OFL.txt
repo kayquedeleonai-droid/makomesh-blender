@@ -1,0 +1,1 @@
+Inter is (c) 2016 The Inter Project Authors (https://github.com/rsms/inter), licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org). Subsets bundled here for offline use.

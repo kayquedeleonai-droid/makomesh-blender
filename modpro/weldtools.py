@@ -81,7 +81,7 @@ def pick(context, obj, bm, mouse, kind, radius=30):
 
 class MODPRO_OT_target_weld(bpy.types.Operator):
     """Target Weld: click a vertex (or edge) and then the target, or drag one onto the other: it merges exactly at
-the target. Right click / Esc = done"""
+the target. Right-click / Esc = done"""
     bl_idname = "modpro.target_weld"
     bl_label = "Target Weld"
     bl_options = {'REGISTER', 'UNDO'}
@@ -148,7 +148,7 @@ the target. Right click / Esc = done"""
             what = "edge" if self._kind(context) == 'EDGE' else "vertex"
             step = f"pick the {what} to move" if self.src < 0 else "pick the target"
             context.area.header_text_set(f"Target Weld: {step} (click, or drag onto the target) · {self.welded} "
-                                         f"welded  |  Right click / Esc = done")
+                                         f"welded  |  Right-click / Esc = done")
 
     def _src_point(self, context):
         obj = context.active_object

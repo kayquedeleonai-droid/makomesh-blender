@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog · Mako Mesh Manual</title>
+<meta name="description" content="What each version added, newest first. Generated from the add-on&#x27;s CHANGELOG.md at build time.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="assets/favicon-32.png">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem('mako-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body style="--pc:#3d7bff;--pcl:#2563eb">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <button class="burger" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')"><span></span></button>
+  <a class="brand" href="index.html" aria-label="Mako Mesh manual home"><svg class="lk lk-d" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 887 200"><g><defs><linearGradient id="mk" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><g transform="translate(200,0) scale(-1,1)"><line x1="24" y1="152" x2="182" y2="152" stroke="#4fd8ff" stroke-width="3" stroke-linecap="round" opacity=".6"/><path d="M46 152 C66 108 88 58 128 28 C114 78 122 124 160 152 Z" fill="url(#mk)"/><line x1="128" y1="28" x2="88" y2="58" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="88" cy="58" r="4" fill="#fff"/><line x1="128" y1="28" x2="114" y2="78" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="114" cy="78" r="4" fill="#fff"/><line x1="46" y1="152" x2="66" y2="108" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="66" cy="108" r="4" fill="#fff"/><line x1="160" y1="152" x2="122" y2="124" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="122" cy="124" r="4" fill="#fff"/><rect x="122" y="22" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="40" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="154" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/></g></g><path d="M220.52832702888583 152.0H235.18079436038514V118.00434147180192C235.18079436038514 112.58824793672628 234.79393053645117 101.9978507565337 234.64885660247592 93.24505674002751C237.2118294360385 102.91665233837689 240.11330811554333 113.023469738652 241.80583734525447 118.00434147180192L253.94368982118294 152.0H266.3716901650619L278.31611072902336 118.00434147180192C280.00863995873453 112.87839580467676 283.0551925722146 102.38471458046769 285.4730914718019 92.66476100412655C285.32801753782667 101.75606086657497 284.94115371389273 112.58824793672628 284.94115371389273 118.00434147180192V152.0H299.78705295735904V79.94661279229712H277.05880330123796L265.5496045392022 113.023469738652C264.0988651994498 117.61747764786796 261.87439821182943 127.24071526822559 260.23022696011003 135.02634972489685C258.5376977303989 127.19235729023384 256.31323074277856 117.5691196698762 254.86249140302613 113.023469738652L243.1598607290234 79.94661279229712H220.52832702888583Z M324.4825051581843 152.0H340.779143741403L346.1468792984869 135.26813961485556H371.728249656121L377.2894171251719 152.0H393.6827716643741L368.4399071526822 79.94661279229712H349.0967159559835ZM349.8220856258597 123.71058287482806 351.9014786795048 117.23061382393398C354.0775876891334 109.97691712517195 356.20533872077027 101.41755502063273 358.6232376203576 91.50416953232462C361.13785247592847 101.32083906464925 363.41067744154054 109.8318431911967 365.7318603851444 117.23061382393398L367.90796939477303 123.71058287482806Z M418.4265818431912 152.0H433.175765130674V131.39950137551583L442.7506447730399 120.85746217331499L463.20606946354883 152.0H480.66329951856943L452.9541781292985 111.13750859697387L479.8895718707015 79.94661279229712H461.8520460797799L444.20138411279225 100.64382737276479C439.4139442916093 106.44678473177441 436.0772438101788 110.99243466299862 432.93397524071526 116.0216643741403L433.175765130674 99.62830983493811V79.94661279229712H418.4265818431912Z M537.1299432599725 152.96715955983493C556.2313445667124 152.96715955983493 570.7387379642365 139.47528370013754 570.7387379642365 116.0216643741403C570.7387379642365 92.47132909215956 556.2313445667124 78.97945323246218 537.1299432599725 78.97945323246218C518.0285419532324 78.97945323246218 503.52114855570835 92.47132909215956 503.52114855570835 116.0216643741403C503.52114855570835 139.4269257221458 518.0285419532324 152.96715955983493 537.1299432599725 152.96715955983493ZM537.1299432599725 139.86214752407153C525.9592503438789 139.86214752407153 518.5121217331499 131.44785935350757 518.5121217331499 116.0216643741403C518.5121217331499 100.54711141678129 525.9592503438789 92.08446526822559 537.1299432599725 92.08446526822559C548.300636176066 92.08446526822559 555.747764786795 100.49875343878955 555.747764786795 116.0216643741403C555.747764786795 131.44785935350757 548.300636176066 139.86214752407153 537.1299432599725 139.86214752407153Z" fill="#ececee"/><path d="M613.6999656121045 152.0H622.4527596286107V110.84736072902339C622.4527596286107 105.28619325997249 622.2593277166437 96.77518913342504 622.1142537826685 89.90835625859697C624.9673744841815 98.37100240715269 627.7721372077028 106.78529057771664 629.3679504814305 110.84736072902339L645.712947042641 152.0H653.6920134112792L669.7952200825309 110.84736072902339C671.4393913342503 106.64021664374141 674.4375859697386 97.98413858321871 677.048916781293 89.76328232462174C676.8554848693259 97.25876891334251 676.7104109353506 105.52798314993123 676.7104109353506 110.84736072902339V152.0H685.7533528198073V79.94661279229712H672.648340784044L655.1427527510316 125.4031121045392C653.7403713892709 129.0299604539202 651.5159044016506 136.13858321870703 649.8233751719395 141.7964666437414C648.1308459422282 135.94515130674003 645.8580209766162 128.88488651994498 644.5039975928472 125.4031121045392L626.7566196698762 79.94661279229712H613.6999656121045Z M724.8265990371389 153.16059147180192C735.9005759972489 153.16059147180192 743.9763583218706 147.59942400275102 746.4909731774414 139.4269257221458L738.0766850068775 137.10574277854195C736.0456499312241 142.6185522696011 731.2582101100412 145.42331499312243 724.8749570151306 145.42331499312243C715.3000773727647 145.42331499312243 708.7233923658871 139.23349381017883 708.2881705639614 127.91772696011004H747.361416781293V124.29087861072902C747.361416781293 104.31903370013755 735.2719222833562 97.25876891334251 723.8110814993122 97.25876891334251C709.0618982118293 97.25876891334251 699.4870185694634 108.81632565337001 699.4870185694634 125.4031121045392C699.4870185694634 142.03825653370015 709.1586141678129 153.16059147180192 724.8265990371389 153.16059147180192ZM708.3365285419532 120.5673143053645C708.8684662998623 112.2981000687758 714.5263497248968 104.99604539202201 723.8110814993122 104.99604539202201C732.7089494497936 104.99604539202201 737.6898211829435 111.3792984869326 738.5119068088032 120.5673143053645Z M778.2138067400275 153.16059147180192C790.8835969738651 153.16059147180192 799.5396750343879 146.24540061898213 799.5396750343879 136.76723693259973C799.5396750343879 129.36846629986246 794.9456671251719 124.484310522696 785.1289975928473 122.16312757909216L776.956499312242 120.22880845942228C770.6216041953232 118.72971114167814 767.8651994497936 116.50524415405778 767.8651994497936 112.49153198074278C767.8651994497936 107.99424002751032 772.7009972489683 104.65753954607979 779.1326083218706 104.65753954607979C786.0961571526822 104.65753954607979 789.1427097661623 108.42946182943604 790.6418070839064 112.2981000687758L798.5241574965612 110.26706499312243C796.0579006189821 102.67486244841817 790.2065852819807 97.25876891334251 779.0842503438789 97.25876891334251C767.5750515818431 97.25876891334251 759.0640474552957 103.73873796423659 759.0640474552957 113.023469738652C759.0640474552957 120.61567228335626 763.7547713204951 125.45147008253095 773.5714408528197 127.7726530261348L782.5660247592847 129.90040405777165C787.8854023383768 131.1577114855571 790.4967331499312 133.62396836313619 790.4967331499312 137.3475326685007C790.4967331499312 141.7964666437414 785.6609353507565 145.52003094910592 778.117090784044 145.52003094910592C771.6371217331499 145.52003094910592 767.2365457359009 142.86034215955982 765.689090440165 136.91231086657496L757.4198762035763 138.89498796423658C759.3541953232461 148.22807771664375 767.0914718019256 153.16059147180192 778.2138067400275 153.16059147180192Z M820.8171853507565 119.60015474552958C820.8171853507565 110.36378094910592 826.6685006877578 105.0927613480055 834.4541351444292 105.0927613480055C841.9979797111416 105.0927613480055 846.6403455983493 110.07363308115544 846.6403455983493 118.3912052957359V152.0H855.3931396148555V117.6658356258597C855.3931396148555 103.98052785419532 847.9943689821183 97.25876891334251 837.0654659559834 97.25876891334251C830.0052011691885 97.25876891334251 824.347317744154 100.11188961485557 820.8171853507565 107.31722833562586V79.94661279229712H812.112749312242V152.0H820.8171853507565Z" fill="#acb2bb"/></svg><svg class="lk lk-l" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 887 200"><g><defs><linearGradient id="mk" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><g transform="translate(200,0) scale(-1,1)"><line x1="24" y1="152" x2="182" y2="152" stroke="#2563eb" stroke-width="3" stroke-linecap="round" opacity=".6"/><path d="M46 152 C66 108 88 58 128 28 C114 78 122 124 160 152 Z" fill="url(#mk)"/><line x1="128" y1="28" x2="88" y2="58" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="88" cy="58" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="128" y1="28" x2="114" y2="78" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="114" cy="78" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="46" y1="152" x2="66" y2="108" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="66" cy="108" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="160" y1="152" x2="122" y2="124" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="122" cy="124" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><rect x="122" y="22" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="40" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="154" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/></g></g><path d="M220.52832702888583 152.0H235.18079436038514V118.00434147180192C235.18079436038514 112.58824793672628 234.79393053645117 101.9978507565337 234.64885660247592 93.24505674002751C237.2118294360385 102.91665233837689 240.11330811554333 113.023469738652 241.80583734525447 118.00434147180192L253.94368982118294 152.0H266.3716901650619L278.31611072902336 118.00434147180192C280.00863995873453 112.87839580467676 283.0551925722146 102.38471458046769 285.4730914718019 92.66476100412655C285.32801753782667 101.75606086657497 284.94115371389273 112.58824793672628 284.94115371389273 118.00434147180192V152.0H299.78705295735904V79.94661279229712H277.05880330123796L265.5496045392022 113.023469738652C264.0988651994498 117.61747764786796 261.87439821182943 127.24071526822559 260.23022696011003 135.02634972489685C258.5376977303989 127.19235729023384 256.31323074277856 117.5691196698762 254.86249140302613 113.023469738652L243.1598607290234 79.94661279229712H220.52832702888583Z M324.4825051581843 152.0H340.779143741403L346.1468792984869 135.26813961485556H371.728249656121L377.2894171251719 152.0H393.6827716643741L368.4399071526822 79.94661279229712H349.0967159559835ZM349.8220856258597 123.71058287482806 351.9014786795048 117.23061382393398C354.0775876891334 109.97691712517195 356.20533872077027 101.41755502063273 358.6232376203576 91.50416953232462C361.13785247592847 101.32083906464925 363.41067744154054 109.8318431911967 365.7318603851444 117.23061382393398L367.90796939477303 123.71058287482806Z M418.4265818431912 152.0H433.175765130674V131.39950137551583L442.7506447730399 120.85746217331499L463.20606946354883 152.0H480.66329951856943L452.9541781292985 111.13750859697387L479.8895718707015 79.94661279229712H461.8520460797799L444.20138411279225 100.64382737276479C439.4139442916093 106.44678473177441 436.0772438101788 110.99243466299862 432.93397524071526 116.0216643741403L433.175765130674 99.62830983493811V79.94661279229712H418.4265818431912Z M537.1299432599725 152.96715955983493C556.2313445667124 152.96715955983493 570.7387379642365 139.47528370013754 570.7387379642365 116.0216643741403C570.7387379642365 92.47132909215956 556.2313445667124 78.97945323246218 537.1299432599725 78.97945323246218C518.0285419532324 78.97945323246218 503.52114855570835 92.47132909215956 503.52114855570835 116.0216643741403C503.52114855570835 139.4269257221458 518.0285419532324 152.96715955983493 537.1299432599725 152.96715955983493ZM537.1299432599725 139.86214752407153C525.9592503438789 139.86214752407153 518.5121217331499 131.44785935350757 518.5121217331499 116.0216643741403C518.5121217331499 100.54711141678129 525.9592503438789 92.08446526822559 537.1299432599725 92.08446526822559C548.300636176066 92.08446526822559 555.747764786795 100.49875343878955 555.747764786795 116.0216643741403C555.747764786795 131.44785935350757 548.300636176066 139.86214752407153 537.1299432599725 139.86214752407153Z" fill="#0e0f11"/><path d="M613.6999656121045 152.0H622.4527596286107V110.84736072902339C622.4527596286107 105.28619325997249 622.2593277166437 96.77518913342504 622.1142537826685 89.90835625859697C624.9673744841815 98.37100240715269 627.7721372077028 106.78529057771664 629.3679504814305 110.84736072902339L645.712947042641 152.0H653.6920134112792L669.7952200825309 110.84736072902339C671.4393913342503 106.64021664374141 674.4375859697386 97.98413858321871 677.048916781293 89.76328232462174C676.8554848693259 97.25876891334251 676.7104109353506 105.52798314993123 676.7104109353506 110.84736072902339V152.0H685.7533528198073V79.94661279229712H672.648340784044L655.1427527510316 125.4031121045392C653.7403713892709 129.0299604539202 651.5159044016506 136.13858321870703 649.8233751719395 141.7964666437414C648.1308459422282 135.94515130674003 645.8580209766162 128.88488651994498 644.5039975928472 125.4031121045392L626.7566196698762 79.94661279229712H613.6999656121045Z M724.8265990371389 153.16059147180192C735.9005759972489 153.16059147180192 743.9763583218706 147.59942400275102 746.4909731774414 139.4269257221458L738.0766850068775 137.10574277854195C736.0456499312241 142.6185522696011 731.2582101100412 145.42331499312243 724.8749570151306 145.42331499312243C715.3000773727647 145.42331499312243 708.7233923658871 139.23349381017883 708.2881705639614 127.91772696011004H747.361416781293V124.29087861072902C747.361416781293 104.31903370013755 735.2719222833562 97.25876891334251 723.8110814993122 97.25876891334251C709.0618982118293 97.25876891334251 699.4870185694634 108.81632565337001 699.4870185694634 125.4031121045392C699.4870185694634 142.03825653370015 709.1586141678129 153.16059147180192 724.8265990371389 153.16059147180192ZM708.3365285419532 120.5673143053645C708.8684662998623 112.2981000687758 714.5263497248968 104.99604539202201 723.8110814993122 104.99604539202201C732.7089494497936 104.99604539202201 737.6898211829435 111.3792984869326 738.5119068088032 120.5673143053645Z M778.2138067400275 153.16059147180192C790.8835969738651 153.16059147180192 799.5396750343879 146.24540061898213 799.5396750343879 136.76723693259973C799.5396750343879 129.36846629986246 794.9456671251719 124.484310522696 785.1289975928473 122.16312757909216L776.956499312242 120.22880845942228C770.6216041953232 118.72971114167814 767.8651994497936 116.50524415405778 767.8651994497936 112.49153198074278C767.8651994497936 107.99424002751032 772.7009972489683 104.65753954607979 779.1326083218706 104.65753954607979C786.0961571526822 104.65753954607979 789.1427097661623 108.42946182943604 790.6418070839064 112.2981000687758L798.5241574965612 110.26706499312243C796.0579006189821 102.67486244841817 790.2065852819807 97.25876891334251 779.0842503438789 97.25876891334251C767.5750515818431 97.25876891334251 759.0640474552957 103.73873796423659 759.0640474552957 113.023469738652C759.0640474552957 120.61567228335626 763.7547713204951 125.45147008253095 773.5714408528197 127.7726530261348L782.5660247592847 129.90040405777165C787.8854023383768 131.1577114855571 790.4967331499312 133.62396836313619 790.4967331499312 137.3475326685007C790.4967331499312 141.7964666437414 785.6609353507565 145.52003094910592 778.117090784044 145.52003094910592C771.6371217331499 145.52003094910592 767.2365457359009 142.86034215955982 765.689090440165 136.91231086657496L757.4198762035763 138.89498796423658C759.3541953232461 148.22807771664375 767.0914718019256 153.16059147180192 778.2138067400275 153.16059147180192Z M820.8171853507565 119.60015474552958C820.8171853507565 110.36378094910592 826.6685006877578 105.0927613480055 834.4541351444292 105.0927613480055C841.9979797111416 105.0927613480055 846.6403455983493 110.07363308115544 846.6403455983493 118.3912052957359V152.0H855.3931396148555V117.6658356258597C855.3931396148555 103.98052785419532 847.9943689821183 97.25876891334251 837.0654659559834 97.25876891334251C830.0052011691885 97.25876891334251 824.347317744154 100.11188961485557 820.8171853507565 107.31722833562586V79.94661279229712H812.112749312242V152.0H820.8171853507565Z" fill="#4a4f57"/></svg><span class="man">Manual</span></a>
+  <div class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z M15.5 15.5l5 5"/></svg>
+    <input id="q" type="search" placeholder="Search tools, keys, how-tos" autocomplete="off" aria-label="Search the manual">
+    <span class="hint"><kbd>/</kbd></span>
+    <div id="results" class="results" role="listbox" hidden></div>
+  </div>
+  <span class="ver">v0.71.0</span>
+  <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
+    <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
+    <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+  </button>
+</header>
+<div class="shell">
+<nav class="side" aria-label="Manual">
+<div class="ng"><p>Start</p><ul>
+<li><a href="index.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Mako Mesh Manual</a></li>
+<li><a href="getting-started.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Getting Started</a></li>
+</ul></div>
+<div class="ng"><p>Modeling</p><ul>
+<li><a href="create.html"><i style="--c:#ffac2e;--cl:#a86600"></i>Create</a></li>
+<li><a href="curves-deform.html"><i style="--c:#30e3ff;--cl:#008296"></i>Curves &amp; Deform</a></li>
+<li><a href="cuts.html"><i style="--c:#ff5c47;--cl:#ea1b00"></i>Cuts</a></li>
+<li><a href="finish.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Bevels &amp; Finish</a></li>
+<li><a href="smart-inset.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Smart Inset</a></li>
+<li><a href="edit-mode.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Edit Mode Tools</a></li>
+<li><a href="history.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>History</a></li>
+<li><a href="measure-pivot.html"><i style="--c:#bbff51;--cl:#508400"></i>Measure, Pivot &amp; Align</a></li>
+</ul></div>
+<div class="ng"><p>Retopology</p><ul>
+<li><a href="retopo.html"><i style="--c:#ff70d0;--cl:#e00097"></i>Retopo</a></li>
+<li><a href="sheet-rig.html"><i style="--c:#bbff51;--cl:#508400"></i>Sheet Rig</a></li>
+</ul></div>
+<div class="ng"><p>Pipeline</p><ul>
+<li><a href="export-qc.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Export &amp; Studio QC</a></li>
+<li><a href="bake-uv.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Bake &amp; UV</a></li>
+</ul></div>
+<div class="ng"><p>Workflow</p><ul>
+<li><a href="workflow.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Palette, Shortcuts, Profiles &amp; Favorites</a></li>
+<li><a href="preferences.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Preferences</a></li>
+<li><a href="keymaps.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Keymaps</a></li>
+</ul></div>
+<div class="ng"><p>Reference</p><ul>
+<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>More Modules</a></li>
+<li><a href="troubleshooting.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Troubleshooting &amp; FAQ</a></li>
+<li><a href="changelog.html" aria-current="page" class="on"><i style="--c:#3d7bff;--cl:#2563eb"></i>Changelog</a></li>
+<li><a href="license.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>License &amp; Credits</a></li>
+</ul></div>
+</nav>
+<main id="main">
+  <div class="hero">
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.49-6.01 M2.5 3v4h4 M12 7.5V12l3 2"/></svg><span>Mako Mesh 0.71.0 · Blender 4.2.0+ · tested on 5.3.1</span></p>
+    <h1>Changelog</h1>
+    <p class="lede">What each version added, newest first. Generated from the add-on&#x27;s CHANGELOG.md at build time.</p>
+  </div>
+  <div class="content">
+<section class="rel" id="v0-71-0"><h2 id="0-71-0"><a class="anchor" href="#0-71-0" aria-hidden="true">#</a><span class="ver">0.71.0</span></h2><ul>
+<li><strong>Quad Cage</strong>: field-aligned layout (cross field from curvature, borders and strokes); about half the poles overall and two thirds fewer on curved areas, 0 on hard edges. Four-sided patches become clean grids. New Topology option: Auto / Keep / Remesh — light, mostly-quad meshes are cleaned and given holding loops instead of remeshed (default cube: 5,578 → 54 faces).</li>
+<li><strong>Auto Quads</strong>: guide strokes steer the flow; non-closed meshes are repaired automatically or the exact reason is shown, and the selection is always restored.</li>
+<li><strong>Smart Inset</strong>: Alt + mouse is navigation again (outset moved to O); typed values; Ctrl+Z cancels; vertices inside the region follow the rim.</li>
+<li><strong>Edit Mode</strong>: Create tiles add the primitive into the edited mesh; curves, Make Live and cutters explain instead of silently leaving Edit Mode.</li>
+<li><strong>Keys</strong>: one smooth-preview implementation owns Alt+1/2/3 and PageUp/Down; with Maya keys E is Rotate and the extrude step is Ctrl+E.</li>
+<li><strong>Quad Draw</strong>: hover on a 2M-triangle mesh drops from ~220 ms to a few ms.</li>
+<li><strong>Export</strong>: Studio QC runs first (Auto / On / Off), with a report, Select buttons and Export Anyway.</li>
+<li>Fixed a crash in Smart Retopo / Auto Quads when the voxel step could not be applied.</li>
+</ul></section>
+<section class="rel" id="v0-70-0"><h2 id="0-70-0"><a class="anchor" href="#0-70-0" aria-hidden="true">#</a><span class="ver">0.70.0</span></h2><ul>
+<li><strong>Every overlay closes like it should</strong>: drawers, cards and menus close on a click anywhere outside them, in any view, or Esc; only one is open at a time; keys don't fire behind them.</li>
+<li><strong>Keys 1–8</strong> follow one rule over the panel and the view; Edit Mode 1/2/3 stay vertex / edge / face.</li>
+<li><strong>N key</strong> is Blender's sidebar again by default; the panel has Ctrl+Alt+Shift+Space, and "N key shows / hides the Mako panel" in Preferences.</li>
+<li><strong>Small views and 2x</strong>: the panel folds its chrome so the tools always keep a row; the palette, shortcut sheet and tour fit.</li>
+<li><strong>Settings kept</strong>: tone, darkness, place, Pivot bar and retopo density survive File › New and a restart.</li>
+<li><strong>Sheet editor</strong>: Ctrl+Z / Ctrl+Shift+Z inside, right click cancels only the drag, Esc asks when there are changes, Auto keeps your boxes, other editors keep working.</li>
+<li>Real bold font, a refused tool says why, History drag is one undo step, curve History card restyled, What's new with real notes, new icons for the hard-surface tools.</li>
+<li>Panel draws about 35% faster.</li>
+</ul></section>
+<section class="rel" id="v0-69-0"><h2 id="0-69-0"><a class="anchor" href="#0-69-0" aria-hidden="true">#</a><span class="ver">0.69.0</span></h2><ul>
+<li><strong>Draw Cutter</strong>: draw a box, circle, polygon or lasso cutter right on the surface under the mouse; snap to its grid, pull the depth (T = through all), modes Cut / Slice / Union / Inset, bevel, mirror and array on the cutter, typed sizes, live result. The cutter stays live and Adjust Draw Cutter changes it later.</li>
+<li><strong>Sharpen / Step / Clear Sharp</strong>: one click marks sharp edges and bevel weights and sets up Bevel, Weld, Auto Smooth and Weighted Normal, with Soft / Medium / Hard presets. An editable History step.</li>
+<li><strong>To Fillet / To Chamfer / Unchamfer</strong>: turn a chamfer strip into a round fillet, a fillet back into a chamfer, or remove it back to a sharp corner, keeping the surrounding topology.</li>
+<li><strong>Boolean Cleanup</strong>: welds seams, removes slivers and zero-area faces, dissolves coplanar splits and fixes normals, with a report.</li>
+</ul></section>
+<section class="rel" id="v0-68-0"><h2 id="0-68-0"><a class="anchor" href="#0-68-0" aria-hidden="true">#</a><span class="ver">0.68.0</span></h2><ul>
+<li><strong>Panel polish.</strong> Text contrast of at least 4.5:1 and stronger borders on Black, Graphite and Abyss; one state language (blue = selected, category colour on icons, amber/red only for warnings); 10 px minimum text.</li>
+<li>Tiles are flat at rest and fill with their category colour on hover; the tip line shows the tool's name, what it does and its shortcut; short views scroll by whole rows.</li>
+<li>Measure has a Real scale strip and a separate Sheet group; section-cut tools moved to Cuts. Retopo tips wrap, and greyed tools say why.</li>
+<li>History card: drag a step to reorder, compact buttons, and a red Delete History that asks for a second click.</li>
+<li>Header: Search opens the command palette; clicking the wordmark opens About (What's new, Shortcut sheet, Tour, Profiles, Check for updates, Report a bug). Every card closes on a click outside or Esc.</li>
+<li>Hovering a History step shows a ghost of the part at that step.</li>
+<li>New icons for NGon, Helix, Apply Blend, Edit Edge Flow and Mirror; sharper small icons.</li>
+<li>Sheet editor and HUD restyled; Quad Draw menus and HUD use the panel style.</li>
+<li>An older or unknown version is never offered as an update.</li>
+</ul></section>
+<section class="rel" id="v0-67-0"><h2 id="0-67-0"><a class="anchor" href="#0-67-0" aria-hidden="true">#</a><span class="ver">0.67.0</span></h2><ul>
+<li><strong>Smart Inset: Spread mode (new default).</strong> On dense rounded corners every outer vertex keeps its own inner vertex: no merges, no crossings, and the inner corner stays round in proportion to the outer one. Where nothing is squeezed the result is exactly Blender's inset. C in the modal cycles Spread / Collapse / Clamp.</li>
+<li><strong>Auto Quads</strong>: one-click quad retopology (face target, hard-edge angle, symmetry, guide strokes, adaptive density), 100k–2M triangle sources in seconds.</li>
+<li><strong>Patch Patterns</strong>: fill a border with grid or 1/2/3-pole layouts; mouse wheel cycles them (Shift+wheel inside Quad Draw).</li>
+<li><strong>Bake from Live</strong>: normal/AO maps from the high mesh onto the retopo, with UVs made if missing and a preview material.</li>
+<li><strong>Auto Seams + UV</strong>: seams from patches, sharp edges and angle; even texel density, packed 0–1 or UDIM; checker preview.</li>
+<li><strong>Autosave</strong>: recovery copies every 3 minutes, without touching the open file; Ctrl+S is safe inside tools.</li>
+</ul></section>
+<section class="rel" id="v0-66-0"><h2 id="0-66-0"><a class="anchor" href="#0-66-0" aria-hidden="true">#</a><span class="ver">0.66.0</span></h2><ul>
+<li><strong>Quad Cage</strong>: turns a boolean result into an all-quad, manifold cage ready for subdivision. Hard edges are found by angle or by sharp / bevel weight / crease marks; holes get evenly spaced loops; support loops (or creases) keep edges hard after SubD. The design is kept hidden, and Cage → Design goes back.</li>
+<li><strong>Clean to Quads</strong>: a light in-place cleanup, with an optional all-quads split.</li>
+<li><strong>Topology Guide</strong>: grades the mesh A–F and marks problems in the viewport with short tips (poles on curves or hard edges, tris and n-gons on curves, unheld hard edges, thin faces, uneven spacing, dents and pinches on the SubD result). The report has Select buttons.</li>
+</ul></section>
+<section class="rel" id="v0-65-1"><h2 id="0-65-1"><a class="anchor" href="#0-65-1" aria-hidden="true">#</a><span class="ver">0.65.1</span></h2><ul>
+<li><strong>Command palette</strong> (Alt+Space): fuzzy search for every tool, recent tools first, Ctrl+1–8 sets a favorite.</li>
+<li><strong>Shortcut sheet</strong> (hold ? or F1, tap to pin): the keys for your current settings and mode.</li>
+<li><strong>Tour and What's new</strong>: four short cards on first run; after an update, a card lists what changed.</li>
+<li><strong>Profiles</strong>: Hard-surface, Retopo and Sheet layouts; save your own, switch, import/export JSON to share with a team.</li>
+<li><strong>History preview</strong> (API): a ghost of the part at any step, built on a throw-away mesh.</li>
+<li>New docs: manual (15 pages), video scripts and a demo scene script in <code>docs/</code>.</li>
+</ul></section>
+<section class="rel" id="v0-65-0"><h2 id="0-65-0-maya-parity-for-modeling"><a class="anchor" href="#0-65-0-maya-parity-for-modeling" aria-hidden="true">#</a><span class="ver">0.65.0</span> Maya parity for modeling</h2><ul>
+<li>Make Live for all tools: with a Live surface, moves, rotates, scales, extrudes, slides, smoothing and soft-selection keep the vertices on it (your snap settings come back when Live is off). Option: Live for All Tools, Live Offset; button Stick Selection to Live.</li>
+<li>Soft Select like Maya: Surface / Volume / Global falloff, 7 curve presets, X symmetry, falloff colors on the vertices. In Edit Mode, B taps it on/off and B+drag sets the radius — when Maya keys are on (or the "B Key (Maya)" option); otherwise B stays Blender's box select.</li>
+<li>Studio QC: UV overlaps and flips, n-gons in deforming areas, loops around holes, naming rules, frozen transforms, baked history, triangle budget; profiles Game prop / Film hero subD / Creature rig-ready, save/load as JSON, optional check on save.</li>
+<li>Multi-Cut: Shift snaps to 10% steps with a readout, Ctrl previews a loop, middle-drag slides the new cut.</li>
+<li>Bridge (segments, twist, smoothness) and Append to Polygon (click a border edge, then points, Enter).</li>
+<li>SubD Preview: Alt+1 cage, Alt+2 cage + smooth, Alt+3 smooth, Page Up/Down level; creased edges shown.</li>
+<li>Topology guard: Lock Topology warns when vertex count or order changes; Transfer by ID copies positions from a mesh with the same order.</li>
+<li>Decals: click a face to place a decal that hugs it; wheel scales, Ctrl+wheel spins; Panel Line, Vent Grille, Warning Stripe presets (no image files) or your own image.</li>
+</ul></section>
+<section class="rel" id="v0-64-4"><h2 id="0-64-4-fixes-from-the-qa-review"><a class="anchor" href="#0-64-4-fixes-from-the-qa-review" aria-hidden="true">#</a><span class="ver">0.64.4</span> Fixes from the QA review</h2><ul>
+<li>Sheet Rig: opening the split editor on a sheet made of several images (or converted from old Front/Side photos) and pressing Enter no longer deletes the views of the other images.</li>
+<li>Bake Sheet Scale no longer scales a linked duplicate that isn't built on the sheet, nor shrinks non-mesh objects.</li>
+<li>Favorite keys: digits typed into a 3D text stay digits; 1/2/3 stay smooth preview when Maya keys use them (and Alt+1/2/3 when favorites are on Alt); holding a key runs the favorite once.</li>
+</ul></section>
+<section class="rel" id="v0-64-3"><h2 id="0-64-3-drawers-close-when-you-click-away"><a class="anchor" href="#0-64-3-drawers-close-when-you-click-away" aria-hidden="true">#</a><span class="ver">0.64.3</span> Drawers close when you click away</h2><ul>
+<li>A Pivot drawer (Origin, Cursor, Mirror…) closes with a click anywhere outside it — elsewhere in the panel or in the viewport — or with Esc; no need to press its close button.</li>
+</ul></section>
+<section class="rel" id="v0-64-2"><h2 id="0-64-2-history-no-longer-says-quot-no-steps-quot-when-it-has-them"><a class="anchor" href="#0-64-2-history-no-longer-says-quot-no-steps-quot-when-it-has-them" aria-hidden="true">#</a><span class="ver">0.64.2</span> History no longer says &quot;no steps&quot; when it has them</h2><ul>
+<li>The History bar showed "no steps yet" when a part had steps but none was picked (after undo, copying or a rebuild); it now shows the steps.</li>
+<li>The panel redraws as soon as a step is added, deleted or picked (its cached image could stay stale).</li>
+</ul></section>
+<section class="rel" id="v0-64-1"><h2 id="0-64-1-favorite-keys-everywhere-a-darker-panel-on-demand"><a class="anchor" href="#0-64-1-favorite-keys-everywhere-a-darker-panel-on-demand" aria-hidden="true">#</a><span class="ver">0.64.1</span> Favorite keys everywhere; a darker panel on demand</h2><ul>
+<li>Keys 1–8 run your favorites anywhere over a 3D view, not only with the mouse over the panel. In Edit Mode, 1/2/3 stay vertex/edge/face (4–8 run favorites); an option lets favorites take 1/2/3 too. Empty slots keep Blender's meaning. Preferences › Favorite keys: 1–8 in the 3D view / Alt+1–8 / only over the panel.</li>
+<li>Darker panel: a new Abyss tone and a Darkness slider (Display), or Ctrl+wheel over the panel. Text and category colors stay as they are.</li>
+</ul></section>
+<section class="rel" id="v0-64-0"><h2 id="0-64-0-model-sheet-rig-smart-inset-multi-viewport-fixes"><a class="anchor" href="#0-64-0-model-sheet-rig-smart-inset-multi-viewport-fixes" aria-hidden="true">#</a><span class="ver">0.64.0</span> Model Sheet Rig, Smart Inset, multi-viewport fixes</h2><p>Mako Sheet Rig (new)
+- Measure › Add Sheet (or Retopo › Model Sheet): drop one model sheet; the views (Front, Side, Back, Top) are found and split, then placed on their axis planes at the 3D cursor.
+- Split editor (Ctrl+'): drag corners, pick each view (Tab), flip (F), line up the Top/Bottom bars and the Center line; the misalignment shows in %.
+- Each view shows only in its matching ortho view, is never selectable, and survives Local View. Depth modes: Behind / Depth / Over (Shift+'). ' hides it in the viewport under the mouse. A small HUD per viewport: opacity, depth, scale, Edit.
+- Real scale from two points; Sheet + Model scaling keeps meshes "built on sheet" in proportion; Sheet-only scaling around a landmark; Bake Sheet Scale.
+- Quad Draw's plane depth, depth lock and World symmetry use the sheet's origin. Old photo references convert to a sheet.</p>
+<p>Smart Inset (new, now the default inset)
+- Never folds over itself: short edges merge, crowded vertices stop before crossing. Collapse or Clamp mode, even thickness, depth, outset. Used by I, the ring menu and the panel; the old inset stays available.</p>
+<p>Multi-viewport and UI
+- Edge bars no longer show in several viewports (or a second Blender window); floating windows belong to one window and can't get lost under headers or other editors.
+- The "up to date" message is no longer cut off.
+- Thin and tiny viewports: the panel gives way (small tab) instead of overlapping.
+- History card: To Sel. copies a step to the selected parts; locked steps show a lock and a divider; Bake is now "Delete History".</p>
+<p>Modeling fixes
+- Clean + Bevel repairs or warns on broken boolean results; overlapping cutters get different depths.
+- Instant Cut handles self-crossing strokes and has a redo panel; Place on Surface too (no copied arrays, rows work).
+- Tubes on arcs/helices are watertight and don't self-intersect; emboss letters fit the face.
+- Check Mesh reads the final result and counts doubled verts, self-intersections and poles.
+- Booleans warn on open parts; exports of unsaved files go to Documents/Mako Mesh Exports.
+- Smart Retopo symmetry has a clean seam; contour rings don't twist; Dynamic Duplicate spacing follows the part's size; Auto Support after a bevel no longer makes zero-length edges.</p></section>
+<section class="rel" id="v0-63-2"><h2 id="0-63-2-a-history-you-can-trust"><a class="anchor" href="#0-63-2-a-history-you-can-trust" aria-hidden="true">#</a><span class="ver">0.63.2</span> A History you can trust</h2><ul>
+<li>Hand edits are no longer lost on rebuild: a centered scale/rotate, and seams, sharp edges, creases, bevel weights and smooth shading set by hand (recorded as a "Manual edit (marks)" step).</li>
+<li>Rebuilds are repeatable: the same History always gives the same mesh.</li>
+<li>Shift+D copies and separated parts no longer share History data; linked duplicates (Alt+D) share one History, like Maya instances.</li>
+<li>Variable Bevel / Clean + Bevel steps: Off hides their modifier, Delete removes it; duplicated steps get their own.</li>
+<li>Steps can't be moved across a lock (checkpoint); no more empty "Manual edit" steps.</li>
+<li>New: copy the active step to the other selected parts.</li>
+<li>Dragging a value on the last step of a long History is about 10–30× faster.</li>
+</ul></section>
+<section class="rel" id="v0-63-1"><h2 id="0-63-1-fixes-from-the-modeling-stress-test"><a class="anchor" href="#0-63-1-fixes-from-the-modeling-stress-test" aria-hidden="true">#</a><span class="ver">0.63.1</span> Fixes from the modeling stress test</h2><ul>
+<li>Check Mesh no longer freezes Blender on non-symmetric or non-manifold parts.</li>
+<li>Smart Retopo works on meshes over 4000 vertices again (and leaves nothing half-made on failure).</li>
+<li>USD Cage export can run (its button was always disabled).</li>
+<li>Extrude in vertex select mode no longer extrudes loose vertices into spikes when faces are selected.</li>
+<li>Changing a cylinder's Radius no longer turns it into a cone: Top Radius follows unless you tapered it.</li>
+</ul></section>
+<section class="rel" id="v0-63-0"><h2 id="0-63-0-the-redesigned-panel-and-14-new-tools"><a class="anchor" href="#0-63-0-the-redesigned-panel-and-14-new-tools" aria-hidden="true">#</a><span class="ver">0.63.0</span> The redesigned panel and 14 new tools</h2><p>Panel
+- Icons are rasterized with 4×4 supersampling and snapped to whole pixels: smooth edges, no jaggies, no blur.
+- One type scale (9/10/11/13), a 4 px spacing grid, whole-pixel boxes at every UI scale; fits at UI scale 1.5 and in small views.
+- One brand accent, Mako Electric blue, for the logo, selection, toasts, History and updates; category colors keep their saturation. New fin logo with the MAKO wordmark.
+- Pivot in groups: Origin, Cursor, Mirror X/Y/Z and Apply L/R/S as segmented controls with readable letters (axis colors), one View control for Wire/Solid/X-Ray, Flatten (with Local inside), Gizmo, Align. A corner wedge marks buttons with options; the caption says what each does and its shortcut.
+- Drawers open over the panel with text choices and never push the layout; History never moves.
+- Retopo tab shows the 3 steps (Select → Make Live, optional → Quad Draw); Measure units are one m/cm/mm control; clearer tool names.
+- Tiles are flat until hovered; favorites 28×28; toasts rise and fade 8 px under the panel.
+- Preferences: Extra modules (Sculpt, Simulation, Rig, Nature — off by default), Decorative animations (off), Reduce motion.</p>
+<p>New tools
+- Variable Bevel, Vertex Bevel, Clean + Bevel (smart bevel after booleans), Dynamic Duplicate, Place on Surface, Auto Symmetry, Look presets (Clay / Glossy / Curvature), Check Mesh (rig-ready report with Select buttons) and Mirror keeping vertex IDs, USD and Alembic cage export with creases, Target Weld, Edit Edge Flow, vertex creases, relative Support Loops, Maya Keys, Instant Cut.</p></section>
+<section class="rel" id="v0-62-0"><h2 id="0-62-0-quad-draw-at-maya-parity"><a class="anchor" href="#0-62-0-quad-draw-at-maya-parity" aria-hidden="true">#</a><span class="ver">0.62.0</span> Quad Draw at Maya parity</h2><ul>
+<li>Ctrl+click inserts a loop where the cursor is along the edge (preview follows); Ctrl+middle-click inserts it centered.</li>
+<li>Relax modes (M): Auto-Lock, Interior, Border, All. Shift+middle-drag relaxes only the selection. R needs a second press to relax everything.</li>
+<li>Symmetry on X, Y or Z (Shift+X), in Object or World space (Ctrl+X); points near the plane snap onto it and the mirrored half keeps its vertex order.</li>
+<li>Plane mode: D locks the depth at the 3D cursor, Ctrl+D at the hovered vertex; unlocked, near and far points are no longer averaged (no more nose-from-cheek depth).</li>
+<li>Right click opens a Quad Draw options menu (auto-weld, weld tolerance, relax mode, symmetry, surface offset, snap to back faces, plane/surface, depth lock). Enter ends the tool; Y re-enters it (with Maya navigation on).</li>
+<li>Weld tolerance in pixels, shown as a ring while dragging; auto-weld can be turned off. Surface offset adjustable; snap to back faces toggle.</li>
+<li>Make Live adds a light tint instead of forcing a wireframe on heavy sculpts (wireframe only up to 150k faces, or on demand).</li>
+<li>With Maya navigation off, Alt+click no longer deletes faces (Ctrl+Shift does; Alt-delete is an option).</li>
+<li>Contours on open meshes keep their ends; ring count changes after undo no longer duplicate a ring.</li>
+</ul></section>
+<section class="rel" id="v0-61-10"><h2 id="0-61-10-clearer-icons"><a class="anchor" href="#0-61-10-clearer-icons" aria-hidden="true">#</a><span class="ver">0.61.10</span> Clearer icons</h2><ul>
+<li>26 icons redrawn so none look alike at panel size: Vent, Spring, Mirror X/Y/Z (one shared glyph), Apply Location/Rotation/Scale, Flatten vs Push, Smooth vs Wave, Inset, Hole, Retopo, Deform, Lattice, Grid, Make Live, Local, Torus, Ellipse, Wire, Solid, Sphere.</li>
+</ul></section>
+<section class="rel" id="v0-61-9"><h2 id="0-61-9-fixes-from-the-qa-pass"><a class="anchor" href="#0-61-9-fixes-from-the-qa-pass" aria-hidden="true">#</a><span class="ver">0.61.9</span> Fixes from the QA pass</h2><ul>
+<li>Contours (C) now make rings when you drag; Esc goes back to Quad Draw instead of closing it.</li>
+<li>Patch previews survive Ctrl+Z, can be filled again after being taken out, keep the dots when cancelled, and no longer error on the wheel.</li>
+<li>Right click on the panel during Quad Draw opens the button's options instead of ending the tool.</li>
+<li>Turning the add-on off and on again no longer leaves the panel deaf to clicks.</li>
+<li>History and drawers stay inside the panel in short views; closed viewports' settings are forgotten; More never opens an empty grid; favorites added from search show at once.</li>
+</ul></section>
+<section class="rel" id="v0-61-8"><h2 id="0-61-8-blender-opens-with-the-panel-as-it-comes"><a class="anchor" href="#0-61-8-blender-opens-with-the-panel-as-it-comes" aria-hidden="true">#</a><span class="ver">0.61.8</span> Blender opens with the panel as it comes</h2><ul>
+<li>Opening Blender no longer brings back sections left floating or on the edges last time (Retopo used to open in its window): the panel starts on Create, nothing pulled out.</li>
+<li>Want them back every time? Preferences › Mako › Keep floating windows between sessions.</li>
+</ul></section>
+<section class="rel" id="v0-61-7"><h2 id="0-61-7-ui-polish-pass"><a class="anchor" href="#0-61-7-ui-polish-pass" aria-hidden="true">#</a><span class="ver">0.61.7</span> UI polish pass</h2><ul>
+<li>While updating, the header shows a short "Updating 42%" / "Installing…" / "Updated ✓" that never runs under the buttons.</li>
+<li>Tooltips no longer cover what they explain when the panel is docked left or the view is narrow.</li>
+<li>History: the object name no longer overlaps the step count; "Record" is readable; its rows, the Origin/Cursor options, floating windows and edge bars use the new icons and colors.</li>
+<li>Tool names break at word boundaries (or after "/") before being cut; grey hint text has stronger contrast.</li>
+<li>Pointing at a top button also names it in the header; favorite numbers sit inside their slots; Save/Load are proper buttons; m / cm / mm tiles show their own unit; the tucked tab is rounded and its arrow points the right way.</li>
+</ul></section>
+<section class="rel" id="v0-61-6"><h2 id="0-61-6-darker-richer-the-shark-is-back"><a class="anchor" href="#0-61-6-darker-richer-the-shark-is-back" aria-hidden="true">#</a><span class="ver">0.61.6</span> Darker, richer, the shark is back</h2><ul>
+<li>The A2 panel is a shade darker and the category colors are more saturated.</li>
+<li>The Mako shark is back as the logo in the panel's header.</li>
+<li>Messages such as "Mako 0.62 is available" show just under the panel instead of covering the History bar.</li>
+</ul></section>
+<section class="rel" id="v0-61-5"><h2 id="0-61-5-the-top-buttons-say-what-they-do"><a class="anchor" href="#0-61-5-the-top-buttons-say-what-they-do" aria-hidden="true">#</a><span class="ver">0.61.5</span> The top buttons say what they do</h2><ul>
+<li>A thin line under the Pivot buttons shows the name and job of the button under the mouse ("Mirror Y · mirror across Y", "Gizmo · gizmo axes"…), without making the panel bigger.</li>
+</ul></section>
+<section class="rel" id="v0-61-4"><h2 id="0-61-4-names-with-room-to-breathe"><a class="anchor" href="#0-61-4-names-with-room-to-breathe" aria-hidden="true">#</a><span class="ver">0.61.4</span> Names with room to breathe</h2><ul>
+<li>Tool names under the icons keep a margin on both sides and wrap onto two lines instead of running into each other ("Make Live", "Quad Draw", "Relax on Surface"…).</li>
+<li>The category tabs share one text size that fits the longest name, with room around each.</li>
+</ul></section>
+<section class="rel" id="v0-61-3"><h2 id="0-61-3-new-icons-everywhere"><a class="anchor" href="#0-61-3-new-icons-everywhere" aria-hidden="true">#</a><span class="ver">0.61.3</span> New icons everywhere</h2><ul>
+<li>233 new line icons in the A2 style: every tool of every section, the More chips (Origin, Edit, Finish, Sculpt, Sim, Rig, Nature, Display, Library) and the remaining buttons. The old colored icons no longer show in the A2 panel.</li>
+</ul></section>
+<section class="rel" id="v0-61-2"><h2 id="0-61-2-more-is-a-real-tab"><a class="anchor" href="#0-61-2-more-is-a-real-tab" aria-hidden="true">#</a><span class="ver">0.61.2</span> More is a real tab</h2><ul>
+<li>The More tab works like the other tabs: it shows the extra sections as chips with the tools of the one picked. Clicking a category tab closes it, so the chips no longer sit under Create.</li>
+<li>More remembers the last extra section; closing it goes back to the last category.</li>
+</ul></section>
+<section class="rel" id="v0-61-1"><h2 id="0-61-1-black-panel"><a class="anchor" href="#0-61-1-black-panel" aria-hidden="true">#</a><span class="ver">0.61.1</span> Black panel</h2><ul>
+<li>The A2 panel is near-black by default, like the classic one. The charcoal look is still there: Display › Panel tone › Graphite.</li>
+</ul></section>
+<section class="rel" id="v0-61-0"><h2 id="0-61-0-the-new-mako-mod-panel-a2-graphite"><a class="anchor" href="#0-61-0-the-new-mako-mod-panel-a2-graphite" aria-hidden="true">#</a><span class="ver">0.61.0</span> The new Mako Mod panel (A2 · Graphite)</h2><ul>
+<li>A compact graphite panel, 264 px wide, whose height hugs its content instead of running to the bottom of the view.</li>
+<li>New line icons for every tool, one color per category: Create amber, Curves cyan, Deform violet, Cuts coral, Measure lime, Retopo pink.</li>
+<li>Two pivot rows (Origin, Cursor, Mirror X/Y/Z, Apply L/R/S; Wire, Solid, X-Ray, Flatten, Local, Gizmo, Align, History). One-action buttons click straight through; right-click opens their options. Origin, Cursor, Flatten, Local, Gizmo and Align open their options on click.</li>
+<li>Favorites 1–8 above six category tabs; the other sections sit behind a "More" tab. Up to 12 tools show at once, the rest behind "+N".</li>
+<li>History is one line at the bottom and opens into the full card.</li>
+<li>The classic panel is still there: Display › Panel style › Classic.</li>
+</ul></section>
+<section class="rel" id="v0-60-3"><h2 id="0-60-3-every-viewport-on-its-own-a-lighter-panel"><a class="anchor" href="#0-60-3-every-viewport-on-its-own-a-lighter-panel" aria-hidden="true">#</a><span class="ver">0.60.3</span> Every viewport on its own; a lighter panel</h2><ul>
+<li>Folding a section card, moving or docking the panel, and toasts now stay in the viewport where you did it. Reset Panel Layout puts every viewport back to the default.</li>
+<li>The panel no longer redraws every viewport several times a second while the mouse rests on a button; tooltips redraw only their own viewport.</li>
+<li>Moving vertices or objects no longer rebuilds the panel every frame in every viewport; it refreshes once you stop.</li>
+<li>Panel images of closed viewports are freed, and a drawing error no longer turns the panel cache off until restart.</li>
+</ul></section>
+<section class="rel" id="v0-60-2"><h2 id="0-60-2-contours-for-limbs-model-sheet-depth"><a class="anchor" href="#0-60-2-contours-for-limbs-model-sheet-depth" aria-hidden="true">#</a><span class="ver">0.60.2</span> Contours for limbs; model sheet depth</h2><ul>
+<li>C turns on Contours: drag a line across an arm, leg or any tube-like part of the Live surface and a ring of evenly spaced points wraps around it. The next stroke makes another ring and bridges the two into a tube. The wheel changes the points on the last ring. C or Esc goes back to Quad Draw.</li>
+<li>Drawing on the plane over model sheets: dragging a point in a side view keeps the depth it got in the front view (and the other way round), so you can block in front and set depth from the side.</li>
+</ul></section>
+<section class="rel" id="v0-60-1"><h2 id="0-60-1-quad-draw-patches"><a class="anchor" href="#0-60-1-quad-draw-patches" aria-hidden="true">#</a><span class="ver">0.60.1</span> Quad Draw patches</h2><ul>
+<li>F by a hole (a closed border with an even number of edges) fills it with a quad grid laid on the surface. Wheel turns the grid, Ctrl+wheel changes its shape, click/F/Enter keeps it, Esc or right click takes it out.</li>
+<li>Drop an even ring of dots and press F inside it: the dots are joined into a border and filled the same way.</li>
+</ul></section>
+<section class="rel" id="v0-60-0"><h2 id="0-60-0-quad-draw-diagnostics-and-maya-loop-keys"><a class="anchor" href="#0-60-0-quad-draw-diagnostics-and-maya-loop-keys" aria-hidden="true">#</a><span class="ver">0.60.0</span> Quad Draw diagnostics and Maya loop keys</h2><ul>
+<li>Live diagnostics while drawing: face, triangle, n-gon and pole counts in the corner; poles, triangles and n-gons are marked on the mesh.</li>
+<li>On a Live surface, vertices and edges on the far side of the mesh can't be hovered or picked by mistake.</li>
+<li>Pen pressure drives the Shift relax brush.</li>
+<li>Ctrl+Shift+click on an edge deletes its whole edge loop (a border loop takes its faces); on a face it still deletes the face. The loop lights up red first.</li>
+<li>Ctrl+Shift+middle-drag slides an edge loop along its quads.</li>
+<li>Tab+middle-drag extends the whole border at once.</li>
+</ul></section>
+<section class="rel" id="v0-59-9"><h2 id="0-59-9-each-viewport-keeps-to-itself"><a class="anchor" href="#0-59-9-each-viewport-keeps-to-itself" aria-hidden="true">#</a><span class="ver">0.59.9</span> Each viewport keeps to itself</h2><ul>
+<li>Opening a section, minimising the panel and edge-docked sections now only affect the viewport you did it in.</li>
+<li>Docking right no longer hides the navigation gizmo or closes the sidebar in viewports where the panel is off.</li>
+<li>Quad Draw leaves clicks over the Outliner, Properties, toolbar and sidebar alone, and ends cleanly if its object is undone away or deleted.</li>
+<li>Slow tooltips appear again when several viewports show the panel.</li>
+<li>Closed or joined viewports no longer leave an invisible panel that eats clicks.</li>
+<li>Clicking the toolbar or sidebar no longer closes the History balloon.</li>
+</ul></section>
+<section class="rel" id="v0-59-8"><h2 id="0-59-8-quad-draw-is-faster-and-safer"><a class="anchor" href="#0-59-8-quad-draw-is-faster-and-safer" aria-hidden="true">#</a><span class="ver">0.59.8</span> Quad Draw is faster and safer</h2><ul>
+<li>Hover and clicks find vertices and edges from a cached screen projection: on a 50k-vertex mesh, hover went from about a quarter second per frame to a few milliseconds.</li>
+<li>Letting go of a vertex or edge no longer welds it onto its own neighbour (short edges used to collapse).</li>
+<li>With Maya navigation on, Alt + mouse orbits, pans and zooms inside Quad Draw instead of deleting a face or ending the tool; Ctrl+Shift+click deletes.</li>
+</ul></section>
+<section class="rel" id="v0-59-7"><h2 id="0-59-7-quad-draw-moves-edges"><a class="anchor" href="#0-59-7-quad-draw-moves-edges" aria-hidden="true">#</a><span class="ver">0.59.7</span> Quad Draw moves edges</h2><ul>
+<li>Hovering an edge in Quad Draw lights it up; click and drag moves the whole edge (both vertices together).</li>
+<li>On a Live surface the edge stays on it; on the plane it moves facing the view. Ends weld to nearby vertices on release.</li>
+</ul></section>
+<section class="rel" id="v0-59-6"><h2 id="0-59-6-the-tuck-arrow-works-per-viewport"><a class="anchor" href="#0-59-6-the-tuck-arrow-works-per-viewport" aria-hidden="true">#</a><span class="ver">0.59.6</span> The tuck arrow works per viewport</h2><ul>
+<li>Tucking the Mako panel away with the arrow (or bringing it back) only affects the viewport you clicked in; other viewports keep their own state.</li>
+<li>Reset Panel Layout brings the panel back in every viewport.</li>
+</ul></section>
+<section class="rel" id="v0-59-5"><h2 id="0-59-5-quad-draw-leaves-mako-x27-s-windows-alone"><a class="anchor" href="#0-59-5-quad-draw-leaves-mako-x27-s-windows-alone" aria-hidden="true">#</a><span class="ver">0.59.5</span> Quad Draw leaves Mako&#x27;s windows alone</h2><ul>
+<li><strong>With Quad Draw on, the mouse over Mako's panel, a floating window, an edge bar or a balloon works as usual:</strong> you can drag the window or press its buttons. Before, Quad Draw took the click and dropped a point there.</li>
+</ul></section>
+<section class="rel" id="v0-59-4"><h2 id="0-59-4-floating-windows-go-across-split-viewports"><a class="anchor" href="#0-59-4-floating-windows-go-across-split-viewports" aria-hidden="true">#</a><span class="ver">0.59.4</span> Floating windows go across split viewports</h2><ul>
+<li><strong>A floating section window is no longer stuck in the viewport it was opened in.</strong> With the 3D view split, drag it over the border into the other viewport, or park it in any corner of the window; while it straddles the split, each viewport shows its part.</li>
+<li><strong>Places saved by older versions</strong> are moved once, so each window stays where it was on screen.</li>
+<li>Floating windows now go over the 3D views only; they can't cover other editors (Outliner, Properties, Timeline).</li>
+<li>They no longer keep clear of the docked panel: you choose where they sit.</li>
+</ul></section>
+<section class="rel" id="v0-59-3"><h2 id="0-59-3-quad-draw-moving-a-vertex-works-again-works-in-every-viewport"><a class="anchor" href="#0-59-3-quad-draw-moving-a-vertex-works-again-works-in-every-viewport" aria-hidden="true">#</a><span class="ver">0.59.3</span> Quad Draw: moving a vertex works again; works in every viewport</h2><ul>
+<li><strong>Fixed a Python error when dragging a vertex in Quad Draw.</strong></li>
+<li><strong>Quad Draw follows the 3D view under the mouse:</strong> with the view split (perspective, side, front…), hovering and grabbing vertices, dots, quads and loops work in whichever viewport you're in, orthographic views included, not only the one it started in.</li>
+</ul></section>
+<section class="rel" id="v0-59-2"><h2 id="0-59-2-quad-draw-corner-quads-stay-in-place-alt-deletes-vertices-light-up"><a class="anchor" href="#0-59-2-quad-draw-corner-quads-stay-in-place-alt-deletes-vertices-light-up" aria-hidden="true">#</a><span class="ver">0.59.2</span> Quad Draw: corner quads stay in place, Alt deletes, vertices light up</h2><ul>
+<li><strong>Completing a quad from a corner</strong> (Shift) no longer throws the new point far away. On the drawing plane, new points now sit at the depth of the points already drawn near the mouse; the 3D cursor is only used for the first ones.</li>
+<li><strong>Alt over a face</strong> turns it red; Alt + click deletes it. Ctrl + Shift still works too.</li>
+<li><strong>Hovering a vertex</strong> lights it up: press and drag to move it (let go on another vertex to weld).</li>
+</ul></section>
+<section class="rel" id="v0-59-1"><h2 id="0-59-1-no-flicker-while-resizing-a-viewport"><a class="anchor" href="#0-59-1-no-flicker-while-resizing-a-viewport" aria-hidden="true">#</a><span class="ver">0.59.1</span> No flicker while resizing a viewport</h2><ul>
+<li><strong>Resizing a 3D view no longer makes the Mako panel flicker:</strong></li>
+<li>While the size changes, the panel is drawn straight to the screen instead of rebuilding its cached image every frame.</li>
+<li>The cache is rebuilt once the size settles, and only used from the next frame.</li>
+</ul></section>
+<section class="rel" id="v0-59-0"><h2 id="0-59-0-quad-draw-without-a-sculpt-draw-on-a-plane"><a class="anchor" href="#0-59-0-quad-draw-without-a-sculpt-draw-on-a-plane" aria-hidden="true">#</a><span class="ver">0.59.0</span> Quad Draw without a sculpt: draw on a plane</h2><ul>
+<li><strong>Quad Draw no longer needs a Live part.</strong> Without one, it draws on a plane that faces the view and goes through the 3D cursor. That's poly-by-poly modelling over a model sheet: lay out the loops and the edge flow first, with no sculpt underneath.</li>
+<li><strong>P switches</strong> between the plane and the Live surface while drawing.</li>
+<li><strong>A model sheet</strong> (a few faces with a picture) is never drawn into: Quad Draw starts a new "Poly Draw" mesh. If another mesh is active, it adds to that one.</li>
+<li>All the Quad Draw moves work on the plane too: dots, quads, corners, loops, strips, relax and symmetry.</li>
+</ul></section>
+<section class="rel" id="v0-58-1"><h2 id="0-58-1-n-hides-the-panel-in-one-viewport-only"><a class="anchor" href="#0-58-1-n-hides-the-panel-in-one-viewport-only" aria-hidden="true">#</a><span class="ver">0.58.1</span> N hides the panel in one viewport only</h2><ul>
+<li><strong>With the 3D view split into several viewports, N over one of them hides the Mako panel there only</strong> (with its floating windows and edge bars). The others keep theirs, so reference viewports (model sheets) stay clean. N again brings it back there.</li>
+<li>Opening the sidebar's Mako tab no longer opens or closes the panel in every viewport.</li>
+<li>Blender's own sidebar is still under View › Sidebar.</li>
+</ul></section>
+<section class="rel" id="v0-58-0"><h2 id="0-58-0-a-retopo-section-quad-draw-works-more-like-maya-x27-s"><a class="anchor" href="#0-58-0-a-retopo-section-quad-draw-works-more-like-maya-x27-s" aria-hidden="true">#</a><span class="ver">0.58.0</span> A Retopo section; Quad Draw works more like Maya&#x27;s</h2><ul>
+<li><strong>New Retopo section</strong> (after Sculpt), in three steps:
+  1. Make Live the surface to draw on.
+  2. Draw quads by hand: Quad Draw, Relax on Surface, Stick to Surface.
+  3. Or let Mako do it: Smart Retopo.
+  It left the Sculpt section.</li>
+<li><strong>Quad Draw:</strong></li>
+<li><strong>Shift by an open corner of a quad</strong> previews and completes the square, with a new point where the mouse is. Over a free dot, Shift still fills from the nearest points.</li>
+<li><strong>Ctrl by an inner edge</strong> previews the edge loop and a click cuts it, like Maya. By the border, Ctrl still extends.</li>
+<li><strong>Tab + drag</strong> lays a strip of quads, like Maya's Tab extend.</li>
+<li><strong>Dragging a vertex</strong> lights up the vertex it will weld to before you let go; the weld reach is a little wider.</li>
+</ul></section>
+<section class="rel" id="v0-57-0"><h2 id="0-57-0-gizmo-row-rebuild-a-local-gizmo-from-the-selected-points"><a class="anchor" href="#0-57-0-gizmo-row-rebuild-a-local-gizmo-from-the-selected-points" aria-hidden="true">#</a><span class="ver">0.57.0</span> GIZMO row: rebuild a local gizmo from the selected points</h2><ul>
+<li><strong>In Edit Mode, GIZMO › Fit builds the gizmo's axes from the selected points:</strong></li>
+<li>X along the group, Z square to their plane (facing like the surface), Y the third.</li>
+<li>The pivot goes to their middle and the Scale tool comes on.</li>
+<li>Then scale on an axis as usual (drag the handle, or S then the axis twice). Scaling to 0 lays them flat, even on a part that lost its local axis.</li>
+<li><strong>Normal, Local and Global</strong> switch the gizmo back to Blender's own axes.</li>
+</ul></section>
+<section class="rel" id="v0-56-1"><h2 id="0-56-1-flatten-row-in-edit-mode-like-scaling-to-0-on-an-axis"><a class="anchor" href="#0-56-1-flatten-row-in-edit-mode-like-scaling-to-0-on-an-axis" aria-hidden="true">#</a><span class="ver">0.56.1</span> FLATTEN row in Edit Mode, like scaling to 0 on an axis</h2><ul>
+<li><strong>In Edit Mode the panel's bottom rows become FLATTEN and LOCAL.</strong> They press the selected points onto one plane: each point keeps its place on the plane and isn't merged, like scaling to 0 on one axis in Maya.</li>
+<li><strong>Auto:</strong> onto the plane they lie closest to, no axis needed.</li>
+<li><strong>View:</strong> flat in depth as you see them, like scaling to 0 on the depth axis.</li>
+<li><strong>X / Y / Z:</strong> world axes.</li>
+<li><strong>LOCAL X / Y / Z:</strong> the part's own axes.</li>
+<li><strong>Min / Mid / Max:</strong> at which level they end up.</li>
+<li>Each one is a History step; its balloon lets you switch the plane later.</li>
+</ul></section>
+<section class="rel" id="v0-56-0"><h2 id="0-56-0-put-points-on-one-plane-no-local-axis-needed"><a class="anchor" href="#0-56-0-put-points-on-one-plane-no-local-axis-needed" aria-hidden="true">#</a><span class="ver">0.56.0</span> Put points on one plane, no local axis needed</h2><ul>
+<li><strong>In Edit Mode, ALIGN X / Y / Z gives the selected points the same X, Y or Z</strong> (world), all on one level, even on a rotated part whose local axis is lost. Min / Mid / Max picks the level: the lowest point, the middle or the highest.</li>
+<li><strong>Flatten is smarter:</strong></li>
+<li>Auto finds the plane the points lie closest to.</li>
+<li>On a row of points across a part (an edge loop), it presses out their ups and downs along the surface and leaves each where it is along the row.</li>
+<li><strong>Its balloon offers:</strong></li>
+<li>Plane: Auto, Normal, X, Y or Z.</li>
+<li>Level: Mid, Min or Max.</li>
+<li>Influence.</li>
+<li>Every flatten is a History step, changeable later.</li>
+</ul></section>
+<section class="rel" id="v0-55-0"><h2 id="0-55-0-curves-have-a-history"><a class="anchor" href="#0-55-0-curves-have-a-history" aria-hidden="true">#</a><span class="ver">0.55.0</span> Curves have a History</h2><ul>
+<li><strong>A curve's History lists, in order:</strong></li>
+<li>its shape (Base: Rectangle, Circle…);</li>
+<li>what makes it solid: <strong>Tube</strong> (round tube along the curve) and <strong>Ribbon</strong> (a wall raised from the curve);</li>
+<li>its modifiers.</li>
+<li><strong>Pick a row</strong> and its values are in the balloon: tube radius, divisions around and along, cap ends; ribbon height and offset; or the shape's size and corners.</li>
+<li><strong>The eye turns a Tube or Ribbon off</strong> and remembers its size, so it comes back the same. <strong>× removes it.</strong></li>
+<li><strong>+ Tube and + Ribbon</strong> add what isn't there yet. Up / Down move a modifier, and <strong>To Mesh</strong> converts the curve to a mesh.</li>
+</ul></section>
+<section class="rel" id="v0-54-0"><h2 id="0-54-0-rectangle-curve-sharp-corners-g1-g2-rounding-pick-the-corners"><a class="anchor" href="#0-54-0-rectangle-curve-sharp-corners-g1-g2-rounding-pick-the-corners" aria-hidden="true">#</a><span class="ver">0.54.0</span> Rectangle curve: sharp corners, G1/G2 rounding, pick the corners</h2><ul>
+<li><strong>The Rectangle curve starts with sharp corners.</strong></li>
+<li><strong>In its balloon:</strong></li>
+<li>Corner Radius.</li>
+<li>Blend: G1 · Round (circular arc) or G2 · Smooth, a curvature-continuous corner that flows out of the sides with no visible seam.</li>
+<li>Corner Segs.</li>
+<li>One switch per corner (↖ ↗ ↙ ↘), to round just one, two, three or all four.</li>
+<li>The same options are in the sidebar (N) under Corners.</li>
+</ul></section>
+<section class="rel" id="v0-53-1"><h2 id="0-53-1-extrude-knows-what-you-x27-re-extruding"><a class="anchor" href="#0-53-1-extrude-knows-what-you-x27-re-extruding" aria-hidden="true">#</a><span class="ver">0.53.1</span> Extrude knows what you&#x27;re extruding</h2><ul>
+<li><strong>Extrude follows the select mode:</strong></li>
+<li>Face mode extrudes faces (out from the surface).</li>
+<li>Edge mode extrudes edges, straight up, even when the selected edges outline a whole face.</li>
+<li>Vertex mode extrudes vertices, straight up.</li>
+<li>With several modes on, it takes faces, then edges, then vertices.</li>
+<li><strong>The step says what it did</strong> (Extrude Edges, Extrude Vertices). Its balloon lets you switch between faces, edges and vertices, and change the direction.</li>
+<li><strong>Extrude is now in the right-click ring for edges and for vertices</strong> (Shift + right-click). In the edge ring it takes Bevel Weight's place; in the vertex ring, Origin Here's.</li>
+</ul></section>
+<section class="rel" id="v0-53-0"><h2 id="0-53-0-extrude-edges-straight-up-delete-history-steps-easily"><a class="anchor" href="#0-53-0-extrude-edges-straight-up-delete-history-steps-easily" aria-hidden="true">#</a><span class="ver">0.53.0</span> Extrude edges straight up; delete History steps easily</h2><ul>
+<li><strong>Extrude has a Direction:</strong> Normal, X, Y or Z (world axes, also on rotated parts). You can change it any time in the step's balloon.</li>
+<li><strong>Extruding edges now goes straight up (Z) by default:</strong> it used to go diagonally, out from both faces. Upright edges still go out from the surface. Faces still extrude out from the surface.</li>
+<li><strong>Deleting a History step:</strong></li>
+<li>Hover a step and click its × (or select it and click the ×).</li>
+<li>Or right-click the step, or press Del (or X) with the mouse over it.</li>
+<li>The part rebuilds without that step.</li>
+<li><strong>The Delete / Up / Down / Copy buttons</strong> tell you to pick a step first when none is picked, instead of doing nothing.</li>
+</ul></section>
+<section class="rel" id="v0-52-1"><h2 id="0-52-1-the-ring-menu-in-the-orbit-style"><a class="anchor" href="#0-52-1-the-ring-menu-in-the-orbit-style" aria-hidden="true">#</a><span class="ver">0.52.1</span> The ring menu in the Orbit style</h2><ul>
+<li><strong>Round buttons evenly on a circle around the click:</strong> each mode has its picture and its name underneath. The one you point at grows and fills with its colour, and a line points to it from the click.</li>
+<li><strong>Tools ring (Shift + right-click):</strong> each button shows the tool's initials, with the full name under it.</li>
+</ul></section>
+<section class="rel" id="v0-52-0"><h2 id="0-52-0-align-amp-spread-the-new-ring-menu"><a class="anchor" href="#0-52-0-align-amp-spread-the-new-ring-menu" aria-hidden="true">#</a><span class="ver">0.52.0</span> Align &amp; Spread; the new ring menu</h2><ul>
+<li><strong>ALIGN row:</strong></li>
+<li>X, Y and Z line the selected parts up side to side, front to back (depth) and up and down, on the active part.</li>
+<li>Min / Mid / Max chooses which sides line up: the low sides, the centres or the high sides.</li>
+<li>Click an axis again to undo it.</li>
+<li><strong>SPREAD row:</strong></li>
+<li>X, Y or Z lays the selected parts in a row along that axis.</li>
+<li>Drag the Gap value to set the space between them, live. Ctrl gives fine steps, Shift snaps to 5 cm steps, and a double-click sets it to 0.</li>
+<li><strong>↻ puts the parts back</strong> where they were before. Aligning and spreading always start from where the parts were, so you can mix them and change your mind freely. Selecting other parts, or moving one by hand, starts afresh.</li>
+<li><strong>The right-click ring is now a ring:</strong></li>
+<li>Eight equal slices around the click; the one you point at lights up in its colour.</li>
+<li>Each slice has its mode's picture, and the part's name is in the middle.</li>
+<li>The tools ring (Shift + right-click) has the same look.</li>
+</ul></section>
+<section class="rel" id="v0-51-1"><h2 id="0-51-1-select-row-pick-only-what-you-see"><a class="anchor" href="#0-51-1-select-row-pick-only-what-you-see" aria-hidden="true">#</a><span class="ver">0.51.1</span> SELECT row: pick only what you see</h2><ul>
+<li><strong>New SELECT row</strong> under VIEW, with two choices:</li>
+<li><strong>Visible only:</strong> clicks and box select pick only the side you see.</li>
+<li><strong>Through:</strong> they go through the part and pick the back too.</li>
+<li>The choice holds in Solid and in Wire. Blender's Wire view had its own X-ray switched on by default, which is why selections there also grabbed faces at the back.</li>
+<li>The X-Ray button now shows and switches the X-ray that's really active for the current view (Wire's own one in Wire).</li>
+</ul></section>
+<section class="rel" id="v0-51-0"><h2 id="0-51-0-compact-create-move-windows-freely-docking-on-the-left-works"><a class="anchor" href="#0-51-0-compact-create-move-windows-freely-docking-on-the-left-works" aria-hidden="true">#</a><span class="ver">0.51.0</span> Compact Create; move windows freely; docking on the left works</h2><ul>
+<li><strong>Create is one continuous grid</strong> (no group titles): 6 rows instead of 9, no half-empty rows. Tools with the same name in two groups are told apart (Spline Circle next to Circle), and group hints moved into the tools' tips.</li>
+<li><strong>Floating windows move freely:</strong> drag them partly off the screen, even down low to tuck them away. A strip of the title always stays on screen so you can take them back. They still stay clear of the docked panel.</li>
+<li><strong>Docking to an edge now needs a short pause:</strong> rest the mouse by an edge for about a third of a second to dock there. Passing by an edge no longer snaps the window onto it.</li>
+<li><strong>Docking on the left works:</strong> the edges are measured from the view's visible edges (past the toolbar on the left, the sidebar on the right, the header on top), so the left edge can be reached even with the toolbar open.</li>
+</ul></section>
+<section class="rel" id="v0-50-0"><h2 id="0-50-0-everything-named-mako-updates-no-longer-fail-with-quot-not-found-quot"><a class="anchor" href="#0-50-0-everything-named-mako-updates-no-longer-fail-with-quot-not-found-quot" aria-hidden="true">#</a><span class="ver">0.50.0</span> Everything named Mako; updates no longer fail with &quot;not found&quot;</h2><ul>
+<li><strong>Every name is now Mako:</strong> what Mako creates in the scene is named "Mako …": the studio collection (Mako Studio), rigs, terrains, cables, references, sim assets, modifiers and so on. Files made with older versions are renamed automatically when opened.</li>
+<li><strong>Updates can't hit "HTTP Error 404: Not Found" any more:</strong></li>
+<li>The update file now points to each version's permanent zip on GitHub Releases.</li>
+<li>If a download address is gone anyway, Mako reads the update file again and takes the newest, or the "latest" zip.</li>
+</ul></section>
+<section class="rel" id="v0-49-2"><h2 id="0-49-2-the-panel-comes-back-after-an-update"><a class="anchor" href="#0-49-2-the-panel-comes-back-after-an-update" aria-hidden="true">#</a><span class="ver">0.49.2</span> The panel comes back after an update</h2><ul>
+<li>After an update the panel could stay hidden until Mako was turned off and on.</li>
+<li>Now, right after an update, the new version restarts the panel and redraws the 3D views for a few seconds.</li>
+<li>The old version's event handler steps aside once it is unloaded.</li>
+<li>Loading is sturdier: a leftover from the old version, or one part failing, no longer stops the rest of Mako (and the panel) from loading.</li>
+<li>If something in the panel's drawing ever fails, it clears the short-lived extras (update card, small animations) and comes back on the next frame instead of staying gone.</li>
+</ul></section>
+<section class="rel" id="v0-49-1"><h2 id="0-49-1-sections-feel-pulled-loose"><a class="anchor" href="#0-49-1-sections-feel-pulled-loose" aria-hidden="true">#</a><span class="ver">0.49.1</span> Sections feel pulled loose</h2><ul>
+<li><strong>Dragging a section's title or tab past the panel's edge:</strong> a small card of the section stretches after the mouse and fills in as you pull. About 48 px out, it comes loose.</li>
+<li><strong>When it comes loose:</strong> the window springs from slightly smaller to its size with a little overshoot, and the spot it came from glows in the section's colour and closes up.</li>
+<li><strong>Carrying a window</strong> gives it a deeper, softer shadow, as if lifted. Pulling a section off an edge bar uses the same effects.</li>
+</ul></section>
+<section class="rel" id="v0-49-0"><h2 id="0-49-0-floating-windows-and-edge-bars-tested-and-polished"><a class="anchor" href="#0-49-0-floating-windows-and-edge-bars-tested-and-polished" aria-hidden="true">#</a><span class="ver">0.49.0</span> Floating windows and edge bars, tested and polished</h2><ul>
+<li><strong>Edge bars never cut tools off:</strong> a long section, or several sections on one edge, wraps into another column or row. Before, the tools past the screen were missing, and a second section on the same edge could vanish completely. Each section starts its own line.</li>
+<li><strong>Floating windows stay whole on screen and clear of the panel:</strong> a window taller than the view keeps its title in place and scrolls its tools with the mouse wheel, with a slim scroll bar.</li>
+<li><strong>Pulling a bar off near a corner</strong> no longer docks it straight onto the neighbouring edge: no docking until the window has moved well away.</li>
+<li><strong>Tucked panel:</strong> a bar on the panel's side no longer covers the small tab.</li>
+<li><strong>Tooltips</strong> of edge bars and floating windows appear right beside them, not by the panel.</li>
+<li><strong>Clicking the tab of a section that's out</strong> (floating or on an edge) makes its window or bar pulse, so it's easy to find.</li>
+<li><strong>Float on a section that's on an edge</strong> moves it, instead of leaving a copy on the edge.</li>
+</ul></section>
+<section class="rel" id="v0-48-2"><h2 id="0-48-2-fix-display-on-an-edge-froze-the-panel"><a class="anchor" href="#0-48-2-fix-display-on-an-edge-froze-the-panel" aria-hidden="true">#</a><span class="ver">0.48.2</span> Fix: Display on an edge froze the panel</h2><ul>
+<li>Docking the Display section to an edge stopped the whole panel from drawing (some of its buttons have no icon), so nothing could be clicked. Fixed: buttons without an icon show their initials.</li>
+</ul></section>
+<section class="rel" id="v0-48-1"><h2 id="0-48-1-the-balloon-fades-out-softly-after"><a class="anchor" href="#0-48-1-the-balloon-fades-out-softly-after" aria-hidden="true">#</a><span class="ver">0.48.1</span> The balloon fades out softly after ✓</h2><ul>
+<li>After ✓ (or a click away), the settings balloon fades out over about a quarter of a second, settling slightly smaller and lower, instead of vanishing at once.</li>
+</ul></section>
+<section class="rel" id="v0-48-0"><h2 id="0-48-0-modifiers-in-the-history-the-tuck-arrow-is-back"><a class="anchor" href="#0-48-0-modifiers-in-the-history-the-tuck-arrow-is-back" aria-hidden="true">#</a><span class="ver">0.48.0</span> Modifiers in the History; the tuck arrow is back</h2><ul>
+<li><strong>Modifiers show in the History,</strong> after the steps (marked M, "live", in lilac). They work on the result of the steps.</li>
+<li>Click one: its values (bevel width, subdivision levels, solidify thickness, array count…) appear in the balloon.</li>
+<li>The eye turns it on and off in the viewport.</li>
+<li>With a modifier selected, Up / Down move it in the stack, Copy duplicates it, Delete removes it, and Bake applies it to the mesh (the result is recorded as an edit step).</li>
+<li><strong>The panel's tuck arrow was missing</strong> when no section was floating or on an edge: it was cut off when the panel was drawn. Fixed.</li>
+</ul></section>
+<section class="rel" id="v0-47-2"><h2 id="0-47-2-easier-to-pull-bars-off-the-edges-reset-button-in-the-header-smoother-tuck"><a class="anchor" href="#0-47-2-easier-to-pull-bars-off-the-edges-reset-button-in-the-header-smoother-tuck" aria-hidden="true">#</a><span class="ver">0.47.2</span> Easier to pull bars off the edges; reset button in the header; smoother tuck</h2><ul>
+<li><strong>Edge bars come off easily:</strong> grab the bar anywhere (any tool or the space between them) and drag. It becomes a floating window and doesn't snap back onto the edge it came from.</li>
+<li><strong>Docking to an edge follows the mouse:</strong> a window docks only when you bring the mouse close to an edge, so a tall window dropped low no longer sticks to the bottom by itself.</li>
+<li><strong>↻ Reset next to the update button</strong> in the panel's header (moved from the foot of the tab column).</li>
+<li><strong>Smoother tuck:</strong> the side arrow slides the whole panel out to its edge in one piece, then the small tab slips in. Opening it slides the panel back in.</li>
+</ul></section>
+<section class="rel" id="v0-47-1"><h2 id="0-47-1-reset-button-on-the-tab-column-create-back-on-top"><a class="anchor" href="#0-47-1-reset-button-on-the-tab-column-create-back-on-top" aria-hidden="true">#</a><span class="ver">0.47.1</span> Reset button on the tab column; Create back on top</h2><ul>
+<li><strong>↻ at the bottom of the tab column:</strong> one click puts the panel back to its clean default: favorites, the Origin/Cursor/Mirror/Around/Apply/View rows and History, no section open, Create first, nothing floating or on an edge, docked right.</li>
+<li><strong>Tab order put back once</strong>, so Create is on top again.</li>
+<li><strong>Dragging a section's title no longer reorders it by accident:</strong> it has to be a clear up-or-down drag, and a sideways drag pulls the section out.</li>
+</ul></section>
+<section class="rel" id="v0-47-0"><h2 id="0-47-0-drag-sections-in-and-out-of-the-panel-reset-the-layout"><a class="anchor" href="#0-47-0-drag-sections-in-and-out-of-the-panel-reset-the-layout" aria-hidden="true">#</a><span class="ver">0.47.0</span> Drag sections in and out of the panel; reset the layout</h2><ul>
+<li><strong>Drag a section out:</strong> drag its title or its tab out of the panel and it becomes a floating window under the mouse (the ⧉ button still works). A click on a tab still picks the section.</li>
+<li><strong>Drag it back in:</strong> drop a floating window on the panel (the panel lights up) and the section goes back inside.</li>
+<li><strong>Reset Panel Layout</strong> (Display, and Preferences): docked right, sections back in their original order with Create on top, nothing floating or on an edge, panel unfolded.</li>
+</ul></section>
+<section class="rel" id="v0-46-0"><h2 id="0-46-0-dock-sections-to-the-view-x27-s-edges-tuck-the-panel-away"><a class="anchor" href="#0-46-0-dock-sections-to-the-view-x27-s-edges-tuck-the-panel-away" aria-hidden="true">#</a><span class="ver">0.46.0</span> Dock sections to the view&#x27;s edges; tuck the panel away</h2><ul>
+<li><strong>Sections on the edges:</strong> drag a floating section window (its ⧉ button pops it out) to the left, right, top or bottom edge of the view. A cyan line shows the edge it will dock to. There it becomes a compact bar of icon tiles, like Blender's toolbar: vertical on the left / right, horizontal at the top / bottom. Several sections can share an edge, and bars make room for each other and for the docked panel.</li>
+<li>Tools on a bar work like in the panel: click to run, hover for the tooltip, drag onto Favorites.</li>
+<li>Drag a bar by its section icon to pull it off the edge (it becomes a floating window again). Double-click the icon to put the section back into the panel.</li>
+<li><strong>Tuck the panel away:</strong> the slim arrow on the panel's inner edge folds the whole panel into a small tab with the Mako fin. Sections you took out (floating or on an edge) stay on screen. Click the tab to bring the panel back. N still hides everything.</li>
+<li>Floating windows and edge bars are kept in the preferences, so the layout comes back next time.</li>
+<li>Folding and unfolding glide like docking does.</li>
+</ul></section>
+<section class="rel" id="v0-45-0"><h2 id="0-45-0-the-panel-glides-when-it-docks-and-undocks"><a class="anchor" href="#0-45-0-the-panel-glides-when-it-docks-and-undocks" aria-hidden="true">#</a><span class="ver">0.45.0</span> The panel glides when it docks and undocks</h2><ul>
+<li>Docking or undocking (the dock button, Preferences, or dropping the panel on an edge) no longer jumps: the panel glides from where it was to its new place in 0.22 s, easing out at the end. While you drag it, it follows the mouse directly.</li>
+</ul></section>
+<section class="rel" id="v0-44-2"><h2 id="0-44-2-the-floating-panel-keeps-its-size"><a class="anchor" href="#0-44-2-the-floating-panel-keeps-its-size" aria-hidden="true">#</a><span class="ver">0.44.2</span> The floating panel keeps its size</h2><ul>
+<li>Moving the floating panel down made it shorter and shorter (it always reached to the bottom of the view). Now it keeps one size, 78 % of the view's height, wherever you put it, and stops at the bottom edge instead of shrinking.</li>
+</ul></section>
+<section class="rel" id="v0-44-1"><h2 id="0-44-1-no-buttons-lighting-up-while-you-move-the-panel"><a class="anchor" href="#0-44-1-no-buttons-lighting-up-while-you-move-the-panel" aria-hidden="true">#</a><span class="ver">0.44.1</span> No buttons lighting up while you move the panel</h2><ul>
+<li>While the panel was dragged, the last mouse position stayed inside it, so as the panel slid under the mouse its buttons lit up one after another, as if they were being selected. Hover and tooltips are now off during the drag.</li>
+</ul></section>
+<section class="rel" id="v0-44-0"><h2 id="0-44-0-move-the-panel-anywhere-dock-it-left-or-right"><a class="anchor" href="#0-44-0-move-the-panel-anywhere-dock-it-left-or-right" aria-hidden="true">#</a><span class="ver">0.44.0</span> Move the panel anywhere, dock it left or right</h2><ul>
+<li><strong>Floating now really floats:</strong> drag the panel by its header (logo and name) and it stays where you let go. Before, "Floating" was a fixed spot by the navigation gizmo and couldn't be moved.</li>
+<li><strong>Drop it on an edge to dock it:</strong> a cyan bar shows which side it will dock to while you drag near the left or right edge. On the left it sits next to the toolbar, full height. Dragging a docked panel by its header undocks it.</li>
+<li>The dock button switches between Docked and Floating as before. Preferences → Display → Panel Place now has Docked Right / Docked Left / Floating.</li>
+<li>The parameter balloons move to the panel's free side: right of it when it is docked left.</li>
+</ul></section>
+<section class="rel" id="v0-43-0"><h2 id="0-43-0-a-compact-update-in-the-header-the-logo-swims-right"><a class="anchor" href="#0-43-0-a-compact-update-in-the-header-the-logo-swims-right" aria-hidden="true">#</a><span class="ver">0.43.0</span> A compact update in the header; the logo swims right</h2><ul>
+<li><strong>Updating takes no extra space:</strong> the big card is gone. While Mako updates, the line under the header fills up from the left in cyan while the logo's fin skims along it, leaving little ripples. The text under "Mako Mesh" says "Updating to 0.43.0 · 42%", then "Installing…", then "Updated to 0.43.0 ✓ settings kept" for a few seconds.</li>
+<li><strong>The logo faces right:</strong> the fin's curved leading edge is now on the right and its tip leans back, so the shark swims forward (it looked like it was going in reverse). Same for the panel badge and the store icons (<code>branding/</code>).</li>
+</ul></section>
+<section class="rel" id="v0-42-0"><h2 id="0-42-0-quad-draw-2-strips-relax-brush-loops-weld-live-symmetry"><a class="anchor" href="#0-42-0-quad-draw-2-strips-relax-brush-loops-weld-live-symmetry" aria-hidden="true">#</a><span class="ver">0.42.0</span> Quad Draw 2 · strips, relax brush, loops, weld, live symmetry</h2><ul>
+<li><strong>Ctrl + drag</strong> from a border edge lays a whole strip of quads, one every edge length, each stuck to the surface.</li>
+<li><strong>Shift + drag</strong> is a relax brush (falloff to the rim): it evens out the quads under it and sticks them back to the surface. Shift + click still makes a quad from the 4 nearest points. <strong>[ ]</strong> change the brush size; the brush ring shows while Shift is held.</li>
+<li><strong>L</strong> inserts an edge loop through the edge under the mouse, across the whole strip of quads, laid onto the surface.</li>
+<li><strong>Weld:</strong> let go of a dragged vertex near another one and they become one.</li>
+<li><strong>X: live symmetry.</strong> A mirror with clipping around the live part: draw one half and the other follows. Points near the middle snap exactly onto it so the halves join.</li>
+<li>The status bar lists every key. Vertices and edges are kept by index while dragging, so long drags keep working after each update.</li>
+</ul></section>
+<section class="rel" id="v0-41-0"><h2 id="0-41-0-orbit-the-new-update-animation"><a class="anchor" href="#0-41-0-orbit-the-new-update-animation" aria-hidden="true">#</a><span class="ver">0.41.0</span> Orbit, the new update animation</h2><ul>
+<li>While Mako updates, its card now shows <strong>Orbit</strong> (chosen from 5 concepts): a progress ring fills with the percentage in the middle, while a mako circles it clockwise, bent along the ring, leaving a cyan wake of soft dots.</li>
+<li>While installing, a bright arc runs round the ring. After the update, the ring is full with a ✓: "Mako updated · your settings were kept".</li>
+<li>The other concepts (Swim, Fin Wake, Top View, Bézier Fin) are kept as GIF generators in <code>tools/shark_anims.py</code>.</li>
+</ul></section>
+<section class="rel" id="v0-40-0"><h2 id="0-40-0-balloons-that-confirm-with-or-a-click-away"><a class="anchor" href="#0-40-0-balloons-that-confirm-with-or-a-click-away" aria-hidden="true">#</a><span class="ver">0.40.0</span> Balloons that confirm with ✓ or a click away</h2><ul>
+<li><strong>Part balloon (Cube, Cylinder…): ✓ button</strong> next to minimise. A click on ✓, or a click anywhere in the 3D view outside the balloons, confirms the size and segments and hides the balloon. A click on the part brings it back.</li>
+<li><strong>Size and segments only until the first History step:</strong> once a part has an Extrude, Inset, Bevel…, its balloon no longer offers size and segments (other settings, like its modifiers, stay).</li>
+<li><strong>Step balloon (Extrude…): a click away confirms.</strong> Clicking in the 3D view outside the balloons lets the selected step go and its balloon closes. Clicking the step in the History brings it back.</li>
+</ul></section>
+<section class="rel" id="v0-39-0"><h2 id="0-39-0-update-button-in-the-header-a-swimming-mako-while-it-updates"><a class="anchor" href="#0-39-0-update-button-in-the-header-a-swimming-mako-while-it-updates" aria-hidden="true">#</a><span class="ver">0.39.0</span> Update button in the header, a swimming mako while it updates</h2><ul>
+<li><strong>Update button in the panel's header</strong> (arrow into a tray, left of the dock button):</li>
+<li>When a new Mako is out, the button lights up in cyan with a dot, and a click updates.</li>
+<li>Otherwise a click checks now and says what it found ("Mako is up to date" or "… is available").</li>
+<li><strong>Updating doesn't freeze Blender:</strong></li>
+<li>The download runs in the background with its progress.</li>
+<li>Meanwhile a card shows a mako shark swimming in place, with speed lines rushing past and a soft trail.</li>
+<li>Then it installs, and the new version loads without a restart.</li>
+<li><strong>Right after an update</strong>, the new version shows the card once more: "Mako updated · <version> · your settings were kept".</li>
+<li>The Origin / Cursor icons of the Pivot bar are lilac, like the rest of the bar.</li>
+<li>"More settings in the sidebar ›" is gone from the section cards.</li>
+</ul></section>
+<section class="rel" id="v0-38-1"><h2 id="0-38-1-origin-and-cursor-icons-you-can-see"><a class="anchor" href="#0-38-1-origin-and-cursor-icons-you-can-see" aria-hidden="true">#</a><span class="ver">0.38.1</span> Origin and Cursor icons you can see</h2><ul>
+<li>The Origin / 3D Cursor icons (Pivot bar and Origin section) were thin, dark blue glyphs that almost vanished on the black panel. They are now bolder and a light ice blue, and the ones that can't run right now are a little less faded.</li>
+</ul></section>
+<section class="rel" id="v0-38-0"><h2 id="0-38-0-new-duotone-icons-for-the-sculpt-brushes"><a class="anchor" href="#0-38-0-new-duotone-icons-for-the-sculpt-brushes" aria-hidden="true">#</a><span class="ver">0.38.0</span> New duotone icons for the sculpt brushes</h2><ul>
+<li>The 13 sculpt icons (Enter Sculpt and the 12 brushes) are redrawn in the duotone style the user chose: each one is a cut through the surface showing what the brush does to it (Grab pulls a peak up, Smooth turns a jagged edge into a wave, Crease sinks a V groove, Trim Plane slices the top at an angle…), with the material under the surface filled in an orange gradient.</li>
+<li>Bolder strokes (×1.4 over the concept sheet) so they read at the panel's 24 px.</li>
+<li>The generator is <code>tools/sculpt_icons.py</code> (<code>python3 tools/sculpt_icons.py write B</code>).</li>
+</ul></section>
+<section class="rel" id="v0-37-0"><h2 id="0-37-0-automatic-updates-from-github-settings-kept-across-updates"><a class="anchor" href="#0-37-0-automatic-updates-from-github-settings-kept-across-updates" aria-hidden="true">#</a><span class="ver">0.37.0</span> Automatic updates from GitHub, settings kept across updates</h2><ul>
+<li><strong>Updates from GitHub, built in.</strong> Mako checks <code>https://kayquedeleonai-droid.github.io/makomesh-blender/index.json</code> when Blender starts (Blender's Allow Online Access must be on). When a newer version is there, a green banner appears in the panel: one click on <strong>Update</strong> downloads it, installs it and loads it in the same session, so Blender doesn't need a restart.</li>
+<li><strong>Your settings survive updates.</strong> Favorites, section order, theme, shortcut choices and every preference are saved to <code>mako_settings.json</code> in Mako's own user folder, which updates don't touch. Mako saves them every 30 s when something changed, before each update and when it is turned off. When it starts with preferences that aren't the ones it saved last (a fresh install, or a reinstall after removing it), it puts them back.</li>
+<li><strong>Publishing is automatic.</strong> In this repository, raising <code>version</code> in <code>modpro/blender_manifest.toml</code> and pushing to <code>main</code> builds the zip, creates the GitHub Release and publishes <code>index.json</code> on GitHub Pages (<code>.github/workflows/publish.yml</code>).</li>
+<li>The same address also works as a Blender extension repository: Preferences → Get Extensions → Repositories → + → Add Remote Repository.</li>
+</ul></section>
+<section class="rel" id="v0-36-1"><h2 id="0-36-1-readable-pivot-bar-labels"><a class="anchor" href="#0-36-1-readable-pivot-bar-labels" aria-hidden="true">#</a><span class="ver">0.36.1</span> Readable Pivot bar labels</h2><ul>
+<li>The Pivot bar's row labels and unselected options use the same grey as the tool names.</li>
+</ul></section>
+<section class="rel" id="v0-36-0"><h2 id="0-36-0-mako-themes-smooth-subdivide-in-the-history-symmetry-in-the-pivot-bar"><a class="anchor" href="#0-36-0-mako-themes-smooth-subdivide-in-the-history-symmetry-in-the-pivot-bar" aria-hidden="true">#</a><span class="ver">0.36.0</span> Mako themes, Smooth Subdivide in the History, Symmetry in the Pivot bar</h2><ul>
+<li>6 dark monochrome themes for the whole of Blender (Mako Mono, Obsidian, Graphite, Smoke, Steel, Ink); the Mako panel follows the chosen theme.</li>
+<li>Smooth Subdivide (Catmull-Clark) as a History step: Levels, Smoothness, Keep Sharp Edges, Shade Smooth, editable per part.</li>
+<li>Symmetry moved into the Pivot bar (Mirror X/Y/Z, Bisect, Flip, Around: Local / World / Cursor / Active).</li>
+</ul></section>
+<section class="rel" id="v0-35-x"><h2 id="0-35-x-favorites"><a class="anchor" href="#0-35-x-favorites" aria-hidden="true">#</a><span class="ver">0.35.x</span> Favorites</h2><ul>
+<li>Drag any tool onto Favorites, reorder them by dragging, save and load them to a file.</li>
+<li>Remove a favorite with its ×, a right-click, dragging it off the row, or Ctrl+click. Messages are cyan.</li>
+</ul></section>
+<section class="rel" id="v0-34-0"><h2 id="0-34-0-section-tabs-in-a-column-on-the-side"><a class="anchor" href="#0-34-0-section-tabs-in-a-column-on-the-side" aria-hidden="true">#</a><span class="ver">0.34.0</span> Section tabs in a column on the side</h2></section>
+<section class="rel" id="v0-33-x"><h2 id="0-33-x-pick-your-sections-reorder-them-float-them-pivot-bar-origin-cursor-mirror-apply-view"><a class="anchor" href="#0-33-x-pick-your-sections-reorder-them-float-them-pivot-bar-origin-cursor-mirror-apply-view" aria-hidden="true">#</a><span class="ver">0.33.x</span> Pick your sections, reorder them, float them; Pivot bar (Origin, Cursor, Mirror, Apply, View)</h2></section>
+<section class="rel" id="v0-32-x-and-earlier"><h2 id="0-32-x-and-earlier"><a class="anchor" href="#0-32-x-and-earlier" aria-hidden="true">#</a><span class="ver">0.32.x and earlier</span></h2><ul>
+<li>Fast GPU-drawn panel with frame cache, G2 corners everywhere, Panel Lines, History balloons, booleans, rig, nature, simulation, library and much more. The full history is kept in the project notes.</li>
+</ul></section>
+  </div>
+  <nav class="pn"><a class="prev" href="troubleshooting.html"><span>Previous</span>Troubleshooting &amp; FAQ</a><a class="next" href="license.html"><span>Next</span>License &amp; Credits</a></nav>
+  <footer class="foot">
+    <p>Mako Mesh 0.71.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
+    <p><a href="Mako-Mesh-Manual-0.71.0.pdf">Download as PDF</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
+  </footer>
+</main>
+<aside class="toc"><p>On this page</p><ul><li><a href="#0-71-0">0.71.0</a></li><li><a href="#0-70-0">0.70.0</a></li><li><a href="#0-69-0">0.69.0</a></li><li><a href="#0-68-0">0.68.0</a></li><li><a href="#0-67-0">0.67.0</a></li><li><a href="#0-66-0">0.66.0</a></li><li><a href="#0-65-1">0.65.1</a></li><li><a href="#0-65-0-maya-parity-for-modeling">0.65.0 Maya parity for modeling</a></li><li><a href="#0-64-4-fixes-from-the-qa-review">0.64.4 Fixes from the QA review</a></li><li><a href="#0-64-3-drawers-close-when-you-click-away">0.64.3 Drawers close when you click away</a></li><li><a href="#0-64-2-history-no-longer-says-quot-no-steps-quot-when-it-has-them">0.64.2 History no longer says &amp;quot;no steps&amp;quot; when it has them</a></li><li><a href="#0-64-1-favorite-keys-everywhere-a-darker-panel-on-demand">0.64.1 Favorite keys everywhere; a darker panel on demand</a></li><li><a href="#0-64-0-model-sheet-rig-smart-inset-multi-viewport-fixes">0.64.0 Model Sheet Rig, Smart Inset, multi-viewport fixes</a></li><li><a href="#0-63-2-a-history-you-can-trust">0.63.2 A History you can trust</a></li><li><a href="#0-63-1-fixes-from-the-modeling-stress-test">0.63.1 Fixes from the modeling stress test</a></li><li><a href="#0-63-0-the-redesigned-panel-and-14-new-tools">0.63.0 The redesigned panel and 14 new tools</a></li><li><a href="#0-62-0-quad-draw-at-maya-parity">0.62.0 Quad Draw at Maya parity</a></li><li><a href="#0-61-10-clearer-icons">0.61.10 Clearer icons</a></li><li><a href="#0-61-9-fixes-from-the-qa-pass">0.61.9 Fixes from the QA pass</a></li><li><a href="#0-61-8-blender-opens-with-the-panel-as-it-comes">0.61.8 Blender opens with the panel as it comes</a></li><li><a href="#0-61-7-ui-polish-pass">0.61.7 UI polish pass</a></li><li><a href="#0-61-6-darker-richer-the-shark-is-back">0.61.6 Darker, richer, the shark is back</a></li><li><a href="#0-61-5-the-top-buttons-say-what-they-do">0.61.5 The top buttons say what they do</a></li><li><a href="#0-61-4-names-with-room-to-breathe">0.61.4 Names with room to breathe</a></li><li><a href="#0-61-3-new-icons-everywhere">0.61.3 New icons everywhere</a></li><li><a href="#0-61-2-more-is-a-real-tab">0.61.2 More is a real tab</a></li><li><a href="#0-61-1-black-panel">0.61.1 Black panel</a></li><li><a href="#0-61-0-the-new-mako-mod-panel-a2-graphite">0.61.0 The new Mako Mod panel (A2 · Graphite)</a></li><li><a href="#0-60-3-every-viewport-on-its-own-a-lighter-panel">0.60.3 Every viewport on its own; a lighter panel</a></li><li><a href="#0-60-2-contours-for-limbs-model-sheet-depth">0.60.2 Contours for limbs; model sheet depth</a></li><li><a href="#0-60-1-quad-draw-patches">0.60.1 Quad Draw patches</a></li><li><a href="#0-60-0-quad-draw-diagnostics-and-maya-loop-keys">0.60.0 Quad Draw diagnostics and Maya loop keys</a></li><li><a href="#0-59-9-each-viewport-keeps-to-itself">0.59.9 Each viewport keeps to itself</a></li><li><a href="#0-59-8-quad-draw-is-faster-and-safer">0.59.8 Quad Draw is faster and safer</a></li><li><a href="#0-59-7-quad-draw-moves-edges">0.59.7 Quad Draw moves edges</a></li><li><a href="#0-59-6-the-tuck-arrow-works-per-viewport">0.59.6 The tuck arrow works per viewport</a></li><li><a href="#0-59-5-quad-draw-leaves-mako-x27-s-windows-alone">0.59.5 Quad Draw leaves Mako&amp;#x27;s windows alone</a></li><li><a href="#0-59-4-floating-windows-go-across-split-viewports">0.59.4 Floating windows go across split viewports</a></li><li><a href="#0-59-3-quad-draw-moving-a-vertex-works-again-works-in-every-viewport">0.59.3 Quad Draw: moving a vertex works again; works in every viewport</a></li><li><a href="#0-59-2-quad-draw-corner-quads-stay-in-place-alt-deletes-vertices-light-up">0.59.2 Quad Draw: corner quads stay in place, Alt deletes, vertices light up</a></li><li><a href="#0-59-1-no-flicker-while-resizing-a-viewport">0.59.1 No flicker while resizing a viewport</a></li><li><a href="#0-59-0-quad-draw-without-a-sculpt-draw-on-a-plane">0.59.0 Quad Draw without a sculpt: draw on a plane</a></li><li><a href="#0-58-1-n-hides-the-panel-in-one-viewport-only">0.58.1 N hides the panel in one viewport only</a></li><li><a href="#0-58-0-a-retopo-section-quad-draw-works-more-like-maya-x27-s">0.58.0 A Retopo section; Quad Draw works more like Maya&amp;#x27;s</a></li><li><a href="#0-57-0-gizmo-row-rebuild-a-local-gizmo-from-the-selected-points">0.57.0 GIZMO row: rebuild a local gizmo from the selected points</a></li><li><a href="#0-56-1-flatten-row-in-edit-mode-like-scaling-to-0-on-an-axis">0.56.1 FLATTEN row in Edit Mode, like scaling to 0 on an axis</a></li><li><a href="#0-56-0-put-points-on-one-plane-no-local-axis-needed">0.56.0 Put points on one plane, no local axis needed</a></li><li><a href="#0-55-0-curves-have-a-history">0.55.0 Curves have a History</a></li><li><a href="#0-54-0-rectangle-curve-sharp-corners-g1-g2-rounding-pick-the-corners">0.54.0 Rectangle curve: sharp corners, G1/G2 rounding, pick the corners</a></li><li><a href="#0-53-1-extrude-knows-what-you-x27-re-extruding">0.53.1 Extrude knows what you&amp;#x27;re extruding</a></li><li><a href="#0-53-0-extrude-edges-straight-up-delete-history-steps-easily">0.53.0 Extrude edges straight up; delete History steps easily</a></li><li><a href="#0-52-1-the-ring-menu-in-the-orbit-style">0.52.1 The ring menu in the Orbit style</a></li><li><a href="#0-52-0-align-amp-spread-the-new-ring-menu">0.52.0 Align &amp;amp; Spread; the new ring menu</a></li><li><a href="#0-51-1-select-row-pick-only-what-you-see">0.51.1 SELECT row: pick only what you see</a></li><li><a href="#0-51-0-compact-create-move-windows-freely-docking-on-the-left-works">0.51.0 Compact Create; move windows freely; docking on the left works</a></li><li><a href="#0-50-0-everything-named-mako-updates-no-longer-fail-with-quot-not-found-quot">0.50.0 Everything named Mako; updates no longer fail with &amp;quot;not found&amp;quot;</a></li><li><a href="#0-49-2-the-panel-comes-back-after-an-update">0.49.2 The panel comes back after an update</a></li><li><a href="#0-49-1-sections-feel-pulled-loose">0.49.1 Sections feel pulled loose</a></li><li><a href="#0-49-0-floating-windows-and-edge-bars-tested-and-polished">0.49.0 Floating windows and edge bars, tested and polished</a></li><li><a href="#0-48-2-fix-display-on-an-edge-froze-the-panel">0.48.2 Fix: Display on an edge froze the panel</a></li><li><a href="#0-48-1-the-balloon-fades-out-softly-after">0.48.1 The balloon fades out softly after ✓</a></li><li><a href="#0-48-0-modifiers-in-the-history-the-tuck-arrow-is-back">0.48.0 Modifiers in the History; the tuck arrow is back</a></li><li><a href="#0-47-2-easier-to-pull-bars-off-the-edges-reset-button-in-the-header-smoother-tuck">0.47.2 Easier to pull bars off the edges; reset button in the header; smoother tuck</a></li><li><a href="#0-47-1-reset-button-on-the-tab-column-create-back-on-top">0.47.1 Reset button on the tab column; Create back on top</a></li><li><a href="#0-47-0-drag-sections-in-and-out-of-the-panel-reset-the-layout">0.47.0 Drag sections in and out of the panel; reset the layout</a></li><li><a href="#0-46-0-dock-sections-to-the-view-x27-s-edges-tuck-the-panel-away">0.46.0 Dock sections to the view&amp;#x27;s edges; tuck the panel away</a></li><li><a href="#0-45-0-the-panel-glides-when-it-docks-and-undocks">0.45.0 The panel glides when it docks and undocks</a></li><li><a href="#0-44-2-the-floating-panel-keeps-its-size">0.44.2 The floating panel keeps its size</a></li><li><a href="#0-44-1-no-buttons-lighting-up-while-you-move-the-panel">0.44.1 No buttons lighting up while you move the panel</a></li><li><a href="#0-44-0-move-the-panel-anywhere-dock-it-left-or-right">0.44.0 Move the panel anywhere, dock it left or right</a></li><li><a href="#0-43-0-a-compact-update-in-the-header-the-logo-swims-right">0.43.0 A compact update in the header; the logo swims right</a></li><li><a href="#0-42-0-quad-draw-2-strips-relax-brush-loops-weld-live-symmetry">0.42.0 Quad Draw 2 · strips, relax brush, loops, weld, live symmetry</a></li><li><a href="#0-41-0-orbit-the-new-update-animation">0.41.0 Orbit, the new update animation</a></li><li><a href="#0-40-0-balloons-that-confirm-with-or-a-click-away">0.40.0 Balloons that confirm with ✓ or a click away</a></li><li><a href="#0-39-0-update-button-in-the-header-a-swimming-mako-while-it-updates">0.39.0 Update button in the header, a swimming mako while it updates</a></li><li><a href="#0-38-1-origin-and-cursor-icons-you-can-see">0.38.1 Origin and Cursor icons you can see</a></li><li><a href="#0-38-0-new-duotone-icons-for-the-sculpt-brushes">0.38.0 New duotone icons for the sculpt brushes</a></li><li><a href="#0-37-0-automatic-updates-from-github-settings-kept-across-updates">0.37.0 Automatic updates from GitHub, settings kept across updates</a></li><li><a href="#0-36-1-readable-pivot-bar-labels">0.36.1 Readable Pivot bar labels</a></li><li><a href="#0-36-0-mako-themes-smooth-subdivide-in-the-history-symmetry-in-the-pivot-bar">0.36.0 Mako themes, Smooth Subdivide in the History, Symmetry in the Pivot bar</a></li><li><a href="#0-35-x-favorites">0.35.x Favorites</a></li><li><a href="#0-34-0-section-tabs-in-a-column-on-the-side">0.34.0 Section tabs in a column on the side</a></li><li><a href="#0-33-x-pick-your-sections-reorder-them-float-them-pivot-bar-origin-cursor-mirror-apply-view">0.33.x Pick your sections, reorder them, float them; Pivot bar (Origin, Cursor, Mirror, Apply, View)</a></li><li><a href="#0-32-x-and-earlier">0.32.x and earlier</a></li></ul></aside>
+</div>
+<div id="lb" class="lb" hidden><img alt=""></div>
+<script src="assets/search-index.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

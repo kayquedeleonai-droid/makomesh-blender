@@ -123,11 +123,13 @@ def apply(context=None):
             n0 = len(marking.addon_keymaps)
             marking.add_nav_keymaps(kc, SimpleNamespace(maya_frame=True))
             _fallback.extend(marking.addon_keymaps[n0:])
+            _tools_ring_ctrl(True)            # Alt+Right drag is the zoom now: Tools ring on Ctrl+Alt+RMB
     add_tool_keys()
     try:                                      # B = soft selection, as in Maya
         bpy.context.scene.modpro_soft_bkey = True
     except AttributeError:
         pass
+    _sync_b()
     return MAYA_CHANGES
 
 
@@ -148,19 +150,40 @@ def revert(context=None):
             except (ReferenceError, RuntimeError):
                 pass
         _fallback.clear()
+        _tools_ring_ctrl(False)
     remove_tool_keys()
+    _save_state({"active": False, "prev": prev})
     try:
         bpy.context.scene.modpro_soft_bkey = False     # B back to Blender's box select
     except AttributeError:
         pass
-    _save_state({"active": False, "prev": prev})
+    _sync_b()
+
+
+def _sync_b():
+    try:
+        from . import softsel
+        softsel.sync_bkey()
+    except Exception:
+        pass
+
+
+def _tools_ring_ctrl(on):
+    """Without add-on preferences (scripts): move the Alt+RMB Tools ring off Maya's Alt+RMB zoom."""
+    try:
+        from . import marking
+        for _km, kmi in marking.addon_keymaps:
+            if kmi.idname == "modpro.marking_menu" and kmi.type == 'RIGHTMOUSE' and kmi.alt:
+                kmi.ctrl = on
+    except (ReferenceError, RuntimeError, ImportError):
+        pass
 
 
 class MODPRO_OT_maya_keys(bpy.types.Operator):
     """Use Maya-style keys: Q/W/E/R tools, 1/2/3 smooth preview, Alt + mouse navigation, F frame selected.
 Revert puts your previous keys back"""
     bl_idname = "modpro.maya_keys"
-    bl_label = "Use Maya-style Keys"
+    bl_label = "Use Maya-Style Keys"
     bl_options = {'REGISTER'}
 
     action: EnumProperty(name="Action", default='TOGGLE', items=[
@@ -195,6 +218,7 @@ def _restore_on_start():
     try:
         if is_active():
             add_tool_keys()
+        _sync_b()
     except Exception:
         pass
     return None
@@ -208,6 +232,8 @@ def register():
 
 
 def unregister():
+    if bpy.app.timers.is_registered(_restore_on_start):
+        bpy.app.timers.unregister(_restore_on_start)
     remove_tool_keys()
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

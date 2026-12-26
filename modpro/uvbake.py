@@ -2,6 +2,7 @@
 import math
 import os
 import bpy
+from .editcheck import guard_poll
 import bmesh
 from mathutils import Vector
 from bpy.props import EnumProperty, FloatProperty, IntProperty, BoolProperty
@@ -90,6 +91,7 @@ def mark_hard_seams(bm, angle):
     return n
 
 
+@guard_poll
 class MODPRO_OT_auto_uv(bpy.types.Operator):
     """Unwrap the selected parts in one click: seams, unwrap, equal texel density in real size, pack.
 All selected parts share one layout, so a 1 m wall and a 10 cm bolt get the same texture detail"""
@@ -109,7 +111,7 @@ All selected parts share one layout, so a 1 m wall and a 10 cm bolt get the same
     pack_quality: EnumProperty(name="Pack", default='FAST', items=[
         ('FAST', "Fast", "Pack the islands' bounding boxes: instant, a little more empty space"),
         ('TIGHT', "Tight", "Pack the islands' real shapes: less empty space, but Blender can take several "
-                           "seconds (measured 2-9 s even on a single box)")])
+                           "seconds (measured 2–9 s even on a single box)")])
 
     @classmethod
     def poll(cls, context):
@@ -440,7 +442,7 @@ Click again to remove the studio"""
     bl_options = {'REGISTER', 'UNDO'}
 
     look: EnumProperty(name="Look", default='GREY', items=[
-        ('GREY', "Grey", "Neutral grey backdrop"), ('DARK', "Dark", "Dark backdrop, strong rim light"),
+        ('GREY', "Gray", "Neutral gray backdrop"), ('DARK', "Dark", "Dark backdrop, strong rim light"),
         ('WHITE', "White", "Bright white backdrop")])
     camera: BoolProperty(name="Camera", default=True)
     backdrop: BoolProperty(name="Backdrop", default=True)
@@ -533,8 +535,9 @@ Click again to remove the studio"""
             cd.dof.aperture_fstop = 8.0
         sc.view_settings.view_transform = 'AgX'
         if sc.render.engine == 'BLENDER_WORKBENCH':
-            sc.render.engine = 'BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in \
-                [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items] else 'CYCLES'
+            engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items]
+            # EEVEE is BLENDER_EEVEE_NEXT in 4.2-4.5 and BLENDER_EEVEE again from 5.0
+            sc.render.engine = next((e for e in ('BLENDER_EEVEE_NEXT', 'BLENDER_EEVEE') if e in engines), 'CYCLES')
         if context.space_data and getattr(context.space_data, "type", "") == 'VIEW_3D':
             context.space_data.shading.type = 'MATERIAL'
         self.report({'INFO'}, "Studio ready · F12 renders · click Studio Light › Remove to take it away")

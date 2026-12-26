@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measure, Pivot &amp; Align · Mako Mesh Manual</title>
+<meta name="description" content="Real-world scale, exact sizes and a quick ruler; the Pivot bar for origin, 3D cursor, mirror, apply, view, flatten, gizmo and align; and placing parts on surfaces.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="assets/favicon-32.png">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem('mako-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body style="--pc:#bbff51;--pcl:#508400">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <button class="burger" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')"><span></span></button>
+  <a class="brand" href="index.html" aria-label="Mako Mesh manual home"><svg class="lk lk-d" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 887 200"><g><defs><linearGradient id="mk" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><g transform="translate(200,0) scale(-1,1)"><line x1="24" y1="152" x2="182" y2="152" stroke="#4fd8ff" stroke-width="3" stroke-linecap="round" opacity=".6"/><path d="M46 152 C66 108 88 58 128 28 C114 78 122 124 160 152 Z" fill="url(#mk)"/><line x1="128" y1="28" x2="88" y2="58" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="88" cy="58" r="4" fill="#fff"/><line x1="128" y1="28" x2="114" y2="78" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="114" cy="78" r="4" fill="#fff"/><line x1="46" y1="152" x2="66" y2="108" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="66" cy="108" r="4" fill="#fff"/><line x1="160" y1="152" x2="122" y2="124" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="122" cy="124" r="4" fill="#fff"/><rect x="122" y="22" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="40" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="154" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/></g></g><path d="M220.52832702888583 152.0H235.18079436038514V118.00434147180192C235.18079436038514 112.58824793672628 234.79393053645117 101.9978507565337 234.64885660247592 93.24505674002751C237.2118294360385 102.91665233837689 240.11330811554333 113.023469738652 241.80583734525447 118.00434147180192L253.94368982118294 152.0H266.3716901650619L278.31611072902336 118.00434147180192C280.00863995873453 112.87839580467676 283.0551925722146 102.38471458046769 285.4730914718019 92.66476100412655C285.32801753782667 101.75606086657497 284.94115371389273 112.58824793672628 284.94115371389273 118.00434147180192V152.0H299.78705295735904V79.94661279229712H277.05880330123796L265.5496045392022 113.023469738652C264.0988651994498 117.61747764786796 261.87439821182943 127.24071526822559 260.23022696011003 135.02634972489685C258.5376977303989 127.19235729023384 256.31323074277856 117.5691196698762 254.86249140302613 113.023469738652L243.1598607290234 79.94661279229712H220.52832702888583Z M324.4825051581843 152.0H340.779143741403L346.1468792984869 135.26813961485556H371.728249656121L377.2894171251719 152.0H393.6827716643741L368.4399071526822 79.94661279229712H349.0967159559835ZM349.8220856258597 123.71058287482806 351.9014786795048 117.23061382393398C354.0775876891334 109.97691712517195 356.20533872077027 101.41755502063273 358.6232376203576 91.50416953232462C361.13785247592847 101.32083906464925 363.41067744154054 109.8318431911967 365.7318603851444 117.23061382393398L367.90796939477303 123.71058287482806Z M418.4265818431912 152.0H433.175765130674V131.39950137551583L442.7506447730399 120.85746217331499L463.20606946354883 152.0H480.66329951856943L452.9541781292985 111.13750859697387L479.8895718707015 79.94661279229712H461.8520460797799L444.20138411279225 100.64382737276479C439.4139442916093 106.44678473177441 436.0772438101788 110.99243466299862 432.93397524071526 116.0216643741403L433.175765130674 99.62830983493811V79.94661279229712H418.4265818431912Z M537.1299432599725 152.96715955983493C556.2313445667124 152.96715955983493 570.7387379642365 139.47528370013754 570.7387379642365 116.0216643741403C570.7387379642365 92.47132909215956 556.2313445667124 78.97945323246218 537.1299432599725 78.97945323246218C518.0285419532324 78.97945323246218 503.52114855570835 92.47132909215956 503.52114855570835 116.0216643741403C503.52114855570835 139.4269257221458 518.0285419532324 152.96715955983493 537.1299432599725 152.96715955983493ZM537.1299432599725 139.86214752407153C525.9592503438789 139.86214752407153 518.5121217331499 131.44785935350757 518.5121217331499 116.0216643741403C518.5121217331499 100.54711141678129 525.9592503438789 92.08446526822559 537.1299432599725 92.08446526822559C548.300636176066 92.08446526822559 555.747764786795 100.49875343878955 555.747764786795 116.0216643741403C555.747764786795 131.44785935350757 548.300636176066 139.86214752407153 537.1299432599725 139.86214752407153Z" fill="#ececee"/><path d="M613.6999656121045 152.0H622.4527596286107V110.84736072902339C622.4527596286107 105.28619325997249 622.2593277166437 96.77518913342504 622.1142537826685 89.90835625859697C624.9673744841815 98.37100240715269 627.7721372077028 106.78529057771664 629.3679504814305 110.84736072902339L645.712947042641 152.0H653.6920134112792L669.7952200825309 110.84736072902339C671.4393913342503 106.64021664374141 674.4375859697386 97.98413858321871 677.048916781293 89.76328232462174C676.8554848693259 97.25876891334251 676.7104109353506 105.52798314993123 676.7104109353506 110.84736072902339V152.0H685.7533528198073V79.94661279229712H672.648340784044L655.1427527510316 125.4031121045392C653.7403713892709 129.0299604539202 651.5159044016506 136.13858321870703 649.8233751719395 141.7964666437414C648.1308459422282 135.94515130674003 645.8580209766162 128.88488651994498 644.5039975928472 125.4031121045392L626.7566196698762 79.94661279229712H613.6999656121045Z M724.8265990371389 153.16059147180192C735.9005759972489 153.16059147180192 743.9763583218706 147.59942400275102 746.4909731774414 139.4269257221458L738.0766850068775 137.10574277854195C736.0456499312241 142.6185522696011 731.2582101100412 145.42331499312243 724.8749570151306 145.42331499312243C715.3000773727647 145.42331499312243 708.7233923658871 139.23349381017883 708.2881705639614 127.91772696011004H747.361416781293V124.29087861072902C747.361416781293 104.31903370013755 735.2719222833562 97.25876891334251 723.8110814993122 97.25876891334251C709.0618982118293 97.25876891334251 699.4870185694634 108.81632565337001 699.4870185694634 125.4031121045392C699.4870185694634 142.03825653370015 709.1586141678129 153.16059147180192 724.8265990371389 153.16059147180192ZM708.3365285419532 120.5673143053645C708.8684662998623 112.2981000687758 714.5263497248968 104.99604539202201 723.8110814993122 104.99604539202201C732.7089494497936 104.99604539202201 737.6898211829435 111.3792984869326 738.5119068088032 120.5673143053645Z M778.2138067400275 153.16059147180192C790.8835969738651 153.16059147180192 799.5396750343879 146.24540061898213 799.5396750343879 136.76723693259973C799.5396750343879 129.36846629986246 794.9456671251719 124.484310522696 785.1289975928473 122.16312757909216L776.956499312242 120.22880845942228C770.6216041953232 118.72971114167814 767.8651994497936 116.50524415405778 767.8651994497936 112.49153198074278C767.8651994497936 107.99424002751032 772.7009972489683 104.65753954607979 779.1326083218706 104.65753954607979C786.0961571526822 104.65753954607979 789.1427097661623 108.42946182943604 790.6418070839064 112.2981000687758L798.5241574965612 110.26706499312243C796.0579006189821 102.67486244841817 790.2065852819807 97.25876891334251 779.0842503438789 97.25876891334251C767.5750515818431 97.25876891334251 759.0640474552957 103.73873796423659 759.0640474552957 113.023469738652C759.0640474552957 120.61567228335626 763.7547713204951 125.45147008253095 773.5714408528197 127.7726530261348L782.5660247592847 129.90040405777165C787.8854023383768 131.1577114855571 790.4967331499312 133.62396836313619 790.4967331499312 137.3475326685007C790.4967331499312 141.7964666437414 785.6609353507565 145.52003094910592 778.117090784044 145.52003094910592C771.6371217331499 145.52003094910592 767.2365457359009 142.86034215955982 765.689090440165 136.91231086657496L757.4198762035763 138.89498796423658C759.3541953232461 148.22807771664375 767.0914718019256 153.16059147180192 778.2138067400275 153.16059147180192Z M820.8171853507565 119.60015474552958C820.8171853507565 110.36378094910592 826.6685006877578 105.0927613480055 834.4541351444292 105.0927613480055C841.9979797111416 105.0927613480055 846.6403455983493 110.07363308115544 846.6403455983493 118.3912052957359V152.0H855.3931396148555V117.6658356258597C855.3931396148555 103.98052785419532 847.9943689821183 97.25876891334251 837.0654659559834 97.25876891334251C830.0052011691885 97.25876891334251 824.347317744154 100.11188961485557 820.8171853507565 107.31722833562586V79.94661279229712H812.112749312242V152.0H820.8171853507565Z" fill="#acb2bb"/></svg><svg class="lk lk-l" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 887 200"><g><defs><linearGradient id="mk" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><g transform="translate(200,0) scale(-1,1)"><line x1="24" y1="152" x2="182" y2="152" stroke="#2563eb" stroke-width="3" stroke-linecap="round" opacity=".6"/><path d="M46 152 C66 108 88 58 128 28 C114 78 122 124 160 152 Z" fill="url(#mk)"/><line x1="128" y1="28" x2="88" y2="58" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="88" cy="58" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="128" y1="28" x2="114" y2="78" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="114" cy="78" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="46" y1="152" x2="66" y2="108" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="66" cy="108" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="160" y1="152" x2="122" y2="124" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="122" cy="124" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><rect x="122" y="22" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="40" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="154" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/></g></g><path d="M220.52832702888583 152.0H235.18079436038514V118.00434147180192C235.18079436038514 112.58824793672628 234.79393053645117 101.9978507565337 234.64885660247592 93.24505674002751C237.2118294360385 102.91665233837689 240.11330811554333 113.023469738652 241.80583734525447 118.00434147180192L253.94368982118294 152.0H266.3716901650619L278.31611072902336 118.00434147180192C280.00863995873453 112.87839580467676 283.0551925722146 102.38471458046769 285.4730914718019 92.66476100412655C285.32801753782667 101.75606086657497 284.94115371389273 112.58824793672628 284.94115371389273 118.00434147180192V152.0H299.78705295735904V79.94661279229712H277.05880330123796L265.5496045392022 113.023469738652C264.0988651994498 117.61747764786796 261.87439821182943 127.24071526822559 260.23022696011003 135.02634972489685C258.5376977303989 127.19235729023384 256.31323074277856 117.5691196698762 254.86249140302613 113.023469738652L243.1598607290234 79.94661279229712H220.52832702888583Z M324.4825051581843 152.0H340.779143741403L346.1468792984869 135.26813961485556H371.728249656121L377.2894171251719 152.0H393.6827716643741L368.4399071526822 79.94661279229712H349.0967159559835ZM349.8220856258597 123.71058287482806 351.9014786795048 117.23061382393398C354.0775876891334 109.97691712517195 356.20533872077027 101.41755502063273 358.6232376203576 91.50416953232462C361.13785247592847 101.32083906464925 363.41067744154054 109.8318431911967 365.7318603851444 117.23061382393398L367.90796939477303 123.71058287482806Z M418.4265818431912 152.0H433.175765130674V131.39950137551583L442.7506447730399 120.85746217331499L463.20606946354883 152.0H480.66329951856943L452.9541781292985 111.13750859697387L479.8895718707015 79.94661279229712H461.8520460797799L444.20138411279225 100.64382737276479C439.4139442916093 106.44678473177441 436.0772438101788 110.99243466299862 432.93397524071526 116.0216643741403L433.175765130674 99.62830983493811V79.94661279229712H418.4265818431912Z M537.1299432599725 152.96715955983493C556.2313445667124 152.96715955983493 570.7387379642365 139.47528370013754 570.7387379642365 116.0216643741403C570.7387379642365 92.47132909215956 556.2313445667124 78.97945323246218 537.1299432599725 78.97945323246218C518.0285419532324 78.97945323246218 503.52114855570835 92.47132909215956 503.52114855570835 116.0216643741403C503.52114855570835 139.4269257221458 518.0285419532324 152.96715955983493 537.1299432599725 152.96715955983493ZM537.1299432599725 139.86214752407153C525.9592503438789 139.86214752407153 518.5121217331499 131.44785935350757 518.5121217331499 116.0216643741403C518.5121217331499 100.54711141678129 525.9592503438789 92.08446526822559 537.1299432599725 92.08446526822559C548.300636176066 92.08446526822559 555.747764786795 100.49875343878955 555.747764786795 116.0216643741403C555.747764786795 131.44785935350757 548.300636176066 139.86214752407153 537.1299432599725 139.86214752407153Z" fill="#0e0f11"/><path d="M613.6999656121045 152.0H622.4527596286107V110.84736072902339C622.4527596286107 105.28619325997249 622.2593277166437 96.77518913342504 622.1142537826685 89.90835625859697C624.9673744841815 98.37100240715269 627.7721372077028 106.78529057771664 629.3679504814305 110.84736072902339L645.712947042641 152.0H653.6920134112792L669.7952200825309 110.84736072902339C671.4393913342503 106.64021664374141 674.4375859697386 97.98413858321871 677.048916781293 89.76328232462174C676.8554848693259 97.25876891334251 676.7104109353506 105.52798314993123 676.7104109353506 110.84736072902339V152.0H685.7533528198073V79.94661279229712H672.648340784044L655.1427527510316 125.4031121045392C653.7403713892709 129.0299604539202 651.5159044016506 136.13858321870703 649.8233751719395 141.7964666437414C648.1308459422282 135.94515130674003 645.8580209766162 128.88488651994498 644.5039975928472 125.4031121045392L626.7566196698762 79.94661279229712H613.6999656121045Z M724.8265990371389 153.16059147180192C735.9005759972489 153.16059147180192 743.9763583218706 147.59942400275102 746.4909731774414 139.4269257221458L738.0766850068775 137.10574277854195C736.0456499312241 142.6185522696011 731.2582101100412 145.42331499312243 724.8749570151306 145.42331499312243C715.3000773727647 145.42331499312243 708.7233923658871 139.23349381017883 708.2881705639614 127.91772696011004H747.361416781293V124.29087861072902C747.361416781293 104.31903370013755 735.2719222833562 97.25876891334251 723.8110814993122 97.25876891334251C709.0618982118293 97.25876891334251 699.4870185694634 108.81632565337001 699.4870185694634 125.4031121045392C699.4870185694634 142.03825653370015 709.1586141678129 153.16059147180192 724.8265990371389 153.16059147180192ZM708.3365285419532 120.5673143053645C708.8684662998623 112.2981000687758 714.5263497248968 104.99604539202201 723.8110814993122 104.99604539202201C732.7089494497936 104.99604539202201 737.6898211829435 111.3792984869326 738.5119068088032 120.5673143053645Z M778.2138067400275 153.16059147180192C790.8835969738651 153.16059147180192 799.5396750343879 146.24540061898213 799.5396750343879 136.76723693259973C799.5396750343879 129.36846629986246 794.9456671251719 124.484310522696 785.1289975928473 122.16312757909216L776.956499312242 120.22880845942228C770.6216041953232 118.72971114167814 767.8651994497936 116.50524415405778 767.8651994497936 112.49153198074278C767.8651994497936 107.99424002751032 772.7009972489683 104.65753954607979 779.1326083218706 104.65753954607979C786.0961571526822 104.65753954607979 789.1427097661623 108.42946182943604 790.6418070839064 112.2981000687758L798.5241574965612 110.26706499312243C796.0579006189821 102.67486244841817 790.2065852819807 97.25876891334251 779.0842503438789 97.25876891334251C767.5750515818431 97.25876891334251 759.0640474552957 103.73873796423659 759.0640474552957 113.023469738652C759.0640474552957 120.61567228335626 763.7547713204951 125.45147008253095 773.5714408528197 127.7726530261348L782.5660247592847 129.90040405777165C787.8854023383768 131.1577114855571 790.4967331499312 133.62396836313619 790.4967331499312 137.3475326685007C790.4967331499312 141.7964666437414 785.6609353507565 145.52003094910592 778.117090784044 145.52003094910592C771.6371217331499 145.52003094910592 767.2365457359009 142.86034215955982 765.689090440165 136.91231086657496L757.4198762035763 138.89498796423658C759.3541953232461 148.22807771664375 767.0914718019256 153.16059147180192 778.2138067400275 153.16059147180192Z M820.8171853507565 119.60015474552958C820.8171853507565 110.36378094910592 826.6685006877578 105.0927613480055 834.4541351444292 105.0927613480055C841.9979797111416 105.0927613480055 846.6403455983493 110.07363308115544 846.6403455983493 118.3912052957359V152.0H855.3931396148555V117.6658356258597C855.3931396148555 103.98052785419532 847.9943689821183 97.25876891334251 837.0654659559834 97.25876891334251C830.0052011691885 97.25876891334251 824.347317744154 100.11188961485557 820.8171853507565 107.31722833562586V79.94661279229712H812.112749312242V152.0H820.8171853507565Z" fill="#4a4f57"/></svg><span class="man">Manual</span></a>
+  <div class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z M15.5 15.5l5 5"/></svg>
+    <input id="q" type="search" placeholder="Search tools, keys, how-tos" autocomplete="off" aria-label="Search the manual">
+    <span class="hint"><kbd>/</kbd></span>
+    <div id="results" class="results" role="listbox" hidden></div>
+  </div>
+  <span class="ver">v0.71.0</span>
+  <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
+    <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
+    <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+  </button>
+</header>
+<div class="shell">
+<nav class="side" aria-label="Manual">
+<div class="ng"><p>Start</p><ul>
+<li><a href="index.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Mako Mesh Manual</a></li>
+<li><a href="getting-started.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Getting Started</a></li>
+</ul></div>
+<div class="ng"><p>Modeling</p><ul>
+<li><a href="create.html"><i style="--c:#ffac2e;--cl:#a86600"></i>Create</a></li>
+<li><a href="curves-deform.html"><i style="--c:#30e3ff;--cl:#008296"></i>Curves &amp; Deform</a></li>
+<li><a href="cuts.html"><i style="--c:#ff5c47;--cl:#ea1b00"></i>Cuts</a></li>
+<li><a href="finish.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Bevels &amp; Finish</a></li>
+<li><a href="smart-inset.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Smart Inset</a></li>
+<li><a href="edit-mode.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Edit Mode Tools</a></li>
+<li><a href="history.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>History</a></li>
+<li><a href="measure-pivot.html" aria-current="page" class="on"><i style="--c:#bbff51;--cl:#508400"></i>Measure, Pivot &amp; Align</a></li>
+</ul></div>
+<div class="ng"><p>Retopology</p><ul>
+<li><a href="retopo.html"><i style="--c:#ff70d0;--cl:#e00097"></i>Retopo</a></li>
+<li><a href="sheet-rig.html"><i style="--c:#bbff51;--cl:#508400"></i>Sheet Rig</a></li>
+</ul></div>
+<div class="ng"><p>Pipeline</p><ul>
+<li><a href="export-qc.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Export &amp; Studio QC</a></li>
+<li><a href="bake-uv.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Bake &amp; UV</a></li>
+</ul></div>
+<div class="ng"><p>Workflow</p><ul>
+<li><a href="workflow.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Palette, Shortcuts, Profiles &amp; Favorites</a></li>
+<li><a href="preferences.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Preferences</a></li>
+<li><a href="keymaps.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Keymaps</a></li>
+</ul></div>
+<div class="ng"><p>Reference</p><ul>
+<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>More Modules</a></li>
+<li><a href="troubleshooting.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Troubleshooting &amp; FAQ</a></li>
+<li><a href="changelog.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Changelog</a></li>
+<li><a href="license.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>License &amp; Credits</a></li>
+</ul></div>
+</nav>
+<main id="main">
+  <div class="hero">
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5v17h17Z M3.5 9h2.5 M3.5 13h3.5 M3.5 17h2.5 M8 16v-3.5l3.5 3.5Z"/></svg><span>Mako Mesh 0.71.0 · Blender 4.2.0+ · tested on 5.3.1</span></p>
+    <h1>Measure, Pivot &amp; Align</h1>
+    <p class="lede">Real-world scale, exact sizes and a quick ruler; the Pivot bar for origin, 3D cursor, mirror, apply, view, flatten, gizmo and align; and placing parts on surfaces.</p>
+  </div>
+  <div class="content">
+<h2 id="the-pivot-bar"><a class="anchor" href="#the-pivot-bar" aria-hidden="true">#</a>The Pivot bar</h2>
+<p>The Pivot bar sits at the top of the panel. One-action buttons click straight through; a <strong>corner wedge</strong> means the button has options — click the wedge or right-click the button to open its <strong>drawer</strong>, laid over the panel (nothing below moves). The caption under each row names the button under the mouse. A drawer closes on a click anywhere outside it, or <span class="kc"><kbd>Esc</kbd></span>.</p>
+<div class="row2">
+<figure class="shot narrow"><a href="img/panel/drawer_origin.png" class="zoom"><img alt="Origin drawer." src="img/panel/drawer_origin.png" loading="lazy"></a><figcaption>Origin to: Center, Base, Top, Cursor, Selection, World.</figcaption></figure>
+<figure class="shot narrow"><a href="img/panel/drawer_mirror.png" class="zoom"><img alt="Mirror options drawer." src="img/panel/drawer_mirror.png" loading="lazy"></a><figcaption>Mirror options: Bisect / Flip side, around Local, World, Cursor or Active.</figcaption></figure>
+</div>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Button</th>
+<th>Click</th>
+<th>Drawer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Pivot › Origin</strong></td>
+<td>Origin to the part's center</td>
+<td>Center, Base, Top, Cursor, Selection, World</td>
+</tr>
+<tr>
+<td><strong>Pivot › 3D Cursor</strong></td>
+<td>3D cursor to the selection</td>
+<td>Center, Base, Top, Origin, Selection, World</td>
+</tr>
+<tr>
+<td><strong>Mirror X / Y / Z</strong></td>
+<td>Live, non-destructive symmetry on that axis</td>
+<td>Cut: <strong>Bisect</strong>, <strong>Flip side</strong> · Around: <strong>Local</strong>, <strong>World</strong>, <strong>Cursor</strong>, <strong>Active</strong></td>
+</tr>
+<tr>
+<td><strong>Apply L / R / S</strong></td>
+<td>Apply location, rotation or scale</td>
+<td>Location, Rotation, Scale, All</td>
+</tr>
+<tr>
+<td><strong>View</strong></td>
+<td>Wire / Solid / X-Ray</td>
+<td>Shading: Wire, Solid, Material, Render · Overlay: Edges, X-Ray · Select: <strong>Visible only</strong>, <strong>Through</strong></td>
+</tr>
+<tr>
+<td><strong>Flatten</strong> <em>(Edit Mode)</em></td>
+<td>Press the selected points onto one plane, no merging</td>
+<td>World: Auto, View, X, Y, Z · Local: X, Y, Z · Level: Min, Mid, Max</td>
+</tr>
+<tr>
+<td><strong>Gizmo</strong></td>
+<td>Axes of the move / scale gizmo</td>
+<td>Fit, Normal, Local, Global</td>
+</tr>
+<tr>
+<td><strong>Align</strong></td>
+<td>Line parts up on the active one</td>
+<td>Align X / Y / Z · By Min / Mid / Max · Spread X / Y / Z with a live <strong>Gap</strong></td>
+</tr>
+</tbody>
+</table></div>
+<div class="tgrid">
+<h4 class="tg-h">Mirror X / Y / Z</h4>
+<p class="tg-d">Toggle symmetry on this axis (live, non-destructive mirror)</p>
+<ul class="tg chips">
+<li style="--cat:#a586ff;--cat-l:#3200c2" data-op="modpro.mirror"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 L12 5 M12 8.5 L12 10.75 M12 13.25 L12 15.5 M12 19 L12 21.5 M9.5 6.5 L3 12 L9.5 17.5 Z M14.5 6.5 L21 12 L14.5 17.5 Z"/></svg></span><div><b>X</b></div></li>
+<li style="--cat:#a586ff;--cat-l:#3200c2" data-op="modpro.mirror"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12 L5 12 M8.5 12 L10.75 12 M13.25 12 L15.5 12 M19 12 L21.5 12 M6.5 14.5 L12 21 L17.5 14.5 Z M6.5 9.5 L12 3 L17.5 9.5 Z"/></svg></span><div><b>Y</b></div></li>
+<li style="--cat:#a586ff;--cat-l:#3200c2" data-op="modpro.mirror"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.28 5.28 L7.05 7.05 M9.53 9.53 L11.12 11.12 M12.88 12.88 L14.47 14.47 M16.95 16.95 L18.72 18.72 M6.34 9.88 L5.64 18.36 L14.12 17.66 Z M9.88 6.34 L18.36 5.64 L17.66 14.12 Z"/></svg></span><div><b>Z</b></div></li>
+</ul>
+</div>
+<div class="row2">
+<figure class="shot narrow"><a href="img/panel/drawer_view.png" class="zoom"><img alt="View &amp; selection drawer." src="img/panel/drawer_view.png" loading="lazy"></a><figcaption>View &amp; selection.</figcaption></figure>
+<figure class="shot narrow"><a href="img/panel/drawer_align.png" class="zoom"><img alt="Align &amp; spread drawer." src="img/panel/drawer_align.png" loading="lazy"></a><figcaption>Align &amp; spread, with the live Gap.</figcaption></figure>
+</div>
+<h3 id="how-to"><a class="anchor" href="#how-to" aria-hidden="true">#</a>How to…</h3>
+<p><strong>Scale points flat (like scaling to 0 on an axis).</strong> Edit Mode › select › <strong>Flatten › Auto</strong> (the plane they lie closest to) or <strong>View</strong> (flat in depth as you see them). Each flatten is a History step: its balloon lets you change the plane later.</p>
+<p><strong>Rebuild a lost local axis.</strong> Edit Mode › select points › <strong>Gizmo › Fit</strong>: X runs along the points, Z across their plane, the pivot goes to their middle and the Scale tool is picked — press <span class="kc"><kbd>S</kbd></span> and an axis to scale them flat.</p>
+<p><strong>Line up parts.</strong> Select them, active last › <strong>Align X / Y / Z</strong>; Min / Mid / Max picks the sides. <strong>Spread</strong> lays them in a row; drag <strong>Gap</strong> to change the spacing, ↻ puts them back.</p>
+<p><strong>Select only what you see.</strong> <strong>View › Select: Visible only</strong>. It holds in Solid and Wire.</p>
+<figure class="shot narrow"><a href="img/panel/drawer_flatten.png" class="zoom"><img alt="Flatten drawer, Edit Mode." src="img/panel/drawer_flatten.png" loading="lazy"></a><figcaption>Flatten points (Edit Mode only).</figcaption></figure>
+<section class="tool" id="tool-gizmo_fit" style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.gizmo_fit">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5v17h17Z M3.5 9h2.5 M3.5 13h3.5 M3.5 17h2.5 M8 16v-3.5l3.5 3.5Z"/></svg></span><div class="tt"><h3 id="fit-gizmo-to-selection"><a class="anchor" href="#fit-gizmo-to-selection" aria-hidden="true">#</a>Fit Gizmo to Selection</h3><p class="where"></p></div></header>
+<p class="what">Rebuild a local gizmo from the selected points: its axes follow them (X along the group, Z across its plane), the pivot goes to their middle and the Scale tool is picked, so you can scale them to 0 on an axis (S, then the axis twice) even when the part has lost its local axis</p>
+
+</section>
+
+<section class="tool" id="tool-flatten" style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.flatten">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 20h19 M4.6 16.6a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 16.6a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M16.6 16.6a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M5 3h14 M12 5.5v6 M9.6 9.2L12 11.6l2.4-2.4"/></svg></span><div class="tt"><h3 id="flatten"><a class="anchor" href="#flatten" aria-hidden="true">#</a>Flatten</h3><p class="where">More › Edit · Edit Mode</p></div></header>
+<p class="what">Put the selected points on one plane: the plane they lie closest to, or the same X, Y or Z for all (no local axis needed). Change it in the balloon</p>
+
+</section>
+<h2 id="measure"><a class="anchor" href="#measure" aria-hidden="true">#</a>Measure</h2>
+<figure class="shot narrow"><a href="img/panel/tab_medida.png" class="zoom"><img alt="The Measure tab." src="img/panel/tab_medida.png" loading="lazy"></a><figcaption>Measure: the Real Scale strip on top, then Measure and the Sheet group.</figcaption></figure>
+<section class="tool" id="tool-real_scale-cm" style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.real_scale">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 9.2a3.5 3.5 0 1 0 0 5.6 M12.5 15.5V11.5 M12.5 12a2.1 2.1 0 0 1 4.2 0v3.5 M16.7 12a2.1 2.1 0 0 1 4.2 0v3.5 M3 19.5h18"/></svg></span><div class="tt"><h3 id="real-scale-m-cm-mm"><a class="anchor" href="#real-scale-m-cm-mm" aria-hidden="true">#</a>Real Scale (m · cm · mm)</h3><p class="where">Measure tab</p></div></header>
+<p class="what">Put the scene in real-world units: 1 unit = 1 meter, shown in the unit you choose. New parts are born at real size</p>
+<p>The strip at the top of the Measure tab. It also sets the units the balloons use. Off, parts use Mako's classic sizes.</p>
+</section>
+
+<section class="tool" id="tool-set_real_size" style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.set_real_size">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5v11 M21 6.5v11 M3.5 12h17 M6.5 9.75 L3.5 12 L6.5 14.25 M17.5 14.25 L20.5 12 L17.5 9.75"/></svg></span><div class="tt"><h3 id="exact-size"><a class="anchor" href="#exact-size" aria-hidden="true">#</a>Exact Size</h3><p class="where">Measure tab</p></div></header>
+<p class="what">Type the real size of the part and it is scaled to match exactly (scale applied, bevels stay correct)</p>
+
+</section>
+
+<section class="tool" id="tool-ruler" style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.ruler">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 16L16 2.5 21.5 8 8 21.5Z M6 12.5l2 2 M9 9.5l3 3 M12 6.5l2 2"/></svg></span><div class="tt"><h3 id="ruler"><a class="anchor" href="#ruler" aria-hidden="true">#</a>Ruler</h3><p class="where">Measure tab</p></div></header>
+<p class="what">Blender&#x27;s ruler: drag to measure distances and angles anywhere</p>
+
+</section>
+
+<section class="tool" id="tool-size_reference" style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.size_reference">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M9 8.5v6.5 M5.5 11h7 M9 15l-2.5 6 M9 15l2.5 6 M18.5 3v18 M16.5 3h4 M16.5 21h4"/></svg></span><div class="tt"><h3 id="1-75-m"><a class="anchor" href="#1-75-m" aria-hidden="true">#</a>1.75 m</h3><p class="where">Measure tab</p></div></header>
+<p class="what">Show/hide a 1.75 m person at the 3D cursor to compare sizes (not rendered, not selectable)</p>
+
+</section>
+
+<section class="tool" id="tool-scale_check" style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.scale_check">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.75 4.35A1.9 1.9 0 1 0 9.55 4.35A1.9 1.9 0 1 0 5.75 4.35 M7.65 7.68L7.65 13.85 M4.33 10.05L10.97 10.05 M7.65 13.85L5.28 19.55 M7.65 13.85L10.03 19.55 M14 18.2l2.6 2.6L21.5 15.5"/></svg></span><div class="tt"><h3 id="scale-check"><a class="anchor" href="#scale-check" aria-hidden="true">#</a>Scale Check</h3><p class="where">Measure tab</p></div></header>
+<p class="what">Look for parts with unapplied or mirrored scale, absurd sizes, and bevels bigger than the part</p>
+
+</section>
+
+<section class="tool" id="tool-maya_keys" style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.maya_keys">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5v17h17Z M3.5 9h2.5 M3.5 13h3.5 M3.5 17h2.5 M8 16v-3.5l3.5 3.5Z"/></svg></span><div class="tt"><h3 id="maya-keys"><a class="anchor" href="#maya-keys" aria-hidden="true">#</a>Maya Keys</h3><p class="where">Measure tab</p></div></header>
+<p class="what">Use Maya-style keys: Q/W/E/R tools, 1/2/3 smooth preview, Alt + mouse navigation, F frame selected. Revert puts your previous keys back</p>
+<p>See <a href="keymaps.html#maya-style-keys">Keymaps › Maya-style keys</a>.</p>
+</section>
+
+<div class="tgrid">
+<h4 class="tg-h">Real Scale</h4>
+<p class="tg-d">Put the scene in real-world units: 1 unit = 1 meter, shown in the unit you choose. New parts are born at real size</p>
+<ul class="tg chips">
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.real_scale"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 9.2a3.5 3.5 0 1 0 0 5.6 M12.5 15.5V11.5 M12.5 12a2.1 2.1 0 0 1 4.2 0v3.5 M16.7 12a2.1 2.1 0 0 1 4.2 0v3.5 M3 19.5h18"/></svg></span><div><b>m</b></div></li>
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.real_scale"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 9.2a3.5 3.5 0 1 0 0 5.6 M12.5 15.5V11.5 M12.5 12a2.1 2.1 0 0 1 4.2 0v3.5 M16.7 12a2.1 2.1 0 0 1 4.2 0v3.5 M3 19.5h18"/></svg></span><div><b>cm</b></div></li>
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.real_scale"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 9.2a3.5 3.5 0 1 0 0 5.6 M12.5 15.5V11.5 M12.5 12a2.1 2.1 0 0 1 4.2 0v3.5 M16.7 12a2.1 2.1 0 0 1 4.2 0v3.5 M3 19.5h18"/></svg></span><div><b>mm</b></div></li>
+</ul>
+<h4 class="tg-h">Measure</h4>
+<ul class="tg">
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.ruler"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 16L16 2.5 21.5 8 8 21.5Z M6 12.5l2 2 M9 9.5l3 3 M12 6.5l2 2"/></svg></span><div><b>Ruler</b><span>Blender&#x27;s ruler: drag to measure distances and angles anywhere</span></div></li>
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.set_real_size"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5v11 M21 6.5v11 M3.5 12h17 M6.5 9.75 L3.5 12 L6.5 14.25 M17.5 14.25 L20.5 12 L17.5 9.75"/></svg></span><div><b>Exact Size</b><span>Type the real size of the part and it is scaled to match exactly (scale applied, bevels stay correct)</span></div></li>
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.size_reference"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M9 8.5v6.5 M5.5 11h7 M9 15l-2.5 6 M9 15l2.5 6 M18.5 3v18 M16.5 3h4 M16.5 21h4"/></svg></span><div><b>1.75 m</b><span>Show/hide a 1.75 m person at the 3D cursor to compare sizes (not rendered, not selectable)</span></div></li>
+</ul>
+<h4 class="tg-h">Photo References</h4>
+<ul class="tg">
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.ref_add"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3.5H14.5A2 2 0 0 1 16.5 5.5V12.5A2 2 0 0 1 14.5 14.5H4.5A2 2 0 0 1 2.5 12.5V5.5A2 2 0 0 1 4.5 3.5Z M2.5 12l3.5-3.5 3.5 3.5 2-2 3.5 3.5 M11.5 7a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M18.5 15v6.5 M15.25 18.25h6.5"/></svg></span><div><b>Add Photos</b><span>Add photo references / blueprints. Pick one or more images: names with front, side, top... go to that view</span></div></li>
+</ul>
+<h4 class="tg-h">Check</h4>
+<ul class="tg">
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.scale_check"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.75 4.35A1.9 1.9 0 1 0 9.55 4.35A1.9 1.9 0 1 0 5.75 4.35 M7.65 7.68L7.65 13.85 M4.33 10.05L10.97 10.05 M7.65 13.85L5.28 19.55 M7.65 13.85L10.03 19.55 M14 18.2l2.6 2.6L21.5 15.5"/></svg></span><div><b>Scale Check</b><span>Look for parts with unapplied or mirrored scale, absurd sizes, and bevels bigger than the part</span></div></li>
+</ul>
+<h4 class="tg-h">New tools</h4>
+<ul class="tg">
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.maya_keys"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5v17h17Z M3.5 9h2.5 M3.5 13h3.5 M3.5 17h2.5 M8 16v-3.5l3.5 3.5Z"/></svg></span><div><b>Maya Keys</b><span>Use Maya-style keys: Q/W/E/R tools, 1/2/3 smooth preview, Alt + mouse navigation, F frame selected. Revert puts your previous keys back</span></div></li>
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.sheet_add"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3.5H14.5A2 2 0 0 1 16.5 5.5V12.5A2 2 0 0 1 14.5 14.5H4.5A2 2 0 0 1 2.5 12.5V5.5A2 2 0 0 1 4.5 3.5Z M2.5 12l3.5-3.5 3.5 3.5 2-2 3.5 3.5 M11.5 7a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M18.5 15v6.5 M15.25 18.25h6.5"/></svg></span><div><b>Add Sheet</b><span>Add a model sheet: one picture with all the views (they are found and split for you), or one picture per view (front, side, top... in the file name). Lands at the 3D cursor; never selectable</span></div></li>
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.sheet_edit"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5h7 M3.5 20.5v-7 M16 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M16.4 7.6 L7 17 M7.08 13.97 L7 17 L10.03 16.92"/></svg></span><div><b>Edit Sheet</b><span>Split the model sheet into views: drawings found automatically, drag corners, pick the view of each box, line them up with the Top/Bottom bars. Enter applies, Esc cancels (Ctrl+&#x27;)</span></div></li>
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.sheet_scale"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M17 16a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M5 8.5h14 M5 6.5v4 M19 6.5v4"/></svg></span><div><b>Sheet Scale</b><span>Scale the sheet. Sheet + Model: the rig scales around its origin (C: the 3D cursor) and the meshes built on the sheet follow. Sheet only (Alt): click a landmark (e.g. the feet), then only the picture scales around it. Move the mouse, type a number, Enter / click confirms, Esc cancels, M switches mode</span></div></li>
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.sheet_toggle"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></span><div><b>Show/Hide</b><span>Show or hide the model sheet in this viewport only (&#x27;). Shift+&#x27; cycles Behind / Depth / Over</span></div></li>
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.sheet_pick"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5v17h17Z M3.5 9h2.5 M3.5 13h3.5 M3.5 17h2.5 M8 16v-3.5l3.5 3.5Z"/></svg></span><div><b>Sheet Real Scale</b><span>Click two points of a known length on the sheet and type it: the sheet (and what&#x27;s built on it) gets real size</span></div></li>
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.sheet_build_on"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9v6.5a6 6 0 0 1-12 0V7a4 4 0 0 1 8 0v8.5a2 2 0 0 1-4 0V9"/></svg></span><div><b>Built on Sheet</b><span>The selected meshes follow the sheet when it scales (Sheet + Model). Click again to free them</span></div></li>
+<li style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.sheet_bake_scale"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 7.5h6v6h-6Z M11.5 7.5L17.5 3 M14 3h3.5v3.5 M3 17.5h18v3.5H3Z"/></svg></span><div><b>Bake Sheet Scale</b><span>Apply the rig&#x27;s scale to the meshes built on the sheet (their History and bevel widths follow); the rig goes back to scale 1 and the sheet keeps its size</span></div></li>
+</ul>
+</div>
+<p>The Sheet tools in this tab are covered in <a href="sheet-rig.html">Sheet Rig</a>. The Section View moved to <a href="cuts.html#section-view">Cuts</a>.</p>
+<h2 id="origin-placement-and-alignment-more-origin"><a class="anchor" href="#origin-placement-and-alignment-more-origin" aria-hidden="true">#</a>Origin, placement and alignment (More › Origin)</h2>
+<figure class="shot narrow"><a href="img/panel/tab_origem_all.png" class="zoom"><img alt="The Origin section, all tools shown." src="img/panel/tab_origem_all.png" loading="lazy"></a><figcaption>More › Origin, expanded.</figcaption></figure>
+<h3 id="place-on-a-surface"><a class="anchor" href="#place-on-a-surface" aria-hidden="true">#</a>Place on a surface</h3>
+<section class="tool" id="tool-attach" style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.attach">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9v6.5a6 6 0 0 1-12 0V7a4 4 0 0 1 8 0v8.5a2 2 0 0 1-4 0V9"/></svg></span><div class="tt"><h3 id="attach"><a class="anchor" href="#attach" aria-hidden="true">#</a>Attach</h3><p class="where">More › Origin</p></div></header>
+<p class="what">Place the selected part on another surface: it follows the mouse standing on the surface&#x27;s normal. Click places it · wheel turns it (Ctrl: 5° steps) · Shift+click places a copy and keeps going · Esc cancels</p>
+
+</section>
+
+<section class="tool" id="tool-place_parts" style="--cat:#bbff51;--cat-l:#508400" data-op="modpro.place_parts">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5v17h17Z M3.5 9h2.5 M3.5 13h3.5 M3.5 17h2.5 M8 16v-3.5l3.5 3.5Z"/></svg></span><div class="tt"><h3 id="place-on-surface"><a class="anchor" href="#place-on-surface" aria-hidden="true">#</a>Place on Surface</h3><p class="where"></p></div></header>
+<p class="what">Place the active part (or a Library part) on any surface under the mouse: it stands on the normal. Wheel = size, Ctrl+wheel = spin, click = stamp a copy, Shift+click = a row of copies from the last one, Esc = done</p>
+
+</section>
+
+<section class="tool" id="tool-blend_detail-false" style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.blend_detail">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 19c5 0 5-9 9.5-9s4.5 9 9.5 9 M2.5 21.5 L5.21 21.5 M7.93 21.5 L10.64 21.5 M13.36 21.5 L16.07 21.5 M18.79 21.5 L21.5 21.5"/></svg></span><div class="tt"><h3 id="blend-detail"><a class="anchor" href="#blend-detail" aria-hidden="true">#</a>Blend Detail</h3><p class="where">More › Origin</p></div></header>
+<p class="what">Make the selected parts grow out of the surface under them with no seam: the base follows the surface&#x27;s curve and takes its shading. They stay separate parts you can move and duplicate. Select the parts, then the surface (active) — or just the parts: the surface under each one is found</p>
+<p><strong>Blend + Skirt</strong> adds a skirt that melts the base into the surface.</p>
+</section>
+
+<section class="tool" id="tool-face_to_face" style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.face_to_face">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6h6v12h-6Z M15.5 6h6v12h-6Z M9.8 12 L14 12 M12 13.9 L14 12 L12 10.1"/></svg></span><div class="tt"><h3 id="face-to-face"><a class="anchor" href="#face-to-face" aria-hidden="true">#</a>Face to Face</h3><p class="where">More › Origin</p></div></header>
+<p class="what">Snap a part onto another face to face. In Edit Mode with both parts: select a face on the part to move and a face on the target (target = active)</p>
+
+</section>
+
+<section class="tool" id="tool-make_live" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.make_live">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 20.5L6 15H21.5L18 20.5Z M12 13.5s-4.2-3.6-4.2-7.1a4.2 4.2 0 0 1 8.4 0c0 3.5-4.2 7.1-4.2 7.1Z M11 6.4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></span><div class="tt"><h3 id="make-live"><a class="anchor" href="#make-live" aria-hidden="true">#</a>Make Live</h3><p class="where">Retopo tab <span class="also">also in More › Origin</span></p></div></header>
+<p class="what">Make the active part a live surface: things you create or move stick to it (toggle)</p>
+<p>More on Live surfaces in <a href="retopo.html#tool-make_live">Retopo</a>.</p>
+</section>
+<h3 id="every-origin-tool"><a class="anchor" href="#every-origin-tool" aria-hidden="true">#</a>Every Origin tool</h3>
+<div class="tgrid">
+<h4 class="tg-h">Place on a Surface <span>· Blend: the part grows out of the surface</span></h4>
+<ul class="tg">
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.attach"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9v6.5a6 6 0 0 1-12 0V7a4 4 0 0 1 8 0v8.5a2 2 0 0 1-4 0V9"/></svg></span><div><b>Attach</b><span>Place the selected part on another surface: it follows the mouse standing on the surface&#x27;s normal. Click places it · wheel turns it (Ctrl: 5° steps) · Shift+click places a copy and keeps going · Esc cancels</span></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.blend_detail"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 19c5 0 5-9 9.5-9s4.5 9 9.5 9 M2.5 21.5 L5.21 21.5 M7.93 21.5 L10.64 21.5 M13.36 21.5 L16.07 21.5 M18.79 21.5 L21.5 21.5"/></svg></span><div><b>Blend Detail</b><span>Make the selected parts grow out of the surface under them with no seam: the base follows the surface&#x27;s curve and takes its shading. They stay separate parts you can move and duplicate. Select the parts, then the surface (active) — or just the parts: the surface under each one is found</span></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.blend_detail"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v10h-8Z M2.5 19.5c4 0 5.5-2 5.5-5.5 M21.5 19.5c-4 0-5.5-2-5.5-5.5 M2.5 19.5h19"/></svg></span><div><b>Blend + Skirt</b><span>Make the selected parts grow out of the surface under them with no seam: the base follows the surface&#x27;s curve and takes its shading. They stay separate parts you can move and duplicate. Select the parts, then the surface (active) — or just the parts: the surface under each one is found</span></div></li>
+</ul>
+<h4 class="tg-h">Origin</h4>
+<p class="tg-d">Place the origin at an exact point without moving the part</p>
+<ul class="tg chips">
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.origin"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4H16.5A2.5 2.5 0 0 1 19 6.5V17.5A2.5 2.5 0 0 1 16.5 20H7.5A2.5 2.5 0 0 1 5 17.5V6.5A2.5 2.5 0 0 1 7.5 4Z M9.6 12a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0 M11.5 12a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0"/></svg></span><div><b>Center</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.origin"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3H16.5A2.5 2.5 0 0 1 19 5.5V16A2.5 2.5 0 0 1 16.5 18.5H7.5A2.5 2.5 0 0 1 5 16V5.5A2.5 2.5 0 0 1 7.5 3Z M9.6 18.5a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0 M11.5 18.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0"/></svg></span><div><b>Base</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.origin"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5.5H16.5A2.5 2.5 0 0 1 19 8V18.5A2.5 2.5 0 0 1 16.5 21H7.5A2.5 2.5 0 0 1 5 18.5V8A2.5 2.5 0 0 1 7.5 5.5Z M9.6 5.5a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0 M11.5 5.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0"/></svg></span><div><b>Top</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.origin"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0 M12 2.5v6 M12 15.5v6 M2.5 12h6 M15.5 12h6"/></svg></span><div><b>Cursor</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.origin"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5 L5.93 3.5 M8.36 3.5 L10.79 3.5 M13.21 3.5 L15.64 3.5 M18.07 3.5 L20.5 3.5 M20.5 3.5 L20.5 5.93 M20.5 8.36 L20.5 10.79 M20.5 13.21 L20.5 15.64 M20.5 18.07 L20.5 20.5 M20.5 20.5 L18.07 20.5 M15.64 20.5 L13.21 20.5 M10.79 20.5 L8.36 20.5 M5.93 20.5 L3.5 20.5 M3.5 20.5 L3.5 18.07 M3.5 15.64 L3.5 13.21 M3.5 10.79 L3.5 8.36 M3.5 5.93 L3.5 3.5 M9.6 12a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0 M11.5 12a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0"/></svg></span><div><b>Selection</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.origin"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 12 L2.5 12 M4.5 10.1 L2.5 12 L4.5 13.9 M14.4 12 L21.5 12 M19.5 13.9 L21.5 12 L19.5 10.1 M12 9.6 L12 2.5 M13.9 4.5 L12 2.5 L10.1 4.5 M12 14.4 L12 21.5 M10.1 19.5 L12 21.5 L13.9 19.5 M9.6 12a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0 M11.5 12a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0"/></svg></span><div><b>World</b></div></li>
+</ul>
+<h4 class="tg-h">Exact bounding-box point</h4>
+<ul class="tg">
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.origin"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.5-6.5-11a6.5 6.5 0 0 1 13 0c0 5.5-6.5 11-6.5 11Z M9.7 10a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0"/></svg></span><div><b>Apply Point</b><span>Place the origin at an exact point without moving the part</span></div></li>
+</ul>
+<h4 class="tg-h">Align</h4>
+<p class="tg-d">Align the part</p>
+<ul class="tg chips">
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7.5v7.5h-7.5Z M9 9 L13 13 M10.24 12.93 L13 13 L12.93 10.24 M14.4 17a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0 M17 12.5v1.5 M17 20v1.5 M12.5 17h1.5 M20 17h1.5"/></svg></span><div><b>Part to Cursor</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8v8h-8Z M12 13 L12 18.5 M10.01 16.4 L12 18.5 L13.99 16.4 M2.5 21h19"/></svg></span><div><b>Drop to Floor</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 19L21.5 12 M6.72 17.45 L4.3 10.88 L10.86 8.46 L13.28 15.03 M6.89 7.79 L4.81 2.16 M7.29 3.38 L4.81 2.16 L3.72 4.7"/></svg></span><div><b>Orient to Face</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8v12h-8Z M5.89 6.78A6.5 6.5 0 0 1 17.63 5.75 M14.98 4.97 L17.63 5.75 L18.27 3.07 M12 2.5v1"/></svg></span><div><b>Straighten Up</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 7.5h6v6h-6Z M11.5 7.5L17.5 3 M14 3h3.5v3.5 M3 17.5h18v3.5H3Z"/></svg></span><div><b>Apply Scale</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16.9 6A5.5 5.5 0 1 0 17 11.5 M17.4 2.8L17 6.2L13.6 5.8 M3 17.5h18v3.5H3Z"/></svg></span><div><b>Apply Rotation</b></div></li>
+</ul>
+<h4 class="tg-h">3D Cursor</h4>
+<p class="tg-d">Place the 3D cursor at an exact point of the part</p>
+<ul class="tg chips">
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.cursor"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4H16.5A2.5 2.5 0 0 1 19 6.5V17.5A2.5 2.5 0 0 1 16.5 20H7.5A2.5 2.5 0 0 1 5 17.5V6.5A2.5 2.5 0 0 1 7.5 4Z M9.6 12a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0 M11.5 12a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0"/></svg></span><div><b>Center</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.cursor"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3H16.5A2.5 2.5 0 0 1 19 5.5V16A2.5 2.5 0 0 1 16.5 18.5H7.5A2.5 2.5 0 0 1 5 16V5.5A2.5 2.5 0 0 1 7.5 3Z M9.6 18.5a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0 M11.5 18.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0"/></svg></span><div><b>Base</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.cursor"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5.5H16.5A2.5 2.5 0 0 1 19 8V18.5A2.5 2.5 0 0 1 16.5 21H7.5A2.5 2.5 0 0 1 5 18.5V8A2.5 2.5 0 0 1 7.5 5.5Z M9.6 5.5a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0 M11.5 5.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0"/></svg></span><div><b>Top</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.cursor"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0 M12 2.5v6 M12 15.5v6 M2.5 12h6 M15.5 12h6"/></svg></span><div><b>Origin</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.cursor"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5 L5.93 3.5 M8.36 3.5 L10.79 3.5 M13.21 3.5 L15.64 3.5 M18.07 3.5 L20.5 3.5 M20.5 3.5 L20.5 5.93 M20.5 8.36 L20.5 10.79 M20.5 13.21 L20.5 15.64 M20.5 18.07 L20.5 20.5 M20.5 20.5 L18.07 20.5 M15.64 20.5 L13.21 20.5 M10.79 20.5 L8.36 20.5 M5.93 20.5 L3.5 20.5 M3.5 20.5 L3.5 18.07 M3.5 15.64 L3.5 13.21 M3.5 10.79 L3.5 8.36 M3.5 5.93 L3.5 3.5 M9.6 12a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0 M11.5 12a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0"/></svg></span><div><b>Selection</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.cursor"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 12 L2.5 12 M4.5 10.1 L2.5 12 L4.5 13.9 M14.4 12 L21.5 12 M19.5 13.9 L21.5 12 L19.5 10.1 M12 9.6 L12 2.5 M13.9 4.5 L12 2.5 L10.1 4.5 M12 14.4 L12 21.5 M10.1 19.5 L12 21.5 L13.9 19.5 M9.6 12a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0 M11.5 12a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0"/></svg></span><div><b>World</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.cursor"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.5-6.5-11a6.5 6.5 0 0 1 13 0c0 5.5-6.5 11-6.5 11Z M9.7 10a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0"/></svg></span><div><b>Cursor to Point</b></div></li>
+</ul>
+<h4 class="tg-h">Live &amp; Snap</h4>
+<ul class="tg">
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.make_live"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 20.5L6 15H21.5L18 20.5Z M12 13.5s-4.2-3.6-4.2-7.1a4.2 4.2 0 0 1 8.4 0c0 3.5-4.2 7.1-4.2 7.1Z M11 6.4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></span><div><b>Make Live</b><span>Make the active part a live surface: things you create or move stick to it (toggle)</span></div></li>
+</ul>
+<h4 class="tg-h">Align to Active</h4>
+<p class="tg-d">Align the selected parts to the active part (or to the 3D cursor) on one axis</p>
+<ul class="tg chips">
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 2.5v19 M6.5 5.5h13v5h-13Z M6.5 13.5h8.5v5h-8.5Z"/></svg></span><div><b>Align to Active</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v3 M12 10.5v3 M12 18.5v3 M4.5 5.5h15v5h-15Z M7.5 13.5h9v5h-9Z"/></svg></span><div><b>Align to Active</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 2.5v19 M4.5 5.5h13v5h-13Z M9 13.5h8.5v5h-8.5Z"/></svg></span><div><b>Align to Active</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8v10h-8Z M13 7 L15.67 7 M18.33 7 L21 7 M21 7 L21 10.33 M21 13.67 L21 17 M21 17 L18.33 17 M15.67 17 L13 17 M13 17 L13 13.67 M13 10.33 L13 7"/></svg></span><div><b>-</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8v10h-8Z M13 7 L15.67 7 M18.33 7 L21 7 M21 7 L21 10.33 M21 13.67 L21 17 M21 17 L18.33 17 M15.67 17 L13 17 M13 17 L13 13.67 M13 10.33 L13 7"/></svg></span><div><b>+</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 2.5v19 M6.5 5.5h13v5h-13Z M6.5 13.5h8.5v5h-8.5Z"/></svg></span><div><b>Align to Active</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v3 M12 10.5v3 M12 18.5v3 M4.5 5.5h15v5h-15Z M7.5 13.5h9v5h-9Z"/></svg></span><div><b>Align to Active</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 2.5v19 M4.5 5.5h13v5h-13Z M9 13.5h8.5v5h-8.5Z"/></svg></span><div><b>Align to Active</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8v10h-8Z M13 7 L15.67 7 M18.33 7 L21 7 M21 7 L21 10.33 M21 13.67 L21 17 M21 17 L18.33 17 M15.67 17 L13 17 M13 17 L13 13.67 M13 10.33 L13 7"/></svg></span><div><b>-</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8v10h-8Z M13 7 L15.67 7 M18.33 7 L21 7 M21 7 L21 10.33 M21 13.67 L21 17 M21 17 L18.33 17 M15.67 17 L13 17 M13 17 L13 13.67 M13 10.33 L13 7"/></svg></span><div><b>+</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 2.5v19 M6.5 5.5h13v5h-13Z M6.5 13.5h8.5v5h-8.5Z"/></svg></span><div><b>Align to Active</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v3 M12 10.5v3 M12 18.5v3 M4.5 5.5h15v5h-15Z M7.5 13.5h9v5h-9Z"/></svg></span><div><b>Align to Active</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 2.5v19 M4.5 5.5h13v5h-13Z M9 13.5h8.5v5h-8.5Z"/></svg></span><div><b>Align to Active</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8v10h-8Z M13 7 L15.67 7 M18.33 7 L21 7 M21 7 L21 10.33 M21 13.67 L21 17 M21 17 L18.33 17 M15.67 17 L13 17 M13 17 L13 13.67 M13 10.33 L13 7"/></svg></span><div><b>-</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.align_to"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8v10h-8Z M13 7 L15.67 7 M18.33 7 L21 7 M21 7 L21 10.33 M21 13.67 L21 17 M21 17 L18.33 17 M15.67 17 L13 17 M13 17 L13 13.67 M13 10.33 L13 7"/></svg></span><div><b>+</b></div></li>
+</ul>
+<h4 class="tg-h">Distribute</h4>
+<p class="tg-d">Space the selected parts evenly along an axis (the two ends stay put)</p>
+<ul class="tg chips">
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.distribute"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h4.5v4.5h-4.5Z M9.75 8h4.5v4.5h-4.5Z M17 8h4.5v4.5h-4.5Z M4.75 17.5h14.5 M4.75 16v3 M12 16v3 M19.25 16v3"/></svg></span><div><b>X</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.distribute"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h4.5v4.5h-4.5Z M9.75 8h4.5v4.5h-4.5Z M17 8h4.5v4.5h-4.5Z M4.75 17.5h14.5 M4.75 16v3 M12 16v3 M19.25 16v3"/></svg></span><div><b>Y</b></div></li>
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.distribute"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h4.5v4.5h-4.5Z M9.75 8h4.5v4.5h-4.5Z M17 8h4.5v4.5h-4.5Z M4.75 17.5h14.5 M4.75 16v3 M12 16v3 M19.25 16v3"/></svg></span><div><b>Z</b></div></li>
+</ul>
+<h4 class="tg-h">Face to Face</h4>
+<ul class="tg">
+<li style="--cat:#8fa2bd;--cat-l:#485d7a" data-op="modpro.face_to_face"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6h6v12h-6Z M15.5 6h6v12h-6Z M9.8 12 L14 12 M12 13.9 L14 12 L12 10.1"/></svg></span><div><b>Face to Face</b><span>Snap a part onto another face to face. In Edit Mode with both parts: select a face on the part to move and a face on the target (target = active)</span></div></li>
+</ul>
+</div>
+  </div>
+  <nav class="pn"><a class="prev" href="sheet-rig.html"><span>Previous</span>Sheet Rig</a><a class="next" href="export-qc.html"><span>Next</span>Export &amp; Studio QC</a></nav>
+  <footer class="foot">
+    <p>Mako Mesh 0.71.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
+    <p><a href="Mako-Mesh-Manual-0.71.0.pdf">Download as PDF</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
+  </footer>
+</main>
+<aside class="toc"><p>On this page</p><ul><li><a href="#the-pivot-bar">The Pivot bar</a></li><li><a href="#measure">Measure</a></li><li><a href="#origin-placement-and-alignment-more-origin">Origin, placement and alignment (More › Origin)</a></li></ul></aside>
+</div>
+<div id="lb" class="lb" hidden><img alt=""></div>
+<script src="assets/search-index.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

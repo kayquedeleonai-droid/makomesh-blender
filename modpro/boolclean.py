@@ -1,4 +1,9 @@
-"""Boolean Cleanup: tidy a part after its cuts are applied, and say what was fixed.
+"""Boolean Cleanup: tidy a part's cuts and say what was fixed — while the cuts stay live and editable.
+
+By default the cutters stay live: the History step cleans the part's own mesh, and a "Cut Weld" modifier right after
+the cuts welds the seam points of the live result (moving or resizing a pocket later is still cleaned). The report
+also looks at the evaluated result (open edges, zero-area faces, slivers, n-gons) and the redo panel has a Select
+button for each kind of problem. "Apply Cuts First" is the old destructive path (the cutters are deleted).
 
 In order: weld doubles, merge near points along the cut seams (a wider weld only on the hard edges the cuts make),
 collapse tiny edges, fix zero-area / sliver faces (merged into their neighbour, not deleted, so no holes), dissolve the
@@ -36,7 +41,60 @@ hsteps.fields({
                              description="Turn the flat n-gons (caps, hole floors) into quads"),
     "bc_normals": BoolProperty(name="Fix Normals", default=True, update=_upd,
                                description="Make all normals point out consistently"),
+    "bc_live": BoolProperty(name="Weld Live Cuts", default=True, update=_upd,
+                            description="Weld the seam points of the live cut result (a Weld modifier after the cuts)"),
 })
+
+CUT_WELD = "Cut Weld"
+
+
+def sync_cut_weld(obj, p, size):
+    """The Weld modifier right after the live cuts (before bevels / shading), or none when there are no cuts."""
+    from .hs_tools import cut_mods
+    cuts = [m for m, _c, _o in cut_mods(obj)]
+    m = obj.modifiers.get(CUT_WELD)
+    if not cuts or not getattr(p, "bc_live", True):
+        if m is not None:
+            obj.modifiers.remove(m)
+        return None
+    if m is None or m.type != 'WELD':
+        m = obj.modifiers.new(CUT_WELD, 'WELD')
+        m.show_expanded = False
+    m.mode = 'CONNECTED'
+    d = p.bc_seam if p.bc_seam > 0 else size * 1e-4
+    m.merge_threshold = max(d, p.clean_dist, 1e-7)
+    last = max(list(obj.modifiers).index(c) for c in cuts)
+    i = obj.modifiers.find(CUT_WELD)
+    want = last + 1 if i > last else last
+    if i != want:
+        obj.modifiers.move(i, want)
+    return m
+
+
+def eval_issues(obj):
+    """Problems in the evaluated result (with live cuts: what you see): open edges, zero-area faces, slivers,
+    n-gons."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    oe = obj.evaluated_get(dg)
+    me = oe.to_mesh()
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(me)
+    finally:
+        oe.to_mesh_clear()
+    try:
+        return issues(bm)
+    finally:
+        bm.free()
+
+
+def issues(bm):
+    size = _size(bm)
+    eps_a, eps_h = (size * 1e-5) ** 2, size * 1e-5
+    zero = [f for f in bm.faces if f.calc_area() < eps_a]
+    return dict(open=sum(1 for e in bm.edges if not e.is_manifold), zero=len(zero),
+                sliver=len(_slivers(bm, eps_a, eps_h)) - len(zero), ngon=sum(1 for f in bm.faces if len(f.verts) > 4))
 
 LAST = {}
 
@@ -226,6 +284,9 @@ def boolean_cleanup(bm, p):
     if p.bc_normals and len(bm.faces):
         st["flipped"] = fix_normals(bm)
     st["non_manifold"] = sum(1 for e in bm.edges if not e.is_manifold)
+    obj = getattr(p, "id_data", None)
+    if obj is not None and getattr(obj, "type", None) == 'MESH':
+        st["live_weld"] = sync_cut_weld(obj, p, size) is not None
     LAST.clear()
     LAST.update(st)
     return True
@@ -237,27 +298,97 @@ def summary(st):
              ("loose", "loose bits removed"), ("quads", "quads made"), ("flipped", "normals flipped")]
     parts = [f"{st[k]} {label}" for k, label in names if st.get(k)]
     txt = ", ".join(parts) if parts else "nothing to fix"
+    if st.get("live_weld"):
+        txt += "; cuts kept live (seams welded live)"
     if st.get("non_manifold"):
-        txt += f" — {st['non_manifold']} open / non-manifold edges remain (Check Mesh → Select)"
+        txt += f" — {st['non_manifold']} open / non-manifold edges remain (Select below)"
+    ev = st.get("eval")
+    if ev:
+        left = [f"{ev[k]} {n}" for k, n in (("open", "open edges"), ("zero", "zero-area faces"),
+                                             ("sliver", "slivers")) if ev.get(k)]
+        if left:
+            txt += " — in the result: " + ", ".join(left)
     return txt
 
 
 hsteps.kind('BOOL_CLEAN', boolean_cleanup, "Boolean Cleanup", "cleanup",
             [("clean_dist", "Weld Distance"), ("bc_seam", "Seam Merge"), ("bc_short", "Tiny Edges"),
-             ("dissolve_angle", "Flat Angle"), ("bc_quads", "Quads on Flat Caps"), ("bc_normals", "Fix Normals")],
-            needs=None)
+             ("dissolve_angle", "Flat Angle"), ("bc_quads", "Quads on Flat Caps"), ("bc_normals", "Fix Normals"),
+             ("bc_live", "Weld Live Cuts")],
+            needs=None, mods=lambda st: {CUT_WELD}, claimed=lambda st: {CUT_WELD} if st.bc_live else set())
+
+
+SELECT_KINDS = [('OPEN', "Open Edges", "Non-manifold / open edges"),
+                ('ZERO', "Zero-Area Faces", "Faces with no area"),
+                ('SLIVER', "Slivers", "Long thin faces (a point on the opposite edge)"),
+                ('NGON', "N-gons", "Faces with more than 4 sides")]
+
+
+def select_problems(bm, kind):
+    size = _size(bm)
+    eps_a, eps_h = (size * 1e-5) ** 2, size * 1e-5
+    for x in list(bm.verts) + list(bm.edges) + list(bm.faces):
+        x.select = False
+    n = 0
+    if kind == 'OPEN':
+        for e in bm.edges:
+            if not e.is_manifold:
+                e.select_set(True)
+                n += 1
+        return n
+    if kind == 'ZERO':
+        faces = [f for f in bm.faces if f.calc_area() < eps_a]
+    elif kind == 'SLIVER':
+        faces = _slivers(bm, eps_a, eps_h)
+    else:
+        faces = [f for f in bm.faces if len(f.verts) > 4]
+    for f in faces:
+        f.select_set(True)
+    return len(faces)
+
+
+class MODPRO_OT_boolean_cleanup_select(bpy.types.Operator):
+    """Select one kind of problem the Boolean Cleanup report found (in Edit Mode)"""
+    bl_idname = "modpro.boolean_cleanup_select"
+    bl_label = "Select Problems"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    kind: bpy.props.EnumProperty(name="Kind", items=SELECT_KINDS, default='OPEN')
+
+    @classmethod
+    def poll(cls, context):
+        o = context.active_object
+        return o is not None and o.type == 'MESH' and context.mode in {'OBJECT', 'EDIT_MESH'}
+
+    def execute(self, context):
+        from .hs_tools import cut_mods
+        obj = context.active_object
+        if context.mode != 'EDIT_MESH':
+            bpy.ops.object.mode_set(mode='EDIT')
+        bm = bmesh.from_edit_mesh(obj.data)
+        n = select_problems(bm, self.kind)
+        context.tool_settings.mesh_select_mode = (False, self.kind == 'OPEN', self.kind != 'OPEN')
+        bmesh.update_edit_mesh(obj.data)
+        label = dict((k, l) for k, l, _d in SELECT_KINDS)[self.kind].lower()
+        if not n and cut_mods(obj):
+            self.report({'INFO'}, f"No {label} in the part's own mesh; the live cut result is only editable after "
+                                  f"Apply Cuts")
+        else:
+            self.report({'INFO'}, f"{n} {label} selected")
+        return {'FINISHED'}
 
 
 class MODPRO_OT_boolean_cleanup(bpy.types.Operator):
-    """Boolean Cleanup: after the cuts, weld doubles and near points on the seams, collapse tiny edges, fix sliver
-faces, dissolve coplanar splits into clean n-gons (optional quads on flat caps), fix normals — and report what was
-fixed. One editable History step"""
+    """Clean up after cuts (welds, slivers, coplanar splits, normals) and report it, with the cuts kept live"""
     bl_idname = "modpro.boolean_cleanup"
     bl_label = "Boolean Cleanup"
     bl_options = {'REGISTER', 'UNDO'}
 
-    apply_cuts: BoolProperty(name="Apply Cuts First", default=True,
-                             description="Apply the part's live cuts first (the cutters are deleted)")
+    apply_cuts: BoolProperty(name="Apply Cuts First", default=False,
+                             description="Apply the part's live cuts first (the cutters are deleted). Off: the cuts "
+                                         "stay live and editable, their seams are welded live")
+    live: BoolProperty(name="Weld Live Cuts", default=True,
+                       description="Weld the seam points of the live cut result (a Weld modifier after the cuts)")
     weld: FloatProperty(name="Weld Distance", default=1e-5, min=0.0, subtype='DISTANCE', precision=6)
     seam: FloatProperty(name="Seam Merge", default=0.0, min=0.0, subtype='DISTANCE', precision=6,
                         description="0 = automatic (0.01% of the part's size)")
@@ -292,15 +423,40 @@ fixed. One editable History step"""
             return {'CANCELLED'}
         LAST.clear()
         st, ok = hsteps.run(context, 'BOOL_CLEAN', clean_dist=self.weld, bc_seam=self.seam, bc_short=self.tiny,
-                            dissolve_angle=self.flat_angle, bc_quads=self.quads, bc_normals=self.normals)
+                            dissolve_angle=self.flat_angle, bc_quads=self.quads, bc_normals=self.normals,
+                            bc_live=self.live)
         if not ok:
             self.report({'WARNING'}, "Boolean Cleanup failed on this mesh")
             return {'CANCELLED'}
+        if st is None and obj.data.shape_keys is not None:     # direct run (shape keys): the live weld too
+            from types import SimpleNamespace as NS
+            sync_cut_weld(obj, NS(bc_seam=self.seam, clean_dist=self.weld, bc_live=self.live),
+                          max(obj.dimensions) / max(max(obj.scale), 1e-9))
+        try:
+            ev = eval_issues(obj) if context.mode == 'OBJECT' else None
+        except Exception:
+            ev = None
+        if ev:
+            LAST["eval"] = ev
         self.report({'INFO'}, "Boolean Cleanup: " + summary(LAST))
         return {'FINISHED'}
 
+    def draw(self, context):
+        lay = self.layout
+        lay.use_property_split = True
+        for k in ("apply_cuts", "live", "weld", "seam", "tiny", "flat_angle", "quads", "normals"):
+            lay.prop(self, k)
+        found = LAST.get("eval") or {}
+        box = lay.box()
+        box.label(text="Result: " + (", ".join(f"{found.get(k, 0)} {n}" for k, n in
+                                               (("open", "open"), ("zero", "zero-area"), ("sliver", "slivers"),
+                                                ("ngon", "n-gons"))) if found else "clean"))
+        row = box.row(align=True)
+        for k, label, _d in SELECT_KINDS:
+            row.operator("modpro.boolean_cleanup_select", text=label).kind = k
 
-classes = (MODPRO_OT_boolean_cleanup,)
+
+classes = (MODPRO_OT_boolean_cleanup, MODPRO_OT_boolean_cleanup_select)
 
 
 def register():

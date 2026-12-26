@@ -43,16 +43,45 @@ def active():
     return bool(_sessions)
 
 
+def _recovery_root():
+    """Blender's Temporary Files folder when the user set one (Preferences > File Paths), else Mako's own user
+    folder (it survives a reboot, unlike /tmp on Linux), else the system temp folder."""
+    try:
+        t = bpy.context.preferences.filepaths.temporary_directory
+        if t:
+            t = bpy.path.abspath(t)
+            if os.path.isdir(t):
+                return t
+    except Exception:
+        pass
+    try:
+        return bpy.utils.extension_path_user(__package__, path="", create=True)
+    except Exception:
+        return tempfile.gettempdir()
+
+
 def recovery_dir():
-    d = os.path.join(tempfile.gettempdir(), "mako_recovery")
-    os.makedirs(d, exist_ok=True)
+    d = os.path.join(_recovery_root(), "mako_recovery")
+    try:
+        os.makedirs(d, exist_ok=True)
+    except OSError:
+        d = os.path.join(tempfile.gettempdir(), "mako_recovery")
+        os.makedirs(d, exist_ok=True)
     return d
 
 
 def recovery_path(k=None):
-    base = os.path.splitext(os.path.basename(bpy.data.filepath))[0] if bpy.data.filepath else "untitled"
+    """<file>_<tag>_recovery_<k>.blend. The tag tells files apart: a hash of the file's full path (two
+    'model.blend' in different folders don't share copies) or, for a file never saved, this Blender's process
+    (two Blenders with unsaved work don't overwrite each other)."""
+    import hashlib
+    if bpy.data.filepath:
+        base = os.path.splitext(os.path.basename(bpy.data.filepath))[0]
+        tag = hashlib.sha1(os.path.abspath(bpy.data.filepath).encode("utf-8", "replace")).hexdigest()[:8]
+    else:
+        base, tag = "untitled", f"pid{os.getpid()}"
     k = _state["k"] if k is None else k
-    return os.path.join(recovery_dir(), f"{base}_recovery_{k % max(1, SETTINGS['copies'])}.blend")
+    return os.path.join(recovery_dir(), f"{base}_{tag}_recovery_{k % max(1, SETTINGS['copies'])}.blend")
 
 
 def _flush_edit(context=None):
@@ -61,8 +90,12 @@ def _flush_edit(context=None):
     for o in getattr(ctx, "objects_in_mode", None) or []:
         try:
             o.update_from_editmode()
-        except Exception:
-            pass
+        except Exception as ex:                 # the copy would miss this Edit Mode work: keep a trace
+            try:
+                from .support import log_error
+                log_error(f"recovery copy: Edit Mode data of {o.name}", ex)
+            except Exception:
+                pass
 
 
 def _override():

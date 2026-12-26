@@ -6,7 +6,7 @@ plain base for baking normal maps."""
 import bpy
 from bpy.props import EnumProperty
 
-from .nature import S, _math, _new_group, get_input, set_input
+from .nature import S, _math, _new_group, get_input, set_input, enabled_sockets
 
 GROUP = "Mako Weld"
 GROUP_V = GROUP + " v2"        # v2: parts that only touch get a seam too (files with v1 keep theirs)
@@ -68,6 +68,19 @@ def heat_material():
     return m
 
 
+def _c2m_scaled(g, curve, c2m, scale):
+    """Curve to Mesh with the profile scaled by a field. Blender 4.5+ has a Scale input; before that the profile
+    follows the curve radius, so the radius is set on the curve first."""
+    if S(c2m.inputs, "Scale") is not None:
+        g.links.new(curve, c2m.inputs["Curve"])
+        g.links.new(scale, c2m.inputs["Scale"])
+        return
+    rad = g.nodes.new('GeometryNodeSetCurveRadius')
+    g.links.new(curve, rad.inputs["Curve"])
+    g.links.new(scale, rad.inputs["Radius"])
+    g.links.new(rad.outputs[0], c2m.inputs["Curve"])
+
+
 def weld_group():
     g = bpy.data.node_groups.get(GROUP_V)
     if g is not None:
@@ -83,7 +96,7 @@ def weld_group():
         ("Detail", 'NodeSocketInt', 12, 3, 64, "Sides of the bead"),
     ]
     g = _new_group(GROUP_V, ins)
-    for s in g.interface.items_tree:
+    for s in list(g.interface.items_tree):   # snapshot: changing items while iterating crashes 4.4
         if s.name == "Bead Size" and hasattr(s, "subtype"):
             s.subtype = 'DISTANCE'
     N, L = g.nodes, g.links
@@ -139,8 +152,9 @@ def weld_group():
     is_beads = N.new('FunctionNodeCompare')
     is_beads.data_type = 'INT'
     is_beads.operation = 'EQUAL'
-    L.new(S(gi.outputs, "Style"), is_beads.inputs[0])
-    is_beads.inputs[1].default_value = 0
+    ca, cb = enabled_sockets(is_beads.inputs)[:2]
+    L.new(S(gi.outputs, "Style"), ca)
+    cb.default_value = 0
     sw_scale = N.new('GeometryNodeSwitch')
     sw_scale.input_type = 'FLOAT'
     L.new(is_beads.outputs[0], sw_scale.inputs["Switch"])
@@ -157,8 +171,9 @@ def weld_group():
     is_sq = N.new('FunctionNodeCompare')
     is_sq.data_type = 'INT'
     is_sq.operation = 'EQUAL'
-    L.new(S(gi.outputs, "Style"), is_sq.inputs[0])
-    is_sq.inputs[1].default_value = 2
+    ca, cb = enabled_sockets(is_sq.inputs)[:2]
+    L.new(S(gi.outputs, "Style"), ca)
+    cb.default_value = 2
     sw_prof = N.new('GeometryNodeSwitch')
     sw_prof.input_type = 'GEOMETRY'
     L.new(is_sq.outputs[0], sw_prof.inputs["Switch"])
@@ -167,7 +182,8 @@ def weld_group():
     c2m = N.new('GeometryNodeCurveToMesh')
     L.new(res.outputs[0], c2m.inputs["Curve"])
     L.new(sw_prof.outputs[0], c2m.inputs["Profile Curve"])
-    L.new(radius, c2m.inputs["Scale"])
+    if S(c2m.inputs, "Scale") is not None:          # Curve to Mesh "Scale": Blender 4.5+
+        L.new(radius, S(c2m.inputs, "Scale"))
     c2m.inputs["Fill Caps"].default_value = True
     smat = N.new('GeometryNodeSetMaterial')
     L.new(c2m.outputs[0], smat.inputs["Geometry"])
@@ -194,7 +210,8 @@ def weld_group():
         rib = N.new('GeometryNodeCurveToMesh')
         L.new(res.outputs[0], rib.inputs["Curve"])
         L.new(rs.outputs[0], rib.inputs["Profile Curve"])
-        L.new(hw, rib.inputs["Scale"])
+        if S(rib.inputs, "Scale") is not None:
+            L.new(hw, S(rib.inputs, "Scale"))
         L.new(rib.outputs[0], ribbons.inputs[0])
     near = N.new('GeometryNodeSampleNearestSurface')
     try:

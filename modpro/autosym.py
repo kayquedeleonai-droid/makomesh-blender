@@ -7,6 +7,7 @@ seam in the viewport.
 
 import bmesh
 import bpy
+from .editcheck import guard_poll
 from bpy.props import EnumProperty
 from mathutils import Vector
 
@@ -14,6 +15,26 @@ from . import history
 
 _seams = []          # (obj name, axis, time) shown for a moment
 
+
+
+_timers = []        # every timer this module registered: unregister() removes the ones still pending
+
+
+def _timer_add(fn, **kw):
+    """bpy.app.timers.register that remembers fn, so disabling the add-on leaves no timer behind."""
+    _timers[:] = [f for f in _timers if bpy.app.timers.is_registered(f)]
+    _timers.append(fn)
+    return bpy.app.timers.register(fn, **kw)
+
+
+def _timers_clear():
+    for f in _timers:
+        try:
+            if bpy.app.timers.is_registered(f):
+                bpy.app.timers.unregister(f)
+        except (ValueError, RuntimeError):
+            pass
+    _timers.clear()
 
 def bigger_side(obj, axis):
     """+1 when the + half of the part (local axis) has more surface than the - half, else -1."""
@@ -123,9 +144,10 @@ def show_seam(context, obj, axis):
         if _seams:
             return 0.1
         return None
-    bpy.app.timers.register(tick, first_interval=0.05)
+    _timer_add(tick, first_interval=0.05)
 
 
+@guard_poll
 class MODPRO_OT_auto_symmetry(bpy.types.Operator):
     """Auto Symmetry: keep the half facing the camera (or the bigger half), bisect at the center, mirror and weld the
 seam in one editable History step"""
@@ -179,6 +201,7 @@ def register():
 
 
 def unregister():
+    _timers_clear()
     if _handle[0] is not None:
         try:
             bpy.types.SpaceView3D.draw_handler_remove(_handle[0], 'WINDOW')

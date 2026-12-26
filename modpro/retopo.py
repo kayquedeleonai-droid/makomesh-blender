@@ -423,6 +423,17 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
         if data.users == 0:
             bpy.data.meshes.remove(data)
         src_bm.free()
+        nxt = {'SYM': 'HALF', 'HALF': 'CUT'}.get(_mode) if symmetry in {'X', 'Y', 'Z'} else None
+        if nxt:
+            # QuadriFlow's mirror mode refuses meshes that are not symmetric to begin with (a sculpt, a scan): build
+            # one half with the seam kept as a border, or the whole and cut it, then mirror
+            for o in sel:
+                if o.name in context.view_layer.objects:
+                    o.select_set(True)
+            context.view_layer.objects.active = src
+            return smart_retopo(context, src, edge_length0, keep_sharp, symmetry, relax, seed, _mode=nxt,
+                                voxel_div=voxel_div, steer=None if steer is None else
+                                [[p / knorm for p in pts] for pts in steer])
         return None, "QuadriFlow could not rebuild this shape: try another density or turn Keep Sharp off"
 
     # 3. relax + project back onto the design, sharp corners
@@ -479,7 +490,7 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
     rep["seconds"] = time.time() - t0
     rep["edge"] = edge_length
 
-    work[SRC_KEY] = src.name
+    link_source(work, src)
     for k, v in rep.items():
         work[f"modpro_retopo_{k}"] = v
     if src.data is not None and src.data.materials:
@@ -494,11 +505,44 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
     return work, rep
 
 
-def source_of(o):
+SRC_PTR = "modpro_src_obj"      # an ID pointer to the design: survives renames, never picks another object
+
+
+def link_source(result, src, key=None):
+    """Remember the design of a result (cage / retopo): an object pointer, plus its name for older files."""
+    result[key or SRC_KEY] = src.name
+    try:
+        result[SRC_PTR] = src
+    except (TypeError, ValueError):
+        pass
+
+
+def source_from(o, key):
+    """The design a result was made from: by pointer (renames are fine; a deleted design gives None, never a new
+    object that took its name); files from before the pointer fall back to the stored name."""
     if o is None:
         return None
-    name = o.get(SRC_KEY)
-    return bpy.data.objects.get(name) if name else None
+    if SRC_PTR in o.keys():
+        ptr = o.get(SRC_PTR)
+        if isinstance(ptr, bpy.types.Object) and bpy.data.objects.get(ptr.name) == ptr and ptr is not o:
+            return ptr
+        return None
+    name = o.get(key)
+    src = bpy.data.objects.get(name) if name else None
+    return src if src is not o else None
+
+
+def in_view_layer(context, ob):
+    """False when the object can't be shown (its collection is excluded / not in this view layer)."""
+    return ob is not None and context.view_layer.objects.get(ob.name) == ob
+
+
+EXCLUDED_MSG = ("The design '{name}' is in a collection that is excluded from this view layer: include it again "
+                "(the checkbox in the Outliner) and retry")
+
+
+def source_of(o):
+    return source_from(o, SRC_KEY)
 
 
 class MODPRO_OT_smart_retopo(bpy.types.Operator):
@@ -539,6 +583,9 @@ class MODPRO_OT_smart_retopo(bpy.types.Operator):
         o = context.active_object
         src = source_of(o)
         redo = src is not None
+        if redo and not in_view_layer(context, src):
+            self.report({'WARNING'}, EXCLUDED_MSG.format(name=src.name))
+            return {'CANCELLED'}
         if redo:                       # redo from the design at the new settings
             old = o
             src.hide_set(False)
@@ -572,6 +619,9 @@ class MODPRO_OT_retopo_back(bpy.types.Operator):
     def execute(self, context):
         o = context.active_object
         src = source_of(o)
+        if not in_view_layer(context, src):           # nothing is deleted when the design can't come back
+            self.report({'WARNING'}, EXCLUDED_MSG.format(name=src.name))
+            return {'CANCELLED'}
         data = o.data
         bpy.data.objects.remove(o)
         if data.users == 0:
@@ -596,6 +646,9 @@ class MODPRO_OT_retopo_compare(bpy.types.Operator):
 
     def execute(self, context):
         src = source_of(context.active_object)
+        if not in_view_layer(context, src):
+            self.report({'WARNING'}, EXCLUDED_MSG.format(name=src.name))
+            return {'CANCELLED'}
         show = src.hide_get()
         src.hide_set(not show)
         if show:

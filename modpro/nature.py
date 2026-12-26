@@ -23,11 +23,34 @@ LIB = "Mako Nature Library"
 # ---------------------------------------------------------------------------
 
 def S(sockets, name, index=0):
-    """Enabled socket by name (the n-th with that name)."""
+    """Socket by identifier first (stable across Blender versions: 'Fac' stays the identifier after a rename),
+    then the enabled socket by name (the n-th with that name)."""
     found = [s for s in sockets if s.name == name and getattr(s, "enabled", True)]
+    if index == 0:
+        ids = [s for s in sockets if s.identifier == name]
+        en = [s for s in ids if getattr(s, "enabled", True)]
+        if en:
+            return en[0]                 # an enabled socket with that identifier
+        if found:
+            return found[0]              # (a hidden per-type socket can carry the identifier: Random Value 4.x)
+        if ids:
+            return ids[0]
     if not found:
         found = [s for s in sockets if s.name == name]
     return found[index] if len(found) > index else None
+
+
+def enabled_sockets(sockets):
+    """Visible sockets only, in order. Up to Blender 5.1 an INT Compare node still has the hidden float A/B at
+    index 0/1 (a link there is silently ignored); use this instead of inputs[0] / inputs[1]."""
+    return [s for s in sockets if getattr(s, "enabled", True)]
+
+
+def needs_blender(major, minor=0):
+    """'' when this Blender is at least major.minor, else the message for a greyed-out tool."""
+    if bpy.app.version >= (major, minor, 0):
+        return ""
+    return f"Needs Blender {major}.{minor} or newer"
 
 
 def _new_group(name, inputs):
@@ -45,6 +68,15 @@ def _new_group(name, inputs):
             sock.description = desc
     g.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
     return g
+
+
+def set_subtypes(g, names, subtype):
+    """Give the named group inputs a subtype (DISTANCE, ANGLE ...). Blender 4.4 replaces an interface socket when
+    its subtype changes, so iterating items_tree while setting it crashes there: look each one up afresh."""
+    for nm in [it.name for it in g.interface.items_tree if getattr(it, "name", "") in names]:
+        it = next((x for x in g.interface.items_tree if getattr(x, "name", "") == nm and hasattr(x, "subtype")), None)
+        if it is not None:
+            it.subtype = subtype
 
 
 def _math(g, op, a=None, b=None, links=None):
@@ -111,7 +143,7 @@ def scatter_group():
         ("Max Height", 'NodeSocketFloat', 1e6, None, None, "Nothing above this height (world, meters)"),
         ("Realize", 'NodeSocketBool', False, None, None, "Turn the copies into real mesh (used when applying)"),
     ])
-    for it in g.interface.items_tree:
+    for it in list(g.interface.items_tree):   # snapshot: changing items while iterating crashes 4.4
         if getattr(it, "name", "") == "Max Slope":
             it.subtype = 'ANGLE'
     N, L = g.nodes, g.links
@@ -216,7 +248,7 @@ def scatter_group():
     nz = N.new('ShaderNodeTexNoise')
     S(nz.inputs, "Scale").default_value = 0.6
     L.new(wind_in.outputs[0], S(nz.inputs, "Vector"))
-    sway = _math(g, 'MULTIPLY', _math(g, 'SUBTRACT', S(nz.outputs, "Factor"), 0.5), I("Wind"))
+    sway = _math(g, 'MULTIPLY', _math(g, 'SUBTRACT', S(nz.outputs, "Fac") or S(nz.outputs, "Factor"), 0.5), I("Wind"))
     tilt_total = _math(g, 'ADD', tilt, sway)
     tx = N.new('FunctionNodeAxisAngleToRotation')
     S(tx.inputs, "Axis").default_value = (1, 0, 0)
@@ -356,8 +388,17 @@ def set_input(mod, name, value):
         return
     if prop == "value":
         data.value = value
+        if bpy.app.version < (5, 3, 0):     # 5.2 has this API but doesn't re-evaluate on its own
+            try:
+                mod.id_data.update_tag()
+            except (AttributeError, TypeError, ReferenceError):
+                pass
     else:
         mod[prop[2:-2]] = value
+        try:                    # Blender 4.x: an ID property change alone doesn't re-evaluate the modifier
+            mod.id_data.update_tag()
+        except (AttributeError, TypeError, ReferenceError):
+            pass
 
 
 def get_input(mod, name):
@@ -618,7 +659,7 @@ class MODPRO_OT_scatter(bpy.types.Operator):
     bl_label = "Scatter"
     bl_options = {'REGISTER', 'UNDO'}
 
-    kind: EnumProperty(items=[('ROCKS', "Rocks", ""), ('PEBBLES', "Pebbles", ""), ('GRASS', "Grass", ""),
+    kind: EnumProperty(name="Kind", items=[('ROCKS', "Rocks", ""), ('PEBBLES', "Pebbles", ""), ('GRASS', "Grass", ""),
                               ('CUSTOM', "My Parts", "")])
 
     @classmethod
@@ -657,7 +698,7 @@ class MODPRO_OT_fur(bpy.types.Operator):
     bl_label = "Hair / Fur"
     bl_options = {'REGISTER', 'UNDO'}
 
-    preset: EnumProperty(items=[('FUR', "Fur", "Short dense fur"), ('HAIR', "Long Hair", "Long hair that droops"),
+    preset: EnumProperty(name="Preset", items=[('FUR', "Fur", "Short dense fur"), ('HAIR', "Long Hair", "Long hair that droops"),
                                 ('GRASS_HAIR', "Grass Strands", "Thin strands of grass as hair")])
 
     @classmethod
@@ -681,9 +722,9 @@ class MODPRO_OT_nature_edit(bpy.types.Operator):
     bl_label = "Nature"
     bl_options = {'REGISTER', 'UNDO'}
 
-    name: StringProperty()
-    owner: StringProperty()
-    action: EnumProperty(items=[('RESEED', "New Look", ""), ('REMOVE', "Remove", ""), ('NEW_ROCKS', "New Rocks", "")])
+    name: StringProperty(name="Name", )
+    owner: StringProperty(name="Owner", )
+    action: EnumProperty(name="Action", items=[('RESEED', "New Look", ""), ('REMOVE', "Remove", ""), ('NEW_ROCKS', "New Rocks", "")])
 
     @classmethod
     def description(cls, context, props):

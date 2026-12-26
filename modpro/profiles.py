@@ -42,7 +42,7 @@ BUILTIN = {
                       "biblioteca",
         panel_tone='GRAPHITE', panel_darkness=0.0, panel_dock='LEFT', maya_keys=True),
     "Sheet": dict(
-        favorites=[_fav("modpro.sheet_add"), _fav("modpro.sheet_edit"), _fav("modpro.sheet_real_scale"),
+        favorites=[_fav("modpro.sheet_add"), _fav("modpro.sheet_edit"), _fav("modpro.sheet_pick"),
                    _fav("modpro.sheet_scale"), _fav("modpro.quad_draw"), _fav("modpro.add", kind='CUBE'),
                    _fav("modpro.ruler"), _fav("modpro.symmetrize")],
         section_order="medida,criar,retopo,editar,cortes,deformar,curvas,origem,simetria,acabamento,visual,"

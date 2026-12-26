@@ -162,7 +162,7 @@ def tools_menu(context, target):
         'NE': ("Origin to Base", C["origem"], act_op("modpro.origin", mode='BASE')),
         'E': ("Mirror X", C["simetria"], act_op("modpro.mirror", axis='X')),
         'SE': ("Radial Array", C["deformar"], act_op("modpro.radial_array")),
-        'S': ("Box Cutter", C["cortes"], act_op("modpro.add_cutter", kind='CUBE')),
+        'S': ("Cube Cutter", C["cortes"], act_op("modpro.add_cutter", kind='CUBE')),
         'SW': ("Cylinder Cutter", C["cortes"], act_op("modpro.add_cutter", kind='CYLINDER')),
         'W': ("Cursor Here", C["origem"], act_cursor),
         'NW': ("Drop to Floor", C["origem"], act_op("modpro.align", action='DROP')),
@@ -419,7 +419,7 @@ def _raycast(context, region, rv3d, x, y):
 class MODPRO_OT_marking_menu(bpy.types.Operator):
     """Maya-style marking menu"""
     bl_idname = "modpro.marking_menu"
-    bl_label = "Mako Menu (right click)"
+    bl_label = "Mako Menu (right-click)"
     bl_options = {'INTERNAL'}
 
     kind: EnumProperty(items=[('MODES', "Modes", ""), ('TOOLS', "Tools", "")])
@@ -608,16 +608,18 @@ def add_keymaps(prefs=None):
     if prefs is not None and prefs.maya_nav:
         add_nav_keymaps(kc, prefs)
     enabled = True if prefs is None else prefs.rmb_menu
-    tools_mod = 'SHIFT' if prefs is None else prefs.tools_modifier
+    tools_mod = 'ALT' if prefs is None else prefs.tools_modifier
     if not enabled:
         return
+    # Maya navigation owns Alt+Right drag (zoom): the Tools ring moves to Ctrl+Alt+Right Click then
+    ctrl_alt = tools_mod == 'ALT' and prefs is not None and prefs.maya_nav
     for name in KEYMAPS:
         km = kc.keymaps.new(name=name, space_type='EMPTY')
         kmi = km.keymap_items.new(MODPRO_OT_marking_menu.bl_idname, 'RIGHTMOUSE', 'PRESS')
         kmi.properties.kind = 'MODES'
         addon_keymaps.append((km, kmi))
         kmi = km.keymap_items.new(MODPRO_OT_marking_menu.bl_idname, 'RIGHTMOUSE', 'PRESS',
-                                  shift=tools_mod == 'SHIFT', alt=tools_mod == 'ALT')
+                                  shift=tools_mod == 'SHIFT', alt=tools_mod == 'ALT', ctrl=ctrl_alt)
         kmi.properties.kind = 'TOOLS'
         addon_keymaps.append((km, kmi))
 
@@ -644,83 +646,84 @@ class ModProPreferences(bpy.types.AddonPreferences):
     settings_stamp: StringProperty(default="", options={'HIDDEN'})
     section_layout: StringProperty(default="", options={'HIDDEN'},
                                    description="Sections taken out of the panel: floating windows and edge bars")
-    mako_theme: StringProperty(name="Mako theme", default="", options={'HIDDEN'},
+    mako_theme: StringProperty(name="Mako Theme", default="", options={'HIDDEN'},
                                description="The Mako theme in use (the panel follows it)")
-    section_order: StringProperty(name="Section order", default="",
+    section_order: StringProperty(name="Section Order", default="",
                                   description="Order of the Mako panel's sections (drag a section's title to change it)")
-    fast_booleans: BoolProperty(name="Fast booleans (Manifold)", default=False,
+    fast_booleans: BoolProperty(name="Fast Booleans (Manifold)", default=False,
                                 description="New cuts use Blender's Manifold solver when the meshes are closed: "
-                                            "2-8x faster, but on curved parts it can leave thin sliver faces. "
+                                            "2–8× faster, but on curved parts it can leave thin sliver faces. "
                                             "Off: the Exact solver (reliable)")
-    fav_keys: EnumProperty(name="Favorite keys", default='VIEWPORT', items=[
-        ('VIEWPORT', "1–8 in the 3D view", "Keys 1–8 run your favorites anywhere over a 3D view (in Edit Mode, "
+    fav_keys: EnumProperty(name="Favorite Keys", default='VIEWPORT', items=[
+        ('VIEWPORT', "1–8 in the 3D View", "Keys 1–8 run your favorites anywhere over a 3D view (in Edit Mode, "
                                            "1/2/3 stay vertex/edge/face unless the option below is on)"),
         ('ALT', "Alt+1–8", "Alt+1–8 run your favorites anywhere; plain 1–8 keep Blender's meaning"),
-        ('PANEL', "Only over the panel", "1–8 run favorites only with the mouse over the Mako panel")],
+        ('PANEL', "Only Over the Panel", "1–8 run favorites only with the mouse over the Mako panel")],
         description="Where the number keys run your favorites")
-    fav_take_123: BoolProperty(name="Favorites take 1/2/3 in Edit Mode", default=False,
+    fav_take_123: BoolProperty(name="Favorites Take 1/2/3 in Edit Mode", default=False,
                                description="In Edit Mode, 1/2/3 run favorites instead of switching vertex/edge/face")
-    keep_layout: BoolProperty(name="Keep floating windows between sessions", default=False,
+    keep_layout: BoolProperty(name="Keep Floating Windows Between Sessions", default=False,
                               description="Off: Blender opens with the Mako panel as it comes (Create tab, nothing "
                                           "floating or on the edges). On: sections you pulled out stay where you left them")
-    fast_panel: BoolProperty(name="Fast panel drawing", default=True,
+    fast_panel: BoolProperty(name="Fast Panel Drawing", default=True,
                              description="Draw the Mako panel once and reuse the picture until something changes "
-                                         "(about 100x faster per frame). Turn off only if the panel looks wrong "
+                                         "(about 100× faster per frame). Turn off only if the panel looks wrong "
                                          "on your graphics card")
-    corner_style: EnumProperty(name="Rounded corners", default='CONTINUOUS', items=[
-        ('CONTINUOUS', "Continuous (G2)", "Apple-style corners: the curvature grows smoothly out of the flat face, "
+    corner_style: EnumProperty(name="Rounded Corners", default='CONTINUOUS', items=[
+        ('CONTINUOUS', "Continuous (G2)", "Curvature-continuous corners: the curvature grows smoothly out of the flat face, "
                                           "so reflections flow over the edge (Bevel Shape 0.65)"),
         ('CIRCULAR', "Circular (G1)", "A plain circular arc, Blender's default (Bevel Shape 0.5)")],
         description="Shape of the rounded corners Mako makes: bevels, fillets, Edge Cutter, Seam Bevel")
-    extra_modules: BoolProperty(name="Extra modules", default=False, update=_panel_pref_update,
+    extra_modules: BoolProperty(name="Extra Modules", default=False, update=_panel_pref_update,
                                 description="Show the Nature, Simulation (fire included), Rig and Sculpt sections in "
                                             "the Mako panel. Off: they are hidden everywhere in the panel (the tools "
                                             "stay installed)")
-    decor_anim: BoolProperty(name="Decorative animations", default=False, update=_panel_pref_update,
+    decor_anim: BoolProperty(name="Decorative Animations", default=False, update=_panel_pref_update,
                              description="The swimming fin while Mako updates and the springy pop of windows you "
                                          "pull out of the panel. Off: plain, short transitions")
-    reduce_motion: BoolProperty(name="Reduce motion", default=False, update=_panel_pref_update,
+    reduce_motion: BoolProperty(name="Reduce Motion", default=False, update=_panel_pref_update,
                                 description="No gliding tab underline and no toast slide: everything changes at once")
-    explainers: BoolProperty(name="Animated tooltips", default=True,
+    explainers: BoolProperty(name="Animated Tooltips", default=True,
                              description="Show a short animation of the tool when you hover a tile in the Mako "
                                          "panel (the animations live in the add-on's 'explainers' folder)")
-    rmb_menu: BoolProperty(name="Maya-style right-click menu", default=True, update=_prefs_update,
-                           description="Right click in the viewport opens the Mako ring instead of Blender's menu")
-    tools_modifier: EnumProperty(name="Tools with", default='SHIFT', update=_prefs_update, items=[
-        ('SHIFT', "Shift + Right Click", "Like Maya (replaces Blender's Shift+Right Click 3D cursor)"),
-        ('ALT', "Alt + Right Click", "Keeps Blender's Shift + Right Click for the 3D cursor"),
+    rmb_menu: BoolProperty(name="Maya-Style Right-Click Menu", default=True, update=_prefs_update,
+                           description="Right-click in the viewport opens the Mako ring instead of Blender's menu")
+    tools_modifier: EnumProperty(name="Tool Ring Key", default='ALT', update=_prefs_update, items=[
+        ('SHIFT', "Shift+Right-Click", "Replaces Blender's Shift+Right-Click (3D cursor)"),
+        ('ALT', "Alt+Right-Click", "Keeps Blender's Shift+Right Click for the 3D cursor. With Maya navigation "
+                                     "(Alt+Right drag zooms) the Tools ring is on Ctrl+Alt+Right Click"),
     ])
 
-    maya_nav: BoolProperty(name="Maya navigation (Alt + mouse)", default=False, update=_prefs_update,
+    maya_nav: BoolProperty(name="Maya-Style Navigation (Alt+Mouse)", default=False, update=_prefs_update,
                            description="Alt+Left orbit, Alt+Middle pan, Alt+Right drag zoom")
-    maya_zoom_speed: FloatProperty(name="Zoom sensitivity", default=1.0, min=0.1, max=5.0, soft_max=3.0,
-                                   description="How fast Alt + right drag zooms (1 = normal)")
-    maya_zoom_invert: BoolProperty(name="Invert zoom direction", default=False,
+    maya_zoom_speed: FloatProperty(name="Zoom Sensitivity", default=1.0, min=0.1, max=5.0, soft_max=3.0,
+                                   description="How fast Alt+right-drag zooms (1 = normal)")
+    maya_zoom_invert: BoolProperty(name="Invert Zoom Direction", default=False,
                                    description="Drag left to zoom in instead of right")
     maya_frame: BoolProperty(name="F = frame selected, A = frame all", default=False, update=_prefs_update,
-                             description="Like Maya. Replaces Blender's F (make face) and A (select all)")
-    balloon_h: BoolProperty(name="H hides/shows the balloons", default=False, update=_prefs_update,
+                             description="Replaces Blender's F (make face) and A (select all)")
+    balloon_h: BoolProperty(name="H Toggles Balloons", default=False, update=_prefs_update,
                             description="H toggles the floating balloons (replaces Blender's H = hide selected; "
-                                        "Alt+H still unhides). Off by default: pressing H to hide a part "
-                                        "turned the balloons off without notice")
-    history_keys: BoolProperty(name="E / I / Ctrl+B make History steps", default=True, update=_prefs_update,
+                                        "Alt+H still unhides). Off by default, so H keeps hiding the selection"
+                                        "")
+    history_keys: BoolProperty(name="E / I / Ctrl+B Make History Steps", default=True, update=_prefs_update,
                                description="Blender's Extrude, Inset and Bevel keys make editable History steps on any "
                                            "mesh (Blender's tool runs when the selection doesn't fit)")
-    smooth_keys: EnumProperty(name="Smooth Preview keys", default='ALT', update=_prefs_update, items=[
-        ('MAYA', "1 / 2 / 3 (like Maya)", "Replaces Blender's 1/2/3 (vertex/edge/face mode and collections). "
+    smooth_keys: EnumProperty(name="Smooth Preview Keys", default='ALT', update=_prefs_update, items=[
+        ('MAYA', "1 / 2 / 3", "Replaces Blender's 1/2/3 (vertex/edge/face mode and collections). "
                                           "The right-click ring still switches modes"),
-        ('ALT', "Alt + 1 / 2 / 3", "Keeps Blender's 1/2/3"),
+        ('ALT', "Alt+1 / 2 / 3", "Keeps Blender's 1/2/3"),
         ('OFF', "Off", "Only the buttons in the Finish section"),
     ])
 
     prefs_tab: EnumProperty(name="Tab", default='GENERAL', items=[
         ('GENERAL', "General", ""), ('KEYS', "Shortcuts", ""), ('SUPPORT', "Updates & Help", "")])
-    check_updates: BoolProperty(name="Check for updates when Blender starts", default=True,
+    check_updates: BoolProperty(name="Check for Updates at Startup", default=True,
                                 description="Needs Blender's Allow Online Access. Only reads one small file")
-    update_url: StringProperty(name="Update address", default="",
+    update_url: StringProperty(name="Update URL", default="",
                                description="Address of the Mako update file (index.json of the extension "
                                            "repository, or a small version file)")
-    support_email: StringProperty(name="Support e-mail", default="",
+    support_email: StringProperty(name="Support Email", default="",
                                   description="Where Report a Bug sends the report (empty = open the report's folder)")
 
     def draw(self, context):
@@ -753,7 +756,7 @@ class ModProPreferences(bpy.types.AddonPreferences):
         col.operator("modpro.reset_section_order", icon='LOOP_BACK')
         col.prop(self, "explainers")
         col.separator()
-        col.label(text="Mako panel")
+        col.label(text="Mako Panel")
         col.prop(self, "extra_modules")
         col.prop(self, "decor_anim")
         col.prop(self, "reduce_motion")
@@ -767,7 +770,7 @@ class ModProPreferences(bpy.types.AddonPreferences):
         sub.prop(self, "maya_frame")
         sub.prop(self, "maya_zoom_speed", slider=True)
         sub.prop(self, "maya_zoom_invert")
-        sub.prop(context.preferences.inputs, "use_rotate_around_active", text="Orbit around selection")
+        sub.prop(context.preferences.inputs, "use_rotate_around_active", text="Orbit Around Selection")
         col.separator()
         col.prop(self, "smooth_keys")
         col.prop(self, "history_keys")

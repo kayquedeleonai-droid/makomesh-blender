@@ -105,7 +105,7 @@ def move_point_to(ref, p, target):
 # ---------------------------------------------------------------------------
 
 class MODPRO_OT_ref_add(bpy.types.Operator, ImportHelper):
-    """Add photo references / blueprints. Pick one or more images: names with front, side, top... go to that view"""
+    """Add photo references / blueprints. Pick one or more images: names with front, side, top… go to that view"""
     bl_idname = "modpro.ref_add"
     bl_label = "Add References"
     bl_options = {'REGISTER', 'UNDO'}
@@ -162,13 +162,13 @@ class MODPRO_OT_ref_pick(bpy.types.Operator):
     bl_label = "Pick on Reference"
     bl_options = {'REGISTER', 'UNDO'}
 
-    mode: EnumProperty(items=[('SCALE', "Scale by 2 Points", ""), ('ORIGIN', "Point to Origin", "")])
-    ref: StringProperty()
+    mode: EnumProperty(name="Mode", items=[('SCALE', "Scale by 2 Points", ""), ('ORIGIN', "Point to Origin", "")])
+    ref: StringProperty(name="Reference", )
 
     @classmethod
     def description(cls, context, props):
         if props.mode == 'ORIGIN':
-            return "Click a point of the reference (e.g. a wheel centre): the image moves so it sits at the world origin"
+            return "Click a point of the reference (e.g. a wheel center): the image moves so it sits at the world origin"
         return "Click the two ends of something you know the size of, then type its real length: the image is scaled to match"
 
     @classmethod
@@ -251,7 +251,7 @@ class MODPRO_OT_ref_scale(bpy.types.Operator):
     bl_label = "Real Length"
     bl_options = {'REGISTER', 'UNDO'}
 
-    ref: StringProperty()
+    ref: StringProperty(name="Reference", )
     length: FloatProperty(name="Real Length", default=1.0, min=1e-5, subtype='DISTANCE', unit='LENGTH', precision=4)
 
     def invoke(self, context, event):
@@ -275,8 +275,8 @@ class MODPRO_OT_ref_action(bpy.types.Operator):
     bl_label = "Reference"
     bl_options = {'REGISTER', 'UNDO'}
 
-    name: StringProperty(default="")
-    action: EnumProperty(items=[('REMOVE', "Remove", ""), ('FLIP', "Flip", ""), ('SELECT', "Select to Move", ""),
+    name: StringProperty(name="Name", default="")
+    action: EnumProperty(name="Action", items=[('REMOVE', "Remove", ""), ('FLIP', "Flip", ""), ('SELECT', "Select to Move", ""),
                                 ('HIDE_ALL', "Hide All", ""), ('SHOW_ALL', "Show All", ""), ('LOCK_ALL', "Lock All", "")])
 
     @classmethod

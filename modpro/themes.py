@@ -35,7 +35,7 @@ THEMES = {
         dim="635d57", accent="f4efe8", sel="433e39", sel_text="ffffff", vp_hi="221f1c", vp_lo="0c0b0a",
         grid="2a2724", tint="c8b8a6", invert=False, lo=0.03, hi=0.91),
     "STEEL": dict(
-        name="Steel", blurb="Black with a hint of cold metal. Still grey, never blue.",
+        name="Steel", blurb="Black with a hint of cold metal. Still gray, never blue.",
         bg="0b0c0d", panel="121314", card="1b1c1e", hover="242628", line="2a2c2f", text="e7e9eb", muted="989da2",
         dim="5d6166", accent="f0f2f4", sel="3d4044", sel_text="ffffff", vp_hi="1d1f21", vp_lo="0a0b0c",
         grid="27292b", tint="a9b0b6", invert=False, lo=0.03, hi=0.91),
@@ -280,7 +280,7 @@ class MODPRO_OT_mako_theme(bpy.types.Operator):
     bl_idname = "modpro.mako_theme"
     bl_label = "Mako Theme"
 
-    theme: StringProperty(default="MONO")
+    theme: StringProperty(name="Theme", default="MONO")
 
     @classmethod
     def description(cls, context, props):

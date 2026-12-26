@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keymaps · Mako Mesh Manual</title>
+<meta name="description" content="Every key Mako adds, why it picked those keys, how to change them, and the Maya-style keys switch.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="assets/favicon-32.png">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem('mako-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body style="--pc:#3d7bff;--pcl:#2563eb">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <button class="burger" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')"><span></span></button>
+  <a class="brand" href="index.html" aria-label="Mako Mesh manual home"><svg class="lk lk-d" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 887 200"><g><defs><linearGradient id="mk" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><g transform="translate(200,0) scale(-1,1)"><line x1="24" y1="152" x2="182" y2="152" stroke="#4fd8ff" stroke-width="3" stroke-linecap="round" opacity=".6"/><path d="M46 152 C66 108 88 58 128 28 C114 78 122 124 160 152 Z" fill="url(#mk)"/><line x1="128" y1="28" x2="88" y2="58" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="88" cy="58" r="4" fill="#fff"/><line x1="128" y1="28" x2="114" y2="78" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="114" cy="78" r="4" fill="#fff"/><line x1="46" y1="152" x2="66" y2="108" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="66" cy="108" r="4" fill="#fff"/><line x1="160" y1="152" x2="122" y2="124" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="122" cy="124" r="4" fill="#fff"/><rect x="122" y="22" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="40" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="154" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/></g></g><path d="M220.52832702888583 152.0H235.18079436038514V118.00434147180192C235.18079436038514 112.58824793672628 234.79393053645117 101.9978507565337 234.64885660247592 93.24505674002751C237.2118294360385 102.91665233837689 240.11330811554333 113.023469738652 241.80583734525447 118.00434147180192L253.94368982118294 152.0H266.3716901650619L278.31611072902336 118.00434147180192C280.00863995873453 112.87839580467676 283.0551925722146 102.38471458046769 285.4730914718019 92.66476100412655C285.32801753782667 101.75606086657497 284.94115371389273 112.58824793672628 284.94115371389273 118.00434147180192V152.0H299.78705295735904V79.94661279229712H277.05880330123796L265.5496045392022 113.023469738652C264.0988651994498 117.61747764786796 261.87439821182943 127.24071526822559 260.23022696011003 135.02634972489685C258.5376977303989 127.19235729023384 256.31323074277856 117.5691196698762 254.86249140302613 113.023469738652L243.1598607290234 79.94661279229712H220.52832702888583Z M324.4825051581843 152.0H340.779143741403L346.1468792984869 135.26813961485556H371.728249656121L377.2894171251719 152.0H393.6827716643741L368.4399071526822 79.94661279229712H349.0967159559835ZM349.8220856258597 123.71058287482806 351.9014786795048 117.23061382393398C354.0775876891334 109.97691712517195 356.20533872077027 101.41755502063273 358.6232376203576 91.50416953232462C361.13785247592847 101.32083906464925 363.41067744154054 109.8318431911967 365.7318603851444 117.23061382393398L367.90796939477303 123.71058287482806Z M418.4265818431912 152.0H433.175765130674V131.39950137551583L442.7506447730399 120.85746217331499L463.20606946354883 152.0H480.66329951856943L452.9541781292985 111.13750859697387L479.8895718707015 79.94661279229712H461.8520460797799L444.20138411279225 100.64382737276479C439.4139442916093 106.44678473177441 436.0772438101788 110.99243466299862 432.93397524071526 116.0216643741403L433.175765130674 99.62830983493811V79.94661279229712H418.4265818431912Z M537.1299432599725 152.96715955983493C556.2313445667124 152.96715955983493 570.7387379642365 139.47528370013754 570.7387379642365 116.0216643741403C570.7387379642365 92.47132909215956 556.2313445667124 78.97945323246218 537.1299432599725 78.97945323246218C518.0285419532324 78.97945323246218 503.52114855570835 92.47132909215956 503.52114855570835 116.0216643741403C503.52114855570835 139.4269257221458 518.0285419532324 152.96715955983493 537.1299432599725 152.96715955983493ZM537.1299432599725 139.86214752407153C525.9592503438789 139.86214752407153 518.5121217331499 131.44785935350757 518.5121217331499 116.0216643741403C518.5121217331499 100.54711141678129 525.9592503438789 92.08446526822559 537.1299432599725 92.08446526822559C548.300636176066 92.08446526822559 555.747764786795 100.49875343878955 555.747764786795 116.0216643741403C555.747764786795 131.44785935350757 548.300636176066 139.86214752407153 537.1299432599725 139.86214752407153Z" fill="#ececee"/><path d="M613.6999656121045 152.0H622.4527596286107V110.84736072902339C622.4527596286107 105.28619325997249 622.2593277166437 96.77518913342504 622.1142537826685 89.90835625859697C624.9673744841815 98.37100240715269 627.7721372077028 106.78529057771664 629.3679504814305 110.84736072902339L645.712947042641 152.0H653.6920134112792L669.7952200825309 110.84736072902339C671.4393913342503 106.64021664374141 674.4375859697386 97.98413858321871 677.048916781293 89.76328232462174C676.8554848693259 97.25876891334251 676.7104109353506 105.52798314993123 676.7104109353506 110.84736072902339V152.0H685.7533528198073V79.94661279229712H672.648340784044L655.1427527510316 125.4031121045392C653.7403713892709 129.0299604539202 651.5159044016506 136.13858321870703 649.8233751719395 141.7964666437414C648.1308459422282 135.94515130674003 645.8580209766162 128.88488651994498 644.5039975928472 125.4031121045392L626.7566196698762 79.94661279229712H613.6999656121045Z M724.8265990371389 153.16059147180192C735.9005759972489 153.16059147180192 743.9763583218706 147.59942400275102 746.4909731774414 139.4269257221458L738.0766850068775 137.10574277854195C736.0456499312241 142.6185522696011 731.2582101100412 145.42331499312243 724.8749570151306 145.42331499312243C715.3000773727647 145.42331499312243 708.7233923658871 139.23349381017883 708.2881705639614 127.91772696011004H747.361416781293V124.29087861072902C747.361416781293 104.31903370013755 735.2719222833562 97.25876891334251 723.8110814993122 97.25876891334251C709.0618982118293 97.25876891334251 699.4870185694634 108.81632565337001 699.4870185694634 125.4031121045392C699.4870185694634 142.03825653370015 709.1586141678129 153.16059147180192 724.8265990371389 153.16059147180192ZM708.3365285419532 120.5673143053645C708.8684662998623 112.2981000687758 714.5263497248968 104.99604539202201 723.8110814993122 104.99604539202201C732.7089494497936 104.99604539202201 737.6898211829435 111.3792984869326 738.5119068088032 120.5673143053645Z M778.2138067400275 153.16059147180192C790.8835969738651 153.16059147180192 799.5396750343879 146.24540061898213 799.5396750343879 136.76723693259973C799.5396750343879 129.36846629986246 794.9456671251719 124.484310522696 785.1289975928473 122.16312757909216L776.956499312242 120.22880845942228C770.6216041953232 118.72971114167814 767.8651994497936 116.50524415405778 767.8651994497936 112.49153198074278C767.8651994497936 107.99424002751032 772.7009972489683 104.65753954607979 779.1326083218706 104.65753954607979C786.0961571526822 104.65753954607979 789.1427097661623 108.42946182943604 790.6418070839064 112.2981000687758L798.5241574965612 110.26706499312243C796.0579006189821 102.67486244841817 790.2065852819807 97.25876891334251 779.0842503438789 97.25876891334251C767.5750515818431 97.25876891334251 759.0640474552957 103.73873796423659 759.0640474552957 113.023469738652C759.0640474552957 120.61567228335626 763.7547713204951 125.45147008253095 773.5714408528197 127.7726530261348L782.5660247592847 129.90040405777165C787.8854023383768 131.1577114855571 790.4967331499312 133.62396836313619 790.4967331499312 137.3475326685007C790.4967331499312 141.7964666437414 785.6609353507565 145.52003094910592 778.117090784044 145.52003094910592C771.6371217331499 145.52003094910592 767.2365457359009 142.86034215955982 765.689090440165 136.91231086657496L757.4198762035763 138.89498796423658C759.3541953232461 148.22807771664375 767.0914718019256 153.16059147180192 778.2138067400275 153.16059147180192Z M820.8171853507565 119.60015474552958C820.8171853507565 110.36378094910592 826.6685006877578 105.0927613480055 834.4541351444292 105.0927613480055C841.9979797111416 105.0927613480055 846.6403455983493 110.07363308115544 846.6403455983493 118.3912052957359V152.0H855.3931396148555V117.6658356258597C855.3931396148555 103.98052785419532 847.9943689821183 97.25876891334251 837.0654659559834 97.25876891334251C830.0052011691885 97.25876891334251 824.347317744154 100.11188961485557 820.8171853507565 107.31722833562586V79.94661279229712H812.112749312242V152.0H820.8171853507565Z" fill="#acb2bb"/></svg><svg class="lk lk-l" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 887 200"><g><defs><linearGradient id="mk" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><g transform="translate(200,0) scale(-1,1)"><line x1="24" y1="152" x2="182" y2="152" stroke="#2563eb" stroke-width="3" stroke-linecap="round" opacity=".6"/><path d="M46 152 C66 108 88 58 128 28 C114 78 122 124 160 152 Z" fill="url(#mk)"/><line x1="128" y1="28" x2="88" y2="58" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="88" cy="58" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="128" y1="28" x2="114" y2="78" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="114" cy="78" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="46" y1="152" x2="66" y2="108" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="66" cy="108" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="160" y1="152" x2="122" y2="124" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="122" cy="124" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><rect x="122" y="22" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="40" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="154" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/></g></g><path d="M220.52832702888583 152.0H235.18079436038514V118.00434147180192C235.18079436038514 112.58824793672628 234.79393053645117 101.9978507565337 234.64885660247592 93.24505674002751C237.2118294360385 102.91665233837689 240.11330811554333 113.023469738652 241.80583734525447 118.00434147180192L253.94368982118294 152.0H266.3716901650619L278.31611072902336 118.00434147180192C280.00863995873453 112.87839580467676 283.0551925722146 102.38471458046769 285.4730914718019 92.66476100412655C285.32801753782667 101.75606086657497 284.94115371389273 112.58824793672628 284.94115371389273 118.00434147180192V152.0H299.78705295735904V79.94661279229712H277.05880330123796L265.5496045392022 113.023469738652C264.0988651994498 117.61747764786796 261.87439821182943 127.24071526822559 260.23022696011003 135.02634972489685C258.5376977303989 127.19235729023384 256.31323074277856 117.5691196698762 254.86249140302613 113.023469738652L243.1598607290234 79.94661279229712H220.52832702888583Z M324.4825051581843 152.0H340.779143741403L346.1468792984869 135.26813961485556H371.728249656121L377.2894171251719 152.0H393.6827716643741L368.4399071526822 79.94661279229712H349.0967159559835ZM349.8220856258597 123.71058287482806 351.9014786795048 117.23061382393398C354.0775876891334 109.97691712517195 356.20533872077027 101.41755502063273 358.6232376203576 91.50416953232462C361.13785247592847 101.32083906464925 363.41067744154054 109.8318431911967 365.7318603851444 117.23061382393398L367.90796939477303 123.71058287482806Z M418.4265818431912 152.0H433.175765130674V131.39950137551583L442.7506447730399 120.85746217331499L463.20606946354883 152.0H480.66329951856943L452.9541781292985 111.13750859697387L479.8895718707015 79.94661279229712H461.8520460797799L444.20138411279225 100.64382737276479C439.4139442916093 106.44678473177441 436.0772438101788 110.99243466299862 432.93397524071526 116.0216643741403L433.175765130674 99.62830983493811V79.94661279229712H418.4265818431912Z M537.1299432599725 152.96715955983493C556.2313445667124 152.96715955983493 570.7387379642365 139.47528370013754 570.7387379642365 116.0216643741403C570.7387379642365 92.47132909215956 556.2313445667124 78.97945323246218 537.1299432599725 78.97945323246218C518.0285419532324 78.97945323246218 503.52114855570835 92.47132909215956 503.52114855570835 116.0216643741403C503.52114855570835 139.4269257221458 518.0285419532324 152.96715955983493 537.1299432599725 152.96715955983493ZM537.1299432599725 139.86214752407153C525.9592503438789 139.86214752407153 518.5121217331499 131.44785935350757 518.5121217331499 116.0216643741403C518.5121217331499 100.54711141678129 525.9592503438789 92.08446526822559 537.1299432599725 92.08446526822559C548.300636176066 92.08446526822559 555.747764786795 100.49875343878955 555.747764786795 116.0216643741403C555.747764786795 131.44785935350757 548.300636176066 139.86214752407153 537.1299432599725 139.86214752407153Z" fill="#0e0f11"/><path d="M613.6999656121045 152.0H622.4527596286107V110.84736072902339C622.4527596286107 105.28619325997249 622.2593277166437 96.77518913342504 622.1142537826685 89.90835625859697C624.9673744841815 98.37100240715269 627.7721372077028 106.78529057771664 629.3679504814305 110.84736072902339L645.712947042641 152.0H653.6920134112792L669.7952200825309 110.84736072902339C671.4393913342503 106.64021664374141 674.4375859697386 97.98413858321871 677.048916781293 89.76328232462174C676.8554848693259 97.25876891334251 676.7104109353506 105.52798314993123 676.7104109353506 110.84736072902339V152.0H685.7533528198073V79.94661279229712H672.648340784044L655.1427527510316 125.4031121045392C653.7403713892709 129.0299604539202 651.5159044016506 136.13858321870703 649.8233751719395 141.7964666437414C648.1308459422282 135.94515130674003 645.8580209766162 128.88488651994498 644.5039975928472 125.4031121045392L626.7566196698762 79.94661279229712H613.6999656121045Z M724.8265990371389 153.16059147180192C735.9005759972489 153.16059147180192 743.9763583218706 147.59942400275102 746.4909731774414 139.4269257221458L738.0766850068775 137.10574277854195C736.0456499312241 142.6185522696011 731.2582101100412 145.42331499312243 724.8749570151306 145.42331499312243C715.3000773727647 145.42331499312243 708.7233923658871 139.23349381017883 708.2881705639614 127.91772696011004H747.361416781293V124.29087861072902C747.361416781293 104.31903370013755 735.2719222833562 97.25876891334251 723.8110814993122 97.25876891334251C709.0618982118293 97.25876891334251 699.4870185694634 108.81632565337001 699.4870185694634 125.4031121045392C699.4870185694634 142.03825653370015 709.1586141678129 153.16059147180192 724.8265990371389 153.16059147180192ZM708.3365285419532 120.5673143053645C708.8684662998623 112.2981000687758 714.5263497248968 104.99604539202201 723.8110814993122 104.99604539202201C732.7089494497936 104.99604539202201 737.6898211829435 111.3792984869326 738.5119068088032 120.5673143053645Z M778.2138067400275 153.16059147180192C790.8835969738651 153.16059147180192 799.5396750343879 146.24540061898213 799.5396750343879 136.76723693259973C799.5396750343879 129.36846629986246 794.9456671251719 124.484310522696 785.1289975928473 122.16312757909216L776.956499312242 120.22880845942228C770.6216041953232 118.72971114167814 767.8651994497936 116.50524415405778 767.8651994497936 112.49153198074278C767.8651994497936 107.99424002751032 772.7009972489683 104.65753954607979 779.1326083218706 104.65753954607979C786.0961571526822 104.65753954607979 789.1427097661623 108.42946182943604 790.6418070839064 112.2981000687758L798.5241574965612 110.26706499312243C796.0579006189821 102.67486244841817 790.2065852819807 97.25876891334251 779.0842503438789 97.25876891334251C767.5750515818431 97.25876891334251 759.0640474552957 103.73873796423659 759.0640474552957 113.023469738652C759.0640474552957 120.61567228335626 763.7547713204951 125.45147008253095 773.5714408528197 127.7726530261348L782.5660247592847 129.90040405777165C787.8854023383768 131.1577114855571 790.4967331499312 133.62396836313619 790.4967331499312 137.3475326685007C790.4967331499312 141.7964666437414 785.6609353507565 145.52003094910592 778.117090784044 145.52003094910592C771.6371217331499 145.52003094910592 767.2365457359009 142.86034215955982 765.689090440165 136.91231086657496L757.4198762035763 138.89498796423658C759.3541953232461 148.22807771664375 767.0914718019256 153.16059147180192 778.2138067400275 153.16059147180192Z M820.8171853507565 119.60015474552958C820.8171853507565 110.36378094910592 826.6685006877578 105.0927613480055 834.4541351444292 105.0927613480055C841.9979797111416 105.0927613480055 846.6403455983493 110.07363308115544 846.6403455983493 118.3912052957359V152.0H855.3931396148555V117.6658356258597C855.3931396148555 103.98052785419532 847.9943689821183 97.25876891334251 837.0654659559834 97.25876891334251C830.0052011691885 97.25876891334251 824.347317744154 100.11188961485557 820.8171853507565 107.31722833562586V79.94661279229712H812.112749312242V152.0H820.8171853507565Z" fill="#4a4f57"/></svg><span class="man">Manual</span></a>
+  <div class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z M15.5 15.5l5 5"/></svg>
+    <input id="q" type="search" placeholder="Search tools, keys, how-tos" autocomplete="off" aria-label="Search the manual">
+    <span class="hint"><kbd>/</kbd></span>
+    <div id="results" class="results" role="listbox" hidden></div>
+  </div>
+  <span class="ver">v0.71.0</span>
+  <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
+    <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
+    <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+  </button>
+</header>
+<div class="shell">
+<nav class="side" aria-label="Manual">
+<div class="ng"><p>Start</p><ul>
+<li><a href="index.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Mako Mesh Manual</a></li>
+<li><a href="getting-started.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Getting Started</a></li>
+</ul></div>
+<div class="ng"><p>Modeling</p><ul>
+<li><a href="create.html"><i style="--c:#ffac2e;--cl:#a86600"></i>Create</a></li>
+<li><a href="curves-deform.html"><i style="--c:#30e3ff;--cl:#008296"></i>Curves &amp; Deform</a></li>
+<li><a href="cuts.html"><i style="--c:#ff5c47;--cl:#ea1b00"></i>Cuts</a></li>
+<li><a href="finish.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Bevels &amp; Finish</a></li>
+<li><a href="smart-inset.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Smart Inset</a></li>
+<li><a href="edit-mode.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Edit Mode Tools</a></li>
+<li><a href="history.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>History</a></li>
+<li><a href="measure-pivot.html"><i style="--c:#bbff51;--cl:#508400"></i>Measure, Pivot &amp; Align</a></li>
+</ul></div>
+<div class="ng"><p>Retopology</p><ul>
+<li><a href="retopo.html"><i style="--c:#ff70d0;--cl:#e00097"></i>Retopo</a></li>
+<li><a href="sheet-rig.html"><i style="--c:#bbff51;--cl:#508400"></i>Sheet Rig</a></li>
+</ul></div>
+<div class="ng"><p>Pipeline</p><ul>
+<li><a href="export-qc.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Export &amp; Studio QC</a></li>
+<li><a href="bake-uv.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Bake &amp; UV</a></li>
+</ul></div>
+<div class="ng"><p>Workflow</p><ul>
+<li><a href="workflow.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Palette, Shortcuts, Profiles &amp; Favorites</a></li>
+<li><a href="preferences.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Preferences</a></li>
+<li><a href="keymaps.html" aria-current="page" class="on"><i style="--c:#3d7bff;--cl:#2563eb"></i>Keymaps</a></li>
+</ul></div>
+<div class="ng"><p>Reference</p><ul>
+<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>More Modules</a></li>
+<li><a href="troubleshooting.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Troubleshooting &amp; FAQ</a></li>
+<li><a href="changelog.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Changelog</a></li>
+<li><a href="license.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>License &amp; Credits</a></li>
+</ul></div>
+</nav>
+<main id="main">
+  <div class="hero">
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M15.5 15.5l6 6"/></svg><span>Mako Mesh 0.71.0 · Blender 4.2.0+ · tested on 5.3.1</span></p>
+    <h1>Keymaps</h1>
+    <p class="lede">Every key Mako adds, why it picked those keys, how to change them, and the Maya-style keys switch.</p>
+  </div>
+  <div class="content">
+<p>Hold <span class="kc"><kbd>?</kbd></span> or <span class="kc"><kbd>F1</kbd></span> over a 3D view for the live <a href="workflow.html#shortcut-sheet">shortcut sheet</a>. This page is the full reference.</p>
+<h2 id="global-keys"><a class="anchor" href="#global-keys" aria-hidden="true">#</a>Global keys</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Keys</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="kc"><kbd>Alt</kbd><kbd>Space</kbd></span></td>
+<td>Command palette</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>?</kbd></span> / <span class="kc"><kbd>F1</kbd></span></td>
+<td>Shortcut sheet (hold; tap to pin)</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>1</kbd></span>–<span class="kc"><kbd>8</kbd></span></td>
+<td>Favorites (see <em>Favorite keys</em>: 1–8, Alt+1–8, or over the panel only)</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></span></td>
+<td>Classic search popup</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>Space</kbd></span></td>
+<td>Show / hide the panel</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>A</kbd></span></td>
+<td>Mako pie menu</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>RMB</kbd></span> / <span class="kc"><kbd>Shift</kbd><kbd>RMB</kbd></span></td>
+<td>Ring menus: modes / tools (option; the tools modifier can be Alt)</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>&#x27;</kbd></span> · <span class="kc"><kbd>Shift</kbd><kbd>&#x27;</kbd></span> · <span class="kc"><kbd>Ctrl</kbd><kbd>&#x27;</kbd></span></td>
+<td>Sheet: hide here · depth · split editor</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>E</kbd></span> · <span class="kc"><kbd>I</kbd></span> · <span class="kc"><kbd>Ctrl</kbd><kbd>B</kbd></span> <em>(Edit Mode)</em></td>
+<td>Extrude · Smart Inset · Bevel as History steps</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Alt</kbd><kbd>1</kbd></span> / <span class="kc"><kbd>Alt</kbd><kbd>2</kbd></span> / <span class="kc"><kbd>Alt</kbd><kbd>3</kbd></span></td>
+<td>Smooth preview: cage / cage + smooth / smooth</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Page Up</kbd></span> / <span class="kc"><kbd>Page Down</kbd></span></td>
+<td>Smooth preview level</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Y</kbd></span></td>
+<td>Re-enter the last Mako drawing tool</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>B</kbd></span> <em>(Edit Mode)</em></td>
+<td>Soft selection: tap on/off, hold and drag = radius — only with its <strong>B Key</strong> option on</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>H</kbd></span></td>
+<td>Hide / show balloons — only with <strong>H hides/shows the balloons</strong> on</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd><kbd>Wheel</kbd></span> <em>(over the panel)</em></td>
+<td>Darker / lighter panel</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="co co-tip"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z M9.5 19h5 M10.5 21.5h3"/></svg><b>Change a key</b></div><p><em>Preferences › Mako Mesh › Shortcuts</em> lists the main keys: click one, press the new key; the ✕ turns it off. For the others, use Blender's <em>Preferences › Keymap</em> and search for the tool's name.</p></aside>
+<h2 id="every-key-the-add-on-registers"><a class="anchor" href="#every-key-the-add-on-registers" aria-hidden="true">#</a>Every key the add-on registers</h2>
+<p>Generated from Blender's add-on keyconfig for this version:</p>
+<div class="tw"><table class="keymap"><thead><tr><th>Keymap</th><th>Keys</th><th>Runs</th></tr></thead><tbody><tr><td>3D View</td><td><span class="kc"><kbd>Ctrl</kbd><kbd>&#x27;</kbd></span></td><td><b>Edit Sheet</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>Alt</kbd><kbd>Space</kbd></span></td><td><b>Mako Command Palette</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>Space</kbd></span></td><td><b>Mako Panel</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>A</kbd></span></td><td><b>Mako pie menu</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></span></td><td><b>Search Mako Tools</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>Shift</kbd><kbd>&#x27;</kbd></span></td><td><b>Sheet Depth</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>?</kbd></span></td><td><b>Shortcut Sheet</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>F1</kbd></span></td><td><b>Shortcut Sheet</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>&#x27;</kbd></span></td><td><b>Show/Hide Sheet</b></td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>E</kbd></span></td><td><b>Drag Step</b> — Extrude as a History step</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>I</kbd></span></td><td><b>Drag Step</b> — Smart Inset as a History step</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Ctrl</kbd><kbd>B</kbd></span></td><td><b>Drag Step</b> — Bevel as a History step</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>RMB</kbd></span></td><td><b>Mako Menu (right click)</b> — Modes ring</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Shift</kbd><kbd>RMB</kbd></span></td><td><b>Mako Menu (right click)</b> — Tools ring</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Y</kbd></span></td><td><b>Re-enter Last Tool</b></td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Alt</kbd><kbd>1</kbd></span></td><td><b>Smooth Preview</b> — Cage (smooth preview off)</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Alt</kbd><kbd>2</kbd></span></td><td><b>Smooth Preview</b> — Cage + Smooth</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Alt</kbd><kbd>3</kbd></span></td><td><b>Smooth Preview</b> — Smooth</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Page Up</kbd></span></td><td><b>Smooth Preview</b> — More levels</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Page Down</kbd></span></td><td><b>Smooth Preview</b> — Fewer levels</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>B</kbd></span></td><td><b>Soft Select Radius</b></td></tr></tbody></table></div>
+<h2 id="why-these-keys"><a class="anchor" href="#why-these-keys" aria-hidden="true">#</a>Why these keys</h2>
+<p>Blender 5.3's default keymap leaves <span class="kc"><kbd>Alt</kbd><kbd>Space</kbd></span> free in the 3D View, Window and Screen keymaps (<span class="kc"><kbd>Space</kbd></span> plays, <span class="kc"><kbd>Shift</kbd><kbd>Space</kbd></span> is the toolbar, <span class="kc"><kbd>Ctrl</kbd><kbd>Space</kbd></span> and <span class="kc"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Space</kbd></span> maximize the area). <span class="kc"><kbd>Shift</kbd><kbd>/</kbd></span> is free in the 3D View (<span class="kc"><kbd>/</kbd></span> is Local View). <span class="kc"><kbd>F1</kbd></span> opens the manual for the button under the mouse; over the viewport there's no button, and the 3D View keymap is asked before the Window keymap — so <span class="kc"><kbd>F1</kbd></span> over the viewport shows the sheet and <span class="kc"><kbd>F1</kbd></span> over a button still opens Blender's manual.</p>
+<h2 id="maya-style-keys"><a class="anchor" href="#maya-style-keys" aria-hidden="true">#</a>Maya-style keys</h2>
+<p><em>Measure › Maya Keys</em> (or <strong>Use Maya-Style Keys</strong> in the palette) switches on, in one click:</p>
+<ul>
+<li><span class="kc"><kbd>Q</kbd></span> / <span class="kc"><kbd>W</kbd></span> / <span class="kc"><kbd>E</kbd></span> / <span class="kc"><kbd>R</kbd></span>: Select / Move / Rotate / Scale tools (Object and Edit Mode)</li>
+<li><span class="kc"><kbd>1</kbd></span> / <span class="kc"><kbd>2</kbd></span> / <span class="kc"><kbd>3</kbd></span>: smooth preview cage / cage + smooth / smooth</li>
+<li><span class="kc"><kbd>Alt</kbd><kbd>LMB</kbd></span> / <span class="kc"><kbd>Alt</kbd><kbd>MMB</kbd></span> / <span class="kc"><kbd>Alt</kbd><kbd>RMB</kbd></span>: orbit / pan / zoom</li>
+<li><span class="kc"><kbd>F</kbd></span> / <span class="kc"><kbd>A</kbd></span>: frame selected / frame all</li>
+<li><span class="kc"><kbd>B</kbd></span>: soft selection (tap on/off, hold and drag for the radius)</li>
+</ul>
+<p>Because <span class="kc"><kbd>E</kbd></span> becomes Rotate, Mako's extrude step moves to <span class="kc"><kbd>Ctrl</kbd><kbd>E</kbd></span>. Click <strong>Maya Keys</strong> again to put your previous keys back — it remembers them across restarts. The <strong>Retopo</strong> <a href="workflow.html#workspace-profiles">profile</a> turns Maya-style keys on for you.</p>
+<aside class="co co-note"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 11v5.5 M12 7.6v.1"/></svg><b>Note</b></div><p>Maya® is a trademark of Autodesk, Inc. Mako Mesh is not affiliated with Autodesk; “Maya-style” only names a familiar key layout.</p></aside>
+<h2 id="keys-inside-tools"><a class="anchor" href="#keys-inside-tools" aria-hidden="true">#</a>Keys inside tools</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Keys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="retopo.html#tool-quad_draw">Quad Draw</a></td>
+<td>Click dot · Shift+click quad · Shift+drag relax · Ctrl+click loop · Tab+drag strip · X symmetry · F patch · C contours · R R relax all · P plane / Live · RMB options</td>
+</tr>
+<tr>
+<td><a href="cuts.html#tool-draw_cutter">Draw Cutter</a></td>
+<td>B C P L / Tab shape · M or 1–4 mode · Shift square · Ctrl grid · T through · Wheel bevel · X Y Z mirror · A array</td>
+</tr>
+<tr>
+<td><a href="smart-inset.html">Smart Inset</a></td>
+<td>B / I region ↔ individual · O outset · E even · C overlap mode · Ctrl depth · Shift precise · type a value</td>
+</tr>
+<tr>
+<td><a href="cuts.html#tool-instant_cut">Instant Cut</a></td>
+<td>R / C / F or Tab shape · Ctrl square / round · Esc</td>
+</tr>
+<tr>
+<td><a href="create.html#tool-draw_shape-poly-solid-mesh">Draw Shape</a></td>
+<td>P R C N E S D G A L H F T shape · O curve / solid · X cut · M mirror · Ctrl grid · Shift 15°</td>
+</tr>
+<tr>
+<td><a href="cuts.html#tool-edge_cutter">Edge Cutter</a></td>
+<td>Drag width · Wheel segments · C round / chamfer · Tab what to cut · Shift fine</td>
+</tr>
+<tr>
+<td><a href="edit-mode.html#tool-multicut">Multi-Cut</a></td>
+<td>Click edges · Ctrl+click loop · Shift 10% steps · MMB drag slide · Enter / Space / RMB finish</td>
+</tr>
+<tr>
+<td><a href="finish.html#tool-to_fillet">To Fillet</a></td>
+<td>Wheel segments · mouse profile · click / Enter done · Esc</td>
+</tr>
+<tr>
+<td><a href="edit-mode.html#tool-modal_seam">Modal Seam</a></td>
+<td>S seam · H sharp · C crease · B bevel weight · 1–4 / Tab mode · Shift+click clear</td>
+</tr>
+<tr>
+<td>Bend Face</td>
+<td>Drag angle · Ctrl 15° · Shift fine</td>
+</tr>
+<tr>
+<td>Resample</td>
+<td>Wheel or + / − segments · Enter · Esc</td>
+</tr>
+<tr>
+<td>Quick Loops</td>
+<td>Wheel count · drag spread · click apply</td>
+</tr>
+<tr>
+<td>Attach</td>
+<td>Click place · Wheel turn (Ctrl: 5° steps) · Shift+click keep placing · Esc</td>
+</tr>
+<tr>
+<td>Place on Surface</td>
+<td>Wheel size · Ctrl+Wheel spin · click stamp · Shift+click a row · Esc</td>
+</tr>
+<tr>
+<td>Dynamic Duplicate</td>
+<td>Drag place · Wheel count · Ctrl+Wheel linear / radial · click done · Esc</td>
+</tr>
+<tr>
+<td>Target Weld</td>
+<td>Click a vertex then the target (or drag onto it) · RMB / Esc done</td>
+</tr>
+<tr>
+<td>Decal</td>
+<td>Click a face · Wheel size · Ctrl+Wheel spin · RMB / Esc done</td>
+</tr>
+<tr>
+<td><a href="sheet-rig.html#tool-sheet_edit">Sheet editor</a></td>
+<td>Tab view · F flip · X remove · Wheel zoom · MMB pan · Enter · Esc</td>
+</tr>
+<tr>
+<td>Balloons</td>
+<td>H hide / show (option) · drag the title to move · double-click the title to dock</td>
+</tr>
+</tbody>
+</table></div>
+  </div>
+  <nav class="pn"><a class="prev" href="preferences.html"><span>Previous</span>Preferences</a><a class="next" href="more-modules.html"><span>Next</span>More Modules</a></nav>
+  <footer class="foot">
+    <p>Mako Mesh 0.71.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
+    <p><a href="Mako-Mesh-Manual-0.71.0.pdf">Download as PDF</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
+  </footer>
+</main>
+<aside class="toc"><p>On this page</p><ul><li><a href="#global-keys">Global keys</a></li><li><a href="#every-key-the-add-on-registers">Every key the add-on registers</a></li><li><a href="#why-these-keys">Why these keys</a></li><li><a href="#maya-style-keys">Maya-style keys</a></li><li><a href="#keys-inside-tools">Keys inside tools</a></li></ul></aside>
+</div>
+<div id="lb" class="lb" hidden><img alt=""></div>
+<script src="assets/search-index.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

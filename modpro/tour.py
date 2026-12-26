@@ -18,9 +18,9 @@ from . import gxui as U
 
 CARDS = (
     dict(key="panel", kicker="1 · The panel", title="Everything sits in one card",
-         body="The Mako panel lives in the 3D view. Pivot on top (origin, cursor, mirror, apply), then your favorites, "
-              "six tool tabs and the History of the selected part. Drag its header to float it; dock it left or "
-              "right.",
+         body="The Mako panel lives in the 3D view. Pivot on top, then your favorites and six tabs in the order of "
+              "the job: Create, Curves, Cuts, Finish, Retopo, Measure. Hover any tool: the line under the grid says "
+              "what it does.",
          keys=(("Ctrl+Shift+Alt+Space", "show / hide"), ("N", "sidebar settings"))),
     dict(key="favs", kicker="2 · Favorites & keys", title="Your 8 tools, on 1–8",
          body="Drag any tool onto the favorites row, or press Ctrl+1–8 on it in the command palette. Keys 1–8 run "
@@ -39,6 +39,13 @@ CARDS = (
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.72.0": ("A panel you can read at a glance", [
+        "Tabs in job order: Create, Curves, Cuts, Finish, Retopo, Measure; labelled families; Extras hidden.",
+        "Quad Draw: Shift fills the right quad under the cursor, never overlapping; Shift+Wheel tries the next one.",
+        "Hard-surface: Smart Menu (Shift+Q), Repeat Cut, Bevel Width, Strip Width, Draw Cutter Make/Intersect.",
+        "History: right-click menu, Bake up to Here, deterministic rebuilds, faster drags, safe Delete History.",
+        "Retopo: Quad Cage after Sharpen grades A, Auto Quads on open meshes, tighter UVs; Contact Us in About.",
+    ]),
     "0.71.0": ("Cleaner quads, Maya-friendly keys", [
         "Quad Cage: field-aligned layout with half the poles; Keep topology cleans light meshes.",
         "Auto Quads: guide strokes steer the flow; non-closed meshes are repaired or the reason is shown.",
@@ -504,7 +511,7 @@ class MODPRO_OT_tour(bpy.types.Operator):
     bl_idname = "modpro.tour"
     bl_label = "Mako Tour"
 
-    mode: EnumProperty(items=[('TOUR', "Tour", "The four-card tour"),
+    mode: EnumProperty(name="Mode", items=[('TOUR', "Tour", "The four-card tour"),
                               ('WHATS_NEW', "What's New", "What this version added")], default='TOUR')
 
     @classmethod

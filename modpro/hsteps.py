@@ -10,6 +10,7 @@
 """
 
 import bmesh
+import bpy
 
 from . import geomops as G
 
@@ -128,6 +129,32 @@ def remove_step(obj, index):
     h.active = min(h.active, len(h.steps) - 1)
     H.replay(obj, check_manual=False)
     H.reconcile_mods(obj, dropped=names)
+    drop_empty_history(obj)
+
+
+def drop_empty_history(obj):
+    """A cancelled first step: the History has nothing left, so its base / result copies go too (the part is as it
+    was before the tool)."""
+    from . import history as H
+    h = obj.modpro_hist
+    if len(h.steps):
+        return
+    if hasattr(H, "_drop_new_history"):          # History's own cleanup for a step that gave up
+        H._drop_new_history(obj, True)
+        return
+    meshes = [m for m in (h.base_mesh, h.result_mesh) if m is not None]
+    h.base_mesh = None
+    h.result_mesh = None
+    h.active = -1
+    h.base_shift = (0, 0, 0)
+    h.result_sig = ""
+    for me in meshes:
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
+    try:
+        H.clear_cache(obj)
+    except Exception:
+        pass
 
 
 def register():

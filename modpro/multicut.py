@@ -1,6 +1,6 @@
 """Multi-Cut like Maya: click on edges to cut across faces, Ctrl to insert an edge loop (previewed), Shift to snap
 the cut to 10 % steps along the edge (with a readout), click a vertex to connect to it, middle-drag to slide the new
-edge loop (or the last cut point) along its edges. Enter / Space / right click to finish."""
+edge loop (or the last cut point) along its edges. Enter / Space / right-click to finish."""
 
 import bpy
 import blf
@@ -15,8 +15,7 @@ from mathutils.geometry import intersect_line_line
 
 VERT_SNAP_PX = 12
 EDGE_PICK_PX = 28
-SHIFT_STEP = 10          # Shift snaps the cut to 10 % steps (Maya's Snap Step)
-OLD_DEFAULT_STEP = 25    # the panel's old default: when it is left there, Shift uses SHIFT_STEP
+SHIFT_STEP = 10          # Shift snaps the cut to 10 % steps (Maya's Snap Step); the panel's default too
 
 
 # ---------------------------------------------------------------------------
@@ -306,7 +305,7 @@ def _draw_2d(op, context):
 
 
 class MODPRO_OT_multicut(bpy.types.Operator):
-    """Multi-Cut (like Maya): click edges to cut across faces · Ctrl+click inserts an edge loop (previewed) · Shift snaps to 10% steps · middle-drag slides the new loop / last point · Enter/Space/right click finishes"""
+    """Multi-Cut: click edges to cut across faces · Ctrl+click inserts an edge loop (previewed) · Shift snaps to 10% steps · middle-drag slides the new loop / last point · Enter/Space/right-click finishes"""
     bl_idname = "modpro.multicut"
     bl_label = "Multi-Cut"
     bl_options = {'REGISTER', 'UNDO'}
@@ -326,8 +325,8 @@ class MODPRO_OT_multicut(bpy.types.Operator):
         self.hover = None
         self.loop_preview = []
         self.ctrl = False
-        pref = getattr(getattr(context.window_manager, "modpro_ui", None), "multicut_snap", OLD_DEFAULT_STEP)
-        self.snap = pref if pref != OLD_DEFAULT_STEP else SHIFT_STEP
+        # the panel's Snap Step is used as shown (it used to treat 25 % as 10 % silently)
+        self.snap = getattr(getattr(context.window_manager, "modpro_ui", None), "multicut_snap", SHIFT_STEP)
         self.slide = []              # the last edge loop: middle-drag slides it
         self.sliding = None          # (kind, data) while the middle button drags
         self.sliding_text = None
@@ -340,7 +339,7 @@ class MODPRO_OT_multicut(bpy.types.Operator):
         context.workspace.status_text_set(
             f"Multi-Cut · Click: cut point · Ctrl+Click: edge loop · Ctrl+Middle: loop at 50% · "
             f"Shift: snap {self.snap}% · Middle-drag: slide the new loop / last point · Backspace: undo point · "
-            f"Enter/Space/Right click: finish · Esc: cancel")
+            f"Enter/Space/Right-click: finish · Esc: cancel")
         self._update(context, event)
         return {'RUNNING_MODAL'}
 

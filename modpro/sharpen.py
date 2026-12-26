@@ -1,4 +1,4 @@
-"""Sharpen (HardOps-style): one click from a blocked-out part to a finished hard-surface look.
+"""Sharpen: one click from a blocked-out part to a finished hard-surface look.
 
 Sharpen marks every edge sharper than the angle as sharp and gives it bevel weight 1 (Blender's own
 ``bevel_weight_edge``, so other tools read it too), shades the part smooth, and adds / refreshes three modifiers after
@@ -6,11 +6,17 @@ the cuts: "Sharpen Bevel" (by weight; while boolean cuts are still live it bevel
 seams), "Sharpen Smooth" (auto smooth by angle, after the bevel) and "Sharpen Normals" (Weighted Normal, keep sharp).
 Soft / Medium / Hard presets set angle, width and segments; everything is in the redo panel and in the History step.
 
-Step: apply everything up to the bevel (the cuts too) and Sharpen again with a smaller bevel (HardOps Step).
+Step: apply everything up to the bevel (the cuts too) and Sharpen again with a smaller bevel (bevel on bevel). The
+next width is kept under half the narrowest bevel face, and the applied mesh is cleaned of the slivers the bevel
+leaves, so the second pass never makes zero-area faces.
+
+Cuts made after Sharpen get the bevel too: a new cut on a sharpened part switches an Auto bevel to bevel by angle
+(the cut seams carry no weight). The part's shading then comes from the Sharpen modifiers alone, so the shading
+capture / restore pair the cuts add on curved parts is not stacked on top (one Geometry Nodes modifier, not three).
 Clear Sharp: clear sharp / bevel weight (crease, seam optional) and take the Sharpen modifiers off — a History step.
 
 What was already in Mako: Clean + Bevel (bevels.py, SMART_CLEAN) also cleans, marks and bevels; it writes its own
-weight attribute and dissolves flat faces. Sharpen is the non-destructive HardOps flow: it never changes the topology
+weight attribute and dissolves flat faces. Sharpen is the non-destructive flow: it never changes the topology
 (unless you ask it to apply the cuts) and keeps the marks you made by hand (Additive).
 """
 
@@ -169,6 +175,8 @@ def _place_bevel(obj, m):
 
 
 def sync_mods(obj, p, width):
+    if p.sh_smooth or p.sc_harden:
+        drop_shading_pair(obj)
     bev = obj.modifiers.get(BEV)
     if width > 0:
         if bev is None or bev.type != 'BEVEL':
@@ -186,7 +194,7 @@ def sync_mods(obj, p, width):
         if lim == 'AUTO':
             lim = 'ANGLE' if live_cuts(obj, BEV) else 'WEIGHT'
         bev.limit_method = lim
-        if lim == 'WEIGHT':
+        if lim == 'WEIGHT' and hasattr(bev, "edge_weight"):     # 4.2 reads bevel_weight_edge (= BW) itself
             bev.edge_weight = BW
     elif bev is not None:
         obj.modifiers.remove(bev)
@@ -197,7 +205,7 @@ def sync_mods(obj, p, width):
             we = obj.modifiers.new(WELD, 'WELD')
             we.show_expanded = False
         we.mode = 'CONNECTED'
-        we.merge_threshold = max(width * 1e-4, 1e-7)
+        we.merge_threshold = max(width * 0.01, 1e-7)    # points a clamped bevel stacks up
         _move_after(obj, WELD, BEV)
     elif we is not None:
         obj.modifiers.remove(we)
@@ -379,6 +387,49 @@ def apply_mods_upto(context, obj, last_name, include=True):
     return True, ""
 
 
+def clean_applied(obj, width):
+    """After the bevel is applied: weld the points the clamped bevel stacked on each other and drop the zero-area
+    faces it left, so the next pass starts from a clean mesh. Returns how many points went."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    try:
+        n = len(bm.verts)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=max(width * 0.01, 1e-7))
+        bmesh.ops.dissolve_degenerate(bm, edges=bm.edges[:], dist=max(width * 0.01, 1e-7))
+        n -= len(bm.verts)
+        if n:
+            bm.to_mesh(obj.data)
+            obj.data.update()
+        return n
+    finally:
+        bm.free()
+
+
+def narrowest(obj, angle, q=0.1):
+    """How narrow the faces next to the edges the next pass will bevel are (their height over that edge, in mesh
+    units): the q-quantile, so one sliver doesn't shrink the whole pass (the weld takes care of slivers)."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    try:
+        hs = []
+        for e in hard_edges(bm, angle):
+            L = e.calc_length()
+            if L < 1e-12:
+                continue
+            for f in e.link_faces:
+                h = f.calc_area() / L * (2.0 if len(f.verts) == 3 else 1.0)
+                if h > 1e-9:
+                    hs.append(h)
+        if not hs:
+            return 0.0
+        hs.sort()
+        return hs[min(int(len(hs) * q), len(hs) - 1)]
+    finally:
+        bm.free()
+
+
 class _SharpenProps:
     preset: EnumProperty(name="Preset", default='MEDIUM', items=[
         ('SOFT', "Soft", "Wide, round bevels on the main edges (40°)"),
@@ -447,9 +498,7 @@ class _SharpenProps:
 
 
 class MODPRO_OT_sharpen(_SharpenProps, bpy.types.Operator):
-    """Sharpen (HardOps): mark sharp + bevel weight by angle, shade smooth, and add / refresh a Bevel, Auto Smooth and
-Weighted Normal after the cuts. Soft / Medium / Hard presets, booleans kept live, applied or applied + cleaned.
-One editable History step"""
+    """Mark hard edges by angle and add a live bevel, smooth shading and weighted normals in one editable step"""
     bl_idname = "modpro.sharpen"
     bl_label = "Sharpen"
     bl_options = {'REGISTER', 'UNDO'}
@@ -480,8 +529,7 @@ One editable History step"""
 
 
 class MODPRO_OT_sharpen_step(_SharpenProps, bpy.types.Operator):
-    """Step (HardOps): apply everything up to the Sharpen Bevel (cuts included) and Sharpen again with a smaller
-bevel, for a second, finer bevel pass"""
+    """Apply the bevel and everything before it, then Sharpen again with a finer bevel (bevel on bevel)"""
     bl_idname = "modpro.sharpen_step"
     bl_label = "Sharpen Step"
     bl_options = {'REGISTER', 'UNDO'}
@@ -520,9 +568,12 @@ bevel, for a second, finer bevel pass"""
         if not ok:
             self.report({'WARNING'}, f"Sharpen Step: {why}")
             return {'CANCELLED'}
+        clean_applied(obj, width0)
         self.booleans = 'KEEP'
         saved = self.width
-        self.width = saved or width0 * self.factor
+        angle = self._values(obj)[0]
+        room = narrowest(obj, angle)
+        self.width = saved or min(width0 * self.factor, 0.45 * room if room > 0 else width0 * self.factor)
         try:
             st, ok = self._sharpen(context, obj)
         finally:
@@ -530,13 +581,15 @@ bevel, for a second, finer bevel pass"""
         if not ok:
             self.report({'WARNING'}, "Sharpen Step failed on this mesh")
             return {'CANCELLED'}
-        self.report({'INFO'}, f"Sharpen Step: bevel applied, {sharpen.last} edges sharpened for the next pass")
+        msg = f"Sharpen Step: bevel applied, {sharpen.last} edges sharpened for the next pass"
+        if not saved and room > 0 and 0.45 * room < width0 * self.factor:
+            msg += f" (width kept to {self.width:.3g} so it fits the narrowest bevel faces)"
+        self.report({'INFO'}, msg)
         return {'FINISHED'}
 
 
 class MODPRO_OT_sharpen_clear(bpy.types.Operator):
-    """Clear Sharp: clear the sharp edges and bevel weights (crease and seams optional) and take the Sharpen
-modifiers off. One editable History step"""
+    """Clear sharp edges and bevel weights and take the Sharpen modifiers off, as one editable step"""
     bl_idname = "modpro.sharpen_clear"
     bl_label = "Clear Sharp"
     bl_options = {'REGISTER', 'UNDO'}
@@ -563,14 +616,89 @@ modifiers off. One editable History step"""
         return {'FINISHED'}
 
 
+# ---------------------------------------------------------------------------
+# cuts made after Sharpen
+# ---------------------------------------------------------------------------
+
+def sharpened(obj):
+    return obj is not None and obj.type == 'MESH' and (obj.modifiers.get(BEV) is not None or
+                                                         obj.modifiers.get(SMOOTH) is not None)
+
+
+def _auto(obj):
+    """Is the part's Sharpen set to Bevel By = Auto (the last Sharpen step; no step = a direct run = Auto)?"""
+    try:
+        steps = [st for st in obj.modpro_hist.steps if st.op == 'SHARPEN']
+    except AttributeError:
+        steps = []
+    return not steps or steps[-1].sh_limit == 'AUTO'
+
+
+def drop_shading_pair(obj):
+    """A sharpened part gets its shading from Sharpen Smooth + Weighted Normal: the cut shading capture / restore
+    pair would override the bevel's normals (and stacks two more Geometry Nodes modifiers)."""
+    from . import hs_tools as HS
+    for n in (HS.SHADE_CAP, HS.SHADE_RES):
+        m = obj.modifiers.get(n)
+        if m is not None:
+            obj.modifiers.remove(m)
+
+
+def on_cut(obj):
+    """A new cut on a sharpened part: an Auto bevel now goes by angle (so the cut's edges are bevelled too)."""
+    if not sharpened(obj):
+        return
+    drop_shading_pair(obj)
+    bev = obj.modifiers.get(BEV)
+    if bev is not None and bev.type == 'BEVEL' and bev.limit_method == 'WEIGHT' and _auto(obj):
+        bev.limit_method = 'ANGLE'
+        _place_bevel(obj, bev)
+
+
+_orig = {}
+
+
+def _patch():
+    from . import hs_tools as HS
+    if getattr(HS, "_mako_sharpen_patch", False):
+        return
+    HS._mako_sharpen_patch = True
+    _orig["add"], _orig["shade"] = HS._add_boolean, HS.ensure_clean_shading
+
+    def add_boolean(target, cutter, operation, _o=_orig["add"]):
+        m = _o(target, cutter, operation)
+        try:
+            on_cut(target)
+        except Exception:
+            pass
+        return m
+
+    def ensure_clean_shading(target, _o=_orig["shade"]):
+        if sharpened(target):
+            drop_shading_pair(target)
+            return
+        return _o(target)
+    HS._add_boolean = add_boolean
+    HS.ensure_clean_shading = ensure_clean_shading
+
+
+def _unpatch():
+    from . import hs_tools as HS
+    if getattr(HS, "_mako_sharpen_patch", False) and _orig:
+        HS._add_boolean, HS.ensure_clean_shading = _orig["add"], _orig["shade"]
+        HS._mako_sharpen_patch = False
+
+
 classes = (MODPRO_OT_sharpen, MODPRO_OT_sharpen_step, MODPRO_OT_sharpen_clear)
 
 
 def register():
     for c in classes:
         bpy.utils.register_class(c)
+    _patch()
 
 
 def unregister():
+    _unpatch()
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

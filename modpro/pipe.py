@@ -404,7 +404,7 @@ def _draw_preview(op, context):
 
 
 class MODPRO_OT_pipe_draw(bpy.types.Operator):
-    """Draw a pipe: click on surfaces to place the run · Shift keeps it straight along an axis · Backspace undoes · Enter / right click finishes"""
+    """Draw a pipe: click on surfaces to place the run · Shift keeps it straight along an axis · Backspace undoes · Enter / right-click finishes"""
     bl_idname = "modpro.pipe_draw"
     bl_label = "Draw Pipe"
     bl_options = {'REGISTER', 'UNDO'}
@@ -422,7 +422,7 @@ class MODPRO_OT_pipe_draw(bpy.types.Operator):
         self._h = bpy.types.SpaceView3D.draw_handler_add(_draw_preview, (self, context), 'WINDOW', 'POST_VIEW')
         context.window_manager.modal_handler_add(self)
         context.workspace.status_text_set("Draw Pipe · Click: add point on a surface · Shift: straight along an axis · "
-                                          "Backspace: undo · Enter/Right click: finish · Esc: cancel")
+                                          "Backspace: undo · Enter/Right-click: finish · Esc: cancel")
         return {'RUNNING_MODAL'}
 
     def _point(self, context, event):

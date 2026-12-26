@@ -1,9 +1,15 @@
-"""Chamfer <-> Fillet (MeshMachine-style): change a bevel strip that is already in the mesh.
+"""Chamfer <-> Fillet: change a bevel strip that is already in the mesh.
 
 Select the faces of a chamfer or fillet strip (or just one face / one edge of it: the strip is found by itself) and:
 - To Fillet: a round fillet with N segments and a profile (0.5 = circular, tangent to both sides);
 - To Chamfer: back to one flat face across;
-- Unchamfer: remove the strip, the two sides meet again in a sharp edge (MeshMachine Unchamfer / Unfuse).
+- Unchamfer: remove the strip, the two sides meet again in a sharp edge;
+- Strip Width: make the strip wider or narrower after the fact (it slides over the faces on both sides).
+
+Closed loops round a corner (a bevelled box top) work: the strip turns the corner across its mitre edge, and the
+corner point there is where the three faces meet. The Bevel tool's own selection (strip + the cap it flushes) is
+accepted. UVs: the faces next to the strip keep their UV layout (points that move get the UV their face maps them to),
+so the strip stays continuous with its neighbours.
 
 How: the strip is read as a ladder — two rails (where it meets the two sides) and rungs across it. For every rung the
 sharp corner it replaced is found where the two side surfaces meet (the side normals at the rail points and the rail
@@ -31,6 +37,8 @@ def _upd(self, context):
 
 
 hsteps.fields({
+    "cf_scale": FloatProperty(name="Width", default=1.0, min=0.02, max=50.0, soft_max=4.0, precision=3,
+                              update=_upd, description="The strip's new width, as a factor of the width it had"),
     "cf_sharp": BoolProperty(name="Mark Sharp", default=True, update=_upd,
                              description="Unchamfer: mark the new corner sharp. Fillet: smooth the strip, "
                                          "Chamfer: flat-shade it"),
@@ -39,6 +47,9 @@ hsteps.fields({
 
 class StripError(Exception):
     pass
+
+
+TURN = 1.25      # a strip walks on across an edge bent less than this (a mitre at a box corner is ~60°)
 
 
 # ---------------------------------------------------------------------------
@@ -58,13 +69,41 @@ def _other_face(e, f):
     return None
 
 
+def _side_angles(f, e):
+    """Sorted dihedrals of a quad's two edges that touch e but aren't e or its opposite (its rail edges)."""
+    o = _opposite(f, e)
+    return sorted(_dihedral(x) for x in f.edges if x is not e and x is not o)
+
+
+def _crosses(f, g, e):
+    """Does a strip walk go on from f across e into g? A gentle bend always; a sharper one (the outer rows of a
+    rounded strip turning a box corner, up to ~100°) only when g is a strip face just like f: a quad of about the
+    same area whose two rail edges bend like f's."""
+    if g is None or len(g.verts) != 4:
+        return False
+    d = _dihedral(e)
+    if d <= TURN:
+        return True
+    if d > 1.75:
+        return False
+    a = max(f.calc_area(), 1e-12)
+    if not 0.6 <= g.calc_area() / a <= 1.6:
+        return False
+    for q in (f, g):                    # strip faces are long and narrow: the edge crossed is their short side
+        rails = [x.calc_length() for x in q.edges if x is not e and x is not _opposite(q, e)]
+        if not rails or e.calc_length() > 0.6 * max(rails):
+            return False
+    sf, sg = _side_angles(f, e), _side_angles(g, e)
+    return len(sf) == 2 and len(sg) == 2 and all(abs(x - y) < 0.2 for x, y in zip(sf, sg))
+
+
 def _loop_closes(f0, e0, limit=4096):
     """Walk the face loop from f0 across e0 (and on through opposite edges): True if it comes back to f0."""
     f, e = f0, e0
     a0 = max(f0.calc_area(), 1e-12)
     for _i in range(limit):
         g = _other_face(e, f)
-        if g is None or len(g.verts) != 4 or _dihedral(e) > 0.9:
+        if not _crosses(f, g, e):
             return False                    # a sharp corner ends a strip's loop
         if not 0.4 <= g.calc_area() / a0 <= 2.5:
             return False                    # a strip's faces are alike all the way round
@@ -136,7 +175,7 @@ def grow_strip(bm, seeds, rows=True, max_faces=100000):
             g = _other_face(e, f)
             if g is None or len(g.verts) != 4 or g in seen:
                 break
-            if _dihedral(e) > 0.9:
+            if not _crosses(f, g, e):
                 break
             seen.add(g)
             out.append(g)
@@ -162,7 +201,7 @@ def grow_strip(bm, seeds, rows=True, max_faces=100000):
         if g is None or len(g.verts) != 4 or g in faces:
             return None, prev_w
         d_in = _dihedral(rail)
-        if d_in > 0.9:
+        if d_in > TURN:
             return None, prev_w
         far = _opposite(g, rail)
         if far is None:
@@ -348,6 +387,24 @@ def _side_normal(v, partner, F):
     return n.normalized() if n.length > 1e-9 else None
 
 
+def _side_planes(v, partner, F, cos_same=0.99):
+    """The distinct side faces at a rail point (normals clustered within ~8°): [(normal, point on plane)]."""
+    out = []
+    for f in v.link_faces:
+        if f in F or partner in f.verts:
+            continue
+        n = f.normal
+        if n.length < 1e-9:
+            continue
+        for k, (m, cnt) in enumerate(out):
+            if m.normalized().dot(n) > cos_same:
+                out[k] = (m + n, cnt + 1)
+                break
+        else:
+            out.append((n.copy(), 1))
+    return [(m.normalized(), v.co.copy()) for m, _c in out]
+
+
 def _rail_tangent(v, rail_set):
     t = Vector()
     ref = None
@@ -365,32 +422,65 @@ def _rail_tangent(v, rail_set):
     return t.normalized() if t.length > 1e-9 else None
 
 
+def _solve_planes(planes):
+    """Least-squares point on all the planes [(n, p)], or None when they don't pin a point."""
+    A = Matrix(((0.0,) * 3,) * 3)
+    b = Vector()
+    for n, p in planes:
+        for i in range(3):
+            for j in range(3):
+                A[i][j] += n[i] * n[j]
+        b += n * n.dot(p)
+    try:
+        if abs(A.determinant()) < 0.05:
+            return None
+        return A.inverted() @ b
+    except ValueError:
+        return None
+
+
 def corners(rungs, F, rail_e):
-    """For each rung the sharp corner it replaced (None where the sides are parallel)."""
+    """For each rung the sharp corner it replaced (None where the sides are parallel). Three or more distinct side
+    faces at the two ends (a mitre at a box corner) pin the corner by themselves; otherwise the two sides and the rail
+    direction do (a 3x3 solve, so curved sides work)."""
     rail_set = set(rail_e)
     out = []
     for r0, r1, _path in rungs:
-        nA = _side_normal(r0, r1, F)
-        nB = _side_normal(r1, r0, F)
-        t0 = _rail_tangent(r0, rail_set)
-        t1 = _rail_tangent(r1, rail_set)
-        if nA is None or nB is None or t0 is None or t1 is None:
-            out.append(None)
-            continue
-        t = (t0 + (t1 if t1.dot(t0) > 0 else -t1)).normalized()
-        if nA.cross(nB).length < 0.05:
-            out.append(None)
-            continue
+        span = max((r1.co - r0.co).length, 1e-9)
         m = (r0.co + r1.co) / 2
-        M = Matrix((nA, nB, t))
-        try:
-            P = M.inverted() @ Vector((nA.dot(r0.co), nB.dot(r1.co), t.dot(m)))
-        except ValueError:
-            out.append(None)
-            continue
-        if (P - m).length > 4 * max((r1.co - r0.co).length, 1e-9):
-            out.append(None)
-            continue
+        pl = _side_planes(r0, r1, F)
+        for n, p in _side_planes(r1, r0, F):
+            if all(abs(n.dot(q)) < 0.99 for q, _p in pl):
+                pl.append((n, p))
+        P = None
+        if len(pl) >= 3:
+            P = _solve_planes(pl)
+            if P is not None and (P - m).length > 4 * span:
+                P = None
+        if P is None:
+            nA = _side_normal(r0, r1, F)
+            nB = _side_normal(r1, r0, F)
+            t0 = _rail_tangent(r0, rail_set)
+            t1 = _rail_tangent(r1, rail_set)
+            if nA is None or nB is None or t0 is None or t1 is None:
+                out.append(None)
+                continue
+            t = (t0 + (t1 if t1.dot(t0) > 0 else -t1)).normalized()
+            if nA.cross(nB).length < 0.05:
+                out.append(None)
+                continue
+            # at a mitre the averaged rail direction lies in a side: use the rung's own normal plane instead
+            if abs(t.dot(nA)) > 0.7 or abs(t.dot(nB)) > 0.7:
+                t = nA.cross(nB).normalized()
+            M = Matrix((nA, nB, t))
+            try:
+                P = M.inverted() @ Vector((nA.dot(r0.co), nB.dot(r1.co), t.dot(m)))
+            except ValueError:
+                out.append(None)
+                continue
+            if (P - m).length > 4 * span:
+                out.append(None)
+                continue
         out.append(P)
     return out
 
@@ -508,6 +598,18 @@ def convert(bm, faces, mode, segments=4, profile=0.5, sharp=True):
     if mode == 'UNCHAMFER':
         tmap = {}
         corner = []
+        strip_now = set()
+        for r0, r1, _P in rl:
+            for f in r0.link_faces:
+                if r1 in f.verts:
+                    strip_now.add(f)
+        keep = UVKeeper(bm, [v for r0, r1, _P in rl for v in (r0, r1)], strip_now)
+        for r0, r1, P in rl:
+            c = P if P is not None else (r0.co + r1.co) / 2
+            _move(bm, r1, c)            # both ends at the corner first: each side face maps the corner itself
+            _move(bm, r0, c)
+        bm.normal_update()
+        keep.apply()
         for r0, r1, P in rl:
             _move(bm, r0, P if P is not None else (r0.co + r1.co) / 2)
             tmap[r1] = r0
@@ -578,6 +680,260 @@ def convert(bm, faces, mode, segments=4, profile=0.5, sharp=True):
 
 
 convert.last = 0
+
+
+# ---------------------------------------------------------------------------
+# UVs: a face's own planar map, so a point that moves keeps the UV its face gives that spot
+# ---------------------------------------------------------------------------
+
+def face_uv_map(f, uvl):
+    """co -> uv for the plane of face f (least-squares affine fit of its loops), or None (degenerate)."""
+    n = f.normal
+    if n.length < 1e-9 or len(f.loops) < 3:
+        return None
+    o = f.verts[0].co.copy()
+    e1 = (f.verts[1].co - o)
+    e1 = e1 - n * e1.dot(n)
+    if e1.length < 1e-12:
+        return None
+    e1.normalize()
+    e2 = n.cross(e1)
+    A = Matrix(((0.0,) * 3,) * 3)
+    bu, bv = Vector(), Vector()
+    for lp in f.loops:
+        q = lp.vert.co - o
+        r = Vector((q.dot(e1), q.dot(e2), 1.0))
+        uv = lp[uvl].uv
+        for i in range(3):
+            for j in range(3):
+                A[i][j] += r[i] * r[j]
+        bu += r * uv.x
+        bv += r * uv.y
+    try:
+        if abs(A.determinant()) < 1e-18:
+            return None
+        Ai = A.inverted()
+    except ValueError:
+        return None
+    cu, cv = Ai @ bu, Ai @ bv
+
+    def fn(co):
+        q = co - o
+        r = Vector((q.dot(e1), q.dot(e2), 1.0))
+        return (cu.dot(r), cv.dot(r))
+    return fn
+
+
+class UVKeeper:
+    """Before points move: remember every UV layer's loops around them (and each face's map); after: the faces that
+    are not in the strip get the UV their own map gives the new spot, and the strip's loops follow the same shift
+    (interpolated along each cross section), so a continuous UV island stays continuous."""
+
+    def __init__(self, bm, verts, strip, paths=()):
+        self.layers = list(bm.loops.layers.uv.values())
+        self.strip = set(strip)
+        self.verts = set(verts)
+        self.paths = [list(p) for p in paths]
+        self.side = []                        # (layer, loop, map, old uv)
+        self.inner = []                       # (layer, loop, old uv)
+        self.own = {}                         # (layer name, strip loop) -> (its face's map, old co)
+        for uvl in self.layers:
+            maps = {}
+            for v in self.verts:
+                for lp in v.link_loops:
+                    f = lp.face
+                    if f in self.strip:
+                        if f not in maps:
+                            maps[f] = face_uv_map(f, uvl)
+                        self.inner.append((uvl, lp, lp[uvl].uv.copy()))
+                        self.own[(uvl.name, lp)] = (maps[f], v.co.copy())
+                        continue
+                    if f not in maps:
+                        maps[f] = face_uv_map(f, uvl)
+                    # the face's two edges at this point: moving along one of them, the UV slides along it
+                    edges = []
+                    for nb in (lp.link_loop_next, lp.link_loop_prev):
+                        edges.append((nb.vert.co.copy(), nb[uvl].uv.copy()))
+                    if maps[f] is not None or edges:
+                        self.side.append((uvl, lp, (maps[f], v.co.copy(), edges), lp[uvl].uv.copy()))
+
+    def apply(self):
+        if not self.layers:
+            return
+        new_side = {}                                       # (layer, vert) -> [(old uv, new uv)]
+        pend = {}
+        for uvl, lp, fn, old in self.side:
+            if not lp.is_valid:
+                continue
+            fmap, co0, edges = fn
+            co = lp.vert.co
+            mv = co - co0
+            u = None
+            if mv.length < 1e-12:
+                u = old.copy()
+            else:
+                for wco, wuv in edges:
+                    ed = wco - co0
+                    if ed.length > 1e-12 and abs(mv.normalized().dot(ed.normalized())) > 0.9995:
+                        t = mv.dot(ed) / ed.length_squared
+                        u = old.lerp(wuv, t) if 0 <= t <= 1 else old + (wuv - old) * t
+                        break
+            exact = u is not None
+            if u is None:
+                if fmap is None:
+                    continue
+                u = Vector(fmap(co))
+            pend.setdefault((uvl.name, lp.vert, round(old.x, 5), round(old.y, 5)), []).append((uvl, lp, old, u, exact))
+        for lst in pend.values():                           # one island at a point: one UV (an edge slide wins)
+            ex = [u for *_a, u, e in lst if e]
+            u = ex[0] if ex else sum((u for *_a, u, _e in lst), Vector((0, 0))) / len(lst)
+            for uvl, lp, old, _u, _e in lst:
+                lp[uvl].uv = u
+                new_side.setdefault((uvl.name, lp.vert), []).append((old, u))
+
+        def own_delta(uvl, lp):
+            fm = self.own.get((uvl.name, lp))
+            if fm is None or fm[0] is None:
+                return Vector((0, 0))
+            fmap, co0 = fm
+            return Vector(fmap(lp.vert.co)) - Vector(fmap(co0))
+
+        def joined(uvl, lp, old_uv):
+            for o, u in new_side.get((uvl.name, lp.vert), []):     # the side loop this strip loop was joined to
+                if (o - old_uv).length < 1e-5:
+                    return u - o
+            return None
+        at = {}                                             # (layer, face, vert) -> delta, for rail loops
+        seam = {}                                           # UV seam at a rail: the strip's own layout moves it,
+        for uvl, lp, old in self.inner:                     # averaged over the strip loops that share the UV
+            if not lp.is_valid or (uvl.name, lp.vert) not in new_side:
+                continue
+            d = joined(uvl, lp, old)
+            if d is not None:
+                at[(uvl.name, lp.face, lp.vert)] = d
+            else:
+                key = (uvl.name, lp.vert, round(old.x, 5), round(old.y, 5))
+                seam.setdefault(key, []).append((lp.face, own_delta(uvl, lp)))
+        for (ln, v, _u, _w), lst in seam.items():
+            avg_d = sum((d for _f, d in lst), Vector((0, 0))) / len(lst)
+            for f, _d in lst:
+                at[(ln, f, v)] = avg_d
+        # inside the strip: each loop moves with its own face's UV layout; loops that share a UV (one island)
+        # take the average, so the strip stays continuous wherever it was
+        groups = {}
+        for uvl, lp, old in self.inner:
+            if not lp.is_valid or (uvl.name, lp.face, lp.vert) in at:
+                continue
+            d = joined(uvl, lp, old)                        # an end cap's point inside a round strip
+            if d is not None:
+                lp[uvl].uv = Vector(old) + d
+                continue
+            key = (uvl.name, lp.vert, round(old.x, 5), round(old.y, 5))
+            groups.setdefault(key, []).append((uvl, lp, old, own_delta(uvl, lp)))
+        for lst in groups.values():
+            avg_d = sum((d for *_x, d in lst), Vector((0, 0))) / len(lst)
+            for uvl, lp, old, _d in lst:
+                lp[uvl].uv = Vector(old) + avg_d
+        for uvl, lp, old in self.inner:
+            if lp.is_valid and (uvl.name, lp.face, lp.vert) in at:
+                lp[uvl].uv = Vector(old) + at[(uvl.name, lp.face, lp.vert)]
+
+
+# ---------------------------------------------------------------------------
+# Strip Width: scale every cross section about the corner it replaced (a homothety keeps a round strip round and
+# tangent to flat sides, and keeps both rails on their sides)
+# ---------------------------------------------------------------------------
+
+def strip_width(faces):
+    """The mean width (rail to rail, straight) of the strip(s)."""
+    ws = []
+    for comp in components(faces):
+        rungs, _i, _r, _s = ladder(comp)
+        ws += [(r1.co - r0.co).length for r0, r1, _p in rungs]
+    return sum(ws) / len(ws) if ws else 0.0
+
+
+def _newell(cos):
+    n = Vector()
+    for i in range(len(cos)):
+        a, b = cos[i], cos[(i + 1) % len(cos)]
+        n += Vector(((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)))
+    return n
+
+
+def max_scale(rungs, P, F, want):
+    """The largest factor up to want that keeps every face next to the strip the right way round and at least
+    10% of its area (a rail must not run over the next point of its side)."""
+    Fs = set(F)
+    move = {}
+    for (_r0, _r1, path), c in zip(rungs, P):
+        if c is not None:
+            for v in path:
+                move[v] = c
+    sides = {f for v in move for f in v.link_faces if f not in Fs}
+    old = {f: _newell([v.co for v in f.verts]) for f in sides}
+
+    def at(v, k):
+        return move[v] + (v.co - move[v]) * k if v in move else v.co
+
+    def ok(k):
+        for f in sides:
+            for e in f.edges:
+                a, b = e.verts
+                if (a in move or b in move) and (at(b, k) - at(a, k)).dot(b.co - a.co) <= 0:
+                    return False            # an edge turned round: points ran over each other
+            n = _newell([move[v] + (v.co - move[v]) * k if v in move else v.co for v in f.verts])
+            o = old[f]
+            if o.length < 1e-15:
+                continue
+            if n.dot(o) <= 0 or n.length < 0.1 * o.length:
+                return False
+        return True
+    if want <= 1.0 or ok(want):
+        return want
+    lo, hi = 1.0, want
+    for _i in range(24):
+        mid = (lo + hi) / 2
+        if ok(mid):
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def change_width(bm, faces, scale):
+    """Scale the strip(s) to scale x their width. Returns (rungs moved, scale used). Raises StripError."""
+    faces = [f for f in faces if f.is_valid]
+    if not faces:
+        raise StripError("select the strip's faces")
+    jobs = []
+    for comp in components(faces):
+        rungs, _inner, rail_e, _side = ladder(comp)
+        P = corners(rungs, comp, rail_e)
+        if all(c is None for c in P):
+            raise StripError("the two sides of this strip don't meet (parallel): its width can't change")
+        jobs.append((comp, rungs, P))
+    k = max(scale, 0.02)
+    for comp, rungs, P in jobs:
+        k = min(k, max_scale(rungs, P, comp, k))
+    moved = 0
+    for comp, rungs, P in jobs:
+        verts = {v for _a, _b, path in rungs for v in path}
+        keep = UVKeeper(bm, verts, comp, [path for _a, _b, path in rungs])
+        for (r0, r1, path), c in zip(rungs, P):
+            if c is None:
+                continue
+            for v in path:
+                _move(bm, v, c + (v.co - c) * k)
+            moved += 1
+        bm.normal_update()
+        keep.apply()
+    bm.normal_update()
+    change_width.last = (moved, k)
+    return moved, k
+
+
+change_width.last = (0, 1.0)
 
 
 def seeds_of(faces):
@@ -654,13 +1010,34 @@ def _step(mode):
     return fn
 
 
+def _width_step(bm, p):
+    seeds = _seeds_from_data(p)
+    faces = faces_from_seeds(bm, seeds) if seeds else G.sel_faces(bm)
+    if not faces:
+        _width_step.error = "the strip was not found"
+        return False
+    try:
+        n, _k = change_width(bm, faces, getattr(p, "cf_scale", 1.0))
+    except StripError as e:
+        _width_step.error = str(e)
+        return False
+    for x in list(bm.verts) + list(bm.edges) + list(bm.faces):
+        x.select = False
+    for f in faces:
+        if f.is_valid:
+            f.select_set(True)
+    return n > 0
+
+
+_width_step.error = ""
 STEP_FILLET, STEP_CHAMFER, STEP_UNCHAMFER = _step('FILLET'), _step('CHAMFER'), _step('UNCHAMFER')
+hsteps.kind('MM_WIDTH', _width_step, "Strip Width", "bevel", [("cf_scale", "Width")], needs=None)
 hsteps.kind('MM_FILLET', STEP_FILLET, "To Fillet", "bevel",
             [("segments", "Segments"), ("profile", "Profile"), ("cf_sharp", "Smooth Strip")], needs=None)
 hsteps.kind('MM_CHAMFER', STEP_CHAMFER, "To Chamfer", "bevel", [("cf_sharp", "Flat Shade")], needs=None)
 hsteps.kind('MM_UNCHAMFER', STEP_UNCHAMFER, "Unchamfer", "bevel", [("cf_sharp", "Mark Sharp")], needs=None)
-STEP_OF = {'FILLET': 'MM_FILLET', 'CHAMFER': 'MM_CHAMFER', 'UNCHAMFER': 'MM_UNCHAMFER'}
-FN_OF = {'FILLET': STEP_FILLET, 'CHAMFER': STEP_CHAMFER, 'UNCHAMFER': STEP_UNCHAMFER}
+STEP_OF = {'FILLET': 'MM_FILLET', 'CHAMFER': 'MM_CHAMFER', 'UNCHAMFER': 'MM_UNCHAMFER', 'WIDTH': 'MM_WIDTH'}
+FN_OF = {'FILLET': STEP_FILLET, 'CHAMFER': STEP_CHAMFER, 'UNCHAMFER': STEP_UNCHAMFER, 'WIDTH': _width_step}
 
 
 # ---------------------------------------------------------------------------
@@ -672,7 +1049,8 @@ def detect(obj, grow=True):
     bm = bmesh.from_edit_mesh(obj.data)
     faces = [f for f in bm.faces if f.select and len(f.verts) == 4]   # an n-gon cap only comes from a flush
     edges = [e for e in bm.edges if e.select]
-    if len(faces) >= 3 or (faces and not grow):
+    if len(faces) >= 3 or (faces and not grow) or (len(faces) == 2 and _is_band(faces)):
+        faces = strip_only(faces)
         _select_only(bm, faces)
         bmesh.update_edit_mesh(obj.data)
         return len(faces)
@@ -691,9 +1069,46 @@ def detect(obj, grow=True):
     if not seeds:
         return 0
     found = grow_strip(bm, seeds, rows=True)
+    if not even_band(found):
+        return 0                    # grown from a cap or a box side: not a strip
     _select_only(bm, found)
     bmesh.update_edit_mesh(obj.data)
     return len(found)
+
+
+def _is_band(faces):
+    try:
+        for comp in components(faces):
+            ladder(comp)
+        return True
+    except StripError:
+        return False
+
+
+def even_band(faces, ratio=4.0):
+    """A strip's faces are alike (a chamfer's quads, a fillet's rows): a set mixing a big cap or side face with
+    small strip faces (what growing from a cap gives) is not one."""
+    areas = [f.calc_area() for f in faces]
+    if not areas:
+        return False
+    return max(areas) <= ratio * max(min(areas), 1e-12)
+
+
+def strip_only(faces):
+    """The Bevel tool selects its strip and flushes the selection up to the faces it encloses (a box top's cap): drop
+    those, biggest first, until what's left reads as strips. Returns the faces to use (the input when nothing helps)."""
+    faces = list(faces)
+    if len(faces) < 3 or _is_band(faces):
+        return faces
+    fs = set(faces)
+    enclosed = [f for f in faces if all(any(g is not f and g in fs for g in e.link_faces) for e in f.edges)]
+    enclosed.sort(key=lambda f: -f.calc_area())
+    keep = set(faces)
+    for f in enclosed[:16]:
+        keep.discard(f)
+        if keep and _is_band(keep):
+            return [g for g in faces if g in keep]
+    return faces
 
 
 def tidy_selection(obj):
@@ -701,6 +1116,8 @@ def tidy_selection(obj):
     selected too): keep only the strip."""
     bm = bmesh.from_edit_mesh(obj.data)
     strip = [f for f in bm.faces if f.select and len(f.verts) == 4]
+    if len(strip) >= 3:
+        strip = strip_only(strip)
     edges = [e for e in bm.edges if e.select] if not strip else []
     if strip:
         _select_only(bm, strip)
@@ -718,6 +1135,54 @@ def _select_only(bm, faces):
         x.select = False
     for f in faces:
         f.select_set(True)
+
+
+class SelSnapshot:
+    """The Edit Mode selection and select mode before a tool ran, so a cancelled modal leaves them as they were.
+    Kept by position (point / edge middle / face centre, in mesh space), not by index: a History rebuild may give
+    the same mesh back with its elements in another order."""
+
+    def __init__(self, context, obj):
+        self.mode = tuple(context.tool_settings.mesh_select_mode)
+        bm = bmesh.from_edit_mesh(obj.data)
+        self.v = [v.co.copy() for v in bm.verts if v.select]
+        self.e = [(e.verts[0].co + e.verts[1].co) / 2 for e in bm.edges if e.select]
+        self.f = [f.calc_center_median() for f in bm.faces if f.select]
+        self.counts = (len(bm.verts), len(bm.edges), len(bm.faces))
+        lo = [min((v.co[i] for v in bm.verts), default=0.0) for i in range(3)]
+        hi = [max((v.co[i] for v in bm.verts), default=1.0) for i in range(3)]
+        self.tol = max(Vector(hi) - Vector(lo), key=abs) * 1e-6 if bm.verts else 1e-9
+        self.tol = max(abs(self.tol), 1e-9)
+        self.obj_name = obj.name
+
+    @staticmethod
+    def _pick(elems, keys, pos, tol):
+        if not keys or not elems:
+            return
+        kd = kdtree.KDTree(len(elems))
+        for i, x in enumerate(elems):
+            kd.insert(pos(x), i)
+        kd.balance()
+        for k in keys:
+            _c, i, d = kd.find(k)
+            if i is not None and d <= tol:
+                elems[i].select = True
+
+    def restore(self, context):
+        context.tool_settings.mesh_select_mode = self.mode
+        obj = bpy.data.objects.get(self.obj_name)
+        if obj is None or obj.mode != 'EDIT':
+            return
+        bm = bmesh.from_edit_mesh(obj.data)
+        if (len(bm.verts), len(bm.edges), len(bm.faces)) != self.counts:
+            return
+        bm.select_mode = {m for m, on in zip(('VERT', 'EDGE', 'FACE'), self.mode) if on}
+        for x in list(bm.verts) + list(bm.edges) + list(bm.faces):
+            x.select = False
+        self._pick(list(bm.verts), self.v, lambda v: v.co, self.tol)
+        self._pick(list(bm.edges), self.e, lambda e: (e.verts[0].co + e.verts[1].co) / 2, self.tol)
+        self._pick(list(bm.faces), self.f, lambda f: f.calc_center_median(), self.tol)
+        bmesh.update_edit_mesh(obj.data)
 
 
 class _ConvertBase:
@@ -741,14 +1206,22 @@ class _ConvertBase:
         if self.mode == 'FILLET':
             lay.prop(self, "segments")
             lay.prop(self, "profile")
-        lay.prop(self, "sharp")
+        if self.mode == 'WIDTH':
+            lay.prop(self, "scale")
+        else:
+            lay.prop(self, "sharp")
         lay.prop(self, "grow")
+
+    def _params(self):
+        return dict(segments=self.segments, profile=self.profile, cf_sharp=self.sharp)
 
     def _make(self, context):
         obj = context.active_object
+        self.snap = SelSnapshot(context, obj)
         n = detect(obj, self.grow)
         context.tool_settings.mesh_select_mode = (False, False, True)
         if not n:
+            self.snap.restore(context)
             self.report({'WARNING'}, f"{self.bl_label}: select the chamfer / fillet faces (or one face or edge of it)")
             return None, False
         fn = FN_OF[self.mode]
@@ -757,13 +1230,12 @@ class _ConvertBase:
         bm = bmesh.from_edit_mesh(obj.data)
         sel = [f for f in bm.faces if f.select and len(f.verts) == 4]
         data = json.dumps({"seeds": [[[round(c, 6) for c in s] for s in comp] for comp in seeds_of(sel)]})
-        if hsteps.has_keys(obj):
-            st, ok = hsteps.run(context, STEP_OF[self.mode], segments=self.segments, profile=self.profile,
-                                cf_sharp=self.sharp)
-        else:
-            st, ok = hsteps.run(context, STEP_OF[self.mode], segments=self.segments, profile=self.profile,
-                                cf_sharp=self.sharp, data=data)
+        params = self._params()
+        if not hsteps.has_keys(obj):
+            params["data"] = data
+        st, ok = hsteps.run(context, STEP_OF[self.mode], **params)
         if not ok:
+            self.snap.restore(context)
             self.report({'WARNING'}, f"{self.bl_label}: {fn.error or 'this is not a chamfer strip'}")
             return None, False
         tidy_selection(obj)
@@ -773,32 +1245,33 @@ class _ConvertBase:
         st, ok = self._make(context)
         if not ok:
             return {'CANCELLED'}
-        self.report({'INFO'}, f"{self.bl_label}: {convert.last} cross sections"
+        self.report({'INFO'}, f"{self.bl_label}: {self._done_text()}"
                     + ("" if st is not None else " (shape keys: applied directly)"))
         return {'FINISHED'}
 
+    def _done_text(self):
+        return f"{convert.last} cross sections"
 
-class MODPRO_OT_to_fillet(_ConvertBase, bpy.types.Operator):
-    """Chamfer -> Fillet (MeshMachine): turn the selected chamfer / bevel strip into a round fillet tangent to both
-sides. Wheel = segments, mouse left/right = profile, click = done, Esc = cancel. Editable in the History"""
-    bl_idname = "modpro.to_fillet"
-    bl_label = "To Fillet"
-    bl_options = {'REGISTER', 'UNDO'}
-    mode = 'FILLET'
 
-    def invoke(self, context, event):
-        st, ok = self._make(context)
-        if not ok:
-            return {'CANCELLED'}
-        if st is None:
-            return {'FINISHED'}
+class _StripModal:
+    """Shared modal for To Fillet and Strip Width: the unified keys (modalkeys.KEYS) on the History step the
+    operator just made. Esc / right click take the step out and give the selection back."""
+    title = ""
+
+    def _start(self, context, event, st):
+        from . import modalkeys as MK
         obj = context.active_object
         self.obj_name = obj.name
         self.index = len(obj.modpro_hist.steps) - 1
-        self.x0 = event.mouse_region_x
-        self.p0 = st.profile
+        self.last_x = event.mouse_region_x
+        self.mouse = (event.mouse_region_x, event.mouse_region_y)
+        self.typed = MK.Typed(self._fields())
+        self.show_help = True
+        self.region = context.region
+        self.hud = MK.HudHandle()
+        self.hud.add(self._draw)
         context.window_manager.modal_handler_add(self)
-        self._header(context, st)
+        self._header(context)
         return {'RUNNING_MODAL'}
 
     def _st(self):
@@ -808,47 +1281,140 @@ sides. Wheel = segments, mouse left/right = profile, click = done, Esc = cancel.
         h = obj.modpro_hist
         return obj, (h.steps[self.index] if 0 <= self.index < len(h.steps) else None)
 
-    def _header(self, context, st):
+    def _header(self, context):
         if context.area is not None:
-            context.area.header_text_set(f"To Fillet: {st.segments} segments · profile {st.profile:.2f}  |  wheel = "
-                                         f"segments · move = profile · click / Enter = done · Esc = cancel")
+            obj, st = self._st()
+            if st is not None:
+                context.area.header_text_set(f"{self.title}: " + " · ".join(f"{k} {v}" for k, v in self._rows(st)))
+            context.area.tag_redraw()
+
+    def _draw(self):
+        try:
+            from . import modalkeys as MK
+            obj, st = self._st()
+            if st is None or self.region is None:
+                return
+            rows = self._rows(st)
+            if self.typed.active():
+                rows = rows + [("Typed", self.typed.text())]
+            MK.draw_card(self.region, self.mouse, self.title, "", rows, self._legend(), self.show_help)
+        except Exception:
+            pass
+
+    def _end(self, context):
+        self.hud.remove()
+        if context.area is not None:
+            context.area.header_text_set(None)
+            context.area.tag_redraw()
 
     def modal(self, context, event):
+        from . import modalkeys as MK
         obj, st = self._st()
         if st is None:
-            if context.area is not None:
-                context.area.header_text_set(None)
+            self._end(context)
             return {'CANCELLED'}
-        if event.type in {'MIDDLEMOUSE', 'TRACKPADPAN', 'TRACKPADZOOM'} or event.alt:
+        if MK.is_nav(event, self.typed.active()):
             return {'PASS_THROUGH'}
-        if event.type == 'MOUSEMOVE':
-            p = min(1.0, max(0.0, self.p0 + (event.mouse_region_x - self.x0) * 0.002))
-            if abs(p - st.profile) > 1e-4:
-                st.profile = p
-            self._header(context, st)
+        if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
+            dx = event.mouse_region_x - self.last_x
+            self.last_x = event.mouse_region_x
+            self.mouse = (event.mouse_region_x, event.mouse_region_y)
+            if not self.typed.active():
+                self._drag(st, dx * (0.1 if event.shift else 1.0), event.ctrl)
+            self._header(context)
             return {'RUNNING_MODAL'}
-        if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'NUMPAD_PLUS', 'NUMPAD_MINUS'} and event.value == 'PRESS':
-            if event.ctrl:
-                return {'PASS_THROUGH'}
-            st.segments = max(1, st.segments + (1 if event.type in {'WHEELUPMOUSE', 'NUMPAD_PLUS'} else -1))
-            self._header(context, st)
+        if event.value != 'PRESS':
             return {'RUNNING_MODAL'}
-        if event.type in {'LEFTMOUSE', 'RET', 'NUMPAD_ENTER', 'SPACE'} and event.value == 'PRESS':
-            self.segments, self.profile = st.segments, st.profile
-            if context.area is not None:
-                context.area.header_text_set(None)
+        if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'NUMPAD_PLUS', 'NUMPAD_MINUS'}:
+            up = event.type in {'WHEELUPMOUSE', 'NUMPAD_PLUS'}
+            self._wheel(st, up, event.ctrl)
+            self._header(context)
+            return {'RUNNING_MODAL'}
+        if self.typed.feed(event):
+            if event.type == 'TAB':
+                self._typed(st, self.typed.values.get((self.typed.field - 1) % self.typed.fields),
+                            (self.typed.field - 1) % self.typed.fields)
+            self._header(context)
+            return {'RUNNING_MODAL'}
+        if event.type == 'H':
+            self.show_help = not self.show_help
+            self._header(context)
+            return {'RUNNING_MODAL'}
+        if event.type in {'RET', 'NUMPAD_ENTER'} and self.typed.active():
+            f = self.typed.field
+            self._typed(st, self.typed.commit(), f)
+            self._header(context)
+            return {'RUNNING_MODAL'}
+        if event.type in {'LEFTMOUSE', 'RET', 'NUMPAD_ENTER', 'SPACE'}:
+            self._keep(st)
+            self._end(context)
             return {'FINISHED'}
-        if event.type in {'RIGHTMOUSE', 'ESC'} and event.value == 'PRESS':
+        if event.type in {'RIGHTMOUSE', 'ESC'}:
+            if self.typed.active() and event.type == 'RIGHTMOUSE':
+                self.typed.buf = ""                 # one step back: drop the typed value first
+                return {'RUNNING_MODAL'}
             hsteps.remove_step(obj, self.index)
-            if context.area is not None:
-                context.area.header_text_set(None)
+            self.snap.restore(context)
+            self._end(context)
             return {'CANCELLED'}
         return {'RUNNING_MODAL'}
 
 
+class MODPRO_OT_to_fillet(_StripModal, _ConvertBase, bpy.types.Operator):
+    """Turn the selected chamfer strip into a round fillet tangent to both sides (closed loops and corners too)"""
+    bl_idname = "modpro.to_fillet"
+    bl_label = "To Fillet"
+    bl_options = {'REGISTER', 'UNDO'}
+    mode = 'FILLET'
+    title = "To Fillet"
+
+    def invoke(self, context, event):
+        st, ok = self._make(context)
+        if not ok:
+            return {'CANCELLED'}
+        if st is None:
+            return {'FINISHED'}
+        self.p0 = st.profile
+        return self._start(context, event, st)
+
+    def _fields(self):
+        return 2
+
+    def _rows(self, st):
+        return [("Segments", str(st.segments)), ("Profile", f"{st.profile:.2f}")]
+
+    def _legend(self):
+        return [("Move", "profile"), ("Wheel", "segments"), ("Ctrl+Wheel", "profile step"), ("Shift", "fine"),
+                ("0-9", "type segments, Tab profile"), ("LMB / Enter", "done"), ("H", "help"),
+                ("Alt / MMB", "navigate"), ("RMB / Esc", "cancel")]
+
+    def _drag(self, st, dx, ctrl):
+        p = min(1.0, max(0.0, st.profile + dx * 0.002))
+        if ctrl:
+            p = round(p * 20) / 20
+        if abs(p - st.profile) > 1e-5:
+            st.profile = p
+
+    def _wheel(self, st, up, ctrl):
+        if ctrl:
+            st.profile = min(1.0, max(0.0, round(st.profile * 20 + (1 if up else -1)) / 20))
+        else:
+            st.segments = max(1, min(64, st.segments + (1 if up else -1)))
+
+    def _typed(self, st, v, field):
+        if v is None:
+            return
+        if field == 0:
+            st.segments = max(1, min(64, int(round(v))))
+        else:
+            st.profile = min(1.0, max(0.0, v))
+
+    def _keep(self, st):
+        self.segments, self.profile = st.segments, st.profile
+
+
 class MODPRO_OT_to_chamfer(_ConvertBase, bpy.types.Operator):
-    """Fillet -> Chamfer (MeshMachine): turn the selected fillet / round bevel strip into one flat face across.
-Editable in the History"""
+    """Turn the selected fillet or round bevel strip into one flat chamfer face across"""
     bl_idname = "modpro.to_chamfer"
     bl_label = "To Chamfer"
     bl_options = {'REGISTER', 'UNDO'}
@@ -856,15 +1422,93 @@ Editable in the History"""
 
 
 class MODPRO_OT_unchamfer(_ConvertBase, bpy.types.Operator):
-    """Unchamfer / Unfuse (MeshMachine): remove the selected chamfer or fillet strip; the two sides meet again in a
-sharp corner. The faces around keep their topology. Editable in the History"""
+    """Remove the selected chamfer or fillet strip so the two sides meet again in a sharp corner"""
     bl_idname = "modpro.unchamfer"
     bl_label = "Unchamfer"
     bl_options = {'REGISTER', 'UNDO'}
     mode = 'UNCHAMFER'
 
 
-classes = (MODPRO_OT_to_fillet, MODPRO_OT_to_chamfer, MODPRO_OT_unchamfer)
+class MODPRO_OT_strip_width(_StripModal, _ConvertBase, bpy.types.Operator):
+    """Make a chamfer or fillet strip wider or narrower after the fact, keeping its shape and UVs"""
+    bl_idname = "modpro.strip_width"
+    bl_label = "Strip Width"
+    bl_options = {'REGISTER', 'UNDO'}
+    mode = 'WIDTH'
+    title = "Strip Width"
+
+    scale: FloatProperty(name="Width", default=1.0, min=0.02, max=50.0, soft_max=4.0, precision=3,
+                         description="New width as a factor of the strip's width now")
+
+    def _params(self):
+        return dict(cf_scale=self.scale)
+
+    def _done_text(self):
+        n, k = change_width.last
+        return f"{n} cross sections, width x{k:.3g}" + (" (limited by the faces next to it)"
+                                                        if k < self.scale - 1e-6 else "")
+
+    def invoke(self, context, event):
+        obj = context.active_object
+        self.scale = 1.0
+        st, ok = self._make(context)
+        if not ok:
+            return {'CANCELLED'}
+        if st is None:
+            return {'FINISHED'}
+        bm = bmesh.from_edit_mesh(obj.data)
+        try:
+            self.w0 = strip_width([f for f in bm.faces if f.select and len(f.verts) == 4])
+        except StripError:
+            self.w0 = 0.0
+        self.k = 1.0
+        return self._start(context, event, st)
+
+    def _fields(self):
+        return 1
+
+    def _rows(self, st):
+        from . import modalkeys as MK
+        n, k = change_width.last
+        rows = [("Width", f"{MK.unit(self.w0 * k)}  (x{k:.2f})")]
+        if k < st.cf_scale - 1e-4:
+            rows.append(("Limit", "the next edge of a side face"))
+        return rows
+
+    def _legend(self):
+        return [("Move", "width"), ("Ctrl+Wheel", "width x1.1"), ("Shift", "fine"), ("Ctrl", "round x0.05"),
+                ("0-9", "type the width"), ("LMB / Enter", "done"), ("H", "help"), ("Alt / MMB", "navigate"),
+                ("RMB / Esc", "cancel")]
+
+    def _set(self, st, k):
+        k = min(max(k, 0.02), 50.0)
+        self.k = k
+        if abs(st.cf_scale - k) > 1e-6:
+            st.cf_scale = k
+            obj = bpy.data.objects.get(self.obj_name)
+            if obj is not None and obj.mode == 'EDIT':
+                tidy_selection(obj)
+
+    def _drag(self, st, dx, ctrl):
+        from math import exp
+        k = self.k * exp(dx / 250.0)
+        if ctrl:
+            k = max(round(k * 20) / 20, 0.05)
+        self._set(st, k)
+
+    def _wheel(self, st, up, ctrl):
+        self._set(st, self.k * (1.1 if up else 1 / 1.1))
+
+    def _typed(self, st, v, field):
+        if v is None or v <= 0 or self.w0 <= 0:
+            return
+        self._set(st, v / self.w0)
+
+    def _keep(self, st):
+        self.scale = st.cf_scale
+
+
+classes = (MODPRO_OT_to_fillet, MODPRO_OT_to_chamfer, MODPRO_OT_unchamfer, MODPRO_OT_strip_width)
 
 
 def register():

@@ -18,12 +18,32 @@ from bpy_extras import view3d_utils
 from bpy.props import FloatProperty, BoolProperty, EnumProperty, IntProperty, PointerProperty
 
 PROFILES = [('U', "Round", "Rounded groove"), ('V', "V", "V-shaped groove"), ('SQUARE', "Square", "Flat-bottom groove")]
-SIDES = [('BOTH', "Both", ""), ('LEFT', "Left", ""), ('RIGHT', "Right", ""), ('NONE', "Centre", "On the line itself")]
+SIDES = [('BOTH', "Both", ""), ('LEFT', "Left", ""), ('RIGHT', "Right", ""), ('NONE', "Center", "On the line itself")]
 STYLES = [('DOME', "Dome", "Round-head rivets"), ('FLAT', "Flat", "Flat-head rivets"),
           ('FLUSH', "Flush", "Flush rivets: just a disc in the surface")]
 
 
 # ------------------------------------------------------------------ settings
+
+_timers = []        # every timer this module registered: unregister() removes the ones still pending
+
+
+def _timer_add(fn, **kw):
+    """bpy.app.timers.register that remembers fn, so disabling the add-on leaves no timer behind."""
+    _timers[:] = [f for f in _timers if bpy.app.timers.is_registered(f)]
+    _timers.append(fn)
+    return bpy.app.timers.register(fn, **kw)
+
+
+def _timers_clear():
+    for f in _timers:
+        try:
+            if bpy.app.timers.is_registered(f):
+                bpy.app.timers.unregister(f)
+        except (ValueError, RuntimeError):
+            pass
+    _timers.clear()
+
 def _upd(self, context):
     obj = self.id_data
     if isinstance(obj, bpy.types.Object) and self.target is not None:
@@ -569,7 +589,7 @@ _pending = set()
 def schedule(curve):
     _pending.add(curve.name)
     if not bpy.app.timers.is_registered(_flush):
-        bpy.app.timers.register(_flush, first_interval=0.12)
+        _timer_add(_flush, first_interval=0.12)
 
 
 def _flush():
@@ -806,9 +826,12 @@ class MODPRO_OT_panel_line_remove(bpy.types.Operator):
 
     def execute(self, context):
         curves = {owner_of(o) for o in context.selected_objects} - {None}
+        if not curves:
+            self.report({'WARNING'}, "Select a panel line first")
+            return {'CANCELLED'}
         for c in curves:
             remove_line(c)
-        return {'FINISHED'} if curves else {'CANCELLED'}
+        return {'FINISHED'}
 
 
 def draw_settings(layout, obj):
@@ -854,6 +877,7 @@ def register():
 
 
 def unregister():
+    _timers_clear()
     if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)
     if _draw["handle"] is not None:

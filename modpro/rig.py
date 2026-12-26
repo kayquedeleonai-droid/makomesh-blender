@@ -141,7 +141,7 @@ def make_mechanism(context, parts, kind, origin, axis, amount, name=None, group=
         _prop(ax, "amount", amount, subtype='DISTANCE', description="How far it slides when fully open")
     _prop(ax, "open", 0.0, min=0.0, max=1.0, soft_min=0.0, soft_max=1.0, subtype='FACTOR',
           description="0 = closed, 1 = open")
-    _prop(ax, "factor", factor, min=-2.0, max=2.0, description="How this part follows its group (-1 = opposite)")
+    _prop(ax, "factor", factor, min=-2.0, max=2.0, description="How this part follows its group (−1 = opposite)")
     ax["group"] = group
     context.view_layer.update()
     for p in parts:
@@ -280,7 +280,7 @@ def make_car(context, body, wheels, forward='Y', max_steer=radians(35)):
     root = _empty(context, f"Car Rig · {body.name}", root_m, 'ARROWS', _size([body]) * 0.6)
     root[RIG_KEY] = "CAR"
     _prop(root, "drive", 0.0, subtype='DISTANCE', description="Distance driven: the wheels roll")
-    _prop(root, "steer", 0.0, min=-1.0, max=1.0, subtype='FACTOR', description="-1 left · 1 right")
+    _prop(root, "steer", 0.0, min=-1.0, max=1.0, subtype='FACTOR', description="−1 left · 1 right")
     _prop(root, "max_steer", max_steer, subtype='ANGLE', description="Steering angle at full lock")
     _prop(root, "auto_roll", 1.0, min=0.0, max=1.0, description="1 = wheels also roll when you move the rig")
     root["forward"] = forward
@@ -395,7 +395,7 @@ class MODPRO_OT_rig_hinge(bpy.types.Operator):
     bl_label = "Hinge"
     bl_options = {'REGISTER', 'UNDO'}
 
-    kind: EnumProperty(items=[('HINGE', "Hinge", ""), ('SLIDE', "Slide", "")], default='HINGE')
+    kind: EnumProperty(name="Kind", items=[('HINGE', "Hinge", ""), ('SLIDE', "Slide", "")], default='HINGE')
     axis: EnumProperty(name="Axis", default='X', items=[('X', "X", ""), ('Y', "Y", ""), ('Z', "Z", "")],
                        description="Part axis to turn around / slide along (Object Mode)")
     angle: FloatProperty(name="Angle", default=radians(90), subtype='ANGLE')
@@ -536,7 +536,7 @@ class MODPRO_OT_rig_reset(bpy.types.Operator):
     bl_label = "Close All"
     bl_options = {'REGISTER', 'UNDO'}
 
-    open_all: BoolProperty(default=False, options={'SKIP_SAVE'})
+    open_all: BoolProperty(name="Open All", default=False, options={'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, props):
@@ -568,7 +568,7 @@ class MODPRO_OT_rig_remove(bpy.types.Operator):
     bl_label = "Remove Rig"
     bl_options = {'REGISTER', 'UNDO'}
 
-    name: StringProperty(default="", options={'SKIP_SAVE'})
+    name: StringProperty(name="Name", default="", options={'SKIP_SAVE'})
 
     def execute(self, context):
         mech = bpy.data.objects.get(self.name) if self.name else owner_of(context.active_object)
@@ -586,7 +586,7 @@ class MODPRO_OT_rig_rewire(bpy.types.Operator):
     bl_label = "Apply Group"
     bl_options = {'REGISTER', 'UNDO'}
 
-    name: StringProperty()
+    name: StringProperty(name="Name", )
 
     def execute(self, context):
         m = bpy.data.objects.get(self.name)

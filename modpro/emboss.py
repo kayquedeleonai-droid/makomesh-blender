@@ -6,6 +6,7 @@ scale the handle to move, turn and scale the text. Text, font, size, height and 
 from math import radians
 
 import bpy
+from .editcheck import guard_poll
 from bpy.props import EnumProperty, StringProperty
 from bpy_extras import view3d_utils
 from bpy_extras.io_utils import ImportHelper
@@ -17,7 +18,14 @@ GROUP = "Mako Emboss"
 HANDLE_KEY = "modpro_emboss_of"
 
 
-def _menu(sock, value):
+def _menu(sock, value, node=None, prop=None):
+    if sock is None:            # older Blender: a node property instead of a menu socket
+        if node is not None and prop and hasattr(node, prop):
+            try:
+                setattr(node, prop, value.upper())
+            except (TypeError, ValueError):
+                pass
+        return
     try:
         sock.default_value = value
     except (TypeError, ValueError):
@@ -34,7 +42,7 @@ def emboss_group():
     spec = [
         ("Handle", 'NodeSocketObject', None, None, None, "Move, turn and scale this to place the text"),
         ("Text", 'NodeSocketString', "TEXT", None, None, None),
-        ("Font", 'NodeSocketFont', None, None, None, None),
+        ("Font", 'NodeSocketFont', None, None, None, None),     # Blender 5.1+ (before: the node's font)
         ("Size", 'NodeSocketFloat', 0.1, 0.0, 1e4, "Letter height"),
         ("Spacing", 'NodeSocketFloat', 1.0, 0.0, 10.0, "Space between letters"),
         ("Logo", 'NodeSocketObject', None, None, None, "A curve (e.g. an imported SVG) or flat mesh, drawn on its XY"),
@@ -47,6 +55,8 @@ def emboss_group():
         ("Clean Join", 'NodeSocketBool', True, None, None, "Merge raised letters into the part (off = faster)"),
     ]
     for name, st, d, lo, hi, desc in spec:
+        if st == 'NodeSocketFont' and not hasattr(bpy.types, "NodeTreeInterfaceSocketFont"):
+            continue
         sk = I.new_socket(name, in_out='INPUT', socket_type=st)
         if d is not None:
             sk.default_value = d
@@ -69,7 +79,7 @@ def emboss_group():
     inv = N.new('FunctionNodeInvertMatrix')
     L.new(M, inv.inputs[0])
     tl = N.new('GeometryNodeTransform')
-    _menu(S(tl.inputs, "Mode"), "Matrix")
+    _menu(S(tl.inputs, "Mode"), "Matrix", tl, "mode")
     L.new(Iv("Geometry"), S(tl.inputs, "Geometry"))
     L.new(S(inv.outputs, "Matrix"), S(tl.inputs, "Transform"))
     target_local = S(tl.outputs, "Geometry")
@@ -78,10 +88,13 @@ def emboss_group():
     s2c = N.new('GeometryNodeStringToCurves')
     L.new(Iv("Text"), S(s2c.inputs, "String"))
     L.new(Iv("Size"), S(s2c.inputs, "Size"))
-    L.new(Iv("Font"), S(s2c.inputs, "Font"))
+    if S(s2c.inputs, "Font") is not None and S(gi.outputs, "Font") is not None:
+        L.new(Iv("Font"), S(s2c.inputs, "Font"))
+    elif hasattr(s2c, "font"):                       # Blender < 5.1: the font is a property of the node
+        s2c.font = default_font()
     L.new(Iv("Spacing"), S(s2c.inputs, "Character Spacing"))
-    _menu(S(s2c.inputs, "Align X"), "Center")
-    _menu(S(s2c.inputs, "Align Y"), "Middle")
+    _menu(S(s2c.inputs, "Align X"), "Center", s2c, "align_x")
+    _menu(S(s2c.inputs, "Align Y"), "Middle", s2c, "align_y")
     rz = N.new('GeometryNodeRealizeInstances')
     L.new(S(s2c.outputs, "Curve Instances"), S(rz.inputs, "Geometry"))
     linfo = N.new('GeometryNodeObjectInfo')
@@ -171,7 +184,7 @@ def emboss_group():
     L.new(S(flip.outputs, "Geometry"), S(setp.inputs, "Geometry"))
     L.new(S(psw.outputs, "Output"), S(setp.inputs, "Position"))
     back = N.new('GeometryNodeTransform')
-    _menu(S(back.inputs, "Mode"), "Matrix")
+    _menu(S(back.inputs, "Mode"), "Matrix", back, "mode")
     L.new(S(setp.outputs, "Geometry"), S(back.inputs, "Geometry"))
     L.new(M, S(back.inputs, "Transform"))
     stamp = S(back.outputs, "Geometry")
@@ -387,14 +400,15 @@ def nearest_to_cursor(context, target):
     return mw @ loc, (mw.inverted().transposed().to_3x3() @ nrm).normalized()
 
 
+@guard_poll
 class MODPRO_OT_emboss(bpy.types.Operator):
     """Click on the part where the text (or the selected logo curve) goes. Right click / Enter: at the 3D cursor"""
     bl_idname = "modpro.emboss"
     bl_label = "Emboss"
     bl_options = {'REGISTER', 'UNDO'}
 
-    mode: EnumProperty(items=[('RAISE', "Emboss", "Raised letters"), ('ENGRAVE', "Engrave", "Letters cut in")])
-    source: EnumProperty(items=[('TEXT', "Text", ""), ('LOGO', "Logo", "The selected curve / flat mesh")])
+    mode: EnumProperty(name="Mode", items=[('RAISE', "Emboss", "Raised letters"), ('ENGRAVE', "Engrave", "Letters cut in")])
+    source: EnumProperty(name="Source", items=[('TEXT', "Text", ""), ('LOGO', "Logo", "The selected curve / flat mesh")])
     text: StringProperty(name="Text", default="TEXT")
 
     @classmethod
@@ -405,6 +419,11 @@ class MODPRO_OT_emboss(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
+        from .nature import needs_blender
+        why = needs_blender(5, 1)            # the node group's Font input (NodeSocketFont) came in Blender 5.1
+        if why:
+            cls.poll_message_set(why)
+            return False
         o = context.active_object
         return o is not None and o.type == 'MESH' and context.mode == 'OBJECT'
 
@@ -488,6 +507,10 @@ class MODPRO_OT_emboss_font(bpy.types.Operator, ImportHelper):
             self.report({'WARNING'}, str(e))
             return {'CANCELLED'}
         set_input(m, "Font", f)
+        if m.node_group is not None and S(m.node_group.interface.items_tree, "Font") is None:
+            for n in m.node_group.nodes:             # Blender < 5.1: one font per emboss node group
+                if n.bl_idname == 'GeometryNodeStringToCurves' and hasattr(n, "font"):
+                    n.font = f
         o.update_tag()
         return {'FINISHED'}
 
@@ -498,8 +521,8 @@ class MODPRO_OT_emboss_edit(bpy.types.Operator):
     bl_label = "Emboss"
     bl_options = {'REGISTER', 'UNDO'}
 
-    name: StringProperty()
-    action: EnumProperty(items=[('HANDLE', "Move It", ""), ('REMOVE', "Remove", ""), ('FLIP', "Raise / Engrave", ""),
+    name: StringProperty(name="Name", )
+    action: EnumProperty(name="Action", items=[('HANDLE', "Move It", ""), ('REMOVE', "Remove", ""), ('FLIP', "Raise / Engrave", ""),
                                 ('OPEN', "Open", "")])
 
     @classmethod

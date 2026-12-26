@@ -27,7 +27,7 @@ ALIGN_MODES = [
     ('CENTER', "Center", "Line up the centers"),
     ('MAX', "Max", "Line up the maximum sides"),
     ('ON_MAX', "Next to +", "Place against the + side of the target (touching)"),
-    ('ON_MIN', "Next to -", "Place against the - side of the target (touching)"),
+    ('ON_MIN', "Next to −", "Place against the − side of the target (touching)"),
 ]
 
 
@@ -37,8 +37,8 @@ class MODPRO_OT_align_to(bpy.types.Operator):
     bl_label = "Align to Active"
     bl_options = {'REGISTER', 'UNDO'}
 
-    axis: EnumProperty(items=AXES, default='X')
-    mode: EnumProperty(items=ALIGN_MODES, default='CENTER')
+    axis: EnumProperty(name="Axis", items=AXES, default='X')
+    mode: EnumProperty(name="Mode", items=ALIGN_MODES, default='CENTER')
     gap: FloatProperty(name="Gap", default=0.0, subtype='DISTANCE', description="Space left when placing next to")
     to_cursor: BoolProperty(name="To 3D Cursor", default=False)
 
@@ -87,7 +87,7 @@ class MODPRO_OT_distribute(bpy.types.Operator):
     bl_label = "Distribute"
     bl_options = {'REGISTER', 'UNDO'}
 
-    axis: EnumProperty(items=AXES, default='X')
+    axis: EnumProperty(name="Axis", items=AXES, default='X')
     by: EnumProperty(name="By", default='GAPS', items=[
         ('GAPS', "Equal Gaps", "Same empty space between parts"),
         ('CENTERS', "Equal Centers", "Same distance between centers")])

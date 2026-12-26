@@ -491,7 +491,7 @@ spread them, click to apply"""
     def _text(self, context, event):
         hud(event, [("QUICK LOOPS", WHITE, 12), (f"{self.count} loop{'s' if self.count > 1 else ''} · spread "
                                                  f"{self.spread:.2f}", GOLD, 11),
-                    ("Wheel = how many · Ctrl+move = spread · click apply · Esc", GREY, 9.5)])
+                    ("Wheel = how many · Ctrl+move = spread · click apply · Esc cancel", GREY, 9.5)])
         _redraw(context)
 
     def modal(self, context, event):
@@ -544,7 +544,7 @@ def slide_merge(bm, v_from, v_to):
 
 
 class MODPRO_OT_slide_merge(bpy.types.Operator):
-    """Merge by dragging: press on a vertex, drag it onto another one, release. Neighbours along an edge are
+    """Merge by dragging: press on a vertex, drag it onto another one, release. Neighbors along an edge are
 preferred, so the topology stays clean"""
     bl_idname = "modpro.slide_merge"
     bl_label = "Slide Merge"
@@ -589,7 +589,7 @@ preferred, so the topology stays clean"""
             else:
                 set_lines(self.obj.matrix_world, [], MERGE_COLOR)
             hud(event, [("SLIDE MERGE", WHITE, 12), ("Press on a vertex and drag it onto another", GOLD, 11),
-                        ("Release merges · Esc / right click ends", GREY, 9.5)])
+                        ("Release merges · Esc / right-click ends", GREY, 9.5)])
         else:
             nbrs = [e.other_vert(self.src) for e in self.src.link_edges]
             self.dst = self._nearest_vert(context, mx, my, nbrs, 60)
@@ -666,7 +666,7 @@ Ctrl+click slides the loop instead. Selected edges are used when you click one o
             self.loop = self.edge_loop(e)
         set_lines(self.obj.matrix_world, self.loop, LOOP_COLOR)
         hud(event, [("SMART SLIDE", WHITE, 12), ("Click and drag: new parallel loop", GOLD, 11),
-                    ("Ctrl+click: slide the loop · Esc", GREY, 9.5)])
+                    ("Ctrl+click: slide the loop · Esc cancel", GREY, 9.5)])
         _redraw(context)
 
     def modal(self, context, event):
@@ -769,7 +769,7 @@ Click places it · wheel turns it (Ctrl: 5° steps) · Shift+click places a copy
             self.obj.matrix_world = place_matrix(self.obj, loc, nrm, self.angle)
         hud(event, [("ATTACH", WHITE, 12),
                      (f"on {hit[2].name}" if on else "Move over a surface", GOLD, 11),
-                     (f"turn {math.degrees(self.angle):.0f}° · wheel turns · click place · Shift+click copy · Esc",
+                     (f"turn {math.degrees(self.angle):.0f}° · wheel turns · click place · Shift+click copy · Esc cancel",
                       GREY, 9.5),
                      (f"B  blend into the surface: {'ON' if self.blend else 'off'}", GOLD if self.blend else GREY, 9.5)])
         _redraw(context)

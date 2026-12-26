@@ -1,8 +1,8 @@
 """Bevel tools: Variable Bevel (per-edge widths), Vertex Bevel, Clean + Bevel (after booleans), Edit Edge Flow.
 
 All of them are editable History steps (see stepkinds.py). The interactive versions are modal:
-drag = width, wheel = segments, Alt+click an edge (Variable Bevel) = give that edge its own width,
-click / Enter = done, right click / Esc = cancel (the step is removed).
+drag = width, wheel = segments, E over an edge (Variable Bevel) = give that edge its own width,
+click / Enter = done, right-click / Esc = cancel (the step is removed).
 """
 
 import bmesh
@@ -47,6 +47,8 @@ def remove_step(obj, index):
     history.replay(obj, check_manual=False)
     if mod_name and obj.modifiers.get(mod_name) is not None:
         obj.modifiers.remove(obj.modifiers[mod_name])
+    from .hsteps import drop_empty_history
+    drop_empty_history(obj)
 
 
 def _pixel_size(context, co_world):
@@ -70,19 +72,35 @@ def _sel_center(obj):
 
 
 class _StepModal:
-    """Drag = width field, wheel = segments field on the History step this operator just made."""
+    """The shared modal keys (modalkeys.KEYS) on the History step this operator just made: move = width (Shift =
+    fine, Ctrl = round), wheel = segments, Ctrl+wheel = width x1.1, typed numbers (Tab = width / segments, Enter =
+    apply), H = help, Alt / middle mouse = navigate, click / Enter / Space = done, right click / Esc = cancel (the step
+    is removed, the select mode goes back)."""
     width_field = "width"
     seg_field = "segments"
     title = "Bevel"
 
     def _start_modal(self, context, event, st):
+        from . import modalkeys as MK
         obj = context.active_object
         self.obj_name = obj.name
         self.index = _step_index(obj, st)
         self.x0 = event.mouse_region_x
+        self.last_x = event.mouse_region_x
+        self.mouse = (event.mouse_region_x, event.mouse_region_y)
         self.w0 = getattr(st, self.width_field)
         self.px = _pixel_size(context, _sel_center(obj))
         self.edge_mid = None
+        self.typed = MK.Typed(2)
+        self.show_help = True
+        self.region = context.region
+        if not hasattr(self, "_sel_mode"):
+            self._sel_mode = tuple(context.tool_settings.mesh_select_mode)
+        if not hasattr(self, "_snap"):
+            from .chamfer import SelSnapshot
+            self._snap = SelSnapshot(context, obj)
+        self.hud = MK.HudHandle()
+        self.hud.add(self._draw_hud)
         context.window_manager.modal_handler_add(self)
         self._header(context)
         return {'RUNNING_MODAL'}
@@ -94,52 +112,119 @@ class _StepModal:
         h = obj.modpro_hist
         return obj, (h.steps[self.index] if 0 <= self.index < len(h.steps) else None)
 
+    def _rows(self, st):
+        from .modalkeys import unit
+        rows = [("Width", unit(getattr(st, self.width_field))), ("Segments", str(getattr(st, self.seg_field)))]
+        if self.typed.active():
+            rows.append(("Typed " + ("width" if self.typed.field == 0 else "segments"), self.typed.text()))
+        return rows
+
+    def _legend(self):
+        out = [("Move", "width"), ("Shift", "fine"), ("Ctrl", "round"), ("Wheel", "segments"),
+               ("Ctrl+Wheel", "width x1.1"), ("0-9 Tab Enter", "type width / segments")]
+        if self._alt_click_ok():
+            out.append(("E over an edge", "its own width"))
+        return out + [("LMB / Enter", "done"), ("H", "help"), ("Alt / MMB", "navigate"), ("RMB / Esc", "cancel")]
+
+    def _draw_hud(self):
+        try:
+            from . import modalkeys as MK
+            _obj, st = self._step(bpy.context)
+            if st is None or self.region is None:
+                return
+            MK.draw_card(self.region, self.mouse, self.title, "", self._rows(st), self._legend(), self.show_help)
+        except Exception:
+            pass
+
     def _header(self, context, extra=""):
         _obj, st = self._step(context)
         if st is None or context.area is None:
             return
         txt = (f"{self.title}: width {getattr(st, self.width_field):.4f} · segments {getattr(st, self.seg_field)}"
-               f"{extra}  |  drag = width · wheel = segments · click/Enter = done · Esc = cancel")
+               f"{extra}  |  drag = width · wheel = segments · type = value · click/Enter = done · Esc = cancel")
         context.area.header_text_set(txt)
+        context.area.tag_redraw()
 
     def _finish(self, context):
+        if getattr(self, "hud", None) is not None:
+            self.hud.remove()
         if context.area is not None:
             context.area.header_text_set(None)
+            context.area.tag_redraw()
 
     def _drag(self, context, event, st):
-        w = max(1e-5, self.w0 + (event.mouse_region_x - self.x0) * self.px)
-        setattr(st, self.width_field, w)
+        dx = event.mouse_region_x - self.last_x
+        self.last_x = event.mouse_region_x
+        w = getattr(st, self.width_field) + dx * self.px * (0.1 if event.shift else 1.0)
+        if event.ctrl:
+            from .drawcut import nice_step
+            g = nice_step(max(self.w0, 1e-5) / 5)
+            w = round(w / g) * g
+        setattr(st, self.width_field, max(1e-5, w))
 
     def modal(self, context, event):
+        from . import modalkeys as MK
         obj, st = self._step(context)
         if st is None:
             self._finish(context)
             return {'CANCELLED'}
-        if event.type in {'MIDDLEMOUSE', 'TRACKPADPAN', 'TRACKPADZOOM'} or (event.alt and event.type == 'LEFTMOUSE'
-                                                                              and not self._alt_click_ok()):
+        if event.type == 'E' and event.value == 'PRESS' and self._alt_click_ok():
+            self._alt_click(context, event, obj, st)        # E over an edge: drag that edge's own width
+            return {'RUNNING_MODAL'}
+        if MK.is_nav(event, self.typed.active()):
             return {'PASS_THROUGH'}
-        if event.type == 'MOUSEMOVE':
-            self._drag(context, event, st)
+        if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
+            self.mouse = (event.mouse_region_x, event.mouse_region_y)
+            if not self.typed.active():
+                self._drag(context, event, st)
             self._header(context)
             return {'RUNNING_MODAL'}
-        if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'NUMPAD_PLUS', 'NUMPAD_MINUS'} and event.value == 'PRESS':
+        if event.value != 'PRESS':
+            return {'RUNNING_MODAL'}
+        if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'NUMPAD_PLUS', 'NUMPAD_MINUS'}:
+            up = event.type in {'WHEELUPMOUSE', 'NUMPAD_PLUS'}
             if event.ctrl:
-                return {'PASS_THROUGH'}
-            d = 1 if event.type in {'WHEELUPMOUSE', 'NUMPAD_PLUS'} else -1
-            setattr(st, self.seg_field, max(1, getattr(st, self.seg_field) + d))
+                setattr(st, self.width_field, max(1e-5, getattr(st, self.width_field) * (1.1 if up else 1 / 1.1)))
+            else:
+                setattr(st, self.seg_field, max(1, min(64, getattr(st, self.seg_field) + (1 if up else -1))))
             self._header(context)
             return {'RUNNING_MODAL'}
-        if event.type == 'LEFTMOUSE' and event.value == 'PRESS' and event.alt and self._alt_click_ok():
-            self._alt_click(context, event, obj, st)
+        if self.typed.feed(event):
+            if event.type == 'TAB':
+                self._typed(st, self.typed.values.get(1 - self.typed.field), 1 - self.typed.field)
+            self._header(context)
             return {'RUNNING_MODAL'}
-        if event.type in {'LEFTMOUSE', 'RET', 'NUMPAD_ENTER', 'SPACE'} and event.value == 'PRESS':
+        if event.type == 'H':
+            self.show_help = not self.show_help
+            self._header(context)
+            return {'RUNNING_MODAL'}
+        if event.type in {'RET', 'NUMPAD_ENTER'} and self.typed.active():
+            f = self.typed.field
+            self._typed(st, self.typed.commit(), f)
+            self._header(context)
+            return {'RUNNING_MODAL'}
+        if event.type in {'LEFTMOUSE', 'RET', 'NUMPAD_ENTER', 'SPACE'}:
             self._finish(context)
             return {'FINISHED'}
-        if event.type in {'RIGHTMOUSE', 'ESC'} and event.value == 'PRESS':
+        if event.type in {'RIGHTMOUSE', 'ESC'} or (event.type == 'Z' and event.ctrl):
+            if self.typed.active() and event.type == 'RIGHTMOUSE':
+                self.typed.buf = ""
+                return {'RUNNING_MODAL'}
             remove_step(obj, self.index)
+            context.tool_settings.mesh_select_mode = self._sel_mode
+            self._snap.mode = self._sel_mode
+            self._snap.restore(context)
             self._finish(context)
             return {'CANCELLED'}
         return {'RUNNING_MODAL'}
+
+    def _typed(self, st, v, field):
+        if v is None:
+            return
+        if field == 0 and v > 0:
+            setattr(st, self.width_field, v)
+        elif field == 1:
+            setattr(st, self.seg_field, max(1, min(64, int(round(v)))))
 
     def _alt_click_ok(self):
         return False
@@ -196,9 +281,7 @@ def edge_width(st, mid):
 
 
 class MODPRO_OT_variable_bevel(_StepModal, bpy.types.Operator):
-    """Bevel the selected edges with widths you can vary per edge (non-destructive Bevel modifier driven by a
-per-edge weight). Drag = width, wheel = segments, Alt+click an edge then drag = that edge's own width.
-Editable later in the History"""
+    """Bevel the selected edges with a live width you can vary per edge (E over an edge), as an editable step"""
     bl_idname = "modpro.variable_bevel"
     bl_label = "Variable Bevel"
     bl_options = {'REGISTER', 'UNDO'}
@@ -247,10 +330,9 @@ Editable later in the History"""
         self._header(context, "  · own width for one edge")
 
     def _drag(self, context, event, st):
-        w = max(1e-5, self.w0 + (event.mouse_region_x - self.x0) * self.px)
         if self.edge_mid is None:
-            st.width = w
-            return
+            return _StepModal._drag(self, context, event, st)
+        w = max(1e-5, self.w0 + (event.mouse_region_x - self.x0) * self.px)
         SK.vb_set_override(st, self.edge_mid, w)
         obj = bpy.data.objects.get(self.obj_name)
         history.replay(obj, check_manual=False)
@@ -299,6 +381,9 @@ class MODPRO_OT_vertex_bevel(_StepModal, bpy.types.Operator):
         return {'FINISHED'} if self._make(context) is not None else {'CANCELLED'}
 
     def invoke(self, context, event):
+        self._sel_mode = tuple(context.tool_settings.mesh_select_mode)
+        from .chamfer import SelSnapshot
+        self._snap = SelSnapshot(context, context.active_object)
         st = self._make(context)
         if st is None:
             return {'CANCELLED'}
@@ -397,8 +482,7 @@ flat faces, mark sharp + bevel weight by angle, add a Bevel modifier and hardene
 # ---------------------------------------------------------------------------
 
 class MODPRO_OT_edit_edge_flow(bpy.types.Operator):
-    """Move the selected edge loops so they follow the curvature of the loops around them (like Maya's Edit Edge
-Flow). Adjust 1 = follow the curve, 0 = straight between the neighbours. Editable in the History"""
+    """Move the selected edge loops so they follow the curvature of the loops around them, as an editable step"""
     bl_idname = "modpro.edit_edge_flow"
     bl_label = "Edit Edge Flow"
     bl_options = {'REGISTER', 'UNDO'}

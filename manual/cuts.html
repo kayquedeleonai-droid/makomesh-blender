@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuts · Mako Mesh Manual</title>
+<meta name="description" content="Draw a cutter right on the surface, cut a hole in one stroke, keep every cutter live — then clean the result and turn it into quads.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="assets/favicon-32.png">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem('mako-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body style="--pc:#ff5c47;--pcl:#ea1b00">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <button class="burger" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')"><span></span></button>
+  <a class="brand" href="index.html" aria-label="Mako Mesh manual home"><svg class="lk lk-d" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 887 200"><g><defs><linearGradient id="mk" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><g transform="translate(200,0) scale(-1,1)"><line x1="24" y1="152" x2="182" y2="152" stroke="#4fd8ff" stroke-width="3" stroke-linecap="round" opacity=".6"/><path d="M46 152 C66 108 88 58 128 28 C114 78 122 124 160 152 Z" fill="url(#mk)"/><line x1="128" y1="28" x2="88" y2="58" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="88" cy="58" r="4" fill="#fff"/><line x1="128" y1="28" x2="114" y2="78" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="114" cy="78" r="4" fill="#fff"/><line x1="46" y1="152" x2="66" y2="108" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="66" cy="108" r="4" fill="#fff"/><line x1="160" y1="152" x2="122" y2="124" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="122" cy="124" r="4" fill="#fff"/><rect x="122" y="22" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="40" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="154" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/></g></g><path d="M220.52832702888583 152.0H235.18079436038514V118.00434147180192C235.18079436038514 112.58824793672628 234.79393053645117 101.9978507565337 234.64885660247592 93.24505674002751C237.2118294360385 102.91665233837689 240.11330811554333 113.023469738652 241.80583734525447 118.00434147180192L253.94368982118294 152.0H266.3716901650619L278.31611072902336 118.00434147180192C280.00863995873453 112.87839580467676 283.0551925722146 102.38471458046769 285.4730914718019 92.66476100412655C285.32801753782667 101.75606086657497 284.94115371389273 112.58824793672628 284.94115371389273 118.00434147180192V152.0H299.78705295735904V79.94661279229712H277.05880330123796L265.5496045392022 113.023469738652C264.0988651994498 117.61747764786796 261.87439821182943 127.24071526822559 260.23022696011003 135.02634972489685C258.5376977303989 127.19235729023384 256.31323074277856 117.5691196698762 254.86249140302613 113.023469738652L243.1598607290234 79.94661279229712H220.52832702888583Z M324.4825051581843 152.0H340.779143741403L346.1468792984869 135.26813961485556H371.728249656121L377.2894171251719 152.0H393.6827716643741L368.4399071526822 79.94661279229712H349.0967159559835ZM349.8220856258597 123.71058287482806 351.9014786795048 117.23061382393398C354.0775876891334 109.97691712517195 356.20533872077027 101.41755502063273 358.6232376203576 91.50416953232462C361.13785247592847 101.32083906464925 363.41067744154054 109.8318431911967 365.7318603851444 117.23061382393398L367.90796939477303 123.71058287482806Z M418.4265818431912 152.0H433.175765130674V131.39950137551583L442.7506447730399 120.85746217331499L463.20606946354883 152.0H480.66329951856943L452.9541781292985 111.13750859697387L479.8895718707015 79.94661279229712H461.8520460797799L444.20138411279225 100.64382737276479C439.4139442916093 106.44678473177441 436.0772438101788 110.99243466299862 432.93397524071526 116.0216643741403L433.175765130674 99.62830983493811V79.94661279229712H418.4265818431912Z M537.1299432599725 152.96715955983493C556.2313445667124 152.96715955983493 570.7387379642365 139.47528370013754 570.7387379642365 116.0216643741403C570.7387379642365 92.47132909215956 556.2313445667124 78.97945323246218 537.1299432599725 78.97945323246218C518.0285419532324 78.97945323246218 503.52114855570835 92.47132909215956 503.52114855570835 116.0216643741403C503.52114855570835 139.4269257221458 518.0285419532324 152.96715955983493 537.1299432599725 152.96715955983493ZM537.1299432599725 139.86214752407153C525.9592503438789 139.86214752407153 518.5121217331499 131.44785935350757 518.5121217331499 116.0216643741403C518.5121217331499 100.54711141678129 525.9592503438789 92.08446526822559 537.1299432599725 92.08446526822559C548.300636176066 92.08446526822559 555.747764786795 100.49875343878955 555.747764786795 116.0216643741403C555.747764786795 131.44785935350757 548.300636176066 139.86214752407153 537.1299432599725 139.86214752407153Z" fill="#ececee"/><path d="M613.6999656121045 152.0H622.4527596286107V110.84736072902339C622.4527596286107 105.28619325997249 622.2593277166437 96.77518913342504 622.1142537826685 89.90835625859697C624.9673744841815 98.37100240715269 627.7721372077028 106.78529057771664 629.3679504814305 110.84736072902339L645.712947042641 152.0H653.6920134112792L669.7952200825309 110.84736072902339C671.4393913342503 106.64021664374141 674.4375859697386 97.98413858321871 677.048916781293 89.76328232462174C676.8554848693259 97.25876891334251 676.7104109353506 105.52798314993123 676.7104109353506 110.84736072902339V152.0H685.7533528198073V79.94661279229712H672.648340784044L655.1427527510316 125.4031121045392C653.7403713892709 129.0299604539202 651.5159044016506 136.13858321870703 649.8233751719395 141.7964666437414C648.1308459422282 135.94515130674003 645.8580209766162 128.88488651994498 644.5039975928472 125.4031121045392L626.7566196698762 79.94661279229712H613.6999656121045Z M724.8265990371389 153.16059147180192C735.9005759972489 153.16059147180192 743.9763583218706 147.59942400275102 746.4909731774414 139.4269257221458L738.0766850068775 137.10574277854195C736.0456499312241 142.6185522696011 731.2582101100412 145.42331499312243 724.8749570151306 145.42331499312243C715.3000773727647 145.42331499312243 708.7233923658871 139.23349381017883 708.2881705639614 127.91772696011004H747.361416781293V124.29087861072902C747.361416781293 104.31903370013755 735.2719222833562 97.25876891334251 723.8110814993122 97.25876891334251C709.0618982118293 97.25876891334251 699.4870185694634 108.81632565337001 699.4870185694634 125.4031121045392C699.4870185694634 142.03825653370015 709.1586141678129 153.16059147180192 724.8265990371389 153.16059147180192ZM708.3365285419532 120.5673143053645C708.8684662998623 112.2981000687758 714.5263497248968 104.99604539202201 723.8110814993122 104.99604539202201C732.7089494497936 104.99604539202201 737.6898211829435 111.3792984869326 738.5119068088032 120.5673143053645Z M778.2138067400275 153.16059147180192C790.8835969738651 153.16059147180192 799.5396750343879 146.24540061898213 799.5396750343879 136.76723693259973C799.5396750343879 129.36846629986246 794.9456671251719 124.484310522696 785.1289975928473 122.16312757909216L776.956499312242 120.22880845942228C770.6216041953232 118.72971114167814 767.8651994497936 116.50524415405778 767.8651994497936 112.49153198074278C767.8651994497936 107.99424002751032 772.7009972489683 104.65753954607979 779.1326083218706 104.65753954607979C786.0961571526822 104.65753954607979 789.1427097661623 108.42946182943604 790.6418070839064 112.2981000687758L798.5241574965612 110.26706499312243C796.0579006189821 102.67486244841817 790.2065852819807 97.25876891334251 779.0842503438789 97.25876891334251C767.5750515818431 97.25876891334251 759.0640474552957 103.73873796423659 759.0640474552957 113.023469738652C759.0640474552957 120.61567228335626 763.7547713204951 125.45147008253095 773.5714408528197 127.7726530261348L782.5660247592847 129.90040405777165C787.8854023383768 131.1577114855571 790.4967331499312 133.62396836313619 790.4967331499312 137.3475326685007C790.4967331499312 141.7964666437414 785.6609353507565 145.52003094910592 778.117090784044 145.52003094910592C771.6371217331499 145.52003094910592 767.2365457359009 142.86034215955982 765.689090440165 136.91231086657496L757.4198762035763 138.89498796423658C759.3541953232461 148.22807771664375 767.0914718019256 153.16059147180192 778.2138067400275 153.16059147180192Z M820.8171853507565 119.60015474552958C820.8171853507565 110.36378094910592 826.6685006877578 105.0927613480055 834.4541351444292 105.0927613480055C841.9979797111416 105.0927613480055 846.6403455983493 110.07363308115544 846.6403455983493 118.3912052957359V152.0H855.3931396148555V117.6658356258597C855.3931396148555 103.98052785419532 847.9943689821183 97.25876891334251 837.0654659559834 97.25876891334251C830.0052011691885 97.25876891334251 824.347317744154 100.11188961485557 820.8171853507565 107.31722833562586V79.94661279229712H812.112749312242V152.0H820.8171853507565Z" fill="#acb2bb"/></svg><svg class="lk lk-l" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 887 200"><g><defs><linearGradient id="mk" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><g transform="translate(200,0) scale(-1,1)"><line x1="24" y1="152" x2="182" y2="152" stroke="#2563eb" stroke-width="3" stroke-linecap="round" opacity=".6"/><path d="M46 152 C66 108 88 58 128 28 C114 78 122 124 160 152 Z" fill="url(#mk)"/><line x1="128" y1="28" x2="88" y2="58" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="88" cy="58" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="128" y1="28" x2="114" y2="78" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="114" cy="78" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="46" y1="152" x2="66" y2="108" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="66" cy="108" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="160" y1="152" x2="122" y2="124" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="122" cy="124" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><rect x="122" y="22" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="40" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="154" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/></g></g><path d="M220.52832702888583 152.0H235.18079436038514V118.00434147180192C235.18079436038514 112.58824793672628 234.79393053645117 101.9978507565337 234.64885660247592 93.24505674002751C237.2118294360385 102.91665233837689 240.11330811554333 113.023469738652 241.80583734525447 118.00434147180192L253.94368982118294 152.0H266.3716901650619L278.31611072902336 118.00434147180192C280.00863995873453 112.87839580467676 283.0551925722146 102.38471458046769 285.4730914718019 92.66476100412655C285.32801753782667 101.75606086657497 284.94115371389273 112.58824793672628 284.94115371389273 118.00434147180192V152.0H299.78705295735904V79.94661279229712H277.05880330123796L265.5496045392022 113.023469738652C264.0988651994498 117.61747764786796 261.87439821182943 127.24071526822559 260.23022696011003 135.02634972489685C258.5376977303989 127.19235729023384 256.31323074277856 117.5691196698762 254.86249140302613 113.023469738652L243.1598607290234 79.94661279229712H220.52832702888583Z M324.4825051581843 152.0H340.779143741403L346.1468792984869 135.26813961485556H371.728249656121L377.2894171251719 152.0H393.6827716643741L368.4399071526822 79.94661279229712H349.0967159559835ZM349.8220856258597 123.71058287482806 351.9014786795048 117.23061382393398C354.0775876891334 109.97691712517195 356.20533872077027 101.41755502063273 358.6232376203576 91.50416953232462C361.13785247592847 101.32083906464925 363.41067744154054 109.8318431911967 365.7318603851444 117.23061382393398L367.90796939477303 123.71058287482806Z M418.4265818431912 152.0H433.175765130674V131.39950137551583L442.7506447730399 120.85746217331499L463.20606946354883 152.0H480.66329951856943L452.9541781292985 111.13750859697387L479.8895718707015 79.94661279229712H461.8520460797799L444.20138411279225 100.64382737276479C439.4139442916093 106.44678473177441 436.0772438101788 110.99243466299862 432.93397524071526 116.0216643741403L433.175765130674 99.62830983493811V79.94661279229712H418.4265818431912Z M537.1299432599725 152.96715955983493C556.2313445667124 152.96715955983493 570.7387379642365 139.47528370013754 570.7387379642365 116.0216643741403C570.7387379642365 92.47132909215956 556.2313445667124 78.97945323246218 537.1299432599725 78.97945323246218C518.0285419532324 78.97945323246218 503.52114855570835 92.47132909215956 503.52114855570835 116.0216643741403C503.52114855570835 139.4269257221458 518.0285419532324 152.96715955983493 537.1299432599725 152.96715955983493ZM537.1299432599725 139.86214752407153C525.9592503438789 139.86214752407153 518.5121217331499 131.44785935350757 518.5121217331499 116.0216643741403C518.5121217331499 100.54711141678129 525.9592503438789 92.08446526822559 537.1299432599725 92.08446526822559C548.300636176066 92.08446526822559 555.747764786795 100.49875343878955 555.747764786795 116.0216643741403C555.747764786795 131.44785935350757 548.300636176066 139.86214752407153 537.1299432599725 139.86214752407153Z" fill="#0e0f11"/><path d="M613.6999656121045 152.0H622.4527596286107V110.84736072902339C622.4527596286107 105.28619325997249 622.2593277166437 96.77518913342504 622.1142537826685 89.90835625859697C624.9673744841815 98.37100240715269 627.7721372077028 106.78529057771664 629.3679504814305 110.84736072902339L645.712947042641 152.0H653.6920134112792L669.7952200825309 110.84736072902339C671.4393913342503 106.64021664374141 674.4375859697386 97.98413858321871 677.048916781293 89.76328232462174C676.8554848693259 97.25876891334251 676.7104109353506 105.52798314993123 676.7104109353506 110.84736072902339V152.0H685.7533528198073V79.94661279229712H672.648340784044L655.1427527510316 125.4031121045392C653.7403713892709 129.0299604539202 651.5159044016506 136.13858321870703 649.8233751719395 141.7964666437414C648.1308459422282 135.94515130674003 645.8580209766162 128.88488651994498 644.5039975928472 125.4031121045392L626.7566196698762 79.94661279229712H613.6999656121045Z M724.8265990371389 153.16059147180192C735.9005759972489 153.16059147180192 743.9763583218706 147.59942400275102 746.4909731774414 139.4269257221458L738.0766850068775 137.10574277854195C736.0456499312241 142.6185522696011 731.2582101100412 145.42331499312243 724.8749570151306 145.42331499312243C715.3000773727647 145.42331499312243 708.7233923658871 139.23349381017883 708.2881705639614 127.91772696011004H747.361416781293V124.29087861072902C747.361416781293 104.31903370013755 735.2719222833562 97.25876891334251 723.8110814993122 97.25876891334251C709.0618982118293 97.25876891334251 699.4870185694634 108.81632565337001 699.4870185694634 125.4031121045392C699.4870185694634 142.03825653370015 709.1586141678129 153.16059147180192 724.8265990371389 153.16059147180192ZM708.3365285419532 120.5673143053645C708.8684662998623 112.2981000687758 714.5263497248968 104.99604539202201 723.8110814993122 104.99604539202201C732.7089494497936 104.99604539202201 737.6898211829435 111.3792984869326 738.5119068088032 120.5673143053645Z M778.2138067400275 153.16059147180192C790.8835969738651 153.16059147180192 799.5396750343879 146.24540061898213 799.5396750343879 136.76723693259973C799.5396750343879 129.36846629986246 794.9456671251719 124.484310522696 785.1289975928473 122.16312757909216L776.956499312242 120.22880845942228C770.6216041953232 118.72971114167814 767.8651994497936 116.50524415405778 767.8651994497936 112.49153198074278C767.8651994497936 107.99424002751032 772.7009972489683 104.65753954607979 779.1326083218706 104.65753954607979C786.0961571526822 104.65753954607979 789.1427097661623 108.42946182943604 790.6418070839064 112.2981000687758L798.5241574965612 110.26706499312243C796.0579006189821 102.67486244841817 790.2065852819807 97.25876891334251 779.0842503438789 97.25876891334251C767.5750515818431 97.25876891334251 759.0640474552957 103.73873796423659 759.0640474552957 113.023469738652C759.0640474552957 120.61567228335626 763.7547713204951 125.45147008253095 773.5714408528197 127.7726530261348L782.5660247592847 129.90040405777165C787.8854023383768 131.1577114855571 790.4967331499312 133.62396836313619 790.4967331499312 137.3475326685007C790.4967331499312 141.7964666437414 785.6609353507565 145.52003094910592 778.117090784044 145.52003094910592C771.6371217331499 145.52003094910592 767.2365457359009 142.86034215955982 765.689090440165 136.91231086657496L757.4198762035763 138.89498796423658C759.3541953232461 148.22807771664375 767.0914718019256 153.16059147180192 778.2138067400275 153.16059147180192Z M820.8171853507565 119.60015474552958C820.8171853507565 110.36378094910592 826.6685006877578 105.0927613480055 834.4541351444292 105.0927613480055C841.9979797111416 105.0927613480055 846.6403455983493 110.07363308115544 846.6403455983493 118.3912052957359V152.0H855.3931396148555V117.6658356258597C855.3931396148555 103.98052785419532 847.9943689821183 97.25876891334251 837.0654659559834 97.25876891334251C830.0052011691885 97.25876891334251 824.347317744154 100.11188961485557 820.8171853507565 107.31722833562586V79.94661279229712H812.112749312242V152.0H820.8171853507565Z" fill="#4a4f57"/></svg><span class="man">Manual</span></a>
+  <div class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z M15.5 15.5l5 5"/></svg>
+    <input id="q" type="search" placeholder="Search tools, keys, how-tos" autocomplete="off" aria-label="Search the manual">
+    <span class="hint"><kbd>/</kbd></span>
+    <div id="results" class="results" role="listbox" hidden></div>
+  </div>
+  <span class="ver">v0.71.0</span>
+  <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
+    <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
+    <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+  </button>
+</header>
+<div class="shell">
+<nav class="side" aria-label="Manual">
+<div class="ng"><p>Start</p><ul>
+<li><a href="index.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Mako Mesh Manual</a></li>
+<li><a href="getting-started.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Getting Started</a></li>
+</ul></div>
+<div class="ng"><p>Modeling</p><ul>
+<li><a href="create.html"><i style="--c:#ffac2e;--cl:#a86600"></i>Create</a></li>
+<li><a href="curves-deform.html"><i style="--c:#30e3ff;--cl:#008296"></i>Curves &amp; Deform</a></li>
+<li><a href="cuts.html" aria-current="page" class="on"><i style="--c:#ff5c47;--cl:#ea1b00"></i>Cuts</a></li>
+<li><a href="finish.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Bevels &amp; Finish</a></li>
+<li><a href="smart-inset.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Smart Inset</a></li>
+<li><a href="edit-mode.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Edit Mode Tools</a></li>
+<li><a href="history.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>History</a></li>
+<li><a href="measure-pivot.html"><i style="--c:#bbff51;--cl:#508400"></i>Measure, Pivot &amp; Align</a></li>
+</ul></div>
+<div class="ng"><p>Retopology</p><ul>
+<li><a href="retopo.html"><i style="--c:#ff70d0;--cl:#e00097"></i>Retopo</a></li>
+<li><a href="sheet-rig.html"><i style="--c:#bbff51;--cl:#508400"></i>Sheet Rig</a></li>
+</ul></div>
+<div class="ng"><p>Pipeline</p><ul>
+<li><a href="export-qc.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Export &amp; Studio QC</a></li>
+<li><a href="bake-uv.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Bake &amp; UV</a></li>
+</ul></div>
+<div class="ng"><p>Workflow</p><ul>
+<li><a href="workflow.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Palette, Shortcuts, Profiles &amp; Favorites</a></li>
+<li><a href="preferences.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Preferences</a></li>
+<li><a href="keymaps.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Keymaps</a></li>
+</ul></div>
+<div class="ng"><p>Reference</p><ul>
+<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>More Modules</a></li>
+<li><a href="troubleshooting.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Troubleshooting &amp; FAQ</a></li>
+<li><a href="changelog.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Changelog</a></li>
+<li><a href="license.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>License &amp; Credits</a></li>
+</ul></div>
+</nav>
+<main id="main">
+  <div class="hero">
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M14.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M8.6 15.4L18 3 M15.4 15.4L6 3"/></svg><span>Mako Mesh 0.71.0 · Blender 4.2.0+ · tested on 5.3.1</span></p>
+    <h1>Cuts</h1>
+    <p class="lede">Draw a cutter right on the surface, cut a hole in one stroke, keep every cutter live — then clean the result and turn it into quads.</p>
+  </div>
+  <div class="content">
+<figure class="shot narrow"><a href="img/panel/tab_cortes.png" class="zoom"><img alt="The Cuts tab." src="img/panel/tab_cortes.png" loading="lazy"></a><figcaption>Cuts: live cutters first, then Panel Lines, Text &amp; Logo, the hard-surface tools and the Section View.</figcaption></figure>
+<h2 id="which-cut-tool"><a class="anchor" href="#which-cut-tool" aria-hidden="true">#</a>Which cut tool?</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>You want…</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A cut drawn exactly where the mouse is, sized by typing, still editable later</td>
+<td><a href="#tool-draw_cutter">Draw Cutter</a></td>
+</tr>
+<tr>
+<td>A quick hole while blocking out</td>
+<td><a href="#tool-instant_cut">Instant Cut</a></td>
+</tr>
+<tr>
+<td>A cutter object you move and scale like any part</td>
+<td><a href="#live-cutters">Box / Cylinder / Slot / Sphere</a></td>
+</tr>
+<tr>
+<td>A bevel made by a cut along an edge</td>
+<td><a href="#tool-edge_cutter">Edge Cutter</a></td>
+</tr>
+<tr>
+<td>To fix the mess booleans leave behind</td>
+<td><a href="#tool-boolean_cleanup">Boolean Cleanup</a></td>
+</tr>
+<tr>
+<td>To make the cut part subdivide cleanly</td>
+<td><a href="#tool-quad_cage">Quad Cage</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Every cut is a boolean. New cuts use Blender's <strong>Exact</strong> solver; turn on <strong>Fast booleans (Manifold)</strong> in <a href="preferences.html">Preferences</a> for 2–8× faster cuts on closed meshes. Parts that aren't closed get a warning before a cut.</p>
+<section class="tool" id="tool-draw_cutter" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.draw_cutter">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 20.5h19 M4.5 20.5V12.5h8.5v8 M14 15l6.5-6.5a1.5 1.5 0 0 0-2.1-2.1L11.9 12.9l-.6 2.7Z"/></svg></span><div class="tt"><h3 id="draw-cutter"><a class="anchor" href="#draw-cutter" aria-hidden="true">#</a>Draw Cutter</h3><p class="where">Cuts tab</p></div></header>
+<p class="what">Draw a box, circle, polygon or lasso right on the face under the mouse, pull its depth and click. The cut is live while you draw and stays editable (a hidden cutter parented to the part). Shift = square, Ctrl = grid, M = Cut / Slice / Union / Inset, T = through, wheel = bevel, X/Y/Z = mirror, A = array, type numbers = size</p>
+<p>Draw Cutter works in three stages: <strong>hover</strong> to pick the face and the shape, <strong>draw</strong> the outline on that face, then pull the <strong>depth</strong>. The cut updates live the whole time, and the cutter stays attached to the part (hidden), so you can change it later.</p>
+<h4>Steps</h4>
+<ol>
+<li>Hover the face you want to cut. The outline snaps to that face's plane.</li>
+<li>Pick a shape — <span class="kc"><kbd>B</kbd></span> box, <span class="kc"><kbd>C</kbd></span> circle, <span class="kc"><kbd>P</kbd></span> polygon, <span class="kc"><kbd>L</kbd></span> lasso, or <span class="kc"><kbd>Tab</kbd></span> to cycle — and a mode with <span class="kc"><kbd>M</kbd></span> or <span class="kc"><kbd>1</kbd></span>–<span class="kc"><kbd>4</kbd></span>: <strong>Cut</strong>, <strong>Slice</strong> (keeps the cut-out piece as its own part), <strong>Union</strong> (pulls the shape out of the surface) or <strong>Inset</strong> (a groove along the outline).</li>
+<li>Drag (box, circle, lasso) or click the corners (polygon; click the first corner or press <span class="kc"><kbd>Enter</kbd></span> to close). Type numbers for an exact size, <span class="kc"><kbd>Enter</kbd></span> for the next value.</li>
+<li>Move the mouse to set the depth, <span class="kc"><kbd>T</kbd></span> to cut through everything, and click to finish.</li>
+</ol>
+<h4>Keys</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Keys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hover</td>
+<td><span class="kc"><kbd>B</kbd></span> <span class="kc"><kbd>C</kbd></span> <span class="kc"><kbd>P</kbd></span> <span class="kc"><kbd>L</kbd></span> or <span class="kc"><kbd>Tab</kbd></span> shape · <span class="kc"><kbd>M</kbd></span> or <span class="kc"><kbd>1</kbd></span>–<span class="kc"><kbd>4</kbd></span> mode · <span class="kc"><kbd>Alt</kbd></span> + mouse navigates · <span class="kc"><kbd>Esc</kbd></span></td>
+</tr>
+<tr>
+<td>Draw</td>
+<td><span class="kc"><kbd>Shift</kbd></span> square (polygon: 15° steps) · <span class="kc"><kbd>Ctrl</kbd></span> grid snap · <kbd>[</kbd> <kbd>]</kbd> grid size · numbers = size · <span class="kc"><kbd>Backspace</kbd></span> removes a typed digit or the last polygon point · <span class="kc"><kbd>Enter</kbd></span> next · <span class="kc"><kbd>RMB</kbd></span> back · <span class="kc"><kbd>Esc</kbd></span> cancel</td>
+</tr>
+<tr>
+<td>Depth</td>
+<td>Mouse = depth · <span class="kc"><kbd>T</kbd></span> through all · <span class="kc"><kbd>Wheel</kbd></span> bevel segments (circle: sides) · <span class="kc"><kbd>Ctrl</kbd><kbd>Wheel</kbd></span> bevel width · <span class="kc"><kbd>Shift</kbd><kbd>Wheel</kbd></span> inset width · <span class="kc"><kbd>X</kbd></span> <span class="kc"><kbd>Y</kbd></span> <span class="kc"><kbd>Z</kbd></span> mirror · <span class="kc"><kbd>A</kbd></span> / <span class="kc"><kbd>Shift</kbd><kbd>A</kbd></span> array count · <span class="kc"><kbd>H</kbd></span> hide the cutter · click = done · <span class="kc"><kbd>RMB</kbd></span> back</td>
+</tr>
+</tbody>
+</table></div>
+<h4>Change it later</h4>
+<p>Select the cutter (<strong>Cutters</strong> shows them) and run <strong>Adjust Draw Cutter</strong>, then tune depth, through, bevel, inset, mirror, array and circle sides in Blender's <em>Adjust Last Operation</em> panel.</p>
+</section>
+<figure class="shot"><a href="img/models/drawcut_before_after.png" class="zoom"><img alt="Before and after: five Draw Cutter cuts on one part (cut, inset, union, a circle through, a beveled mirrored box)." src="img/models/drawcut_before_after.png" loading="lazy"></a><figcaption>Five stacked Draw Cutter cuts on one cube: Cut, Inset, Union, Circle through, and a beveled box mirrored on Y.</figcaption></figure>
+<section class="tool" id="tool-draw_cutter_adjust" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.draw_cutter_adjust">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 8.5h9v9h-9Z M3.5 6.5h3v3h-3Z M13.5 16.5h3v3h-3Z M16.5 7.5l4-4 M17 3.5h3.5V7"/></svg></span><div class="tt"><h3 id="adjust-draw-cutter"><a class="anchor" href="#adjust-draw-cutter" aria-hidden="true">#</a>Adjust Draw Cutter</h3><p class="where">Cuts tab</p></div></header>
+<p class="what">Change a Draw Cutter after the fact: depth, through, bevel, inset, mirror, array, circle sides. Select the cutter (Show/Hide Cuts), run this, then tune it in Adjust Last Operation</p>
+
+</section>
+
+<aside class="co co-planned" id="planned-drawcut_make_intersect" data-planned="drawcut_make_intersect"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 7.5V12l3 2"/></svg><b>Draw Cutter: Make, Intersect and snapping</b> <span class="pill">Not in this version yet</span></div><p>New Draw Cutter modes (<strong>Make</strong> — a new part from the outline — and <strong>Intersect</strong>) and snapping of the outline to edges and vertices are on the way. This section is filled in when they ship.</p></aside>
+
+<section class="tool" id="tool-instant_cut" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.instant_cut">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M14.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M8.6 15.4L18 3 M15.4 15.4L6 3"/></svg></span><div class="tt"><h3 id="instant-cut"><a class="anchor" href="#instant-cut" aria-hidden="true">#</a>Instant Cut</h3><p class="where">Cuts tab</p></div></header>
+<p class="what">Draw a rectangle, circle or freehand shape over the part and it is cut through right away (a regular Mako cutter, movable later). R / C / F switch shapes, Ctrl = square, Esc = cancel</p>
+<h4>Steps</h4>
+<ol>
+<li>Select the part.</li>
+<li><strong>Instant Cut</strong>, then drag over the part. <span class="kc"><kbd>R</kbd></span> / <span class="kc"><kbd>C</kbd></span> / <span class="kc"><kbd>F</kbd></span> (or <span class="kc"><kbd>Tab</kbd></span>) switch between rectangle, circle and freehand; <span class="kc"><kbd>Ctrl</kbd></span> keeps it square or round.</li>
+<li>Release: the part is cut through. The cutter is a regular Mako cutter — move it later, or apply it.</li>
+</ol>
+<p>Self-crossing freehand strokes are handled, and the tool has a redo panel (<em>Adjust Last Operation</em>).</p>
+</section>
+
+<aside class="co co-planned" id="planned-repeat_last_cut" data-planned="repeat_last_cut"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 7.5V12l3 2"/></svg><b>Repeat Last Cut</b> <span class="pill">Not in this version yet</span></div><p>Repeat the last cut on another spot or another part with one key. This section is filled in when the feature ships.</p></aside>
+<h2 id="live-cutters"><a class="anchor" href="#live-cutters" aria-hidden="true">#</a>Live cutters</h2>
+<p><strong>Box</strong>, <strong>Cylinder</strong>, <strong>Slot</strong> and <strong>Sphere</strong> add a cutter object to the active part — in Edit Mode it is centered on the selection and goes through the surface. The cut stays live: move, rotate or scale the cutter any time. <strong>Make Cutters</strong> turns the selected parts into cutters of the active one (select the target last).</p>
+<div class="tgrid">
+<ul class="tg">
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.add_cutter"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8H10A6 6 0 0 0 16 14V21H3Z M10 8A6 6 0 1 1 16 14"/></svg></span><div><b>Box</b><span>Create a cutter. In Edit Mode it spawns centered on the selection, through the surface</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.add_cutter"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6a7 2.75 0 1 0 14 0a7 2.75 0 1 0 -14 0 M5 6v12a7 2.75 0 0 0 14 0V6"/></svg></span><div><b>Cylinder</b><span>Create a cutter. In Edit Mode it spawns centered on the selection, through the surface</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.add_cutter"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5H18A3 3 0 0 1 21 8V16A3 3 0 0 1 18 19H6A3 3 0 0 1 3 16V8A3 3 0 0 1 6 5Z M9 10h6a2 2 0 0 1 0 4H9a2 2 0 0 1 0-4Z"/></svg></span><div><b>Slot</b><span>Create a cutter. In Edit Mode it spawns centered on the selection, through the surface</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.add_cutter"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M3 12a9 3.5 0 0 0 18 0"/></svg></span><div><b>Sphere</b><span>Create a cutter. In Edit Mode it spawns centered on the selection, through the surface</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.selected_to_cutters"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3 L5 3 M7 3 L9 3 M11 3 L13 3 M13 3 L13 5 M13 7 L13 9 M13 11 L13 13 M13 13 L11 13 M9 13 L7 13 M5 13 L3 13 M3 13 L3 11 M3 9 L3 7 M3 5 L3 3 M6 6h4v4h-4Z M14 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M18.8 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M16.3 18.3L20.6 13 M20.5 18.3L16.2 13"/></svg></span><div><b>Make Cutters</b><span>Selected parts become cutters of the active object (select the target last)</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.toggle_cutters"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></span><div><b>Cutters (0)</b><span>Show/hide the active part&#x27;s cutters</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.apply_cutters"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8 L11 4 L19 8 L11 12Z M3 12.5 L11 16.5 L19 12.5 M14 18.2l2.6 2.6L21.5 15.5"/></svg></span><div><b>Apply</b><span>Apply all cuts to the mesh and delete the cutters</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.seam_bevel"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9H9l3 4 3-4h6.5 M2.5 19h19 M12 13v6"/></svg></span><div><b>Seam Bevel</b><span>Round the seams where the cuts meet the part (live: move a cutter and the rounding follows)</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.curve_cutter"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13C6 3 10 15 14 4 M3 17 L4.6 17 M6.2 17 L7.8 17 M9.4 17 L11 17 M14 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M18.8 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M16.3 18.3L20.6 13 M20.5 18.3L16.2 13"/></svg></span><div><b>Curve to Cutter</b><span>Turn the selected closed curve into a cutter for the other selected part (or the active one)</span></div></li>
+</ul>
+</div>
+<ul>
+<li><strong>Cutters (N)</strong> shows or hides the cutters (N is how many the part has). <strong>Apply</strong> bakes all cuts into the mesh and deletes the cutters.</li>
+<li>Overlapping cutters get slightly different depths automatically, so their faces don't fight.</li>
+<li><strong>Seam Bevel</strong> rounds the seams where the cuts meet the part, and the rounding follows when you move a cutter.</li>
+</ul>
+<section class="tool" id="tool-edge_cutter" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.edge_cutter">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5L19 5c1.8 3.5.5 8-4.5 9.5Z M10.5 13.5l-7 7"/></svg></span><div class="tt"><h3 id="edge-cutter"><a class="anchor" href="#edge-cutter" aria-hidden="true">#</a>Edge Cutter</h3><p class="where">Cuts tab <span class="also">also in More › Edit</span></p></div></header>
+<p class="what">A clean bevel made with a boolean cut, in Edit or Object Mode: point at an edge, press and drag for the width, wheel for segments, C flat/round, Tab what to cut (face border, loop, edge). Uses the selected edges when there are any. The cut stays editable (select the cutter: Width, Segments, Shape)</p>
+<h4>Keys</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Keys</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag</td>
+<td>Width</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Wheel</kbd></span></td>
+<td>Segments</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>C</kbd></span></td>
+<td>Round ↔ chamfer</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Tab</kbd></span></td>
+<td>What to cut: face border, loop or edge</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Shift</kbd></span></td>
+<td>Fine</td>
+</tr>
+</tbody>
+</table></div>
+<p>The cut stays editable: select the cutter to change Width, Segments and Shape. <strong>Use Part's Bevel</strong> gives it the same width and segments as the part's own Bevel modifier.</p>
+</section>
+
+<figure class="sprite"><div class="sp" style="--frames:12;background-image:url(img/explainers/modpro_edge_cutter.png)" role="img" aria-label="Edge Cutter: a clean bevel made with a cut."></div><figcaption>Edge Cutter: a clean bevel made with a cut.</figcaption></figure>
+
+<section class="tool" id="tool-boolean_cleanup" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.boolean_cleanup">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5h11v11h-11Z M18 2.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z M17.5 14l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5Z"/></svg></span><div class="tt"><h3 id="boolean-cleanup"><a class="anchor" href="#boolean-cleanup" aria-hidden="true">#</a>Boolean Cleanup</h3><p class="where">Cuts tab</p></div></header>
+<p class="what">After the cuts, weld doubles and near points on the seams, collapse tiny edges, fix sliver faces, dissolve coplanar splits into clean n-gons (optional quads on flat caps), fix normals — and report what was fixed. One editable History step</p>
+<h4>Options</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Apply Cuts First</strong></td>
+<td>Bake the live cuts before cleaning</td>
+</tr>
+<tr>
+<td><strong>Weld Distance</strong> / <strong>Seam Merge</strong></td>
+<td>Merge doubled vertices, and near points along the cut seams</td>
+</tr>
+<tr>
+<td><strong>Tiny Edges</strong></td>
+<td>Collapse edges shorter than this</td>
+</tr>
+<tr>
+<td><strong>Flat Angle</strong></td>
+<td>Dissolve splits between faces flatter than this</td>
+</tr>
+<tr>
+<td><strong>Quads on Flat Caps</strong></td>
+<td>Turn flat n-gon caps into quads</td>
+</tr>
+<tr>
+<td><strong>Fix Normals</strong></td>
+<td>Make the normals consistent</td>
+</tr>
+</tbody>
+</table></div>
+<p>The report tells you what was fixed. The step is editable in the <a href="history.html">History</a>.</p>
+</section>
+<figure class="shot"><a href="img/models/boolclean_before_after.png" class="zoom"><img alt="Boolean Cleanup, before and after." src="img/models/boolclean_before_after.png" loading="lazy"></a><figcaption>Boolean Cleanup: slivers, doubled seam points and coplanar splits removed.</figcaption></figure>
+<section class="tool" id="tool-quad_cage" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.quad_cage">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5"/></svg></span><div class="tt"><h3 id="quad-cage"><a class="anchor" href="#quad-cage" aria-hidden="true">#</a>Quad Cage</h3><p class="where">Cuts tab <span class="also">also in Retopo tab</span></p></div></header>
+<p class="what">Boolean result to an all-quad cage that subdivides cleanly and keeps its hard edges (support loops or creases). The design stays as a hidden reference: run it again on the cage to redo it with other settings</p>
+<h4>Options</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Topology</strong></td>
+<td><strong>Auto</strong> keeps a light, mostly-quad mesh and remeshes boolean results and dense meshes · <strong>Keep Topology</strong> cleans to quads and adds holding loops, the existing quads stay · <strong>Remesh</strong> builds new field-aligned quads</td>
+</tr>
+<tr>
+<td><strong>Density (faces)</strong></td>
+<td>About how many quads before the holding loops (0 = automatic)</td>
+</tr>
+<tr>
+<td><strong>Detail on Curvature</strong></td>
+<td>More quads where the surface bends</td>
+</tr>
+<tr>
+<td><strong>Hard Edge Angle</strong> / <strong>Use Sharp / Bevel / Crease Marks</strong></td>
+<td>How hard edges are found</td>
+</tr>
+<tr>
+<td><strong>Hard Edges</strong></td>
+<td><strong>Support Loops</strong> (works everywhere), <strong>Creases</strong> (fewer faces, needs a renderer that reads creases) or <strong>None</strong></td>
+</tr>
+<tr>
+<td><strong>Edge Tightness</strong></td>
+<td>How close the holding loop sits to the hard edge</td>
+</tr>
+<tr>
+<td><strong>Fit Subdivided Shape</strong>, <strong>Relax</strong>, <strong>Add Subdivision (2)</strong></td>
+<td>Shape fitting and preview</td>
+</tr>
+</tbody>
+</table></div>
+<p>The design stays hidden as a reference. Run Quad Cage again on the cage to redo it with other settings, or <strong>Cage → Design</strong> (Retopo tab) to delete the cage and show the design again.</p>
+</section>
+<figure class="shot"><a href="img/models/quadcage.png" class="zoom"><img alt="Quad Cage on a boolean result." src="img/models/quadcage.png" loading="lazy"></a><figcaption>Quad Cage on a cut part: before (left pair) and with the 0.71 field-aligned layout (right pair) — fewer poles, none on the hard edges.</figcaption></figure>
+<h2 id="panel-lines-text-and-logos"><a class="anchor" href="#panel-lines-text-and-logos" aria-hidden="true">#</a>Panel lines, text and logos</h2>
+<section class="tool" id="tool-panel_line_draw" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.panel_line_draw">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21"/></svg></span><div class="tt"><h3 id="panel-line"><a class="anchor" href="#panel-line" aria-hidden="true">#</a>Panel Line</h3><p class="where">Cuts tab</p></div></header>
+<p class="what">Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows the curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / − width, Backspace undoes a point, Enter or right click finishes, Esc cancels</p>
+<h4>Keys while drawing</h4>
+<p>Click points on the part's surface. <span class="kc"><kbd>C</kbd></span> closes the line, <span class="kc"><kbd>H</kbd></span> turns a closed line into a hatch, <span class="kc"><kbd>R</kbd></span> adds rivets, <span class="kc"><kbd>+</kbd></span> / <span class="kc"><kbd>-</kbd></span> change the width, <span class="kc"><kbd>Backspace</kbd></span> removes the last point.</p>
+<p><strong>Line + Rivets</strong> and <strong>Hatch</strong> start the same tool with rivets or hatching on. <strong>From Curve</strong> presses a selected curve onto the active part as a panel line.</p>
+</section>
+
+<div class="tgrid">
+<h4 class="tg-h">Text &amp; Logo</h4>
+<p class="tg-d">Click on the part where the text (or the selected logo curve) goes. Right click / Enter: at the 3D cursor</p>
+<ul class="tg chips">
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.emboss"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18h4v-6.5h11V18h4 M8.5 6.5L12 3l3.5 3.5"/></svg></span><div><b>Emboss</b></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.emboss"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 11h4v6.5h11V11h4 M8.5 3.5L12 7l3.5-3.5"/></svg></span><div><b>Engrave</b></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.emboss"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 20h19 M12 3.31L13.68 7.8L18.47 8.01L14.71 11L16 15.61L12 12.97L8 15.61L9.29 11L5.53 8.01L10.32 7.8Z"/></svg></span><div><b>Logo</b></div></li>
+</ul>
+</div>
+<h2 id="section-view"><a class="anchor" href="#section-view" aria-hidden="true">#</a>Section View</h2>
+<p>A live cut through the selected parts (all visible parts when none is selected), to see inside. Move or turn the <strong>Section Plane</strong> to slide the cut; the cut faces are hatched red. <strong>Cut Outline</strong> turns the section's outline into curves — for drawings, profiles or a new Sweep.</p>
+<div class="tgrid">
+<ul class="tg">
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.section"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.45 5.55A7 7 0 0 0 5.55 15.45Z M18.45 8.55A7 7 0 0 1 8.55 18.45Z M2.5 21.5l2.5-2.5 M19 5l2.5-2.5"/></svg></span><div><b>Cut X</b><span>Section View: a live cut through the selected parts (all visible parts when none is selected). Move or turn the Section Plane to slide the cut; the cut faces are hatched red</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.section"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.45 5.55A7 7 0 0 0 5.55 15.45Z M18.45 8.55A7 7 0 0 1 8.55 18.45Z M2.5 21.5l2.5-2.5 M19 5l2.5-2.5"/></svg></span><div><b>Cut Y</b><span>Section View: a live cut through the selected parts (all visible parts when none is selected). Move or turn the Section Plane to slide the cut; the cut faces are hatched red</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.section"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.45 5.55A7 7 0 0 0 5.55 15.45Z M18.45 8.55A7 7 0 0 1 8.55 18.45Z M2.5 21.5l2.5-2.5 M19 5l2.5-2.5"/></svg></span><div><b>Cut Z</b><span>Section View: a live cut through the selected parts (all visible parts when none is selected). Move or turn the Section Plane to slide the cut; the cut faces are hatched red</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.section"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 L7 12 L21 12 L17 18Z M7 9A5 5 0 0 1 17 9 M15.1 7 L17 9 L18.9 7"/></svg></span><div><b>Flip Side</b><span>Section View: a live cut through the selected parts (all visible parts when none is selected). Move or turn the Section Plane to slide the cut; the cut faces are hatched red</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.section"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></span><div><b>Show / Hide</b><span>Section View: a live cut through the selected parts (all visible parts when none is selected). Move or turn the Section Plane to slide the cut; the cut faces are hatched red</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.section_outline"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 14a8.5 3.5 0 1 0 17 0a8.5 3.5 0 1 0 -17 0 M3.5 14a8.5 8.5 0 0 1 17 0"/></svg></span><div><b>Cut Outline</b><span>Turn the section&#x27;s cut outline into curves (for drawings, profiles or a new Sweep)</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.section"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5v17h17Z M3.5 9h2.5 M3.5 13h3.5 M3.5 17h2.5 M8 16v-3.5l3.5 3.5Z"/></svg></span><div><b>Remove Cut</b><span>Section View: a live cut through the selected parts (all visible parts when none is selected). Move or turn the Section Plane to slide the cut; the cut faces are hatched red</span></div></li>
+</ul>
+</div>
+<h2 id="every-cuts-tool"><a class="anchor" href="#every-cuts-tool" aria-hidden="true">#</a>Every Cuts tool</h2>
+<div class="tgrid">
+<h4 class="tg-h">Cuts</h4>
+<ul class="tg">
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.add_cutter"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8H10A6 6 0 0 0 16 14V21H3Z M10 8A6 6 0 1 1 16 14"/></svg></span><div><b>Box</b><span>Create a cutter. In Edit Mode it spawns centered on the selection, through the surface</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.add_cutter"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6a7 2.75 0 1 0 14 0a7 2.75 0 1 0 -14 0 M5 6v12a7 2.75 0 0 0 14 0V6"/></svg></span><div><b>Cylinder</b><span>Create a cutter. In Edit Mode it spawns centered on the selection, through the surface</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.add_cutter"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5H18A3 3 0 0 1 21 8V16A3 3 0 0 1 18 19H6A3 3 0 0 1 3 16V8A3 3 0 0 1 6 5Z M9 10h6a2 2 0 0 1 0 4H9a2 2 0 0 1 0-4Z"/></svg></span><div><b>Slot</b><span>Create a cutter. In Edit Mode it spawns centered on the selection, through the surface</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.add_cutter"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M3 12a9 3.5 0 0 0 18 0"/></svg></span><div><b>Sphere</b><span>Create a cutter. In Edit Mode it spawns centered on the selection, through the surface</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.selected_to_cutters"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3 L5 3 M7 3 L9 3 M11 3 L13 3 M13 3 L13 5 M13 7 L13 9 M13 11 L13 13 M13 13 L11 13 M9 13 L7 13 M5 13 L3 13 M3 13 L3 11 M3 9 L3 7 M3 5 L3 3 M6 6h4v4h-4Z M14 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M18.8 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M16.3 18.3L20.6 13 M20.5 18.3L16.2 13"/></svg></span><div><b>Make Cutters</b><span>Selected parts become cutters of the active object (select the target last)</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.edge_cutter"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5L19 5c1.8 3.5.5 8-4.5 9.5Z M10.5 13.5l-7 7"/></svg></span><div><b>Edge Cutter</b><span>A clean bevel made with a boolean cut, in Edit or Object Mode: point at an edge, press and drag for the width, wheel for segments, C flat/round, Tab what to cut (face border, loop, edge). Uses the selected edges when there are any. The cut stays editable (select the cutter: Width, Segments, Shape)</span></div></li>
+</ul>
+<h4 class="tg-h">Panel Lines <span>· draw on the part&#x27;s surface</span></h4>
+<ul class="tg">
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21"/></svg></span><div><b>Panel Line</b><span>Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows the curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / − width, Backspace undoes a point, Enter or right click finishes, Esc cancels</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9h19 M3.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M8.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M13.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M18.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0"/></svg></span><div><b>Line + Rivets</b><span>Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows the curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / − width, Backspace undoes a point, Enter or right click finishes, Esc cancels</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M8.5 8H15.5A1.5 1.5 0 0 1 17 9.5V14.5A1.5 1.5 0 0 1 15.5 16H8.5A1.5 1.5 0 0 1 7 14.5V9.5A1.5 1.5 0 0 1 8.5 8Z M10.5 12h3"/></svg></span><div><b>Hatch</b><span>Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows the curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / − width, Backspace undoes a point, Enter or right click finishes, Esc cancels</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.panel_line_from_curve"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 15c5 0 5-6 9-6s5 3 9 3"/></svg></span><div><b>From Curve</b><span>Turn the selected curve into a panel line on the active part (its points are pressed onto the surface)</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.toggle_cutters"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></span><div><b>Cutters (0)</b><span>Show/hide the active part&#x27;s cutters</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.apply_cutters"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8 L11 4 L19 8 L11 12Z M3 12.5 L11 16.5 L19 12.5 M14 18.2l2.6 2.6L21.5 15.5"/></svg></span><div><b>Apply</b><span>Apply all cuts to the mesh and delete the cutters</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.seam_bevel"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9H9l3 4 3-4h6.5 M2.5 19h19 M12 13v6"/></svg></span><div><b>Seam Bevel</b><span>Round the seams where the cuts meet the part (live: move a cutter and the rounding follows)</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.curve_cutter"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13C6 3 10 15 14 4 M3 17 L4.6 17 M6.2 17 L7.8 17 M9.4 17 L11 17 M14 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M18.8 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M16.3 18.3L20.6 13 M20.5 18.3L16.2 13"/></svg></span><div><b>Curve to Cutter</b><span>Turn the selected closed curve into a cutter for the other selected part (or the active one)</span></div></li>
+</ul>
+<h4 class="tg-h">Text &amp; Logo</h4>
+<p class="tg-d">Click on the part where the text (or the selected logo curve) goes. Right click / Enter: at the 3D cursor</p>
+<ul class="tg chips">
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.emboss"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18h4v-6.5h11V18h4 M8.5 6.5L12 3l3.5 3.5"/></svg></span><div><b>Emboss</b></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.emboss"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 11h4v6.5h11V11h4 M8.5 3.5L12 7l3.5-3.5"/></svg></span><div><b>Engrave</b></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.emboss"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 20h19 M12 3.31L13.68 7.8L18.47 8.01L14.71 11L16 15.61L12 12.97L8 15.61L9.29 11L5.53 8.01L10.32 7.8Z"/></svg></span><div><b>Logo</b></div></li>
+</ul>
+<h4 class="tg-h">New tools</h4>
+<ul class="tg">
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.instant_cut"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M14.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M8.6 15.4L18 3 M15.4 15.4L6 3"/></svg></span><div><b>Instant Cut</b><span>Draw a rectangle, circle or freehand shape over the part and it is cut through right away (a regular Mako cutter, movable later). R / C / F switch shapes, Ctrl = square, Esc = cancel</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.quad_cage"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5"/></svg></span><div><b>Quad Cage</b><span>Boolean result to an all-quad cage that subdivides cleanly and keeps its hard edges (support loops or creases). The design stays as a hidden reference: run it again on the cage to redo it with other settings</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.draw_cutter"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 20.5h19 M4.5 20.5V12.5h8.5v8 M14 15l6.5-6.5a1.5 1.5 0 0 0-2.1-2.1L11.9 12.9l-.6 2.7Z"/></svg></span><div><b>Draw Cutter</b><span>Draw a box, circle, polygon or lasso right on the face under the mouse, pull its depth and click. The cut is live while you draw and stays editable (a hidden cutter parented to the part). Shift = square, Ctrl = grid, M = Cut / Slice / Union / Inset, T = through, wheel = bevel, X/Y/Z = mirror, A = array, type numbers = size</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.draw_cutter_adjust"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 8.5h9v9h-9Z M3.5 6.5h3v3h-3Z M13.5 16.5h3v3h-3Z M16.5 7.5l4-4 M17 3.5h3.5V7"/></svg></span><div><b>Adjust Draw Cutter</b><span>Change a Draw Cutter after the fact: depth, through, bevel, inset, mirror, array, circle sides. Select the cutter (Show/Hide Cuts), run this, then tune it in Adjust Last Operation</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.boolean_cleanup"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5h11v11h-11Z M18 2.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z M17.5 14l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5Z"/></svg></span><div><b>Boolean Cleanup</b><span>After the cuts, weld doubles and near points on the seams, collapse tiny edges, fix sliver faces, dissolve coplanar splits into clean n-gons (optional quads on flat caps), fix normals — and report what was fixed. One editable History step</span></div></li>
+</ul>
+</div>
+  </div>
+  <nav class="pn"><a class="prev" href="curves-deform.html"><span>Previous</span>Curves &amp; Deform</a><a class="next" href="finish.html"><span>Next</span>Bevels &amp; Finish</a></nav>
+  <footer class="foot">
+    <p>Mako Mesh 0.71.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
+    <p><a href="Mako-Mesh-Manual-0.71.0.pdf">Download as PDF</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
+  </footer>
+</main>
+<aside class="toc"><p>On this page</p><ul><li><a href="#which-cut-tool">Which cut tool?</a></li><li><a href="#live-cutters">Live cutters</a></li><li><a href="#panel-lines-text-and-logos">Panel lines, text and logos</a></li><li><a href="#section-view">Section View</a></li><li><a href="#every-cuts-tool">Every Cuts tool</a></li></ul></aside>
+</div>
+<div id="lb" class="lb" hidden><img alt=""></div>
+<script src="assets/search-index.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

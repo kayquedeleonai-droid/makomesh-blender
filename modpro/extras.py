@@ -1,5 +1,6 @@
 """Small utilities: Curve Array, Split Loose Parts, Copy Into, Surface from Edges."""
 import bpy
+from .editcheck import guard_poll
 import bmesh
 from bpy.props import EnumProperty, FloatProperty, IntProperty, BoolProperty, PointerProperty
 
@@ -203,6 +204,7 @@ def draw_carray(layout, obj):
 
 
 # ------------------------------------------------------------------ Split Loose Parts
+@guard_poll
 class MODPRO_OT_split_loose(bpy.types.Operator):
     """Make a separate part of every loose piece, each with its own origin at its center.
 Modifiers and materials are kept"""

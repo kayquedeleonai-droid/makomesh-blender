@@ -6,7 +6,7 @@ import bpy
 from bpy.props import EnumProperty
 from mathutils import Matrix, Vector
 
-from .nature import S, _math, _new_group, get_input, set_input
+from .nature import S, _math, _new_group, get_input, set_input, set_subtypes
 
 SEC_GROUP = "Mako Section"
 SEC_MOD = "Mako Section"
@@ -83,7 +83,8 @@ def section_group():
     try:
         place.inputs["Mode"].default_value = 'Matrix'
     except (TypeError, KeyError):
-        pass
+        if hasattr(place, "mode"):          # before Blender 5.0 the mode is a node property
+            place.mode = 'MATRIX'
     L.new(up.outputs[0], place.inputs["Geometry"])
     L.new(S(oi.outputs, "Transform"), S(place.inputs, "Transform"))
     boo = N.new('GeometryNodeMeshBoolean')
@@ -121,8 +122,28 @@ def section_group():
     return g
 
 
-def section_plane():
-    return bpy.data.objects.get(PLANE_NAME)
+PLANE_TAG = "modpro_section_plane"
+
+
+def section_plane(scene=None):
+    """This scene's Section Plane: the empty Mako made (tagged), never just any object with that name.
+    Files from before the tag: the empty the scene's section modifiers point at (it gets the tag)."""
+    if scene is None:
+        scene = bpy.context.scene
+    if scene is None:
+        return None
+    for o in scene.objects:
+        if o.get(PLANE_TAG):
+            return o
+    for o in scene.objects:
+        m = section_mod(o)
+        if m is None:
+            continue
+        p = get_input(m, "Plane")
+        if p is not None and getattr(p, "type", None) == 'EMPTY' and p.name in scene.objects:
+            p[PLANE_TAG] = 1
+            return p
+    return None
 
 
 def section_mod(obj):
@@ -151,11 +172,11 @@ Move or turn the Section Plane to slide the cut; the cut faces are hatched red""
 
     def execute(self, context):
         scn = context.scene
-        plane = section_plane()
+        plane = section_plane(scn)
         if self.action == 'REMOVE':
             for o in sectioned(scn):
                 o.modifiers.remove(section_mod(o))
-            if plane is not None:
+            if plane is not None and plane.get(PLANE_TAG):
                 bpy.data.objects.remove(plane)
             return {'FINISHED'}
         if self.action in {'FLIP', 'TOGGLE'}:
@@ -170,10 +191,19 @@ Move or turn the Section Plane to slide the cut; the cut faces are hatched red""
             return {'FINISHED'}
         parts = [o for o in context.selected_objects if o.type == 'MESH' and o is not plane] or \
             [o for o in context.visible_objects if o.type == 'MESH']
+        from .editcheck import editable_reason
+        linked = [o for o in parts if editable_reason(o, data=False)]
+        parts = [o for o in parts if o not in linked]
+        if not parts:
+            self.report({'WARNING'}, "These parts are linked from another file: make them local (or a library "
+                                     "override) to cut a section through them")
+            return {'CANCELLED'}
         if plane is None:
             plane = bpy.data.objects.new(PLANE_NAME, None)
             plane.empty_display_type = 'SINGLE_ARROW'
+            plane[PLANE_TAG] = 1
             scn.collection.objects.link(plane)
+        parts = [o for o in parts if o is not plane]
         pts = [o.matrix_world @ Vector(c) for o in parts for c in o.bound_box] or [scn.cursor.location.copy()]
         lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
         hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
@@ -184,12 +214,13 @@ Move or turn the Section Plane to slide the cut; the cut faces are hatched red""
             m = section_mod(o) or o.modifiers.new(SEC_MOD, 'NODES')
             m.node_group = section_group()
             set_input(m, "Plane", plane)
-            if len(o.data.materials) == 0:
+            if len(o.data.materials) == 0 and not editable_reason(o):
                 o.data.materials.append(None)    # keeps the part's faces off the cap material's slot
         for o in context.selected_objects:
             o.select_set(False)
-        plane.select_set(True)
-        context.view_layer.objects.active = plane
+        if plane.name in context.view_layer.objects:
+            plane.select_set(True)
+            context.view_layer.objects.active = plane
         return {'FINISHED'}
 
 
@@ -266,7 +297,7 @@ def conform_group():
         ("Keep Thickness", 'NodeSocketBool', True, None, None, "Off: flatten everything onto the surface"),
         ("Reach", 'NodeSocketFloat', 10.0, 0.0, None, "How far to look for the surface"),
     ])
-    for s in g.interface.items_tree:
+    for s in list(g.interface.items_tree):   # snapshot: changing items while iterating crashes 4.4
         if s.name in {"Offset", "Reach"} and hasattr(s, "subtype"):
             s.subtype = 'DISTANCE'
     N, L = g.nodes, g.links

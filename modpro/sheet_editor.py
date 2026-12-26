@@ -118,13 +118,13 @@ class EditorState:
         return bool(self.undo_stack)
 
     def cancel_current(self):
-        """Right click: drops only what is being done now (the drag in progress goes back), never the session."""
+        """Right-click: drops only what is being done now (the drag in progress goes back), never the session."""
         if self.drag is not None:
             kind = self.drag.get('kind')
             self.drag = None
             if kind != 'PAN' and self.undo_stack:
                 self.boxes, self.sel = self.undo_stack.pop()
-            self.msg = "Cancelled that change"
+            self.msg = "Canceled that change"
             return True
         return False
 
@@ -378,7 +378,7 @@ class EditorState:
                 return None
             if self.dirty and time.time() - self._esc_t > 2.5:
                 self._esc_t = time.time()           # work would be lost: one more Esc to be sure
-                self.msg = "Esc again to discard your changes · Enter applies · Ctrl Z undoes"
+                self.msg = "Esc again to discard your changes · Enter applies · Ctrl+Z undoes"
                 return None
             return 'CANCEL'
         i = self.target()
@@ -697,7 +697,7 @@ class MODPRO_OT_sheet_edit(bpy.types.Operator):
         self._h = bpy.types.SpaceView3D.draw_handler_add(_draw_cb, (self,), 'WINDOW', 'POST_PIXEL')
         active_area[0] = self._area_ptr
         context.window_manager.modal_handler_add(self)
-        context.workspace.status_text_set("Model Sheet: drag corners · Tab view · F flip · X remove · Ctrl Z undo · "
+        context.workspace.status_text_set("Model Sheet: drag corners · Tab view · F flip · X remove · Ctrl+Z undo · "
                                           "Wheel zoom · MMB pan · Enter apply · Esc cancel")
         context.area.tag_redraw()
         return {'RUNNING_MODAL'}

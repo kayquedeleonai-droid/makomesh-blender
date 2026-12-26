@@ -324,7 +324,7 @@ def line(length, side_div):
 # ---------------------------------------------------------------------------
 
 class _Builder:
-    """Junta varias pecas (ilhas) numa malha so."""
+    """Joins several pieces (islands) into one mesh."""
 
     def __init__(self):
         self.verts, self.faces, self.sharp = [], [], set()

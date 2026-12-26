@@ -2,7 +2,7 @@
 
 The decal is a small grid that hugs the surface (Shrinkwrap, projected along its normal, a hair above the surface),
 parented to the part so it follows it. While placing: wheel = size, Ctrl+wheel = spin, click again = another one,
-right click / Esc = done. Three procedural presets drawn with shader nodes (no image files): Panel Line, Vent
+right-click / Esc = done. Three procedural presets drawn with shader nodes (no image files): Panel Line, Vent
 Grille, Warning Stripe. Or use your own image (Image preset).
 """
 
@@ -222,7 +222,7 @@ def ray_scene(context, origin, direction):
 
 
 class MODPRO_OT_decal_place(bpy.types.Operator):
-    """Decals: click a face to put a decal on it · wheel = size · Ctrl+wheel = spin · right click / Esc = done"""
+    """Decals: click a face to put a decal on it · wheel = size · Ctrl+wheel = spin · right-click / Esc = done"""
     bl_idname = "modpro.decal_place"
     bl_label = "Place Decal"
     bl_options = {'REGISTER', 'UNDO'}
@@ -246,7 +246,7 @@ class MODPRO_OT_decal_place(bpy.types.Operator):
         context.window.cursor_modal_set('CROSSHAIR')
         context.window_manager.modal_handler_add(self)
         context.workspace.status_text_set(f"Decal ({self.preset.replace('_', ' ').title()}) · click a face · "
-                                          "wheel: size · Ctrl+wheel: spin · right click / Esc: done")
+                                          "wheel: size · Ctrl+wheel: spin · right-click / Esc: done")
         return {'RUNNING_MODAL'}
 
     def _end(self, context):

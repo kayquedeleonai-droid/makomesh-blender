@@ -4,6 +4,7 @@ from math import radians, pi
 
 import bmesh
 import bpy
+from .editcheck import guard_poll
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from mathutils import Matrix, Vector
 
@@ -52,7 +53,7 @@ class MODPRO_OT_mirror(bpy.types.Operator):
     bl_label = "Symmetry"
     bl_options = {'REGISTER', 'UNDO'}
 
-    axis: EnumProperty(items=AXES)
+    axis: EnumProperty(name="Axis", items=AXES)
 
     @classmethod
     def poll(cls, context):
@@ -122,13 +123,14 @@ def world_mirror_center(context):
     return c
 
 
+@guard_poll
 class MODPRO_OT_symmetrize(bpy.types.Operator):
     """Copy one side of the mesh to the other"""
     bl_idname = "modpro.symmetrize"
     bl_label = "Symmetrize"
     bl_options = {'REGISTER', 'UNDO'}
 
-    axis: EnumProperty(items=AXES)
+    axis: EnumProperty(name="Axis", items=AXES)
     positive: BoolProperty(name="From + to -", default=True)
 
     @classmethod
@@ -154,7 +156,7 @@ DEFORMS = [
     ('BEND', "Bend", "Bends the part (needs segments along its length)", 'MOD_SIMPLEDEFORM', 0),
     ('TAPER', "Taper", "Tapers one end of the part", 'MESH_CONE', 1),
     ('TWIST', "Twist", "Twists the part around the axis", 'FORCE_VORTEX', 2),
-    ('STRETCH', "Stretch", "Stretches/squashes keeping volume", 'EMPTY_SINGLE_ARROW', 3),
+    ('STRETCH', "Stretch", "Stretches or squashes while keeping volume", 'EMPTY_SINGLE_ARROW', 3),
 ]
 
 
@@ -164,7 +166,7 @@ class MODPRO_OT_deform(bpy.types.Operator):
     bl_label = "Deform"
     bl_options = {'REGISTER', 'UNDO'}
 
-    method: EnumProperty(items=DEFORMS)
+    method: EnumProperty(name="Method", items=DEFORMS)
 
     @classmethod
     def description(cls, context, props):
@@ -229,7 +231,7 @@ class MODPRO_OT_lattice(bpy.types.Operator):
         lob.select_set(True)
         context.view_layer.objects.active = lob
         bpy.ops.object.mode_set(mode='EDIT')
-        self.report({'INFO'}, "Move the cage points. Tab to exit.")
+        self.report({'INFO'}, "Move the cage points · Tab to exit")
         return {'FINISHED'}
 
 
@@ -654,10 +656,10 @@ class MODPRO_OT_cutter_array(bpy.types.Operator):
     bl_label = "Array Cuts"
     bl_options = {'REGISTER', 'UNDO'}
 
-    kind: EnumProperty(items=[('LINEAR', "Row", ""), ('RADIAL', "Ring", "")])
+    kind: EnumProperty(name="Kind", items=[('LINEAR', "Row", ""), ('RADIAL', "Ring", "")])
     count: IntProperty(name="Count", default=4, min=2, max=256)
     spacing: FloatProperty(name="Spacing", default=1.5, min=0.0, description="Relative distance between cuts")
-    axis: EnumProperty(items=AXES, default='X')
+    axis: EnumProperty(name="Axis", items=AXES, default='X')
 
     @classmethod
     def poll(cls, context):
@@ -793,7 +795,7 @@ class MODPRO_OT_add_cutter(bpy.types.Operator):
     bl_label = "Cutter"
     bl_options = {'REGISTER', 'UNDO'}
 
-    kind: EnumProperty(items=[(k, n, "", i, x) for x, (k, n, i) in enumerate(CUTTERS)])
+    kind: EnumProperty(name="Kind", items=[(k, n, "", i, x) for x, (k, n, i) in enumerate(CUTTERS)])
     fit: FloatProperty(name="Size on Selection", default=0.5, min=0.05, max=3.0, subtype='FACTOR')
 
     @classmethod
@@ -813,8 +815,8 @@ class MODPRO_OT_add_cutter(bpy.types.Operator):
         frame = selection_frame(target) if was_edit else None
         _object_mode(context)
         if was_edit:      # a cutter is its own object (a live Boolean): say why Edit Mode was left
-            self.report({'INFO'}, "Cutters are separate objects (a live Boolean): left Edit Mode, the cutter sits "
-                                  "on your selection. Tab back into the part to keep editing")
+            self.report({'INFO'}, "Cutters are separate objects (live Boolean), so Mako left Edit Mode and placed the cutter "
+                                  "on your selection. Select the part and press Tab to keep editing")
         if frame:
             m, w, d = frame
             cutter = create_primitive(context, self.kind, m, w, d, self.fit, on_surface=False, name="Cutter")
@@ -927,6 +929,18 @@ class MODPRO_OT_apply_cutters(bpy.types.Operator):
         if not cuts:
             self.report({'INFO'}, "No cuts to apply")
             return {'CANCELLED'}
+        # check everything first: a refusal halfway would leave the part half applied and no longer procedural
+        from .editcheck import editable_reason
+        why = editable_reason(target)
+        if why:
+            self.report({'WARNING'}, why)
+            return {'CANCELLED'}
+        twins = [o for o in bpy.data.objects if o is not target and o.data is not None and o.data == target.data]
+        if twins:
+            self.report({'WARNING'}, f"This mesh is shared with {len(twins)} other part(s) (linked duplicates): "
+                                     "make it single-user first (Object > Relations > Make Single User)")
+            return {'CANCELLED'}
+        was_live = target.modpro.live
         target.modpro.live = False
         cutters = [c for _m, c in cuts]
         names = [m.name for m, _c in cuts]
@@ -934,9 +948,18 @@ class MODPRO_OT_apply_cutters(bpy.types.Operator):
         if seam is not None:
             names.append(seam.name)
         groups = [m.node_group for m, _c in cuts if m.type == 'NODES']
+        applied = 0
         for name in names:
-            with context.temp_override(object=target, active_object=target):
-                bpy.ops.object.modifier_apply(modifier=name)
+            try:
+                with context.temp_override(object=target, active_object=target):
+                    bpy.ops.object.modifier_apply(modifier=name)
+                applied += 1
+            except RuntimeError as e:
+                if applied == 0:
+                    target.modpro.live = was_live          # nothing changed: the part stays as it was
+                msg = str(e).replace("Error: ", "").strip().splitlines()[0] if str(e) else "error"
+                self.report({'WARNING'}, f"Couldn't apply '{name}': {msg}")
+                return {'CANCELLED'} if applied == 0 else {'FINISHED'}
         for g in groups:
             if g is not None and g.users == 0:
                 bpy.data.node_groups.remove(g)
@@ -997,7 +1020,7 @@ class MODPRO_OT_mark_edges(bpy.types.Operator):
     bl_label = "Mark Edges"
     bl_options = {'REGISTER', 'UNDO'}
 
-    kind: EnumProperty(items=[
+    kind: EnumProperty(name="Kind", items=[
         ('SHARP', "Sharp", "Corner with hard shading"),
         ('CREASE', "Crease", "Subdivision won't round this edge"),
         ('SEAM', "Seam", "UV seam"),

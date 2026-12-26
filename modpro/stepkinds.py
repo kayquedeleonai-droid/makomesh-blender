@@ -42,7 +42,7 @@ STEP_FIELDS = {
                               description="Weighted / hardened normals: flat faces stay flat next to the bevels"),
     "flow_adjust": FloatProperty(name="Adjust", default=1.0, min=-1.0, max=2.0, soft_min=0.0, soft_max=1.0,
                                  update=_upd, description="1 = follow the curvature of the surrounding loops, "
-                                                          "0 = straight between the neighbours (flat)"),
+                                                          "0 = straight between the neighbors (flat)"),
     "support_mode": EnumProperty(name="Width", default='ABSOLUTE', update=_upd, items=[
         ('RELATIVE', "Relative", "A fraction of the length of the edges the loops slide along: the loops sit at the "
                                  "same proportion on big and small parts"),
@@ -303,7 +303,7 @@ def edge_flow(bm, p):
         lin = a.co.lerp(b.co, t)
         span = b.co - a.co
         sl = span.length
-        # Catmull-Rom tangents through the next vertices of the ring (a missing neighbour = straight on)
+        # Catmull-Rom tangents through the next vertices of the ring (a missing neighbor = straight on)
         ma = (b.co - a2.co) * (sl / max((a.co - a2.co).length + sl, 1e-12)) if a2 is not None else span
         mb = (b2.co - a.co) * (sl / max((b2.co - b.co).length + sl, 1e-12)) if b2 is not None else span
         curve = _hermite(a.co, b.co, ma, mb, t)

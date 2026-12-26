@@ -20,13 +20,33 @@ import urllib.request
 import bpy
 from bpy.props import StringProperty, BoolProperty
 
-SUPPORT_EMAIL_DEFAULT = ""          # filled in when the product has a support address
+SUPPORT_EMAIL_DEFAULT = ""          # unused: the support address is set in ONE place, feedback.FEEDBACK_EMAIL
 UPDATE_URL_DEFAULT = "https://kayquedeleonai-droid.github.io/makomesh-blender/index.json"   # GitHub Pages (built by Actions)
 SETTINGS_FILE = "mako_settings.json"
 
 # ------------------------------------------------------------------ error log
 _LOG = []
 
+
+
+_timers = []        # every timer this module registered: unregister() removes the ones still pending
+
+
+def _timer_add(fn, **kw):
+    """bpy.app.timers.register that remembers fn, so disabling the add-on leaves no timer behind."""
+    _timers[:] = [f for f in _timers if bpy.app.timers.is_registered(f)]
+    _timers.append(fn)
+    return bpy.app.timers.register(fn, **kw)
+
+
+def _timers_clear():
+    for f in _timers:
+        try:
+            if bpy.app.timers.is_registered(f):
+                bpy.app.timers.unregister(f)
+        except (ValueError, RuntimeError):
+            pass
+    _timers.clear()
 
 def log_error(where, exc=None):
     """Keep the last Mako errors for the bug report."""
@@ -93,7 +113,33 @@ def system_report(context):
     lines.append("Last Mako errors:")
     lines += _LOG[-15:] if _LOG else ["(none)"]
     lines += ["", "What happened (steps to reproduce):", ""]
-    return "\n".join(lines)
+    return scrub("\n".join(lines))
+
+
+def scrub(text):
+    """No file paths into a report someone sends: the home folder becomes ~, the user name <user>, the add-on's
+    and Blender's install folders a short tag."""
+    import getpass
+    import re
+    reps = []
+    for base, tag in ((os.path.dirname(os.path.abspath(__file__)), "<mako>"),
+                      (os.path.dirname(bpy.app.binary_path or "") or "", "<blender>"),
+                      (tempfile.gettempdir(), "<temp>"),
+                      (os.path.expanduser("~"), "~")):
+        if base and len(base) > 3:
+            reps.append((base, tag))
+            reps.append((base.replace("\\", "/"), tag))
+    for base, tag in sorted(reps, key=lambda r: -len(r[0])):
+        text = text.replace(base, tag)
+    try:
+        user = getpass.getuser()
+    except Exception:
+        user = os.environ.get("USER") or os.environ.get("USERNAME") or ""
+    if user and len(user) > 1:
+        text = re.sub(r"(?<![A-Za-z0-9])" + re.escape(user) + r"(?![A-Za-z0-9])", "<user>", text)
+    # any other absolute path left (another drive, a mounted volume): keep only the file name
+    text = re.sub(r'(?:[A-Za-z]:\\|/)(?:[^\s"\'<>|:*?]+[\\/])+([^\s"\'<>|:*?\\/]+)', r"…/\1", text)
+    return text
 
 
 def report_path():
@@ -101,8 +147,9 @@ def report_path():
 
 
 class MODPRO_OT_bug_report(bpy.types.Operator):
-    """Collect your system info and Mako's last errors into a report, copied to the clipboard.
-Your mail app opens so you can paste it and describe what happened"""
+    """Report a bug: opens Mako's feedback dialog (you see everything before it leaves). Your system info and
+Mako's last errors, without file paths or user names, are copied to the clipboard and saved as a text file so
+you can paste them in"""
     bl_idname = "modpro.bug_report"
     bl_label = "Report a Bug"
     bl_options = {'REGISTER'}
@@ -119,17 +166,28 @@ Your mail app opens so you can paste it and describe what happened"""
         except Exception:
             pass
         if self.open_mail:
-            from .marking import get_prefs
-            p = get_prefs(context)
-            email = (getattr(p, "support_email", "") or SUPPORT_EMAIL_DEFAULT).strip()
-            import urllib.parse
-            if email:
-                subject = urllib.parse.quote(f"Mako {version_str()} bug report")
-                body = urllib.parse.quote("Paste the report here (it is in your clipboard), then tell what happened.\n\n")
-                bpy.ops.wm.url_open(url=f"mailto:{email}?subject={subject}&body={body}")
-            else:
-                bpy.ops.wm.path_open(filepath=os.path.dirname(path))
-        self.report({'INFO'}, "Bug report copied to the clipboard · saved as " + path)
+            opened = False
+            try:                                  # the feedback dialog: bug kind, the person writes what happened
+                wm = context.window_manager
+                f = getattr(wm, "modpro_feedback", None)
+                if f is not None:
+                    f.kind = 'BUG'
+                if not bpy.app.background and context.window is not None:
+                    bpy.ops.modpro.feedback('INVOKE_DEFAULT')
+                    opened = True
+            except Exception as ex:
+                log_error("bug report: feedback dialog", ex)
+            if not opened:
+                from . import feedback
+                email = feedback.feedback_email(context)
+                if email and not bpy.app.background:
+                    import urllib.parse
+                    subject = urllib.parse.quote(f"Mako {version_str()} bug report")
+                    body = urllib.parse.quote("Paste the report here (it is in your clipboard), then tell what "
+                                              "happened.\n\n")
+                    bpy.ops.wm.url_open(url=f"mailto:{email}?subject={subject}&body={body}")
+        self.report({'INFO'}, "Bug report copied to the clipboard (no file paths or user names) · also saved as "
+                    + os.path.basename(path) + " in your temp folder")
         return {'FINISHED'}
 
 
@@ -154,6 +212,48 @@ def parse_index(data, current=None):
     return None
 
 
+def index_hash(data):
+    """The expected SHA-256 (hex) of the newest Mako zip in an update file: the extension repository's
+    "archive_hash" ("sha256:<hex>"), or "sha256" in the simple format. '' when the file gives none."""
+    h = ""
+    if isinstance(data, dict) and "data" in data:
+        best = None
+        for e in data["data"]:
+            if e.get("id") != "modpro":
+                continue
+            if best is None or vtuple(e.get("version", "0")) > vtuple(best.get("version", "0")):
+                best = e
+        h = (best or {}).get("archive_hash", "") or ""
+    elif isinstance(data, dict):
+        h = data.get("archive_hash", "") or data.get("sha256", "") or ""
+    h = str(h).strip().lower()
+    if h.startswith("sha256:"):
+        h = h[7:]
+    return h if len(h) == 64 and all(c in "0123456789abcdef" for c in h) else ""
+
+
+def file_sha256(path):
+    import hashlib
+    d = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            d.update(chunk)
+    return d.hexdigest()
+
+
+def verify_download(path, expected):
+    """'' when the zip matches the checksum of the update file, else the reason not to install it."""
+    if not expected:
+        return "the update file gives no checksum (archive_hash) for this version"
+    try:
+        got = file_sha256(path)
+    except OSError as ex:
+        return f"couldn't read the download ({ex})"
+    if got != expected:
+        return "the download doesn't match the update file's checksum (damaged or not the official zip)"
+    return ""
+
+
 def _resolve(url, archive):
     if not archive:
         return ""
@@ -173,6 +273,7 @@ def _fetch(url):
             return
         ver, archive, notes = got
         update["index_url"] = url
+        update["sha256"] = index_hash(data)
         if is_newer(ver):
             update.update(state="available", version=ver, url=_resolve(url, archive), notes=notes or "")
         else:
@@ -182,7 +283,7 @@ def _fetch(url):
         update.update(state="error", error=str(ex)[:120])
     finally:
         update["checked"] = time.time()
-        bpy.app.timers.register(_redraw, first_interval=0.05)
+        _timer_add(_redraw, first_interval=0.05)
 
 
 def _redraw():
@@ -358,7 +459,7 @@ def _settings_start():
         restore_settings()
     except Exception as e:
         log_error("settings restore", e)
-    bpy.app.timers.register(_settings_tick, first_interval=5.0, persistent=True)
+    _timer_add(_settings_tick, first_interval=5.0, persistent=True)
     return None
 
 
@@ -397,10 +498,12 @@ def _download(url, path):
         fresh = None
         try:
             with urllib.request.urlopen(idx, timeout=8) as r:
-                got = parse_index(json.loads(r.read().decode("utf-8")))
+                data = json.loads(r.read().decode("utf-8"))
+                got = parse_index(data)
             if got and got[1]:
                 fresh = _resolve(idx, got[1])
                 update["version"] = got[0] or update.get("version", "")
+                update["sha256"] = index_hash(data)
         except Exception:
             pass
         if fresh and fresh != url:
@@ -445,6 +548,15 @@ def _install_step():
         _redraw()
         return 0.25
     path = _dl["path"]
+    bad = verify_download(path, update.get("sha256", ""))
+    if bad:
+        update.update(state="available", error="Not installed: " + bad)
+        _note(f"Update not installed: {bad}. Nothing was changed; download Mako from your Superhive library instead")
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        return None
     _mark_updated(version_str(), update.get("version", ""))
     try:
         bpy.ops.extensions.package_install_files(filepath=path, repo='user_default', enable_on_install=True,
@@ -525,7 +637,7 @@ class MODPRO_OT_update_install(bpy.types.Operator):
         th = threading.Thread(target=_download, args=(url, path), daemon=True)
         _dl["thread"] = th
         th.start()
-        bpy.app.timers.register(_install_step, first_interval=0.1)
+        _timer_add(_install_step, first_interval=0.1)
         try:
             from . import panel as P
             P.start_anim()
@@ -547,16 +659,35 @@ MODAL_KEYS = [
     ("Attach", "click places · wheel turns · Shift+click keeps placing copies · Esc cancel"),
     ("Multi-Cut", "click edges · Ctrl+click edge loop · Shift steps"),
     ("Balloons", "H hide/show · drag title to move · double-click title to dock"),
-    ("Panel", "keys 1–8 run favorites while the mouse is over the panel · Ctrl Shift Space search · "
-              "Ctrl Shift Alt Space show/hide"),
+    ("Panel", "keys 1–8 run your favorites (where: Preferences › General › Favorite keys) · "
+              "Ctrl+Shift+Space search · Ctrl+Shift+Alt+Space show/hide"),
 ]
 
 
+_KEYMAP_HIDDEN = {"modpro.sheet_hud_click"}      # pass-through click helpers: nothing to rebind
+
+
 def _keymap_modules():
-    from . import hud, interactive, marking, pie, smooth, panel
+    """Every Mako key item, for Preferences > Shortcuts (rebind / turn off)."""
+    import importlib
     out = []
-    for m in (marking, interactive, smooth, hud, pie, panel):
-        out += list(getattr(m, "addon_keymaps", []) or getattr(m, "_keymaps", []))
+    for name in ("marking", "interactive", "smooth", "hud", "pie", "panel", "palette", "shortcuts_overlay",
+                 "sheet_ops", "quaddraw", "softsel", "keymap_maya"):
+        try:
+            m = importlib.import_module(f"{__package__}.{name}")
+        except Exception:
+            continue
+        for attr in ("addon_keymaps", "_keymaps", "_kmis"):
+            items = getattr(m, attr, None)
+            if items:
+                for km, kmi in list(items):
+                    try:
+                        if kmi.idname in _KEYMAP_HIDDEN:
+                            continue
+                    except ReferenceError:
+                        continue
+                    out.append((km, kmi))
+                break
     return out
 
 
@@ -688,11 +819,12 @@ classes = (MODPRO_OT_bug_report, MODPRO_OT_check_update, MODPRO_OT_update_instal
 def register():
     for c in classes:
         bpy.utils.register_class(c)
-    bpy.app.timers.register(_startup_check, first_interval=4.0)
-    bpy.app.timers.register(_settings_start, first_interval=0.5)
+    _timer_add(_startup_check, first_interval=4.0)
+    _timer_add(_settings_start, first_interval=0.5)
 
 
 def unregister():
+    _timers_clear()
     try:
         save_settings(force=True)
     except Exception:

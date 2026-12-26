@@ -5,7 +5,7 @@ The panel reads NEW_TOOLS and puts each tool in its section (an unknown icon key
 
 NEW_TOOLS = [
     ("acabamento", "Variable Bevel", "modpro.variable_bevel", "bevel",
-     "Bevel the selected edges with per-edge widths: drag = width, wheel = segments, Alt+click an edge = its own "
+     "Bevel the selected edges with per-edge widths: drag = width, wheel = segments, E over an edge = its own "
      "width. Editable in the History"),
     ("acabamento", "Vertex Bevel", "modpro.vertex_bevel", "bevel",
      "Round the selected corners: drag = size, wheel = segments. One History step"),
@@ -29,7 +29,7 @@ NEW_TOOLS = [
     ("editar", "Target Weld", "modpro.target_weld", "merge",
      "Click a vertex (or edge) then the target, or drag one onto the other: merges exactly at the target"),
     ("retopo", "Edit Edge Flow", "modpro.edit_edge_flow", "relax",
-     "Make the selected loops follow the curvature of the loops around them (Maya). Editable in the History"),
+     "Make the selected loops follow the curvature of the loops around them. Editable in the History"),
     ("cortes", "Instant Cut", "modpro.instant_cut", "Rect",
      "Draw a rectangle, circle or freehand shape over the part: it is cut through right away (a movable cutter)"),
     ("medida", "Maya Keys", "modpro.maya_keys", "Settings",
@@ -45,7 +45,7 @@ NEW_TOOLS += [
 NEW_TOOLS += [
     ("editar", "Smart Inset", "modpro.smart_inset", "inset",
      "Inset that never folds over itself: short edges merge, crowded vertices stop before they cross. "
-     "Mouse = thickness, Ctrl = depth, wheel = individual/region, Alt = outset, C = collapse/clamp"),
+     "Mouse = thickness, Ctrl = depth, B or I = individual / region, O = outset. Spread by default"),
 ]
 NEW_TOOLS += [   # Mako Sheet Rig (sheet.py)
     ("medida", "Add Sheet", "modpro.sheet_add", "ref_photo",
@@ -70,17 +70,17 @@ NEW_TOOLS += [   # Mako Sheet Rig (sheet.py)
 ]
 NEW_TOOLS += [   # Maya parity (live.py, softsel.py, qc_profiles.py, bridge.py, subdpreview.py, topoguard.py, decals.py)
     ("editar", "Live for All Tools", "modpro.live_all_tools", "magnet",
-     "With a live part: rotate, scale, extrude, slide and soft-selection moves keep the vertices on its surface "
-     "(Maya Make Live). Click again: only G snaps"),
+     "With a live part: rotate, scale, extrude, slide and soft-selection moves keep the vertices on its surface. "
+     "Click again: only G snaps"),
     ("editar", "Stick to Live", "modpro.live_stick_selection", "magnet",
      "Put the selected vertices on the live surface now (closest point)"),
     ("editar", "Soft Select", "modpro.soft_select", "proportional",
-     "Soft selection (Maya B): on/off. Hold B and drag in Edit Mode = radius. Surface / Volume / Global falloff, "
+     "Soft Selection: on/off. Hold B and drag in Edit Mode = radius. Surface / Volume / Global falloff, "
      "curve presets and X symmetry in Adjust Last Operation"),
     ("editar", "Bridge", "modpro.bridge", "bridge",
-     "Faces between two selected border loops: segments, twist, smoothness (Maya Bridge)"),
+     "Faces between two selected border loops: segments, twist, smoothness"),
     ("editar", "Append to Polygon", "modpro.append_polygon", "face",
-     "Click a border edge, then points (or border vertices): Enter builds the face (Maya)"),
+     "Click a border edge, then points (or border vertices): Enter builds the face"),
     ("visual", "SubD Preview", "modpro.subd_preview", "Subdivision",
      "Smooth preview with the cage wire and creases: Alt+1 cage · Alt+2 cage + smooth · Alt+3 smooth · "
      "Page Up/Down level (1/2/3 stay Blender's select modes)"),
@@ -100,18 +100,18 @@ NEW_TOOLS += [   # Quad Cage + Topology Guide (quadcage.py, topoguide.py)
      "After the cuts: rebuild the part as an all-quad cage that keeps its hard edges under Subdivision (support "
      "loops or creases). The design stays hidden as reference; run again on the cage to redo"),
     ("retopo", "Quad Cage", "modpro.quad_cage", "quads",
-     "Boolean result -> all quads, ready for Subdivision: loops follow the hard edges, a support loop on each side, "
+     "Boolean result → all quads, ready for Subdivision: loops follow the hard edges, a support loop on each side, "
      "poles kept off the edges. Density, Detail on Curvature, Support Loops / Creases"),
     ("retopo", "Clean to Quads", "modpro.clean_to_quads", "cleanup",
      "Light clean-up of the mesh itself: weld, dissolve flat leftovers, pair triangles into quads (All Quads "
      "splits every face once)"),
     ("retopo", "Topology Guide", "modpro.topo_guide", "support_loops",
-     "Score the mesh for Subdivision (A-F) and mark what to fix right in the viewport: poles on curves or hard "
+     "Score the mesh for Subdivision (A–F) and mark what to fix right in the viewport: poles on curves or hard "
      "edges, triangles on curves, hard edges without support loops, dents and pinches after SubD"),
     ("retopo", "Topology Report", "modpro.topo_guide_report", "scale_check",
      "What a good Subdivision mesh is, and what this one needs: each problem explained, with Select buttons"),
     ("acabamento", "Topology Guide", "modpro.topo_guide", "support_loops",
-     "Check the part before the SubD: poles, triangles, missing support loops, dents and pinches, with tips"),
+     "Check the part before Subdivision: poles, triangles, missing support loops, dents and pinches, with tips"),
 ]
 NEW_TOOLS += [
     ("retopo", "Cage → Design", "modpro.quad_cage_back", "eye",
@@ -126,24 +126,24 @@ NEW_TOOLS += [   # retopo + texturing pipeline (autoquads.py, patterns.py, uvtoo
      "poles. Click/Enter keeps, Esc takes it out"),
     ("acabamento", "Auto Seams + UV", "modpro.auto_seams_uv", "mark_seam",
      "Seams on patch borders, hard edges and by angle (balls and tubes opened by themselves), unwrap, the same "
-     "texel density everywhere, pack in 0-1 or UDIM tiles"),
+     "texel density everywhere, pack in 0–1 or UDIM tiles"),
     ("acabamento", "Bake from Live", "modpro.bake_from_live", "bake",
      "One click: normal map (tangent) + AO from the Live / sculpt mesh onto this retopo. UVs if none, measured "
      "cage, images saved next to the .blend, preview material"),
 ]
 NEW_TOOLS += [   # hard-surface (drawcut.py, sharpen.py, chamfer.py, boolclean.py)
     ("cortes", "Draw Cutter", "modpro.draw_cutter", "draw_cut",
-     "Draw a box, circle, polygon or lasso right on the face under the mouse, pull the depth, click: live cut. "
-     "Shift square · Ctrl grid · M Cut/Slice/Union/Inset · T through · wheel bevel · X/Y/Z mirror · A array · "
-     "type sizes"),
+     "Draw a box, circle, polygon or lasso on the surface and pull its depth: a live, editable cut. "
+     "M = Cut/Slice/Union/Inset/Intersect/Make · Ctrl = snap to points/grid · Shift = fine depth · W = % of wall · "
+     "V = keep cutter shown · H = help"),
     ("cortes", "Adjust Draw Cutter", "modpro.draw_cutter_adjust", "cutter_adjust",
      "Select a Draw Cutter: change its depth, through, bevel, inset, mirror and array afterwards"),
     ("cortes", "Boolean Cleanup", "modpro.boolean_cleanup", "bool_clean",
      "After the cuts: weld doubles and seam points, collapse tiny edges, fix slivers, dissolve coplanar splits, "
-     "optional quads on flat caps, fix normals — and report what was fixed. Editable in the History"),
+     "optional quads on flat caps, fix normals — and report what was fixed. The cuts stay live (seams welded "
+     "live); Apply Cuts first is optional"),
     ("acabamento", "Sharpen", "modpro.sharpen", "sharpen",
-     "HardOps Sharpen: sharp + bevel weight by angle, Bevel + Auto Smooth + Weighted Normal after the cuts. "
-     "Soft / Medium / Hard, booleans kept live / applied / applied + cleaned. Editable in the History"),
+     "Mark hard edges by angle and add a live bevel, smooth shading and weighted normals in one editable step"),
     ("acabamento", "Sharpen Step", "modpro.sharpen_step", "sharpen_step",
      "Apply everything up to the Sharpen bevel and Sharpen again with a smaller bevel (a second bevel pass)"),
     ("acabamento", "Clear Sharp", "modpro.sharpen_clear", "clear_sharp",
@@ -157,3 +157,720 @@ NEW_TOOLS += [   # hard-surface (drawcut.py, sharpen.py, chamfer.py, boolclean.p
      "Remove the selected chamfer / fillet strip: the two sides meet again in a sharp corner, the faces around "
      "keep their topology"),
 ]
+
+NEW_TOOLS += [   # hard-surface builder (modalkeys.py, bevelwidth.py, smartmenu.py; merged upstream)
+    ("cortes", "Repeat Cut", "modpro.draw_cutter_repeat", "draw_cut",
+     "Stamp the last drawn cut again under the mouse, same shape and options (Alt+Shift+R)"),
+    ("acabamento", "Bevel Width", "modpro.bevel_width", "bevel",
+     "Drag to change the bevel width of all selected parts at once, each relative to its size"),
+    ("acabamento", "Strip Width", "modpro.strip_width", "chamfer",
+     "Make a chamfer or fillet strip wider or narrower afterwards, keeping its shape and UVs"),
+    ("visual", "Smart Menu", "modpro.smart_menu", "shortcuts",
+     "A menu whose first items follow the selection; the rest stays in place (Shift+Q)"),
+]
+
+# ===========================================================================
+# The panel catalog (clarity pass, 0.71): how every tile READS.
+#
+# The tiles themselves still come from the sidebar sections (ui.py) and NEW_TOOLS above; nothing here changes an
+# operator. The A2 panel (panel_a2.py) and the command palette (palette.py) read this catalog to give each tile
+#   · a name artists already use (Blender / Maya / industry terms, see the English glossary),
+#   · a family inside its tab (the labelled groups of the expanded grid, in workflow order),
+#   · a tooltip that says what it does and when to reach for it (the key is added from the keymap),
+#   · search words (what people type: "hole", "round edge", "clean boolean", "retopo"…).
+#
+# A tile is found by the most specific key that exists:
+#   "idname#Tile Text"  →  "idname@icon"  →  "idname|k=v,k=v" (all its props, sorted)  →  "idname"
+#
+# LAYOUT[section] = [(family, [keys…]), …]. A tile listed in no family goes to "More" before "Extras".
+# The "Extras" family is hidden until the user opens it (rarely used / not hard-surface; nothing is deleted).
+# PINNED[section] = the tiles the two-row (collapsed) grid shows first.
+# HOME[key] = the one tab a tool lives in (no duplicate tiles across tabs); PLACE[key] = moved to another tab.
+# ===========================================================================
+
+TIPS = {
+    # ---- Create ------------------------------------------------------------------------------------------
+    "modpro.add@cube": ("Cube", "Add a cube part with live size, bevel and segments. Start a blockout here; "
+                        "in Edit Mode it lands on the selection"),
+    "modpro.add@cylinder": ("Cylinder", "Add a cylinder part (sides, caps, bevel stay editable). Use for shafts, "
+                            "bosses and round blockouts"),
+    "modpro.add@sphere": ("Sphere", "Add a sphere part with editable segments. Use for domes, joints and caps"),
+    "modpro.add@plane": ("Plane", "Add a plane part. Start panels, floors or extrusions from a flat face"),
+    "modpro.add@torus": ("Torus", "Add a torus part (ring). Use for rings, seals and tyres"),
+    "modpro.add@spring": ("Spring", "Add a coil spring part: turns, radius and wire thickness stay editable"),
+    "modpro.add@monkey": ("Monkey", "Add Blender's Suzanne test head. Handy to test a tool, not for real parts"),
+    "modpro.add@bolt": ("Bolt", "Add a hex bolt part: head, thread length and size stay editable"),
+    "modpro.add@nut": ("Nut", "Add a hex nut part. Pair it with Bolt on fastener details"),
+    "modpro.add@rivet": ("Rivet", "Add a rivet head. Use for panel seams; Panel Line can rivet a whole line"),
+    "modpro.add@vent": ("Vent", "Add a vent grille part with editable slats. Drop it on a panel, then cut or blend"),
+    "modpro.add@slot": ("Slot", "Add a rounded slot part (a pill shape). Use as a detail or as a cutter"),
+    "modpro.draw_shape@draw_shape": ("Polygon", "Draw a polygon on a surface or the ground, then pull it up. "
+                                     "Keys while drawing: R rect · C circle · N n-gon · E ellipse"),
+    "modpro.draw_shape#Rectangle": ("Rectangle", "Draw a rectangle on a surface or the ground and pull it into a part"),
+    "modpro.draw_shape#Circle": ("Circle", "Draw a circle on a surface or the ground and pull it into a part"),
+    "modpro.draw_shape@shape_ngon": ("N-gon", "Draw a regular n-gon (wheel = sides) on a surface and pull it up"),
+    "modpro.draw_shape#Ellipse": ("Ellipse", "Draw an ellipse on a surface or the ground and pull it into a part"),
+    "modpro.draw_shape#Star": ("Star", "Draw a star (wheel = points) on a surface and pull it into a part"),
+    "modpro.draw_shape@shape_donut": ("Donut", "Draw a ring (a disc with a hole) on a surface and pull it up"),
+    "modpro.draw_shape@shape_egg": ("Egg", "Draw an egg outline on a surface and pull it into a part"),
+    "modpro.draw_shape#Freehand": ("Freehand", "Draw any outline freehand on a surface and pull it into a part"),
+    "modpro.draw_shape@shape_text": ("Text", "Type text on a surface: a 3D text part. For engraved text use "
+                                     "Cuts › Engrave"),
+    "modpro.draw_shape@shape_cut": ("Shape Cut", "Draw a shape that cuts instead of adding. Draw Cutter (Cuts) is "
+                                    "the full version"),
+    "modpro.sdf_blend": ("SDF Blend", "Melt the selected parts into one smooth form, like clay (up to 8). Use for "
+                         "organic blends and fillets between parts"),
+    "modpro.sdf_part": ("SDF Carve", "Set the selected SDF parts to add (fill) or subtract (carve), or take them "
+                        "out of the blend"),
+    "modpro.sdf_apply": ("Apply SDF", "Turn the SDF blend into a plain mesh and delete its parts. Do it when the "
+                         "shape is final"),
+    "modpro.draw_shape@shape_line": ("Line", "Draw a spline line on a surface or the ground (a path for sweeps, "
+                                     "pipes and cables)"),
+    "modpro.draw_shape@shape_arc": ("Arc", "Draw a spline arc on a surface or the ground"),
+    "modpro.draw_shape@shape_helix": ("Helix", "Draw a spline helix (a coil path for springs and threads)"),
+    "modpro.draw_shape#Spline Rectangle": ("Spline Rect", "Draw a rectangle as a spline curve, not a mesh"),
+    "modpro.draw_shape#Spline Circle": ("Spline Circle", "Draw a circle as a spline curve, not a mesh"),
+    "modpro.draw_shape#Spline Ellipse": ("Spline Ellipse", "Draw an ellipse as a spline curve, not a mesh"),
+    "modpro.draw_shape#Spline Star": ("Spline Star", "Draw a star as a spline curve, not a mesh"),
+    "modpro.draw_shape#Spline Freehand": ("Spline Freehand", "Draw a freehand spline curve on a surface"),
+    # ---- Curves -----------------------------------------------------------------------------------------
+    "modpro.add@c_rect": ("Rect Curve", "Add a rectangle curve. A profile or path for Sweep, Lathe and Pipe"),
+    "modpro.add@c_circle": ("Circle Curve", "Add a circle curve. A profile or path for Sweep, Lathe and Pipe"),
+    "modpro.add@c_poly": ("Polygon Curve", "Add a polygon curve (a closed path with corners)"),
+    "modpro.add@c_line": ("Line Curve", "Add a straight curve to bend into a path for sweeps, cables and pipes"),
+    "modpro.lathe": ("Lathe", "Spin a profile (curve or edges) around an axis into a round part. Stays live: "
+                     "edit the profile later"),
+    "modpro.loft": ("Loft", "Build a surface through 2 or more profiles (curves or edge loops), in order"),
+    "modpro.sweep@sweep_beam": ("I-Beam", "Sweep an I-beam profile along the active curve (or selected edges)"),
+    "modpro.sweep@sweep_l": ("L Angle", "Sweep an L-angle profile along the active curve (or selected edges)"),
+    "modpro.sweep@sweep_u": ("U Channel", "Sweep a U-channel profile along the active curve (or selected edges)"),
+    "modpro.sweep@sweep_tube": ("Tube", "Sweep a round tube along the active curve (or selected edges)"),
+    "modpro.sweep@sweep_rail": ("Rail", "Sweep a rail profile along the active curve (or selected edges)"),
+    "modpro.sweep@sweep_molding": ("Molding", "Sweep a trim molding profile along the active curve"),
+    "modpro.sweep@sweep_seal": ("Rubber Seal", "Sweep a rubber seal profile along the active curve (door and "
+                                "window seals)"),
+    "modpro.sweep@sweep_custom": ("My Profile", "Sweep your own profile curve along the active curve"),
+    "modpro.sweep#Groove V": ("Groove V", "Cut a V groove along the active curve (or selected edges)"),
+    "modpro.sweep#Groove U": ("Groove U", "Cut a round U groove along the active curve (or selected edges)"),
+    "modpro.curve_array": ("Curve Array", "Repeat the part along a curve and bend it to follow: chains, rails, "
+                           "cable ties, studs. Select the part, then the curve"),
+    "modpro.cable_draw": ("Draw Cable", "Click where a cable starts and ends (on parts or the ground): it hangs "
+                          "and goes around things"),
+    "modpro.cable_add": ("Cable Between", "A cable between the selection: 2 vertices (Edit Mode) or 2 parts"),
+    "modpro.pipe_draw": ("Draw Pipe", "Click on surfaces to lay a pipe run with bends · Shift keeps it straight on "
+                         "an axis"),
+    "modpro.pipe": ("Pipe on Curve", "A pipe along the selected curve or edges, with bends, flanges and bolts"),
+    # ---- Cuts -------------------------------------------------------------------------------------------
+    "modpro.draw_cutter": ("Draw Cutter", "Draw a box, circle, polygon or lasso on the surface and pull its depth: a "
+                           "live, editable cut. M = Cut/Slice/Union/Inset/Intersect/Make · Ctrl = snap to points/grid "
+                           "· Shift = fine depth · W = % of wall · V = keep cutter shown · H = help"),
+    "modpro.draw_cutter_repeat": ("Repeat Cut", "Stamp the last drawn cut again under the mouse, same shape and "
+                                  "options (Alt+Shift+R)"),
+    "modpro.bevel_width": ("Bevel Width", "Drag to change the bevel width of all selected parts at once, each "
+                           "relative to its size"),
+    "modpro.strip_width": ("Strip Width", "Make a chamfer or fillet strip wider or narrower afterwards, keeping its "
+                           "shape and UVs"),
+    "modpro.smart_menu": ("Smart Menu", "A menu whose first items follow the selection; the rest stays in place "
+                          "(Shift+Q)"),
+    "modpro.instant_cut": ("Instant Cut", "Draw a rectangle, circle or freehand shape over the part: it is cut "
+                           "through at once. Fast holes and slots"),
+    "modpro.edge_cutter": ("Edge Cutter", "A clean bevel made by a boolean along an edge: point at an edge, press "
+                           "and drag. Works in Edit and Object Mode"),
+    "modpro.curve_cutter": ("Curve to Cutter", "Turn the selected closed curve into a cutter for the other "
+                            "selected part"),
+    "modpro.add_cutter@cut_box": ("Cube Cutter", "Add a cube cutter that cuts the active part (live boolean). "
+                                  "Move or scale it to shape the hole"),
+    "modpro.add_cutter@cut_cyl": ("Cylinder Cutter", "Add a cylinder cutter: round holes and bores (live boolean)"),
+    "modpro.add_cutter@cut_slot": ("Slot Cutter", "Add a slot cutter: rounded slots (live boolean)"),
+    "modpro.add_cutter@cut_sphere": ("Sphere Cutter", "Add a sphere cutter: dimples and round pockets"),
+    "modpro.selected_to_cutters": ("To Cutters", "The selected parts become cutters of the active part (select "
+                                   "the target last)"),
+    "modpro.draw_cutter_adjust": ("Adjust Cutter", "Select a Draw Cutter: change its depth, through, bevel, inset, "
+                                  "mirror and array afterwards"),
+    "modpro.toggle_cutters": (None, "Show or hide the active part's cutters (the number is how many it has)"),
+    "modpro.apply_cutters": ("Apply Cuts", "Apply every cut to the mesh and delete the cutters. Do it before "
+                             "Boolean Cleanup or Quad Cage"),
+    "modpro.boolean_cleanup": ("Boolean Cleanup", "After the cuts: weld seams, collapse tiny edges, fix slivers, "
+                               "dissolve flat splits, fix normals. The cuts stay live (seams welded live); Apply "
+                               "Cuts first is optional"),
+    "modpro.seam_bevel": ("Seam Bevel", "Round the seams where the cuts meet the part. Live: move a cutter and "
+                          "the rounding follows"),
+    "modpro.quad_cage": ("Quad Cage", "Rebuild a cut part as an all-quad SubD cage that keeps its hard edges "
+                         "(support loops or creases)"),
+    "modpro.quad_cage_back": ("Back to Design", "Delete the Quad Cage and show the design it was built from"),
+    "modpro.panel_line_draw@panel_line": ("Panel Line", "Click points on the part: the line becomes a recessed "
+                                          "panel groove"),
+    "modpro.panel_line_draw@panel_rivets": ("Rivet Line", "A panel groove with rivets along it: click points on "
+                                            "the part"),
+    "modpro.panel_line_draw@panel_hatch": ("Hatch", "A hatch (closed panel outline): click points on the part"),
+    "modpro.panel_line_from_curve": ("Curve to Panel", "Turn the selected curve into a panel line on the active "
+                                     "part"),
+    "modpro.emboss@emboss": ("Emboss", "Click on the part: raised text (or the selected logo curve) that hugs "
+                             "the surface"),
+    "modpro.emboss@engrave": ("Engrave", "Click on the part: text cut into the surface"),
+    "modpro.emboss@emboss_logo": ("Emboss Logo", "Raise the selected logo curve on the part's surface"),
+    "modpro.section#Cut X": ("Section X", "Live section view across X: see inside the parts (nothing is cut)"),
+    "modpro.section#Cut Y": ("Section Y", "Live section view across Y: see inside the parts (nothing is cut)"),
+    "modpro.section#Cut Z": ("Section Z", "Live section view across Z: see inside the parts (nothing is cut)"),
+    "modpro.section@section_flip": ("Flip Section", "Show the other side of the section view"),
+    "modpro.section|action=TOGGLE": ("Show Section", "Show or hide the section view"),
+    "modpro.section|action=REMOVE": ("End Section", "Remove the section view (the parts were never cut)"),
+    "modpro.section_outline": ("Section Outline", "Turn the section's outline into curves (drawings, profiles, "
+                               "a new Sweep)"),
+    # ---- Finish -----------------------------------------------------------------------------------------
+    "modpro.sharpen": ("Sharpen", "Mark hard edges by angle and add a live bevel, smooth shading and weighted "
+                       "normals in one editable step"),
+    "modpro.sharpen_step": ("Sharpen Step", "Apply the current Sharpen bevel and sharpen again with a smaller one "
+                            "(a second bevel pass)"),
+    "modpro.sharpen_clear": ("Clear Sharp", "Clear sharp edges and bevel weights and take the Sharpen modifiers "
+                             "off. Start the finish over"),
+    "modpro.finish": ("Quick Finish", "One click: angle bevel + Weighted Normal + smooth shading. For simple "
+                      "parts; Sharpen gives more control"),
+    "modpro.variable_bevel": ("Variable Bevel", "Bevel the selected edges, each with its own width (drag = width, "
+                              "E over an edge = its width). Editable"),
+    "modpro.vertex_bevel": ("Vertex Bevel", "Round the selected corners: drag = size, wheel = segments"),
+    "modpro.clean_bevel": ("Clean + Bevel", "After booleans: apply cuts, weld, dissolve flat faces, then bevel by "
+                           "angle with Weighted Normal. One step"),
+    "modpro.variable_fillet": ("Variable Fillet", "Round an edge chain with a radius that changes from one end to "
+                               "the other (Edit Mode)"),
+    "modpro.variable_fillet|clear=True": ("Clear Fillet", "Remove the variable fillet from the selected edges"),
+    "modpro.to_fillet": ("To Fillet", "Select a chamfer strip: it becomes a round fillet. Wheel = segments, mouse "
+                         "= profile"),
+    "modpro.to_chamfer": ("To Chamfer", "Select a fillet / round bevel strip: it becomes one flat chamfer face"),
+    "modpro.unchamfer": ("Remove Chamfer", "Unchamfer: remove the selected chamfer or fillet strip: the sides meet again in a "
+                         "sharp corner"),
+    "modpro.support_loops": ("Support Loops", "Add holding loops beside the hard edges so Subdivision keeps the "
+                             "corners crisp. Editable"),
+    "modpro.smooth_preview@sm_cage": ("SubD Cage", "Smooth Preview off: see the cage only (like key 1)"),
+    "modpro.smooth_preview@sm_both": ("Cage + Smooth", "Smooth Preview with the cage wire on top (like key 2)"),
+    "modpro.smooth_preview@sm_smooth": ("SubD Smooth", "Smooth Preview: see the subdivided surface (like key 3)"),
+    "modpro.crease_set_new|source=SELECTED": ("Crease Set", "Save the selected edges as a named crease set (kept "
+                                              "in the part)"),
+    "modpro.crease_set_new|source=HARD": ("Crease Hard", "New crease set from every hard edge of the part"),
+    "modpro.crease_set_edit|action=DELETE": ("Delete Set", "Delete the active crease set"),
+    "modpro.crease_set_edit|action=ADD": ("Add to Set", "Add the selected edges to the active crease set"),
+    "modpro.crease_set_edit|action=REMOVE": ("Remove from Set", "Take the selected edges out of the active crease "
+                                             "set"),
+    "modpro.crease_set_edit|action=SELECT": ("Select Set", "Select the edges of the active crease set"),
+    "modpro.crease_set_edit|action=REFIND": ("Find Set", "Find the active crease set's edges again after edits"),
+    "modpro.apply_all": ("Apply Mods", "Apply every modifier of the part (bevels, booleans…) into the mesh"),
+    "modpro.shade@flat": ("Shade Flat", "Flat shading on the selected parts (every face shows)"),
+    "modpro.shade@smooth": ("Shade Smooth", "Smooth shading on the selected parts"),
+    "modpro.shade@auto": ("Smooth by Angle", "Smooth shading split at hard angles (Blender's Smooth by Angle)"),
+    "modpro.add_modifier@mod_bevel": ("Bevel Mod", "Add a Bevel modifier tuned for hard-surface (angle limit, "
+                                      "3 segments)"),
+    "modpro.add_modifier@mod_subsurf": ("SubD Mod", "Add a Subdivision Surface modifier"),
+    "modpro.add_modifier@mod_solidify": ("Solidify", "Add a Solidify modifier: give a surface thickness"),
+    "modpro.add_modifier@mod_mirror": ("Mirror Mod", "Add a Mirror modifier (X, clipping on)"),
+    "modpro.add_modifier@mod_array": ("Array", "Add an Array modifier: repeat the part in a line"),
+    "modpro.add_modifier@mod_boolean": ("Boolean", "Add a Boolean modifier to cut with another part"),
+    "modpro.add_modifier@mod_normals": ("Normals", "Add a Weighted Normal modifier: flat faces stay flat "
+                                        "next to bevels"),
+    "modpro.auto_seams_uv": ("Auto Seams", "Seams on patch borders and hard edges, unwrap, even texel density, "
+                             "pack (0–1 or UDIM). One click UVs"),
+    "modpro.auto_uv|method=AUTO": ("Auto UV", "Unwrap the selected parts in one click: seams, unwrap, real-size "
+                                   "texel density, pack"),
+    "modpro.auto_uv|method=SMART": ("Smart UV", "Blender's Smart UV Project with even texel density. Quick UVs "
+                                    "for props"),
+    "modpro.auto_uv|method=BOX": ("Box UV", "Box-project UVs (cube mapping). Good for tiling materials"),
+    "modpro.uv_checker": ("UV Checker", "Show a checker on the selected parts to see stretching and texel "
+                          "density. Click again to remove"),
+    "modpro.bake": ("Bake to Low", "Bake the selected high parts onto the active low part: normal map, AO, "
+                    "color"),
+    "modpro.bake_from_live": ("Bake Live", "Bake a normal map + AO from the Live / sculpt mesh onto this "
+                              "retopo. UVs added if missing"),
+    "modpro.export@export_glb": ("GLB", "Export GLB for the web, Godot and viewers (selected parts, or all visible)"),
+    "modpro.export|preset=FBX_UNITY": ("FBX Unity", "Export FBX set up for Unity (scale, axes, smoothing)"),
+    "modpro.export|preset=FBX_UNREAL": ("FBX Unreal", "Export FBX set up for Unreal (scale, axes, smoothing)"),
+    "modpro.export@export_stl": ("STL Print", "Export STL for 3D printing (in millimeters)"),
+    "modpro.export@export_obj": ("OBJ", "Export OBJ, the universal mesh format"),
+    "modpro.export_usd_cage": ("USD Cage", "Export the SubD cage as USD with creases (film pipelines)"),
+    "modpro.export_abc_cage": ("Alembic Cage", "Export the SubD cage as Alembic with creases"),
+    "modpro.weld@weld": ("Weld Beads", "Weld the selected parts (2–4): a bead along every seam where they meet"),
+    "modpro.weld@weld_smooth": ("Smooth Weld", "A smooth weld seam between the selected parts"),
+    "modpro.weld@weld_square": ("Square Weld", "A square weld seam between the selected parts"),
+    "modpro.decal_place": ("Decal", "Click a face: a decal that hugs it (panel line, vent, warning stripe or your "
+                           "image). Wheel = size"),
+    # ---- Retopo -----------------------------------------------------------------------------------------
+    "modpro.make_live": ("Make Live", "Make the active part the Live surface: new quads and moved vertices stick "
+                         "to it. Step 1 of retopology"),
+    "modpro.quad_draw": ("Quad Draw", "Draw clean quads over the Live surface: click dots, Shift = quad, Ctrl = "
+                         "loop, F = patch. Step 2 of retopology"),
+    "modpro.retopo_relax": ("Relax", "Even out the retopo mesh and stick it back onto the Live surface"),
+    "modpro.stick_to_live": ("Stick", "Drop the selected parts onto the Live surface (closest point)"),
+    "modpro.edit_edge_flow": ("Edge Flow", "Make the selected loops follow the curvature around them. Editable"),
+    "modpro.patch_pattern_modal": ("Patch Fill", "Mouse by a hole: fill it with quads and wheel through layouts "
+                                   "(grid, 1, 2 or 3 poles)"),
+    "modpro.auto_quads": ("Auto Quads", "One click from a dense sculpt, scan or AI mesh to clean quads: face "
+                          "count, hard edges, symmetry"),
+    "modpro.smart_retopo": ("Smart Retopo", "Rebuild a designed part as even quads that follow its shape. Design "
+                            "first, topology later"),
+    "modpro.clean_to_quads": ("Clean to Quads", "Light cleanup in place: weld, dissolve flat leftovers, pair "
+                              "triangles into quads"),
+    "modpro.check_mesh": ("Check Mesh", "Find n-gons, triangles, poles, non-manifold, flipped normals and loose "
+                          "parts, with Select buttons"),
+    "modpro.topo_guide": ("Topo Guide", "Grade the mesh for Subdivision (A–F) and mark what to fix in the view: "
+                          "poles, missing support loops"),
+    "modpro.topo_guide_report": ("Topo Report", "The Topology Guide's report: each problem explained, with Select "
+                                 "buttons"),
+    "modpro.qc_run": ("Studio QC", "Check against a studio profile (game prop, film hero, creature): UVs, n-gons, "
+                      "naming, poly budget"),
+    "modpro.mirror_topology": ("Mirror by ID", "Copy the +X half onto −X through the topology: vertex order and "
+                               "count stay the same"),
+    "modpro.topo_lock": ("Lock Topo", "Warn as soon as an edit changes the vertex count or order (blend-shape "
+                         "safe). Click again to unlock"),
+    "modpro.transfer_by_id": ("Transfer by ID", "Copy vertex positions from the other selected mesh with the same "
+                              "vertex order"),
+    "modpro.sheet_open": ("Model Sheet", "Open the model sheet's split editor (or add a sheet). Same as Measure › "
+                          "Edit Sheet"),
+    # ---- Measure ----------------------------------------------------------------------------------------
+    "modpro.ruler": ("Ruler", "Drag to measure distances and angles anywhere (Blender's ruler)"),
+    "modpro.set_real_size": ("Exact Size", "Type the real size of the part: it is scaled to match (bevels keep "
+                             "their look)"),
+    "modpro.size_reference": ("Human Scale", "Show or hide a 1.75 m person at the 3D cursor to judge size (never "
+                              "rendered)"),
+    "modpro.scale_check": ("Scale Check", "Find parts with unapplied or mirrored scale, odd sizes, or bevels bigger "
+                           "than the part"),
+    "modpro.ref_add": ("Add Photos", "Add photo references or blueprints: names with front, side, top… go on "
+                       "their axis"),
+    "modpro.sheet_add": ("Add Sheet", "Drop one model sheet: the views are found, split and placed on their axis "
+                         "planes at the 3D cursor"),
+    "modpro.sheet_edit": ("Edit Sheet", "Split editor: drag corners, pick each box's view, move the Top/Bottom "
+                          "bars"),
+    "modpro.sheet_scale": ("Sheet Scale", "Scale the sheet (and the meshes built on it). Alt: the sheet only"),
+    "modpro.sheet_toggle": ("Show Sheet", "Show or hide the model sheet in this viewport only"),
+    "modpro.sheet_pick": ("Sheet to Scale", "Click two points of a known length on the sheet and type it: the "
+                          "sheet gets real size"),
+    "modpro.sheet_build_on": ("Follow Sheet", "The selected meshes follow the sheet when it scales"),
+    "modpro.sheet_bake_scale": ("Bake Scale", "Apply the sheet's scale to the meshes built on it (History and "
+                                "bevels follow)"),
+    "modpro.maya_keys": ("Maya Keys", "Use Maya-style keys: Q/W/E/R, 1/2/3 smooth preview, Alt navigation, F "
+                         "frame. Click again to revert"),
+    # ---- Edit -------------------------------------------------------------------------------------------
+    "modpro.edit_mesh": ("Edit Mesh", "Enter Edit Mode on the part (Tab). Its edits are kept in the History"),
+    "modpro.extrude": ("Extrude", "Pull the selected faces out along their normal (edges and vertices straight "
+                       "up). Editable step"),
+    "modpro.inset": ("Inset", "Inset the selected faces (negative depth pushes them in). Editable step"),
+    "modpro.smart_inset": ("Smart Inset", "Inset that never folds over itself. Mouse = thickness, Ctrl = depth, "
+                           "B or I = individual / region, O = outset"),
+    "modpro.bevel": ("Bevel", "Bevel the selected edges (or vertices). Editable step"),
+    "modpro.bridge": ("Bridge", "Faces between two selected border loops: segments, twist, smoothness"),
+    "modpro.step|op=BRIDGE": ("Quick Bridge", "Blender's Bridge Edge Loops, kept as a History step"),
+    "modpro.step|op=GRID_FILL": ("Grid Fill", "Fill the selected border loop with a grid of quads"),
+    "modpro.step|op=FILL": ("Fill", "Fill the selected border with faces (Blender's Fill)"),
+    "modpro.step|op=SUBDIVIDE": ("Subdiv", "Subdivide the selected faces or edges (Blender's Subdivide)"),
+    "modpro.step|op=SMOOTH_SUB": ("Smooth Subdiv", "Subdivide the selection and smooth it"),
+    "modpro.step|op=MERGE": ("Merge Center", "Merge the selected vertices at their center"),
+    "modpro.step|op=DISSOLVE": ("Planar Dissolve", "Dissolve the edges between flat faces (cleans cut leftovers)"),
+    "modpro.step|op=QUADS": ("Tris to Quads", "Pair the selected triangles into quads"),
+    "modpro.spin": ("Spin", "Spin the selected profile around an axis (a lathe in Edit Mode). Editable step"),
+    "modpro.bend_face": ("Bend Face", "Fold faces around an edge: click the edge, drag the angle"),
+    "modpro.modal_seam": ("Hover Mark", "Hover edges to mark seams, sharps, creases or bevel weights. Click = mark, "
+                          "Shift+click = clear"),
+    "modpro.multicut": ("Multi-Cut", "Click edges to cut across faces · Ctrl+click inserts an edge loop"),
+    "modpro.quick_loops": ("Quick Loops", "Hover an edge, wheel = how many loops, move = their spacing"),
+    "modpro.smart_slide": ("Smart Slide", "Hover an edge and drag: a new loop offset from it along the surface"),
+    "modpro.circularize": ("Circularize", "Turn the selected faces (e.g. a 3×3 square) into a perfect circle with "
+                           "clean wires. Before a round hole"),
+    "modpro.circle": ("Loop Circle", "Turn the selected loop (or a face selection's border) into a perfect circle"),
+    "modpro.hole": ("Hole", "A round hole in the selected faces: margin, rim and depth stay adjustable"),
+    "modpro.flatten": ("Flatten", "Put the selected vertices on one plane (best fit, or the same X, Y or Z)"),
+    "modpro.straighten": ("Straighten", "Put the selected edge path on a straight line"),
+    "modpro.relax": ("Relax", "Even out the spacing of the selected vertices while keeping the shape"),
+    "modpro.resample": ("Resample", "Change how many segments a rounded edge has, keeping its shape"),
+    "modpro.slide_merge": ("Slide Merge", "Drag a vertex onto another one: they merge, neighbours slide along"),
+    "modpro.target_weld": ("Target Weld", "Click a vertex (or edge), then the target: they merge exactly at the "
+                           "target"),
+    "modpro.surface_edges": ("Edge Surface", "Make faces from the selected edges: two open chains become a sheet"),
+    "modpro.copy_into#Copy Into": ("Copy Into", "Copy the selected geometry into another part, in place, with its "
+                                   "materials"),
+    "modpro.copy_into#Move Into": ("Move Into", "Move the selected geometry into another part, in place"),
+    "modpro.split_loose": ("Split Loose", "Make a separate part of every loose piece, each with its own origin"),
+    "modpro.bevel_weight#Bevel Weight": ("Bevel Weight", "Give the selected edges bevel weight (a Weight-limited "
+                                         "Bevel rounds only these)"),
+    "modpro.bevel_weight#Clear Weight": ("Clear Weight", "Remove bevel weight from the selected edges"),
+    "modpro.panel_line": ("Panel Edges", "A recessed panel groove along the selected edges"),
+    "modpro.select_sharp": ("Sharp by Angle", "Select edges sharper than the angle and mark them sharp"),
+    "modpro.mark_edges|kind=SHARP": ("Mark Sharp", "Mark the selected edges sharp (shading splits there)"),
+    "modpro.mark_edges|kind=CREASE": ("Mark Crease", "Crease the selected edges: Subdivision keeps them sharp"),
+    "modpro.mark_edges|kind=SEAM": ("Mark Seam", "Mark the selected edges as UV seams"),
+    "modpro.mark_edges|clear=True,kind=SHARP": ("Clear Sharp", "Clear sharp from the selected edges"),
+    "modpro.mark_edges|clear=True,kind=CREASE": ("Clear Crease", "Clear crease from the selected edges"),
+    "modpro.mark_edges|clear=True,kind=SEAM": ("Clear Seam", "Clear UV seams from the selected edges"),
+    "modpro.symmetrize|axis=X,positive=True": ("+X → −X", "Symmetrize: copy the +X side onto −X"),
+    "modpro.symmetrize|axis=Y,positive=True": ("+Y → −Y", "Symmetrize: copy the +Y side onto −Y"),
+    "modpro.symmetrize|axis=Z,positive=True": ("+Z → −Z", "Symmetrize: copy the +Z side onto −Z"),
+    "modpro.symmetrize|axis=X,positive=False": ("−X → +X", "Symmetrize: copy the −X side onto +X"),
+    "modpro.symmetrize|axis=Y,positive=False": ("−Y → +Y", "Symmetrize: copy the −Y side onto +Y"),
+    "modpro.symmetrize|axis=Z,positive=False": ("−Z → +Z", "Symmetrize: copy the −Z side onto +Z"),
+    "modpro.auto_symmetry": ("Auto Mirror", "Symmetrize in one step: keep the half facing the camera, bisect, mirror and weld in one step"),
+    "modpro.cleanup": ("Clean Up Mesh", "Fix black or overlapping faces: merge doubles, delete zero-area faces, "
+                       "fix normals"),
+    "modpro.dynamic_duplicate": ("Copy Array", "Dynamic Duplicate: a Shift+D that stays editable: drag = place, wheel = count, "
+                                 "Ctrl+wheel = radial"),
+    "modpro.live_all_tools": ("Live Tools", "Every move, rotate, extrude and slide keeps vertices on the Live "
+                              "surface. Click again to stop"),
+    "modpro.live_stick_selection": ("Stick to Live", "Put the selected vertices on the Live surface now"),
+    "modpro.soft_select": ("Soft Selection", "Moves fade out around the selection. Hold B and drag = radius"),
+    "modpro.append_polygon": ("Append Polygon", "Click a border edge, then points: Enter builds the face"),
+    # ---- Deform -----------------------------------------------------------------------------------------
+    "modpro.deform@bend": ("Bend", "Add a Bend deformer to the part (live, adjustable)"),
+    "modpro.deform@taper": ("Taper", "Add a Taper deformer: one end narrower than the other"),
+    "modpro.deform@twist": ("Twist", "Add a Twist deformer around the part's axis"),
+    "modpro.deform@stretch": ("Stretch", "Add a Stretch deformer: squash and stretch along an axis"),
+    "modpro.conform": ("Conform", "Press the selected parts or decals onto the active part's surface"),
+    "modpro.lattice": ("Lattice", "Add a lattice cage around the part: move its points to deform"),
+    "modpro.radial_array": ("Radial Array", "Repeat the part in a circle (bolts around a wheel)"),
+    # ---- Origin -----------------------------------------------------------------------------------------
+    "modpro.attach": ("Attach", "Place the selected part on another surface: it follows the mouse, standing on "
+                      "the normal"),
+    "modpro.blend_detail|skirt=False": ("Blend Detail", "Make the selected parts grow out of the surface under them "
+                                        "with no seam"),
+    "modpro.blend_detail|skirt=True": ("Blend + Skirt", "Blend Detail with a skirt that fills the gap at the base"),
+    "modpro.origin@o_point": ("Exact Point", "Put the origin on an exact bounding-box point"),
+    "modpro.cursor@o_center": ("Cursor Center", "Put the 3D cursor at the middle of the part"),
+    "modpro.cursor@o_base": ("Cursor Base", "Put the 3D cursor at the middle of the part's bottom"),
+    "modpro.cursor@o_top": ("Cursor Top", "Put the 3D cursor at the middle of the part's top"),
+    "modpro.cursor@o_cursor": ("Cursor Origin", "Put the 3D cursor on the part's origin"),
+    "modpro.cursor@o_sel": ("Cursor to Sel.", "Put the 3D cursor on the selection"),
+    "modpro.cursor@o_world": ("Cursor World", "Put the 3D cursor back at the world center"),
+    "modpro.cursor@o_point": ("Cursor Point", "Put the 3D cursor on an exact bounding-box point"),
+    "modpro.align|action=TO_CURSOR": ("Part to Cursor", "Move the part to the 3D cursor"),
+    "modpro.align|action=DROP": ("Drop to Floor", "Drop the part so it rests on the floor (Z = 0)"),
+    "modpro.align|action=ORIENT": ("Orient to Face", "Turn the part to stand on the selected face"),
+    "modpro.align|action=RESET_ROT": ("Clear Rotation", "Clear the part's rotation (stand it up straight)"),
+    "modpro.align|action=APPLY_SCALE": ("Apply Scale", "Apply the part's scale (bevels and modifiers behave again)"),
+    "modpro.align|action=APPLY_ROT": ("Apply Rotation", "Apply the part's rotation"),
+    "modpro.face_to_face": ("Face to Face", "Snap a part onto another, face to face"),
+    "modpro.distribute|axis=X": ("Distribute X", "Space the selected parts evenly along X (the ends stay)"),
+    "modpro.distribute|axis=Y": ("Distribute Y", "Space the selected parts evenly along Y (the ends stay)"),
+    "modpro.distribute|axis=Z": ("Distribute Z", "Space the selected parts evenly along Z (the ends stay)"),
+    # ---- Display ----------------------------------------------------------------------------------------
+    "modpro.tour": ("Take the Tour", "Four cards: the panel, favorites & keys, Quad Draw, Sheet Rig. Or what's new"),
+    "modpro.shortcut_sheet": ("Shortcut Sheet", "Every Mako key on one sheet (hold ? or F1 over the 3D view)"),
+    "modpro.shortcuts": ("Edit Keys", "See and change every Mako shortcut"),
+    "modpro.bug_report": ("Report a Bug", "Copy your system info and Mako's last errors to the clipboard for a "
+                          "bug report"),
+    "modpro.feedback": ("Contact Us", "Send feedback: tell us about a bug, an idea or something confusing; you see everything "
+                        "before it is sent"),
+    "modpro.check_update": ("Updates", "Look for a newer Mako now (needs Allow Online Access)"),
+    "wm.call_menu|name=MODPRO_MT_profiles": ("Profiles", "Saved favorites, tab order, panel look and keys: switch "
+                                             "or save one"),
+    "modpro.look_cycle": ("Viewport Look", "Cycle the viewport look: clay + cavity → glossy → curvature → your "
+                          "shading"),
+    "modpro.subd_preview": ("SubD Preview", "Smooth Preview with the cage wire and creases: Alt+1 cage · Alt+2 "
+                            "both · Alt+3 smooth"),
+    "modpro.reset_panel_layout": ("Reset Layout", "Put the Mako panel back as it came: docked right, nothing "
+                                  "floating"),
+    "modpro.reset_section_order": ("Reset Order", "Put the panel's sections back in their original order"),
+    "modpro.studio": ("Studio Light", "Light the selected parts like a product photo: 3 soft lights, a backdrop "
+                      "and a camera"),
+    "modpro.studio|look=GREY": ("Studio Grey", "Light the selected parts like a product photo (grey backdrop)"),
+    "modpro.studio|look=DARK": ("Studio Dark", "Product-photo lights on a dark backdrop"),
+    "modpro.studio|look=WHITE": ("Studio White", "Product-photo lights on a white backdrop"),
+}
+for _k, _th in (("MONO", "Mako Mono"), ("OBSIDIAN", "Obsidian"), ("GRAPHITE", "Graphite"), ("SMOKE", "Smoke"),
+                ("STEEL", "Steel"), ("INK", "Ink")):
+    TIPS[f"modpro.mako_theme|theme={_k}"] = (_th, f"Give Blender's whole interface the dark {_th} theme")
+TIPS["modpro.mako_theme|theme=DEFAULT"] = ("Blender", "Back to Blender's own theme")
+for _m, _w in (("CENTER", "the middle of its bounding box"), ("BASE", "the middle of its bottom"),
+               ("TOP", "the middle of its top"), ("CURSOR", "the 3D cursor"), ("SELECTION", "the selection"),
+               ("WORLD", "the world center")):
+    TIPS[f"modpro.origin|mode={_m}"] = (None, f"Put the part's origin at {_w} (the part doesn't move)")
+for _ax in "XYZ":
+    for _m, _nm, _w in (("MIN", "Min", "low side"), ("CENTER", "Mid", "center"), ("MAX", "Max", "high side"),
+                        ("ON_MIN", "Before", "place them just before it"), ("ON_MAX", "After",
+                                                                            "place them just after it")):
+        _what = (f"line up their {_w} with the active part's" if not _m.startswith("ON") else _w)
+        TIPS[f"modpro.align_to|axis={_ax},mode={_m}"] = (
+            f"{_ax} {_nm}", f"Align the selected parts to the active part on {_ax}: {_what}")
+
+# words people type that the names don't contain (purpose words, other apps' terms). Search only: these are never
+# shown in the panel.
+SYNONYMS = {
+    "modpro.draw_cutter": "hole cut boolean cutter boxcutter box cutter difference carve pocket recess",
+    "modpro.instant_cut": "hole cut boolean quick cut slot punch through",
+    "modpro.add_cutter": "hole boolean cutter difference bore",
+    "modpro.edge_cutter": "round edge bevel boolean chamfer edge",
+    "modpro.hole": "hole round hole drill bore circle opening",
+    "modpro.circularize": "round hole circle loop looptools",
+    "modpro.boolean_cleanup": "clean boolean cleanup fix mesh weld doubles slivers tidy",
+    "modpro.clean_bevel": "clean boolean bevel finish",
+    "modpro.cleanup": "clean fix mesh doubles merge by distance black faces normals",
+    "modpro.clean_to_quads": "clean triangles quads tris to quads",
+    "modpro.sharpen": "sharpen hard edges bevel weight weighted normals finish hardops csharp ssharp",
+    "modpro.sharpen_step": "step second bevel pass sharpen",
+    "modpro.draw_cutter_repeat": "repeat cut again stamp",
+    "modpro.bevel_width": "bevel width size round edge all parts",
+    "modpro.strip_width": "chamfer fillet strip width wider narrower",
+    "modpro.smart_menu": "menu context quick menu",
+    "modpro.sharpen_clear": "clear sharp reset unsharpen",
+    "modpro.finish": "finish auto smooth weighted normals bevel",
+    "modpro.variable_bevel": "round edge bevel chamfer fillet width",
+    "modpro.vertex_bevel": "round corner vertex bevel",
+    "modpro.bevel": "round edge chamfer fillet",
+    "modpro.to_fillet": "round edge fillet chamfer to round meshmachine",
+    "modpro.to_chamfer": "flat bevel chamfer",
+    "modpro.unchamfer": "unbevel remove bevel unfuse sharp corner meshmachine",
+    "modpro.variable_fillet": "round edge fillet radius",
+    "modpro.support_loops": "holding loops support edges subd crisp corners control loops",
+    "modpro.quad_cage": "retopo quads subd cage boolean to quads hard surface subdivision",
+    "modpro.auto_quads": "retopo retopology auto retopo zremesh zremesher quad remesher quadriflow remesh quads",
+    "modpro.smart_retopo": "retopo retopology remesh quads",
+    "modpro.quad_draw": "retopo retopology quad draw draw quads maya topology",
+    "modpro.make_live": "retopo live surface make live snap shrinkwrap",
+    "modpro.retopo_relax": "retopo relax smooth",
+    "modpro.patch_pattern_modal": "retopo fill hole patch grid fill quads",
+    "modpro.edit_edge_flow": "edge flow loops curvature maya",
+    "modpro.check_mesh": "check validate errors ngons poles non-manifold clean",
+    "modpro.topo_guide": "topology check subd grade poles support loops",
+    "modpro.topo_guide_report": "topology report check",
+    "modpro.qc_run": "quality check qc validate studio",
+    "modpro.multicut": "knife multi-cut multicut cut loop edge loop maya",
+    "modpro.quick_loops": "loop cut edge loops insert loops",
+    "modpro.smart_slide": "offset edge loop slide",
+    "modpro.smart_inset": "inset faces offset border thickness overlap outset",
+    "modpro.inset": "inset faces offset",
+    "modpro.extrude": "extrude pull push",
+    "modpro.bridge": "bridge connect loops",
+    "modpro.soft_select": "soft selection proportional falloff",
+    "modpro.target_weld": "merge weld snap vertex",
+    "modpro.slide_merge": "merge drag vertex",
+    "modpro.panel_line_draw": "panel line groove seam rivet",
+    "modpro.panel_line": "panel line groove",
+    "modpro.emboss": "text logo emboss engrave lettering",
+    "modpro.section": "section cut slice view inside cross section clipping",
+    "modpro.mark_edges": "mark sharp crease seam clear",
+    "modpro.auto_seams_uv": "uv unwrap seams texel density pack udim",
+    "modpro.auto_uv": "uv unwrap",
+    "modpro.uv_checker": "uv checker texel stretch",
+    "modpro.bake": "bake normal map ao high low",
+    "modpro.bake_from_live": "bake normal map ao sculpt retopo",
+    "modpro.export": "export fbx obj glb gltf stl game engine unity unreal godot print",
+    "modpro.sdf_blend": "blend melt clay metaball smooth union",
+    "modpro.lathe": "lathe revolve spin screw",
+    "modpro.loft": "loft surface rails skin",
+    "modpro.sweep": "sweep profile extrude along curve beam",
+    "modpro.curve_array": "array along curve chain",
+    "modpro.radial_array": "radial array circular array polar",
+    "modpro.lattice": "lattice cage deform ffd",
+    "modpro.sheet_add": "model sheet reference blueprint image front side top",
+    "modpro.ref_add": "reference image photo blueprint",
+    "modpro.ruler": "measure ruler distance angle",
+    "modpro.set_real_size": "size dimensions real scale",
+    "modpro.mirror_topology": "mirror topology symmetry vertex order",
+    "modpro.symmetrize": "symmetry mirror symmetrize",
+    "modpro.auto_symmetry": "symmetry mirror bisect",
+    "modpro.dynamic_duplicate": "duplicate copy array instance",
+    "modpro.tour": "help start tutorial onboarding getting started",
+    "modpro.decal_place": "decal sticker label",
+}
+
+LAYOUT = {
+    "criar": [
+        ("Primitives", ["modpro.add@cube", "modpro.add@cylinder", "modpro.add@sphere", "modpro.add@plane",
+                        "modpro.add@torus"]),
+        ("Hard-surface parts", ["modpro.add@bolt", "modpro.add@nut", "modpro.add@rivet", "modpro.add@vent",
+                                "modpro.add@slot", "modpro.add@spring"]),
+        ("Draw a shape", ["modpro.draw_shape@draw_shape", "modpro.draw_shape#Rectangle", "modpro.draw_shape#Circle",
+                          "modpro.draw_shape@shape_ngon", "modpro.draw_shape#Ellipse", "modpro.draw_shape#Star",
+                          "modpro.draw_shape#Freehand", "modpro.draw_shape@shape_text"]),
+        ("Splines", ["modpro.draw_shape@shape_line", "modpro.draw_shape@shape_arc", "modpro.draw_shape@shape_helix",
+                     "modpro.draw_shape#Spline Rectangle", "modpro.draw_shape#Spline Circle",
+                     "modpro.draw_shape#Spline Ellipse", "modpro.draw_shape#Spline Star",
+                     "modpro.draw_shape#Spline Freehand"]),
+        ("SDF Blend", ["modpro.sdf_blend", "modpro.sdf_part", "modpro.sdf_apply"]),
+        ("Extras", ["modpro.add@monkey", "modpro.draw_shape@shape_donut", "modpro.draw_shape@shape_egg",
+                    "modpro.draw_shape@shape_cut"]),
+    ],
+    "curvas": [
+        ("Curves", ["modpro.add@c_circle", "modpro.add@c_line", "modpro.add@c_rect", "modpro.add@c_poly"]),
+        ("Lathe & Loft", ["modpro.lathe", "modpro.loft"]),
+        ("Sweep a profile", ["modpro.sweep@sweep_tube", "modpro.sweep@sweep_beam", "modpro.sweep@sweep_l",
+                             "modpro.sweep@sweep_u", "modpro.sweep@sweep_rail", "modpro.sweep@sweep_custom",
+                             "modpro.sweep#Groove V", "modpro.sweep#Groove U"]),
+        ("Along a curve", ["modpro.curve_array", "modpro.pipe_draw", "modpro.pipe", "modpro.cable_draw",
+                           "modpro.cable_add"]),
+        ("Extras", ["modpro.sweep@sweep_molding", "modpro.sweep@sweep_seal"]),
+    ],
+    "cortes": [
+        ("Draw a cut", ["modpro.draw_cutter", "modpro.draw_cutter_repeat", "modpro.instant_cut", "modpro.edge_cutter", "modpro.curve_cutter"]),
+        ("Cutters", ["modpro.add_cutter@cut_box", "modpro.add_cutter@cut_cyl", "modpro.add_cutter@cut_slot",
+                     "modpro.add_cutter@cut_sphere", "modpro.selected_to_cutters", "modpro.draw_cutter_adjust",
+                     "modpro.toggle_cutters", "modpro.apply_cutters"]),
+        ("Clean up", ["modpro.boolean_cleanup", "modpro.seam_bevel", "modpro.quad_cage", "modpro.quad_cage_back"]),
+        ("Panel lines", ["modpro.panel_line_draw@panel_line", "modpro.panel_line_draw@panel_rivets",
+                         "modpro.panel_line_draw@panel_hatch", "modpro.panel_line_from_curve"]),
+        ("Text & logo", ["modpro.emboss@emboss", "modpro.emboss@engrave", "modpro.emboss@emboss_logo"]),
+        ("Section view", ["modpro.section#Cut X", "modpro.section#Cut Y", "modpro.section#Cut Z",
+                          "modpro.section@section_flip", "modpro.section|action=TOGGLE", "modpro.section_outline",
+                          "modpro.section|action=REMOVE"]),
+    ],
+    "acabamento": [
+        ("Sharpen", ["modpro.sharpen", "modpro.sharpen_step", "modpro.sharpen_clear", "modpro.finish"]),
+        ("Bevel & fillet", ["modpro.variable_bevel", "modpro.bevel_width", "modpro.vertex_bevel", "modpro.clean_bevel",
+                            "modpro.to_fillet", "modpro.to_chamfer", "modpro.unchamfer", "modpro.strip_width", "modpro.variable_fillet",
+                            "modpro.variable_fillet|clear=True"]),
+        ("SubD", ["modpro.support_loops", "modpro.crease_set_new|source=SELECTED", "modpro.crease_set_new|source=HARD",
+                  "modpro.crease_set_edit|action=ADD", "modpro.crease_set_edit|action=REMOVE",
+                  "modpro.crease_set_edit|action=SELECT", "modpro.crease_set_edit|action=REFIND",
+                  "modpro.crease_set_edit|action=DELETE", "modpro.smooth_preview@sm_cage", "modpro.smooth_preview@sm_both",
+                  "modpro.smooth_preview@sm_smooth"]),
+        ("Shading", ["modpro.shade@auto", "modpro.shade@smooth", "modpro.shade@flat"]),
+        ("Add modifier", ["modpro.add_modifier@mod_bevel", "modpro.add_modifier@mod_normals",
+                          "modpro.add_modifier@mod_subsurf", "modpro.add_modifier@mod_mirror",
+                          "modpro.add_modifier@mod_solidify", "modpro.add_modifier@mod_array",
+                          "modpro.add_modifier@mod_boolean", "modpro.apply_all"]),
+        ("UV & bake", ["modpro.auto_seams_uv", "modpro.auto_uv|method=AUTO", "modpro.auto_uv|method=SMART",
+                       "modpro.auto_uv|method=BOX", "modpro.uv_checker", "modpro.bake", "modpro.bake_from_live"]),
+        ("Export", ["modpro.export@export_glb", "modpro.export|preset=FBX_UNITY", "modpro.export|preset=FBX_UNREAL",
+                    "modpro.export@export_obj", "modpro.export@export_stl", "modpro.export_usd_cage",
+                    "modpro.export_abc_cage"]),
+        ("Extras", ["modpro.weld@weld", "modpro.weld@weld_smooth", "modpro.weld@weld_square",
+                    "modpro.decal_place", "modpro.studio"]),
+    ],
+    "retopo": [
+        ("Draw by hand", ["modpro.make_live", "modpro.quad_draw", "modpro.retopo_relax", "modpro.stick_to_live",
+                          "modpro.edit_edge_flow", "modpro.patch_pattern_modal"]),
+        ("Automatic", ["modpro.auto_quads", "modpro.smart_retopo", "modpro.clean_to_quads"]),
+        ("Check", ["modpro.check_mesh", "modpro.topo_guide", "modpro.topo_guide_report", "modpro.qc_run"]),
+        ("Rig-ready", ["modpro.mirror_topology", "modpro.topo_lock", "modpro.transfer_by_id"]),
+        ("Extras", ["modpro.sheet_open"]),
+    ],
+    "medida": [
+        ("Measure", ["modpro.ruler", "modpro.set_real_size", "modpro.size_reference", "modpro.scale_check"]),
+        ("Model sheet", ["modpro.sheet_add", "modpro.sheet_edit", "modpro.sheet_toggle", "modpro.sheet_pick",
+                         "modpro.sheet_scale", "modpro.sheet_build_on", "modpro.sheet_bake_scale"]),
+        ("Photos", ["modpro.ref_add"]),
+    ],
+    "editar": [
+        ("Model", ["modpro.edit_mesh", "modpro.extrude", "modpro.inset", "modpro.smart_inset", "modpro.bevel",
+                   "modpro.bridge", "modpro.step|op=GRID_FILL", "modpro.step|op=FILL", "modpro.spin",
+                   "modpro.bend_face", "modpro.append_polygon", "modpro.dynamic_duplicate"]),
+        ("Cut & loops", ["modpro.multicut", "modpro.quick_loops", "modpro.smart_slide", "modpro.step|op=SUBDIVIDE",
+                         "modpro.step|op=SMOOTH_SUB"]),
+        ("Shape", ["modpro.circularize", "modpro.circle", "modpro.hole", "modpro.flatten", "modpro.straighten",
+                   "modpro.relax"]),
+        ("Merge & clean", ["modpro.target_weld", "modpro.slide_merge", "modpro.step|op=MERGE",
+                           "modpro.step|op=DISSOLVE", "modpro.step|op=QUADS", "modpro.cleanup", "modpro.resample"]),
+        ("Edges", ["modpro.mark_edges|kind=SHARP", "modpro.mark_edges|kind=CREASE", "modpro.mark_edges|kind=SEAM",
+                   "modpro.mark_edges|clear=True,kind=SHARP", "modpro.mark_edges|clear=True,kind=CREASE",
+                   "modpro.mark_edges|clear=True,kind=SEAM", "modpro.select_sharp", "modpro.modal_seam",
+                   "modpro.bevel_weight#Bevel Weight", "modpro.bevel_weight#Clear Weight", "modpro.panel_line"]),
+        ("Symmetry", ["modpro.auto_symmetry", "modpro.symmetrize|axis=X,positive=True",
+                      "modpro.symmetrize|axis=Y,positive=True", "modpro.symmetrize|axis=Z,positive=True",
+                      "modpro.symmetrize|axis=X,positive=False", "modpro.symmetrize|axis=Y,positive=False",
+                      "modpro.symmetrize|axis=Z,positive=False"]),
+        ("Parts", ["modpro.copy_into#Copy Into", "modpro.copy_into#Move Into", "modpro.split_loose",
+                   "modpro.surface_edges"]),
+        ("Live surface", ["modpro.soft_select", "modpro.live_all_tools", "modpro.live_stick_selection"]),
+        ("Extras", ["modpro.step|op=BRIDGE"]),
+    ],
+    "deformar": [
+        ("Deform", ["modpro.deform@bend", "modpro.deform@taper", "modpro.deform@twist", "modpro.deform@stretch"]),
+        ("Cage & conform", ["modpro.lattice", "modpro.conform"]),
+        ("Repeat", ["modpro.radial_array"]),
+    ],
+    "origem": [
+        ("Origin", ["modpro.origin|mode=CENTER", "modpro.origin|mode=BASE", "modpro.origin|mode=TOP",
+                    "modpro.origin|mode=CURSOR", "modpro.origin|mode=SELECTION", "modpro.origin|mode=WORLD",
+                    "modpro.origin@o_point"]),
+        ("3D Cursor", ["modpro.cursor@o_center", "modpro.cursor@o_base", "modpro.cursor@o_top",
+                       "modpro.cursor@o_cursor", "modpro.cursor@o_sel", "modpro.cursor@o_world",
+                       "modpro.cursor@o_point"]),
+        ("Align to active", [f"modpro.align_to|axis={a},mode={m}" for a in "XYZ"
+                             for m in ("MIN", "CENTER", "MAX", "ON_MIN", "ON_MAX")]),
+        ("Place", ["modpro.attach", "modpro.face_to_face", "modpro.blend_detail|skirt=False",
+                   "modpro.blend_detail|skirt=True"]),
+        ("Align", ["modpro.align|action=DROP", "modpro.align|action=ORIENT", "modpro.align|action=TO_CURSOR",
+                   "modpro.align|action=RESET_ROT", "modpro.align|action=APPLY_SCALE",
+                   "modpro.align|action=APPLY_ROT"]),
+        ("Distribute", ["modpro.distribute|axis=X", "modpro.distribute|axis=Y", "modpro.distribute|axis=Z"]),
+    ],
+    "visual": [
+        ("Help", ["modpro.tour", "modpro.shortcut_sheet", "modpro.shortcuts", "modpro.bug_report",
+                  "modpro.feedback", "modpro.check_update"]),
+        ("View", ["modpro.look_cycle", "modpro.subd_preview", "modpro.smart_menu", "modpro.maya_keys",
+                  "wm.call_menu|name=MODPRO_MT_profiles"]),
+        ("Studio light", ["modpro.studio|look=GREY", "modpro.studio|look=DARK", "modpro.studio|look=WHITE"]),
+        ("Blender theme", [f"modpro.mako_theme|theme={t_}" for t_ in ("MONO", "OBSIDIAN", "GRAPHITE", "SMOKE", "STEEL",
+                                                                       "INK", "DEFAULT")]),
+        ("Panel", ["modpro.reset_panel_layout", "modpro.reset_section_order"]),
+    ],
+}
+
+PINNED = {
+    "criar": ["modpro.add@cube", "modpro.add@cylinder", "modpro.add@sphere", "modpro.add@plane", "modpro.add@torus",
+              "modpro.draw_shape@draw_shape", "modpro.draw_shape#Rectangle", "modpro.draw_shape#Circle",
+              "modpro.add@bolt", "modpro.add@rivet", "modpro.sdf_blend"],
+    "curvas": ["modpro.add@c_circle", "modpro.add@c_line", "modpro.lathe", "modpro.loft", "modpro.sweep@sweep_tube",
+               "modpro.sweep@sweep_beam", "modpro.curve_array", "modpro.pipe_draw", "modpro.cable_draw",
+               "modpro.add@c_rect", "modpro.pipe"],
+    "cortes": ["modpro.draw_cutter", "modpro.instant_cut", "modpro.add_cutter@cut_box", "modpro.add_cutter@cut_cyl",
+               "modpro.boolean_cleanup", "modpro.quad_cage", "modpro.edge_cutter", "modpro.apply_cutters",
+               "modpro.draw_cutter_adjust", "modpro.panel_line_draw@panel_line", "modpro.toggle_cutters"],
+    "acabamento": ["modpro.sharpen", "modpro.sharpen_step", "modpro.variable_bevel", "modpro.vertex_bevel",
+                   "modpro.to_fillet", "modpro.to_chamfer", "modpro.unchamfer", "modpro.clean_bevel",
+                   "modpro.support_loops", "modpro.auto_seams_uv", "modpro.sharpen_clear"],
+    "retopo": ["modpro.quad_draw", "modpro.make_live", "modpro.retopo_relax", "modpro.edit_edge_flow",
+               "modpro.patch_pattern_modal", "modpro.auto_quads", "modpro.smart_retopo", "modpro.check_mesh",
+               "modpro.topo_guide", "modpro.clean_to_quads", "modpro.stick_to_live"],
+    "origem": ["modpro.attach", "modpro.align|action=DROP", "modpro.align|action=ORIENT", "modpro.face_to_face",
+               "modpro.align|action=TO_CURSOR", "modpro.origin|mode=CENTER", "modpro.origin|mode=BASE",
+               "modpro.cursor@o_center", "modpro.distribute|axis=X", "modpro.blend_detail|skirt=False",
+               "modpro.align|action=APPLY_SCALE"],
+    "visual": ["modpro.tour", "modpro.shortcut_sheet", "modpro.look_cycle", "modpro.subd_preview", "modpro.maya_keys",
+               "wm.call_menu|name=MODPRO_MT_profiles", "modpro.shortcuts", "modpro.bug_report", "modpro.check_update",
+               "modpro.studio|look=GREY", "modpro.reset_panel_layout"],
+    "editar": ["modpro.extrude", "modpro.inset", "modpro.bevel", "modpro.multicut", "modpro.quick_loops",
+               "modpro.bridge", "modpro.smart_inset", "modpro.target_weld", "modpro.step|op=GRID_FILL",
+               "modpro.circularize", "modpro.soft_select"],
+}
+
+# the one tab each tool lives in (it showed in two before); PLACE moves a tool to a tab that fits its job better
+HOME = {"modpro.quad_cage": "cortes", "modpro.topo_guide": "retopo", "modpro.smart_retopo": "retopo",
+        "modpro.edge_cutter": "cortes", "modpro.make_live": "retopo"}
+PLACE = {"modpro.quad_cage_back": "cortes", "modpro.maya_keys": "visual"}
+
+# stack controls of the sidebar (a modifier's up / down / apply / remove, the SubD level − / +): they act on one
+# row of a list, so they are no tool tiles in the panel grid (the sidebar and the History keep them)
+SKIP = {"modpro.modifier_action", "modpro.smooth_preview|level=-1", "modpro.smooth_preview|level=1"}
+
+# what each tab is for: the tip line says it while nothing is hovered (and the tab's tooltip)
+TAB_PURPOSE = {
+    "criar": "Block out: primitives, parts and drawn shapes",
+    "curvas": "Profiles and paths: lathe, loft, sweep, pipes, cables",
+    "cortes": "Cut holes, slots and panels into a part, then clean up",
+    "acabamento": "Sharpen, bevel and SubD, then UVs, bake and export",
+    "retopo": "Rebuild clean quads: draw by hand or automatic, then check",
+    "medida": "Real size, ruler and your model sheet",
+    "editar": "Edit Mode tools: extrude, inset, loops, merge, marks",
+    "deformar": "Bend, taper, twist, lattice, radial array",
+    "origem": "Place, align and distribute parts",
+    "visual": "Help, keys, viewport look, themes",
+}
+
+# a tile's own glyph (vicons / icon_paths), where its sidebar icon is shared with another tool of the same tab
+GLYPHS = {
+    "modpro.instant_cut": "instant_cut", "modpro.check_mesh": "check_mesh", "modpro.qc_run": "studio_qc",
+    "modpro.clean_to_quads": "clean_quads", "modpro.auto_quads": "auto_quads", "modpro.topo_lock": "lock",
+    "modpro.transfer_by_id": "transfer_id", "modpro.vertex_bevel": "vertex_bevel", "modpro.smart_inset": "smart_inset",
+    "modpro.target_weld": "target_weld", "modpro.append_polygon": "append_poly", "modpro.soft_select": "soft_select",
+    "modpro.bake_from_live": "bake_live", "modpro.export_usd_cage": "export_cage",
+    "modpro.export_abc_cage": "export_cage_abc", "modpro.decal_place": "decal", "modpro.maya_keys": "maya_keys",
+    "modpro.ref_add": "photo", "modpro.clean_bevel": "cleanup", "modpro.auto_symmetry": "sec_simetria",
+    "modpro.live_all_tools": "Snap", "modpro.live_stick_selection": "keep", "modpro.copy_into#Move Into": "to_mesh",
+    "modpro.dynamic_duplicate": "copy", "modpro.quad_cage_back": "reset_geo", "modpro.section|action=REMOVE":
+    "Remove Section", "modpro.section|action=TOGGLE": "Solid", "modpro.shade@auto": "limit_angle",
+    "modpro.auto_uv|method=SMART": "auto", "modpro.auto_uv|method=BOX": "Cube", "modpro.topo_guide_report":
+    "scale_check", "modpro.mark_edges|clear=True,kind=SHARP": "unmark_sharp",
+    "modpro.mark_edges|clear=True,kind=CREASE": "unmark_crease", "modpro.mark_edges|clear=True,kind=SEAM":
+    "unmark_seam", "modpro.bevel_weight#Clear Weight": "unmark_weight", "modpro.topo_guide": "support_loops",
+    "modpro.sheet_toggle": "X-Ray", "modpro.look_cycle": "Solid", "modpro.variable_bevel": "var_bevel",
+    "modpro.variable_fillet|clear=True": "unmark_vfillet", "modpro.reset_panel_layout": "Reset Panel Layout",
+    "modpro.reset_section_order": "Reset Section Order", "modpro.subd_preview": "sm_both",
+    "modpro.crease_set_new|source=HARD": "mark_crease", "modpro.draw_cutter_repeat": "repeat_cut",
+    "modpro.bevel_width": "bevel_width", "modpro.strip_width": "strip_width", "modpro.smart_menu": "smart_menu",
+    "modpro.sheet_pick": "sheet_pick",
+    "wm.call_menu|name=MODPRO_MT_profiles": "Settings", "modpro.shortcuts": "keys_edit",
+}

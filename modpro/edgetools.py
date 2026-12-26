@@ -277,7 +277,7 @@ def is_marked(bm, e, kind):
 
 class MODPRO_OT_modal_seam(bpy.types.Operator):
     """Mark seams, sharps, creases or bevel weights by hovering. Click marks, Shift+click clears, drag paints.
-Modes: Loop, Flat border, Path, Edge (1-4 or Tab). Kind: S seam, H sharp, C crease, B bevel weight"""
+Modes: Loop, Flat border, Path, Edge (1–4 or Tab). Kind: S seam, H sharp, C crease, B bevel weight"""
     bl_idname = "modpro.modal_seam"
     bl_label = "Modal Seam"
     bl_options = {'REGISTER', 'UNDO'}
@@ -329,7 +329,7 @@ Modes: Loop, Flat border, Path, Edge (1-4 or Tab). Kind: S seam, H sharp, C crea
         lines = [(f"MODAL SEAM · {MARK_LABEL[self.kind]}", WHITE, 12),
                  (f"{MODE_LABEL[self.kind if False else self.mode]}  ·  {len(self.preview)} edges"
                   + (f"  ·  {degrees(self.angle):.0f}°" if self.mode == 'FLAT' else ""), GOLD, 11),
-                 ("Click mark · Shift clear · 1-4/Tab mode · S H C B kind · Enter done", GREY, 9.5)]
+                 ("Click mark · Shift clear · 1–4 / Tab mode · S H C B kind · Enter done", GREY, 9.5)]
         if self.mode == 'PATH':
             lines.insert(2, ("Path from the last click" if self.anchor else "Click: start of the path", GREY, 10))
         if self.mode == 'FLAT':
@@ -709,7 +709,7 @@ class ModProEdgeCut(bpy.types.PropertyGroup):
     segments: IntProperty(name="Segments", default=6, min=1, max=64, update=_ec_update)
     mode: EnumProperty(name="Shape", default='ROUND', update=_ec_update, items=[
         ('ROUND', "Round", "A circular fillet (G1)"), ('CHAMFER', "Chamfer", "A flat bevel"),
-        ('CONTINUOUS', "Continuous", "Apple-style continuous corner (G2): reflections flow over the edge")])
+        ('CONTINUOUS', "Continuous", "Curvature-continuous corner (G2): reflections flow over the edge")])
 
 
 def make_edge_cutter(context, obj, data, width, segments, mode):
@@ -801,7 +801,7 @@ when there are any. The cut stays editable (select the cutter: Width, Segments, 
         self.preview = self._set(face, edge)
         set_lines(self.obj.matrix_world, self.preview, CUT_COLOR)
         hud(event, [("EDGE CUTTER", WHITE, 12), (f"{EC_LABEL[self.mode]}  ·  {self.shape.title()}", GOLD, 11),
-                    ("Press and drag: width · Tab what to cut · C round/flat · Esc", GREY, 9.5)])
+                    ("Press and drag: width · Tab what to cut · C round/flat · Esc cancel", GREY, 9.5)])
         _redraw(context)
 
     def _begin(self, context, event):
@@ -841,7 +841,7 @@ when there are any. The cut stays editable (select the cutter: Width, Segments, 
         except Exception:
             txt = f"{w / self.local:.4f}"
         hud(event, [("EDGE CUTTER", WHITE, 12), (f"{s.mode.title()} · width {txt} · {s.segments} seg", GOLD, 11),
-                    ("Drag width · wheel segments · C round/flat · Shift fine · release done · Esc", GREY, 9.5)])
+                    ("Drag width · wheel segments · C round/flat · Shift fine · release done · Esc cancel", GREY, 9.5)])
         _redraw(context)
 
     def modal(self, context, event):
@@ -926,7 +926,7 @@ Bevel modifier"""
     bl_label = "Cut Edges"
     bl_options = {'REGISTER', 'UNDO'}
 
-    style: EnumProperty(items=[('ROUND', "Fillet", ""), ('CHAMFER', "Chamfer", ""), ('SHARP', "Sharp", ""),
+    style: EnumProperty(name="Style", items=[('ROUND', "Fillet", ""), ('CHAMFER', "Chamfer", ""), ('SHARP', "Sharp", ""),
                                ('MATCH', "Use Part's Bevel", "")])
 
     @classmethod
@@ -971,7 +971,7 @@ class MODPRO_OT_edgecut_match(bpy.types.Operator):
         o = context.active_object
         pb = part_bevel(o.parent)
         if pb is None:
-            self.report({'WARNING'}, "The part has no Bevel modifier of its own")
+            self.report({'WARNING'}, "This part has no Bevel modifier of its own")
             return {'CANCELLED'}
         s = o.modpro_edgecut
         s.segments = max(pb.segments, 1)

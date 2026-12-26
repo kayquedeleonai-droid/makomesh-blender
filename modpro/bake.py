@@ -3,7 +3,8 @@
 The high mesh is found by itself: the Live part, else the design the retopo was made from (Smart Retopo / Auto
 Quads), else the target of the retopo's Shrinkwrap. No UVs: Auto Seams + UV first. The cage (how far out the rays
 start) is measured: the largest gap between the retopo and the high surface, plus a margin. Images are saved next to
-the .blend (a temp folder when the file was never saved) and shown on the retopo with a preview material."""
+the .blend (when the file was never saved: packed into it, a copy in a per-session temp folder, and the dialog
+offers Save As first) and shown on the retopo with a preview material."""
 import os
 import tempfile
 import time
@@ -56,12 +57,24 @@ def measure_cage(context, low, high, samples=4000):
     return ext, ext * 2.0 + diag * 0.002, gap
 
 
+_SESSION = time.strftime("%Y%m%d-%H%M%S")
+
+
+def file_saved():
+    return bool(bpy.data.is_saved and bpy.data.filepath)
+
+
 def out_folder():
-    if bpy.data.is_saved and bpy.data.filepath:
+    """Next to the .blend; an unsaved file gets its own temp folder per session (projects never mix)."""
+    if file_saved():
         return os.path.dirname(bpy.path.abspath(bpy.data.filepath))
-    d = os.path.join(tempfile.gettempdir(), "mako_bake")
+    d = os.path.join(tempfile.gettempdir(), "mako_bake", f"untitled_{_SESSION}_{os.getpid()}")
     os.makedirs(d, exist_ok=True)
     return d
+
+
+UNSAVED_TIP = ("This file is not saved yet: the maps go to a temporary folder and are packed into the .blend. "
+               "Save the file first to get them as PNGs next to it")
 
 
 def _file_tag():
@@ -150,6 +163,7 @@ def bake_from_live(context, low, high=None, size=2048, maps=('NORMAL', 'AO'), sa
     except Exception:
         sc.cycles.device = 'CPU'
     folder = out_folder()
+    rep["unsaved"] = not file_saved()
     tag = _file_tag()
     imgs, paths = {}, {}
     # a material with an image node for the bake to write into
@@ -184,6 +198,11 @@ def bake_from_live(context, low, high=None, size=2048, maps=('NORMAL', 'AO'), sa
             except RuntimeError:
                 pass
             img.filepath = path
+            if rep["unsaved"]:
+                try:
+                    img.pack()                   # kept inside the .blend: the temp folder may be cleaned
+                except RuntimeError:
+                    pass
             imgs[kind] = img
             paths[kind] = path
     finally:
@@ -232,7 +251,22 @@ it has none, the cage is measured, the images are saved next to the .blend and s
         return o is not None and o.type == 'MESH' and len(o.data.polygons) > 0
 
     def invoke(self, context, event):
-        return context.window_manager.invoke_props_dialog(self, width=300)
+        return context.window_manager.invoke_props_dialog(self, width=340)
+
+    def draw(self, context):
+        lay = self.layout
+        if not file_saved():
+            box = lay.box()
+            col = box.column(align=True)
+            col.label(text="File not saved: maps go to a temp folder", icon='ERROR')
+            col.label(text="(packed into the .blend). Save first to keep")
+            col.label(text="them as PNGs next to the file.")
+            box.operator("wm.save_as_mainfile", text="Save As…", icon='FILE_TICK')
+        lay.prop(self, "size")
+        row = lay.row(align=True)
+        row.prop(self, "normal", toggle=True)
+        row.prop(self, "ao", toggle=True)
+        lay.prop(self, "samples")
 
     def execute(self, context):
         low = context.active_object
@@ -245,8 +279,13 @@ it has none, the cage is measured, the images are saved next to the .blend and s
         except RuntimeError as ex:
             self.report({'ERROR'}, str(ex))
             return {'CANCELLED'}
-        self.report({'INFO'}, f"Baked {' + '.join(m.title() for m in maps)} from {rep['high']} at {rep['size']}px "
-                              f"in {rep['seconds']:.1f} s · cage {rep['extrusion']:.4f} m · saved in {rep['folder']}")
+        msg = (f"Baked {' + '.join(m.title() for m in maps)} from {rep['high']} at {rep['size']}px "
+               f"in {rep['seconds']:.1f} s · cage {rep['extrusion']:.4f} m · saved in {rep['folder']}")
+        if rep.get("unsaved"):
+            self.report({'WARNING'}, msg + ". The file is not saved: the maps are packed into the .blend and the "
+                                           "PNGs are in a temp folder. Use File > Save As to keep them next to it")
+        else:
+            self.report({'INFO'}, msg)
         return {'FINISHED'}
 
 

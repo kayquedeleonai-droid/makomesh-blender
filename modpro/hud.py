@@ -95,6 +95,26 @@ CURVE_FEAT_ROWS = {
 # Conteudo
 # ---------------------------------------------------------------------------
 
+
+_timers = []        # every timer this module registered: unregister() removes the ones still pending
+
+
+def _timer_add(fn, **kw):
+    """bpy.app.timers.register that remembers fn, so disabling the add-on leaves no timer behind."""
+    _timers[:] = [f for f in _timers if bpy.app.timers.is_registered(f)]
+    _timers.append(fn)
+    return bpy.app.timers.register(fn, **kw)
+
+
+def _timers_clear():
+    for f in _timers:
+        try:
+            if bpy.app.timers.is_registered(f):
+                bpy.app.timers.unregister(f)
+        except (ValueError, RuntimeError):
+            pass
+    _timers.clear()
+
 def _edit_points(obj):
     bm = bmesh.from_edit_mesh(obj.data)
     sel = [v.co for v in bm.verts if v.select] or [v.co for v in bm.verts]
@@ -127,7 +147,7 @@ def dismiss(obj):
             if centres:
                 _fading[obj.name] = (time.time(), centres)
                 for k_ in range(1, 20):
-                    bpy.app.timers.register(lambda: (tag_redraw(), None)[1], first_interval=k_ * FADE_OUT / 16)
+                    _timer_add(lambda: (tag_redraw(), None)[1], first_interval=k_ * FADE_OUT / 16)
         _dismissed.add(obj.name)
         tag_redraw()
 
@@ -503,7 +523,7 @@ def glide(key, tx, ty, dx=0.0, dy=0.0):
         if not _anim_timer:
             _anim_timer = True
             try:
-                bpy.app.timers.register(_anim_tick, first_interval=1 / 60)
+                _timer_add(_anim_tick, first_interval=1 / 60)
             except (ValueError, RuntimeError):
                 _anim_timer = False
     else:
@@ -1327,7 +1347,7 @@ def ensure_running():
         _start_pending = False
         return None
 
-    bpy.app.timers.register(_start, first_interval=0.05)
+    _timer_add(_start, first_interval=0.05)
 
 
 class MODPRO_OT_hud_reset(bpy.types.Operator):
@@ -1377,10 +1397,11 @@ def register():
     bpy.utils.register_class(MODPRO_OT_hud_toggle)
     _draw_handle = bpy.types.SpaceView3D.draw_handler_add(draw_callback, (), 'WINDOW', 'POST_PIXEL')
     bpy.app.handlers.load_post.append(_on_load)
-    bpy.app.timers.register(lambda: (_turn_back_on_once(), None)[1], first_interval=0.5)
+    _timer_add(lambda: (_turn_back_on_once(), None)[1], first_interval=0.5)
 
 
 def unregister():
+    _timers_clear()
     global _draw_handle, _running
     if _on_load in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(_on_load)

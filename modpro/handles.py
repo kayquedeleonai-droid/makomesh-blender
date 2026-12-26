@@ -46,6 +46,26 @@ MINS = {"size_x": 1e-3, "size_y": 1e-3, "size_z": 1e-3, "radius": 1e-3, "minor_r
         "radius_top": 0.0, "hole_depth": 0.0, "pl_depth": 1e-4}
 
 
+
+_timers = []        # every timer this module registered: unregister() removes the ones still pending
+
+
+def _timer_add(fn, **kw):
+    """bpy.app.timers.register that remembers fn, so disabling the add-on leaves no timer behind."""
+    _timers[:] = [f for f in _timers if bpy.app.timers.is_registered(f)]
+    _timers.append(fn)
+    return bpy.app.timers.register(fn, **kw)
+
+
+def _timers_clear():
+    for f in _timers:
+        try:
+            if bpy.app.timers.is_registered(f):
+                bpy.app.timers.unregister(f)
+        except (ValueError, RuntimeError):
+            pass
+    _timers.clear()
+
 class Spec:
     __slots__ = ("key", "base", "dir", "k", "getter", "setter", "color", "length")
 
@@ -141,7 +161,7 @@ def _undo_push_later():
             pass
         return None
     if not bpy.app.timers.is_registered(_push):
-        bpy.app.timers.register(_push, first_interval=0.5)
+        _timer_add(_push, first_interval=0.5)
 
 
 def _make_setter(obj_name, kind, prop, mode, k, step_index=None):
@@ -303,5 +323,6 @@ def register():
 
 
 def unregister():
+    _timers_clear()
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

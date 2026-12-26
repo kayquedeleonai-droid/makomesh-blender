@@ -158,7 +158,7 @@ def _show_creases(context):
 
 
 class MODPRO_OT_subd_preview(bpy.types.Operator):
-    """Smooth preview like Maya: Alt+1 cage · Alt+2 cage + smooth · Alt+3 smooth (selected parts)"""
+    """Smooth subdivision preview: Alt+1 cage · Alt+2 cage + smooth · Alt+3 smooth (selected parts)"""
     bl_idname = "modpro.subd_preview"
     bl_label = "SubD Preview"
     bl_options = {'REGISTER', 'UNDO'}

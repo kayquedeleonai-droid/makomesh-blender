@@ -1,15 +1,20 @@
-"""Draw Cutter (BoxCutter / Fluent style): draw a boolean cutter right on the surface under the mouse.
+"""Draw Cutter: draw a boolean cutter right on the surface under the mouse.
 
 Hover a part: the face under the mouse gives the drawing plane (its normal, its longest edge as the X axis, a grid
 that starts at that edge). Draw a Box (drag), a Circle (drag the radius, wheel = sides), a Polygon (clicks) or a
 Lasso (freehand), then pull the depth with the mouse and click. The boolean result is live the whole time.
 
-Keys while drawing: Shift = square / 15° steps, Ctrl = snap to the grid ([ ] = grid size), Tab or B/C/P/L = shape,
-M or 1-4 = mode (Cut / Slice / Union / Inset), T = through all, wheel = bevel segments (circle: sides), Ctrl+wheel =
-bevel width, Shift+wheel = inset thickness, X / Y / Z = mirror on the part's axes, A / Shift+A = array, H = keep the
-cutter shown, type numbers = size / depth (Tab = next field, Enter = done), Backspace = undo a point / a digit,
-right click = one step back, Esc = cancel (nothing is left behind). Alt + mouse, the middle mouse and the numpad
-pass through to the view.
+Keys while drawing (the shared modal keys, modalkeys.KEYS): Shift = square / 15° steps (depth: fine), Ctrl = snap
+(to a point of the part — corner, edge middle, face centre — within 12 px, shown as dots; else to the grid; [ ] =
+grid size), Tab or B/C/P/L = shape, M or 1-6 = mode (Cut / Slice / Union / Inset / Intersect / Make), T = through all,
+W = typed depth in % of the wall, wheel = bevel segments (circle: sides), Ctrl+wheel = bevel width, Shift+wheel =
+inset thickness, X / Y / Z = mirror on the part's axes, A / Shift+A = array, V = keep the cutter shown, H = hide the
+key help, type numbers = size / depth (Tab = next field, Enter = done), Backspace = undo a point / a digit, right
+click or Ctrl+Z = one step back, Esc = cancel (nothing is left behind: preview cutter, selection, mode, header).
+Alt + mouse, the middle mouse and the numpad pass through to the view.
+
+Make draws a new part (no boolean); Intersect keeps only what is inside the shape. Repeat Cut (Alt+Shift+R) stamps
+the last shape again under the mouse with all its options.
 
 The cutter is a regular Mako cutter (hs_tools: tagged, wire, parented to the part, Cut modifier first in the stack),
 hidden when done, and keeps everything it was drawn with (``mako_drawcut`` on the cutter) so Adjust Draw Cutter can
@@ -34,9 +39,13 @@ SHAPES = [('BOX', "Box", "Drag a rectangle (Shift = square)"),
 MODES = [('CUT', "Cut", "Subtract the shape from the part"),
          ('SLICE', "Slice", "Cut, and keep the cut-out piece as its own part"),
          ('UNION', "Union", "Add the shape to the part (pulled out of the surface)"),
-         ('INSET', "Inset", "Cut a channel that follows the outline (a panel groove): the middle stays")]
+         ('INSET', "Inset", "Cut a channel that follows the outline (a panel groove): the middle stays"),
+         ('INTERSECT', "Intersect", "Keep only the part of the part inside the shape"),
+         ('MAKE', "Make", "Make the shape as a new part of its own (no boolean)")]
 SHAPE_KEYS = {'B': 'BOX', 'C': 'CIRCLE', 'P': 'POLY', 'L': 'LASSO'}
-MODE_KEYS = {'ONE': 'CUT', 'TWO': 'SLICE', 'THREE': 'UNION', 'FOUR': 'INSET'}
+MODE_KEYS = {'ONE': 'CUT', 'TWO': 'SLICE', 'THREE': 'UNION', 'FOUR': 'INSET', 'FIVE': 'INTERSECT', 'SIX': 'MAKE'}
+LAST = {}                    # the last finished cut's params (Repeat Cut)
+SNAP_PX = 12
 DIGITS = {'ZERO': "0", 'ONE': "1", 'TWO': "2", 'THREE': "3", 'FOUR': "4", 'FIVE': "5", 'SIX': "6",
           'SEVEN': "7", 'EIGHT': "8", 'NINE': "9", 'PERIOD': "."}
 DC_KEY = "mako_drawcut"
@@ -232,6 +241,18 @@ class TargetInfo:
             bm.from_mesh(me)
             bm.transform(self.mw)
             self.bvh = BVHTree.FromBMesh(bm)
+            self.face_pts = [[v.co.copy() for v in f.verts] for f in bm.faces]   # for the stamp's own ray
+            # snap points: corners, edge middles, face centres (capped so huge meshes stay fast)
+            from mathutils import kdtree
+            sp = [v.co.copy() for v in bm.verts]
+            sp += [(e.verts[0].co + e.verts[1].co) / 2 for e in bm.edges]
+            sp += [f.calc_center_median() for f in bm.faces]
+            sp = sp[:300000]
+            self.snap_pts = sp
+            self.kd = kdtree.KDTree(max(len(sp), 1))
+            for i, q in enumerate(sp):
+                self.kd.insert(q, i)
+            self.kd.balance()
             bm.free()
         finally:
             oe.to_mesh_clear()
@@ -241,6 +262,48 @@ class TargetInfo:
             self.size = max((hi - lo).length, 1e-4)
         else:
             self.size = 1.0
+
+    def hit(self, origin, direction):
+        """(world point, normal facing the ray, face index) on the part as it was before this session's preview cut,
+        else None."""
+        loc, nrm, idx, _d = self.bvh.ray_cast(origin, direction)
+        if loc is None:
+            return None
+        n = nrm.normalized()
+        if n.dot(direction) > 0:
+            n = -n
+        return loc, n, idx
+
+    def axis(self, idx, n):
+        """The face's longest edge (projected on its plane), as in face_axis()."""
+        try:
+            vs = self.face_pts[idx]
+        except (IndexError, TypeError, AttributeError):
+            return None
+        best, bl = None, -1.0
+        for i in range(len(vs)):
+            e = vs[(i + 1) % len(vs)] - vs[i]
+            e = e - n * e.dot(n)
+            if e.length > bl + 1e-9:
+                best, bl = e, e.length
+        return best.normalized() if best is not None and bl > 1e-9 else None
+
+    def wall(self, frame, pts2):
+        """Thickness of the part under the footprint's middle (along the plane normal), or 0 when it can't be
+        measured (nothing behind the surface)."""
+        if not pts2:
+            return 0.0
+        o = frame.translation
+        u, v, n = (frame.col[i].xyz for i in range(3))
+        c = sum(pts2, Vector((0, 0))) / len(pts2)
+        top, _d = self.span(frame)
+        start = o + u * c.x + v * c.y + n * (top + self.size * 0.01)
+        hit = self.bvh.ray_cast(start, -n, top + self.size * 3)
+        if hit[0] is None:
+            return 0.0
+        eps = self.size * 1e-5
+        back = self.bvh.ray_cast(hit[0] - n * eps, -n, self.size * 3)
+        return (back[0] - hit[0]).length if back[0] is not None else 0.0
 
     def span(self, frame):
         """(highest above, deepest below) the plane, of the whole part (>= 0)."""
@@ -295,7 +358,7 @@ def z_range(p, info, frame, pts2):
     size = info.size
     m = max(size * 0.01, 1e-4)
     above, below = info.span(frame)
-    if p['mode'] == 'UNION':
+    if p['mode'] in {'UNION', 'MAKE'}:
         s_hi, s_lo = info.surface(frame, pts2)
         bot = min(s_lo, 0.0) - m
         top = max(p['depth'], bot + m)
@@ -438,7 +501,15 @@ def build(cutter, target, p, info):
 
 
 def boolean_op(mode):
-    return 'UNION' if mode == 'UNION' else 'DIFFERENCE'
+    return {'UNION': 'UNION', 'INTERSECT': 'INTERSECT'}.get(mode, 'DIFFERENCE')
+
+
+def style_made(obj):
+    """A Make shape is a regular part: solid, rendered, casts shadows."""
+    obj.display_type = 'TEXTURED'
+    obj.hide_render = False
+    obj.visible_shadow = True
+    obj.name = obj.name.replace("Draw Cutter", "Shape")
 
 
 def cut_modifier(target, cutter):
@@ -569,6 +640,13 @@ class Session:
         self.square = False
         self.note = ""
         self.depth_set = False
+        self.fine = False
+        self.wall_pct = False           # W: typed depth = % of the wall
+        self.show_help = True
+        self.snap_pt = None             # the part point Ctrl snapped to (plane coords), for the dots
+        self.stamp = None               # Repeat Cut: the shape (centred) to stamp under the mouse
+        self.piece = None
+        self.made = None
         self.objs = candidates(context)
         self.start_active = context.view_layer.objects.active
         self.start_sel = [o.name for o in context.selected_objects]
@@ -608,9 +686,38 @@ class Session:
         b = view3d_utils.region_2d_to_location_3d(self.region, self.rv3d, a + Vector((1, 0)), org)
         return max((b - org).length, 1e-7)
 
+    def geo_snap(self, p2):
+        """The part point (corner, edge middle, face centre) within SNAP_PX of p2 on screen, in plane coords; only
+        points on or near the drawing plane count."""
+        info = self.info
+        if info is None or not getattr(info, "snap_pts", None) or self.frame is None:
+            return None
+        w = self.world(p2)
+        r = self.px_size() * SNAP_PX * 1.5
+        n = self.frame.col[2].xyz
+        tol = max(info.size * 0.02, r)
+        m2 = self.to2d(w)
+        best, bd = None, SNAP_PX
+        for co, _i, _d in info.kd.find_range(w, r + tol):
+            if abs((co - self.frame.translation).dot(n)) > tol:
+                continue
+            s2 = self.to2d(co)
+            if s2 is None or m2 is None:
+                continue
+            d = (s2 - m2).length
+            if d <= bd:
+                q = co - self.frame.translation
+                best, bd = Vector((q.dot(self.frame.col[0].xyz), q.dot(self.frame.col[1].xyz))), d
+        return best
+
     def snapped(self, p2):
         if not self.snap or p2 is None:
+            self.snap_pt = None
             return p2
+        gs = self.geo_snap(p2)
+        self.snap_pt = gs
+        if gs is not None:
+            return gs
         g = self.grid
         q = p2 - self.grid0
         return Vector((round(q.x / g) * g, round(q.y / g) * g)) + self.grid0
@@ -708,20 +815,24 @@ class Session:
     def update(self, context):
         if self.frame is None or self.target is None:
             return
-        self._commit_shape()
+        if self.stage != 'STAMP':
+            self._commit_shape()
         ok = len(outline_of(self.p)) >= 3
+        make = self.p['mode'] == 'MAKE'
         if ok:
             if self.cutter is None:
                 self.cutter = new_cutter(context, self.target)
-                ok = build(self.cutter, self.target, self.p, self.info)
-                if ok:
-                    from . import hs_tools as HS
-                    HS._cut_warnings.clear()
-                    HS._add_boolean(self.target, self.cutter, boolean_op(self.p['mode']))
-                    tune_boolean(self.target, self.cutter, self.p)
+            if self.cutter.parent is None:
+                self.cutter.matrix_world = Matrix([list(r) for r in self.p['frame']])
+            ok = build(self.cutter, self.target, self.p, self.info)
+            m = cut_modifier(self.target, self.cutter)
+            if make:
+                if m is not None:
+                    self.target.modifiers.remove(m)
+                self.cutter.display_type = 'SOLID'
             else:
-                ok = build(self.cutter, self.target, self.p, self.info)
-                if ok and cut_modifier(self.target, self.cutter) is None:
+                self.cutter.display_type = 'WIRE'
+                if ok and m is None:
                     from . import hs_tools as HS
                     HS._cut_warnings.clear()
                     HS._add_boolean(self.target, self.cutter, boolean_op(self.p['mode']))
@@ -748,10 +859,14 @@ class Session:
                 (t.startswith('NUMPAD_') and t not in {'NUMPAD_ENTER'}):
             return 'PASS'
         if ev.alt and t not in {'TIMER'}:
-            return 'PASS'                     # Alt + mouse: Maya / industry navigation
+            return 'PASS'                     # Alt + mouse: industry-standard navigation
         self.snap = bool(ev.ctrl)
         self.square = bool(ev.shift)
         x, y = ev.mouse_region_x, ev.mouse_region_y
+        if self.stage == 'DEPTH' and bool(ev.shift) != self.fine and t in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE',
+                                                                              'LEFT_SHIFT', 'RIGHT_SHIFT'}:
+            self.fine = bool(ev.shift)        # Shift: fine depth from here on (no jump)
+            self.depth_ref = (Vector((x, y)), self.p['depth'])
         if t == 'MOUSEMOVE' or t == 'INBETWEEN_MOUSEMOVE':
             return self._move(context, x, y)
         if v == 'PRESS' and t in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'}:
@@ -762,7 +877,7 @@ class Session:
             return 'RUN'
         if t == 'ESC':
             return 'CANCEL'
-        if t == 'RIGHTMOUSE':
+        if t == 'RIGHTMOUSE' or (t == 'Z' and ev.ctrl):
             return self._back(context)
         if t in DIGITS and (self.stage in {'DRAW', 'DEPTH', 'DRAW_EDIT'} or self.typed) and not ev.ctrl:
             if not (t in MODE_KEYS and self.stage == 'HOVER'):
@@ -806,8 +921,14 @@ class Session:
             self.p['array_n'] = max(1, self.p['array_n'] + (-1 if ev.shift else 1))
             self.update(context)
             return 'RUN'
-        if t == 'H':
+        if t == 'V':
             self.hide = not self.hide
+            return 'RUN'
+        if t == 'H':
+            self.show_help = not self.show_help
+            return 'RUN'
+        if t == 'W':
+            self.wall_pct = not self.wall_pct
             return 'RUN'
         if t in {'LEFT_BRACKET', 'RIGHT_BRACKET'}:
             self.grid_user = True
@@ -819,7 +940,13 @@ class Session:
         self.mouse = Vector((x, y))
         if self.stage == 'HOVER':
             self.pick(context, x, y)
+            if self.snap and self.frame is not None:
+                self.snapped(self.plane_point(x, y))
+            else:
+                self.snap_pt = None
             return 'RUN'
+        if self.stage == 'STAMP':
+            return self._stamp_move(context, x, y)
         if self.stage in {'DRAW', 'DRAW_EDIT'}:
             p = self.plane_point(x, y)
             if p is None:
@@ -871,9 +998,16 @@ class Session:
             along = mv.dot(s.normalized()) / k       # + = out of the surface
         else:
             along = -mv.y * self.px_size()          # looking down the normal: drag down = deeper
-        d = ref[1] + (along if self.p['mode'] == 'UNION' else -along)
+        if self.fine:
+            along *= 0.1
+        d = ref[1] + (along if self.p['mode'] in {'UNION', 'MAKE'} else -along)
         if self.snap:
-            d = max(round(d / self.grid) * self.grid, self.grid)
+            wall = self.wall()
+            if self.wall_pct and wall > 0:
+                step = wall * 0.1
+                d = max(round(d / step) * step, step)
+            else:
+                d = max(round(d / self.grid) * self.grid, self.grid)
         return max(d, self.info.size * 1e-4)
 
     def _wheel(self, context, up, ev):
@@ -897,12 +1031,87 @@ class Session:
         self.update(context)
         return 'RUN'
 
+    def wall(self):
+        """The part's thickness under the shape (0 = unknown)."""
+        if self.info is None or self.frame is None:
+            return 0.0
+        pts = outline_of(self.p) if (self.p['pts'] or self.p.get('circle')) else []
+        if len(pts) < 3:
+            m = self.plane_point(self.mouse.x, self.mouse.y)
+            pts = [m] if m is not None else []
+        key = (tuple(round(c, 6) for c in self.frame.translation), len(pts),
+               tuple(round(c, 5) for c in (sum(pts, Vector((0, 0))) / len(pts))) if pts else ())
+        if getattr(self, "_wall_key", None) != key:
+            self._wall_key = key
+            self._wall = self.info.wall(self.frame, pts)
+        return self._wall
+
+    # ---- Repeat Cut: stamp the last shape under the mouse
+    def start_stamp(self, context, x, y, last):
+        """Take the last cut's params; the shape is re-centred so it follows the mouse."""
+        q = dict(last)
+        if q.get('shape') == 'CIRCLE' and q.get('circle'):
+            q['circle'] = [0.0, 0.0, q['circle'][2]]
+            q['pts'] = []
+        else:
+            pts = [Vector(c) for c in q.get('pts', [])]
+            if len(pts) < 3:
+                return False
+            c = sum(pts, Vector((0, 0))) / len(pts)
+            q['pts'] = [[a.x - c.x, a.y - c.y] for a in pts]
+        if q.get('mode') == 'SLICE':
+            pass
+        self.p.update(q)
+        self.depth_set = True
+        self.stamp = True
+        self.stage = 'STAMP'
+        self.mouse = Vector((x, y))
+        self._stamp_move(context, x, y)
+        return True
+
+    def _stamp_move(self, context, x, y):
+        """The stamp follows the surface under the mouse. The current part is hit on its geometry from before the
+        preview (else the ray would land in the preview's own pocket and the stamp would chase itself)."""
+        o, d = self.ray(x, y)
+        own = self.info.hit(o, d) if self.info is not None and self.target is not None else None
+        others = [x_ for x_ in self.objs if x_ is not self.target]
+        hit = ray_hit(context, others, o, d) if others else None
+        if own is not None and (hit is None or (own[0] - o).length <= (hit[1] - o).length):
+            obj, (w, n, idx) = self.target, own
+            u = self.info.axis(idx, n)
+        elif hit is not None:
+            obj, w, n, idx = hit
+            if self.cutter is not None:
+                self.drop_preview()
+            self._set_target(context, obj)
+            u, _start = face_axis(context, obj, idx, n)
+        else:
+            return 'RUN'
+        if u is None:
+            u = n.orthogonal()
+        self.frame = frame_matrix(w, u, n)
+        self.p['frame'] = [list(r) for r in self.frame]
+        if self.snap:
+            gs = self.geo_snap(Vector((0, 0)))
+            self.snap_pt = gs
+            if gs is not None:                    # Ctrl: centre the stamp on a point of the part
+                self.frame = frame_matrix(self.world(gs), u, n)
+                self.p['frame'] = [list(r) for r in self.frame]
+        if self.cutter is not None and self.cutter.parent is None:
+            self.cutter.matrix_world = self.frame
+        self.update(context)
+        return 'RUN'
+
     def _extent(self):
         pts = outline_of(self.p)
         return min_extent(pts) if len(pts) >= 3 else (self.info.size * 0.1 if self.info else 0.1)
 
     def _lmb(self, context, v, x, y, ev):
         sh = self.p['shape']
+        if self.stage == 'STAMP':
+            if v == 'PRESS' and self.cutter is not None and self.frame is not None:
+                return 'DONE'
+            return 'RUN'
         if self.stage == 'HOVER' and v == 'PRESS':
             if self.frame is None and not self.pick(context, x, y):
                 return 'RUN'
@@ -979,6 +1188,8 @@ class Session:
     def _back(self, context):
         """Right click: one step back."""
         sh = self.p['shape']
+        if self.stage == 'STAMP':
+            return 'CANCEL'
         if self.stage == 'DEPTH':
             if sh == 'LASSO':
                 return self._reset(context)
@@ -1012,7 +1223,7 @@ class Session:
             return self._to_depth(context, self.mouse.x, self.mouse.y)
         if self.stage in {'DRAW', 'DRAW_EDIT'} and self.a is not None and self.b is not None:
             return self._to_depth(context, self.mouse.x, self.mouse.y)
-        if self.stage == 'DEPTH':
+        if self.stage in {'DEPTH', 'STAMP'} and self.cutter is not None:
             return 'DONE'
         return 'RUN'
 
@@ -1025,12 +1236,13 @@ class Session:
         self.typed = ""
         if val <= 0:
             return 'RUN'
-        if self.stage == 'DEPTH':
-            self.p['depth'] = val
+        if self.stage in {'DEPTH', 'STAMP'}:
+            wall = self.wall()
+            self.p['depth'] = val * wall / 100.0 if (self.wall_pct and wall > 0) else val
             self.p['through'] = False
             self.depth_set = True
             self.update(context)
-            return 'DONE' if advance else 'RUN'
+            return 'DONE' if advance and self.stage == 'DEPTH' else 'RUN'
         sh = self.p['shape']
         if self.stage == 'HOVER' or self.a is None:
             return 'RUN'
@@ -1064,6 +1276,21 @@ class Session:
         if self.cutter is None or self.target is None:
             return None
         c, tgt = self.cutter, self.target
+        LAST.clear()
+        LAST.update(json.loads(json.dumps(self.p)))
+        if self.p['mode'] == 'MAKE':
+            m = cut_modifier(tgt, c)
+            if m is not None:
+                tgt.modifiers.remove(m)
+            style_made(c)
+            store(c, self.p)
+            self.cutter = None
+            for o in context.selected_objects:
+                o.select_set(False)
+            c.select_set(True)
+            context.view_layer.objects.active = c
+            self.made = c
+            return c
         m = cut_modifier(tgt, c)
         if m is not None:
             m.show_viewport = True
@@ -1096,35 +1323,66 @@ class Session:
 
     # ---- HUD text
     def hud_rows(self):
+        from .modalkeys import unit
         p = self.p
         names = dict((k, n) for k, n, _d in SHAPES)
         modes = dict((k, n) for k, n, _d in MODES)
         pts = outline_of(p) if (p['pts'] or p.get('circle')) else []
-        rows = [("Shape", names[p['shape']]), ("Mode", modes[p['mode']])]
+        rows = [("Shape · Mode", f"{names[p['shape']]} · {modes[p['mode']]}")]
         if pts and len(pts) >= 3:
             xs = [q.x for q in pts]
             ys = [q.y for q in pts]
             if p['shape'] == 'CIRCLE' and p.get('circle'):
-                rows.append(("Radius", f"{p['circle'][2]:.4g}  ·  {p['sides']} sides"))
+                rows.append(("Radius", f"{unit(p['circle'][2])}  ·  {p['sides']} sides"))
             else:
-                rows.append(("Size", f"{max(xs) - min(xs):.4g} × {max(ys) - min(ys):.4g}"))
-        rows.append(("Depth", "through all" if p['through'] and p['mode'] != 'UNION' else f"{p['depth']:.4g}"))
-        rows.append(("Bevel", f"{p['bevel_seg']} seg · {p['bevel_w']:.3g}" if p['bevel_seg'] else "off"))
+                rows.append(("Size", f"{unit(max(xs) - min(xs))} × {unit(max(ys) - min(ys))}"))
+        wall = self.wall() if self.stage in {'DEPTH', 'STAMP'} else 0.0
+        if p['through'] and p['mode'] not in {'UNION', 'MAKE'}:
+            dep = "through all"
+        else:
+            dep = unit(p['depth'])
+            if wall > 0 and p['mode'] not in {'UNION', 'MAKE'}:
+                dep += f"  ·  {100 * p['depth'] / wall:.0f}% of wall"
+        if self.fine and self.stage == 'DEPTH':
+            dep += "  (fine)"
+        rows.append(("Height" if p['mode'] in {'UNION', 'MAKE'} else "Depth", dep))
+        rows.append(("Bevel", f"{p['bevel_seg']} segments · {unit(p['bevel_w'])}" if p['bevel_seg'] else "off"))
         if p['mode'] == 'INSET':
-            rows.append(("Inset", f"{p['inset']:.3g}" if p['inset'] else "auto"))
-        mir = "".join(a for a, on in zip("XYZ", p['mirror']) if on)
-        rows.append(("Mirror · Array", f"{mir or '-'} · {p['array_n']}"))
-        rows.append(("Grid", f"{self.grid:.3g}" + ("  (snapping)" if self.snap else "")))
+            rows.append(("Inset", unit(p['inset']) if p['inset'] else "auto (10%)"))
+        mir = " ".join(a for a, on in zip("XYZ", p['mirror']) if on)
+        if mir or p['array_n'] > 1:
+            rows.append(("Mirror · Array", f"{mir or 'none'} · {p['array_n']} copies"))
+        snap = ""
+        if self.snap:
+            snap = "  (on a point)" if self.snap_pt is not None else "  (snapping)"
+        rows.append(("Grid", unit(self.grid) + snap))
         if self.typed:
-            rows.append(("Typed", self.typed + "_"))
+            rows.append(("Typed", self.typed + ("% of wall" if self.wall_pct and self.stage in {'DEPTH', 'STAMP'}
+                                                else "") + "_"))
         return rows
 
-    def hint(self):
+    def legend(self):
+        """[(keys, what)] for the HUD legend: everything that works now (wrapped, never cut)."""
         if self.stage == 'HOVER':
-            return "LMB draw · Tab/B C P L shape · M mode · Ctrl grid · Alt navigate · Esc"
+            return [("LMB drag", "draw"), ("Tab / B C P L", "shape"), ("M / 1-6", "mode"),
+                    ("Ctrl", "snap point / grid"), ("[ ]", "grid size"), ("Alt / MMB", "navigate"), ("H", "help"),
+                    ("Esc", "cancel")]
+        if self.stage == 'STAMP':
+            return [("LMB", "stamp"), ("Ctrl", "on a point"), ("0-9 Enter", "depth"), ("W", "% of wall"),
+                    ("Wheel", "bevel"), ("X Y Z", "mirror"), ("A", "array"), ("M", "mode"), ("H", "help"),
+                    ("RMB / Esc", "cancel")]
         if self.stage == 'DEPTH':
-            return "Move = depth · T through · wheel bevel · X Y Z mirror · A array · click done · RMB back"
-        return "Shift square · Ctrl snap · type size · Enter next · RMB back · Esc cancel"
+            return [("Move", "depth"), ("Shift", "fine"), ("Ctrl", "snap"), ("0-9 Enter", "type depth"),
+                    ("W", "typed = % of wall"), ("T", "through"), ("Wheel", "bevel segments"),
+                    ("Ctrl+Wheel", "bevel width"), ("X Y Z", "mirror"), ("A / Shift+A", "array"),
+                    ("V", "keep cutter shown"), ("LMB / Enter", "done"), ("RMB", "back"), ("H", "help"),
+                    ("Esc", "cancel")]
+        return [("Shift", "square / 15°"), ("Ctrl", "snap point / grid"), ("0-9 Tab Enter", "type size"),
+                ("Backspace", "undo point"), ("Wheel", "bevel / sides"), ("RMB", "back"), ("H", "help"),
+                ("Esc", "cancel")]
+
+    def hint(self):
+        return " · ".join(f"{k} {v}" for k, v in self.legend())
 
 
 # ---------------------------------------------------------------------------
@@ -1164,51 +1422,74 @@ def draw_view(sess):
                     segs += [sess.world(Vector((x0, c.y - k * g))), sess.world(Vector((x0, c.y + k * g)))]
                     segs += [sess.world(Vector((c.x - k * g, y0))), sess.world(Vector((c.x + k * g, y0)))]
                 _lines(sh, [tuple(p) for p in segs], (1, 1, 1, 0.12 if sess.snap else 0.05), 1.0)
-        pts = sess.outline() if sess.stage != 'DEPTH' else outline_of(sess.p)
+        if sess.snap and sess.info is not None and getattr(sess.info, "kd", None) is not None:
+            _snap_dots(sess)
+        pts = sess.outline() if sess.stage not in {'DEPTH', 'STAMP'} else outline_of(sess.p)
         if len(pts) >= 2:
             loop = [sess.world(p) for p in pts]
             segs = []
-            closed = sess.p['shape'] != 'POLY' or sess.stage == 'DEPTH'
+            closed = sess.p['shape'] != 'POLY' or sess.stage in {'DEPTH', 'STAMP'}
             n = len(loop)
             for i in range(n if closed else n - 1):
                 segs += [tuple(loop[i]), tuple(loop[(i + 1) % n])]
-            col = (0.24, 0.48, 1.0, 0.95) if sess.p['mode'] == 'UNION' else (1.0, 0.36, 0.28, 0.95)
+            col = {'UNION': (0.24, 0.48, 1.0, 0.95), 'MAKE': (0.36, 0.86, 0.5, 0.95),
+                   'INTERSECT': (0.75, 0.45, 1.0, 0.95)}.get(sess.p['mode'], (1.0, 0.36, 0.28, 0.95))
             _lines(sh, segs, col, 2.0)
     finally:
         gpu.state.blend_set('NONE')
 
 
+def snap_candidates(sess, radius_px=60, limit=400):
+    """Part points near the mouse that Ctrl can snap to: [(world point, is the chosen one)]."""
+    if sess.frame is None or sess.info is None:
+        return []
+    m = sess.plane_point(sess.mouse.x, sess.mouse.y)
+    if m is None:
+        return []
+    w = sess.world(m)
+    r = sess.px_size() * radius_px
+    n = sess.frame.col[2].xyz
+    tol = max(sess.info.size * 0.02, sess.px_size() * SNAP_PX * 1.5)
+    out = []
+    f = sess.frame
+    eps = max(sess.info.size * 1e-6, 1e-9)
+    for co, _i, _d in sess.info.kd.find_range(w, r + tol)[:limit]:
+        q = co - f.translation
+        if abs(q.dot(n)) > tol:
+            continue
+        q2 = Vector((q.dot(f.col[0].xyz), q.dot(f.col[1].xyz)))
+        out.append((co, sess.snap_pt is not None and (q2 - sess.snap_pt).length < eps))
+    return out
+
+
+def _snap_dots(sess):
+    import gpu
+    from gpu_extras.batch import batch_for_shader
+    pts = snap_candidates(sess)
+    if not pts:
+        return
+    sh = gpu.shader.from_builtin('POINT_UNIFORM_COLOR')
+    gpu.state.point_size_set(5.0)
+    sh.uniform_float("color", (1, 1, 1, 0.55))
+    batch_for_shader(sh, 'POINTS', {"pos": [tuple(p) for p, on in pts if not on]}).draw(sh)
+    hot = [tuple(p) for p, on in pts if on]
+    if hot:
+        gpu.state.point_size_set(10.0)
+        sh.uniform_float("color", (0.24, 0.48, 1.0, 1.0))
+        batch_for_shader(sh, 'POINTS', {"pos": hot}).draw(sh)
+    gpu.state.point_size_set(1.0)
+
+
 def draw_hud(sess):
-    """POST_PIXEL: a compact card (A2 panel tokens) with the values and the keys that matter now."""
+    """POST_PIXEL: the shared modal HUD card (modalkeys): values with units, and a key legend that wraps."""
     if sess is None:
         return
-    from . import gxui as U
-    U.tone()
-    s = U.scale()
-    rows = sess.hud_rows()
-    fs = U.S(U.FS_MD, s)
-    row_h = U.S(16, s)
-    pad = U.S(8, s)
-    w = U.S(250, s)
-    h = pad * 2 + U.S(20, s) + row_h * len(rows) + U.S(18, s)
-    x = int(sess.mouse.x) + U.S(24, s)
-    y = int(sess.mouse.y) - h - U.S(16, s)
-    rw, rh = sess.region.width, sess.region.height
-    x = max(U.S(8, s), min(x, rw - w - U.S(8, s)))
-    y = max(U.S(8, s), min(y, rh - h - U.S(8, s)))
-    U.panel_card(x, y, w, h, s, U.S(U.R_LG, s))
-    ty = y + h - pad - U.S(14, s)
-    U.text(x + pad, ty, "Draw Cutter", U.S(U.FS_LG, s), U.col("txt"))
-    stage = {'HOVER': "pick a face", 'DRAW': "drawing", 'DRAW_EDIT': "reshape", 'DEPTH': "depth"}[sess.stage]
-    U.text(x + w - pad, ty, stage, U.S(U.FS_SM, s), U.hx(U.BRAND), 'R')
-    ty -= U.S(20, s)
-    for k, v in rows:
-        U.text(x + pad, ty, k, fs, U.col("muted"))
-        U.text(x + w - pad, ty, U.cut(v, fs, w * 0.6), fs, U.col("txt"), 'R')
-        ty -= row_h
-    U.text(x + pad, y + pad, U.cut(sess.hint(), U.S(U.FS_SM, s), w - 2 * pad), U.S(U.FS_SM, s), U.col("muted"))
-    if sess.note:
-        U.text(x + pad, y + h + U.S(4, s), sess.note, U.S(U.FS_SM, s), U.hx("ffb340"))
+    from . import modalkeys as MK
+    stage = {'HOVER': "pick a face", 'DRAW': "drawing", 'DRAW_EDIT': "reshape", 'DEPTH': "depth",
+             'STAMP': "repeat"}[sess.stage]
+    title = "Repeat Cut" if sess.stage == 'STAMP' else ("Draw Shape" if sess.p['mode'] == 'MAKE' else "Draw Cutter")
+    return MK.draw_card(sess.region, sess.mouse, title, stage, sess.hud_rows(), sess.legend(), sess.show_help,
+                        sess.note)
 
 
 # ---------------------------------------------------------------------------
@@ -1224,13 +1505,7 @@ def _view(context):
     return v(context)
 
 
-class MODPRO_OT_draw_cutter(bpy.types.Operator):
-    """Draw Cutter: draw a box, circle, polygon or lasso right on the face under the mouse, pull its depth and click.
-The cut is live while you draw and stays editable (a hidden cutter parented to the part). Shift = square, Ctrl =
-grid, M = Cut / Slice / Union / Inset, T = through, wheel = bevel, X/Y/Z = mirror, A = array, type numbers = size"""
-    bl_idname = "modpro.draw_cutter"
-    bl_label = "Draw Cutter"
-    bl_options = {'REGISTER', 'UNDO'}
+class _DrawCutterBase:
 
     shape: EnumProperty(name="Shape", items=SHAPES, default='BOX')
     mode: EnumProperty(name="Mode", items=MODES, default='CUT')
@@ -1326,6 +1601,7 @@ grid, M = Cut / Slice / Union / Inset, T = through, wheel = bevel, X/Y/Z = mirro
         if context.area is None or context.area.type != 'VIEW_3D':
             self.report({'WARNING'}, "Draw Cutter works in the 3D view")
             return {'CANCELLED'}
+        self.start_mode = context.mode
         if context.mode != 'OBJECT':
             bpy.ops.object.mode_set(mode='OBJECT')
         region, rv3d = _view(context)
@@ -1333,10 +1609,30 @@ grid, M = Cut / Slice / Union / Inset, T = through, wheel = bevel, X/Y/Z = mirro
                         bevel_seg=self.bevel_segments, bevel_w=self.bevel_width, through=self.through)
         self.sess = Session(context, region, rv3d, settings)
         if not self.sess.objs:
+            self._mode_back(context)
             self.report({'WARNING'}, "Draw Cutter: no part to cut")
             return {'CANCELLED'}
+        if not self._begin(context, event):
+            self._mode_back(context)
+            return {'CANCELLED'}
+        return self._run(context)
+
+    def _begin(self, context, event):
         self.sess.pick(context, event.mouse_region_x, event.mouse_region_y)
         self.sess.mouse = Vector((event.mouse_region_x, event.mouse_region_y))
+        return True
+
+    def _mode_back(self, context):
+        """Esc / an error: back to the mode the tool started in (Edit Mode starts switch to Object Mode)."""
+        if getattr(self, "start_mode", 'OBJECT') == 'EDIT_MESH' and context.mode == 'OBJECT':
+            a = context.view_layer.objects.active
+            if a is not None and a.type == 'MESH':
+                try:
+                    bpy.ops.object.mode_set(mode='EDIT')
+                except RuntimeError:
+                    pass
+
+    def _run(self, context):
         self._h = []
         try:
             self._h.append(('VIEW', bpy.types.SpaceView3D.draw_handler_add(self._dv, (), 'WINDOW', 'POST_VIEW')))
@@ -1362,7 +1658,8 @@ grid, M = Cut / Slice / Union / Inset, T = through, wheel = bevel, X/Y/Z = mirro
 
     def _status(self, context):
         if context.area is not None:
-            context.area.header_text_set(f"Draw Cutter  |  {self.sess.hint()}")
+            context.area.header_text_set(f"{'Repeat Cut' if self.sess.stage == 'STAMP' else 'Draw Cutter'}  |  "
+                                         f"{self.sess.hint()}")
             context.area.tag_redraw()
 
     def _end(self, context):
@@ -1388,6 +1685,7 @@ grid, M = Cut / Slice / Union / Inset, T = through, wheel = bevel, X/Y/Z = mirro
             traceback.print_exc()
             self.sess.cancel(context)
             self._end(context)
+            self._mode_back(context)
             self.report({'ERROR'}, f"Draw Cutter stopped: {e}")
             return {'CANCELLED'}
         if r == 'PASS':
@@ -1395,6 +1693,7 @@ grid, M = Cut / Slice / Union / Inset, T = through, wheel = bevel, X/Y/Z = mirro
         if r == 'CANCEL':
             self.sess.cancel(context)
             self._end(context)
+            self._mode_back(context)
             return {'CANCELLED'}
         if r == 'DONE':
             sess = self.sess
@@ -1402,6 +1701,7 @@ grid, M = Cut / Slice / Union / Inset, T = through, wheel = bevel, X/Y/Z = mirro
             c = sess.finish(context)
             self._end(context)
             if c is None:
+                self._mode_back(context)
                 return {'CANCELLED'}
             from .hs_tools import flush_cut_warnings
             flush_cut_warnings(self, sess.target)
@@ -1421,6 +1721,16 @@ def cut_from_params(context, target, p, hide=True, op=None):
         if op is not None:
             op.report({'WARNING'}, "Draw Cutter: the shape has no area")
         return None
+    LAST.clear()
+    LAST.update(json.loads(json.dumps(p)))
+    if p['mode'] == 'MAKE':
+        style_made(cutter)
+        store(cutter, p)
+        for o in context.selected_objects:
+            o.select_set(False)
+        cutter.select_set(True)
+        context.view_layer.objects.active = cutter
+        return cutter
     attach(context, target, cutter, p)
     store(cutter, p)
     if p['mode'] == 'SLICE':
@@ -1444,13 +1754,12 @@ def _active_draw_cutter(context):
 
 
 class MODPRO_OT_draw_cutter_adjust(bpy.types.Operator):
-    """Change a Draw Cutter after the fact: depth, through, bevel, inset, mirror, array, circle sides. Select the
-cutter (Show/Hide Cuts), run this, then tune it in Adjust Last Operation"""
+    """Change a drawn cutter's depth, bevel, inset, mirror, array or mode after the fact"""
     bl_idname = "modpro.draw_cutter_adjust"
     bl_label = "Adjust Draw Cutter"
     bl_options = {'REGISTER', 'UNDO'}
 
-    mode: EnumProperty(name="Mode", items=[m for m in MODES if m[0] != 'SLICE'], default='CUT')
+    mode: EnumProperty(name="Mode", items=[m for m in MODES if m[0] not in {'SLICE', 'MAKE'}], default='CUT')
     depth: FloatProperty(name="Depth", default=0.2, min=1e-5, subtype='DISTANCE', precision=4)
     through: BoolProperty(name="Through All", default=False)
     sides: IntProperty(name="Circle Sides", default=32, min=3, max=256)
@@ -1470,7 +1779,7 @@ cutter (Show/Hide Cuts), run this, then tune it in Adjust Last Operation"""
         p = params_of(context.active_object)
         if p is None:
             return {'CANCELLED'}
-        self.mode = p['mode'] if p['mode'] != 'SLICE' else 'CUT'
+        self.mode = p['mode'] if p['mode'] not in {'SLICE', 'MAKE'} else 'CUT'
         self.depth, self.through, self.sides = max(p['depth'], 1e-5), p['through'], p['sides']
         self.bevel_segments, self.bevel_width, self.inset = p['bevel_seg'], p['bevel_w'], p['inset']
         self.mirror = p['mirror']
@@ -1508,14 +1817,57 @@ cutter (Show/Hide Cuts), run this, then tune it in Adjust Last Operation"""
         return {'FINISHED'}
 
 
-classes = (MODPRO_PG_dc_point, MODPRO_OT_draw_cutter, MODPRO_OT_draw_cutter_adjust)
+class MODPRO_OT_draw_cutter(_DrawCutterBase, bpy.types.Operator):
+    """Draw a box, circle, polygon or lasso on the surface and pull its depth: a live, editable cut"""
+    bl_idname = "modpro.draw_cutter"
+    bl_label = "Draw Cutter"
+    bl_options = {'REGISTER', 'UNDO'}
+
+
+class MODPRO_OT_draw_cutter_repeat(_DrawCutterBase, bpy.types.Operator):
+    """Stamp the last drawn cut again under the mouse, with the same shape, size, depth and options"""
+    bl_idname = "modpro.draw_cutter_repeat"
+    bl_label = "Repeat Cut"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return bool(LAST) and _DrawCutterBase.poll.__func__(cls, context)
+
+    def _begin(self, context, event):
+        if not LAST:
+            self.report({'WARNING'}, "Repeat Cut: draw a cut first")
+            return False
+        ok = self.sess.start_stamp(context, event.mouse_region_x, event.mouse_region_y, LAST)
+        if not ok:
+            self.report({'WARNING'}, "Repeat Cut: the last shape can't be stamped")
+        return ok
+
+
+
+classes = (MODPRO_PG_dc_point, MODPRO_OT_draw_cutter, MODPRO_OT_draw_cutter_adjust, MODPRO_OT_draw_cutter_repeat)
+KEYMAP = [("Object Mode", 'EMPTY'), ("Mesh", 'EMPTY')]
+REPEAT_KEY = ('R', dict(alt=True, shift=True))     # Shift+R is Blender's Repeat Last: not taken
+_keymaps = []
 
 
 def register():
     for c in classes:
         bpy.utils.register_class(c)
+    kc = bpy.context.window_manager.keyconfigs.addon
+    if kc:
+        for name, space in KEYMAP:
+            km = kc.keymaps.new(name=name, space_type=space)
+            _keymaps.append((km, km.keymap_items.new(MODPRO_OT_draw_cutter_repeat.bl_idname, REPEAT_KEY[0], 'PRESS',
+                                                     **REPEAT_KEY[1])))
 
 
 def unregister():
+    for km, kmi in _keymaps:
+        try:
+            km.keymap_items.remove(kmi)
+        except (ReferenceError, RuntimeError):
+            pass
+    _keymaps.clear()
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retopo · Mako Mesh Manual</title>
+<meta name="description" content="From a dense sculpt, scan or boolean result to clean quads — by hand with Quad Draw, in one click with Auto Quads, or as a Subdivision-ready cage with Quad Cage. Then check it.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="assets/favicon-32.png">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem('mako-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body style="--pc:#ff70d0;--pcl:#e00097">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <button class="burger" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')"><span></span></button>
+  <a class="brand" href="index.html" aria-label="Mako Mesh manual home"><svg class="lk lk-d" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 887 200"><g><defs><linearGradient id="mk" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><g transform="translate(200,0) scale(-1,1)"><line x1="24" y1="152" x2="182" y2="152" stroke="#4fd8ff" stroke-width="3" stroke-linecap="round" opacity=".6"/><path d="M46 152 C66 108 88 58 128 28 C114 78 122 124 160 152 Z" fill="url(#mk)"/><line x1="128" y1="28" x2="88" y2="58" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="88" cy="58" r="4" fill="#fff"/><line x1="128" y1="28" x2="114" y2="78" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="114" cy="78" r="4" fill="#fff"/><line x1="46" y1="152" x2="66" y2="108" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="66" cy="108" r="4" fill="#fff"/><line x1="160" y1="152" x2="122" y2="124" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><circle cx="122" cy="124" r="4" fill="#fff"/><rect x="122" y="22" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="40" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="154" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/></g></g><path d="M220.52832702888583 152.0H235.18079436038514V118.00434147180192C235.18079436038514 112.58824793672628 234.79393053645117 101.9978507565337 234.64885660247592 93.24505674002751C237.2118294360385 102.91665233837689 240.11330811554333 113.023469738652 241.80583734525447 118.00434147180192L253.94368982118294 152.0H266.3716901650619L278.31611072902336 118.00434147180192C280.00863995873453 112.87839580467676 283.0551925722146 102.38471458046769 285.4730914718019 92.66476100412655C285.32801753782667 101.75606086657497 284.94115371389273 112.58824793672628 284.94115371389273 118.00434147180192V152.0H299.78705295735904V79.94661279229712H277.05880330123796L265.5496045392022 113.023469738652C264.0988651994498 117.61747764786796 261.87439821182943 127.24071526822559 260.23022696011003 135.02634972489685C258.5376977303989 127.19235729023384 256.31323074277856 117.5691196698762 254.86249140302613 113.023469738652L243.1598607290234 79.94661279229712H220.52832702888583Z M324.4825051581843 152.0H340.779143741403L346.1468792984869 135.26813961485556H371.728249656121L377.2894171251719 152.0H393.6827716643741L368.4399071526822 79.94661279229712H349.0967159559835ZM349.8220856258597 123.71058287482806 351.9014786795048 117.23061382393398C354.0775876891334 109.97691712517195 356.20533872077027 101.41755502063273 358.6232376203576 91.50416953232462C361.13785247592847 101.32083906464925 363.41067744154054 109.8318431911967 365.7318603851444 117.23061382393398L367.90796939477303 123.71058287482806Z M418.4265818431912 152.0H433.175765130674V131.39950137551583L442.7506447730399 120.85746217331499L463.20606946354883 152.0H480.66329951856943L452.9541781292985 111.13750859697387L479.8895718707015 79.94661279229712H461.8520460797799L444.20138411279225 100.64382737276479C439.4139442916093 106.44678473177441 436.0772438101788 110.99243466299862 432.93397524071526 116.0216643741403L433.175765130674 99.62830983493811V79.94661279229712H418.4265818431912Z M537.1299432599725 152.96715955983493C556.2313445667124 152.96715955983493 570.7387379642365 139.47528370013754 570.7387379642365 116.0216643741403C570.7387379642365 92.47132909215956 556.2313445667124 78.97945323246218 537.1299432599725 78.97945323246218C518.0285419532324 78.97945323246218 503.52114855570835 92.47132909215956 503.52114855570835 116.0216643741403C503.52114855570835 139.4269257221458 518.0285419532324 152.96715955983493 537.1299432599725 152.96715955983493ZM537.1299432599725 139.86214752407153C525.9592503438789 139.86214752407153 518.5121217331499 131.44785935350757 518.5121217331499 116.0216643741403C518.5121217331499 100.54711141678129 525.9592503438789 92.08446526822559 537.1299432599725 92.08446526822559C548.300636176066 92.08446526822559 555.747764786795 100.49875343878955 555.747764786795 116.0216643741403C555.747764786795 131.44785935350757 548.300636176066 139.86214752407153 537.1299432599725 139.86214752407153Z" fill="#ececee"/><path d="M613.6999656121045 152.0H622.4527596286107V110.84736072902339C622.4527596286107 105.28619325997249 622.2593277166437 96.77518913342504 622.1142537826685 89.90835625859697C624.9673744841815 98.37100240715269 627.7721372077028 106.78529057771664 629.3679504814305 110.84736072902339L645.712947042641 152.0H653.6920134112792L669.7952200825309 110.84736072902339C671.4393913342503 106.64021664374141 674.4375859697386 97.98413858321871 677.048916781293 89.76328232462174C676.8554848693259 97.25876891334251 676.7104109353506 105.52798314993123 676.7104109353506 110.84736072902339V152.0H685.7533528198073V79.94661279229712H672.648340784044L655.1427527510316 125.4031121045392C653.7403713892709 129.0299604539202 651.5159044016506 136.13858321870703 649.8233751719395 141.7964666437414C648.1308459422282 135.94515130674003 645.8580209766162 128.88488651994498 644.5039975928472 125.4031121045392L626.7566196698762 79.94661279229712H613.6999656121045Z M724.8265990371389 153.16059147180192C735.9005759972489 153.16059147180192 743.9763583218706 147.59942400275102 746.4909731774414 139.4269257221458L738.0766850068775 137.10574277854195C736.0456499312241 142.6185522696011 731.2582101100412 145.42331499312243 724.8749570151306 145.42331499312243C715.3000773727647 145.42331499312243 708.7233923658871 139.23349381017883 708.2881705639614 127.91772696011004H747.361416781293V124.29087861072902C747.361416781293 104.31903370013755 735.2719222833562 97.25876891334251 723.8110814993122 97.25876891334251C709.0618982118293 97.25876891334251 699.4870185694634 108.81632565337001 699.4870185694634 125.4031121045392C699.4870185694634 142.03825653370015 709.1586141678129 153.16059147180192 724.8265990371389 153.16059147180192ZM708.3365285419532 120.5673143053645C708.8684662998623 112.2981000687758 714.5263497248968 104.99604539202201 723.8110814993122 104.99604539202201C732.7089494497936 104.99604539202201 737.6898211829435 111.3792984869326 738.5119068088032 120.5673143053645Z M778.2138067400275 153.16059147180192C790.8835969738651 153.16059147180192 799.5396750343879 146.24540061898213 799.5396750343879 136.76723693259973C799.5396750343879 129.36846629986246 794.9456671251719 124.484310522696 785.1289975928473 122.16312757909216L776.956499312242 120.22880845942228C770.6216041953232 118.72971114167814 767.8651994497936 116.50524415405778 767.8651994497936 112.49153198074278C767.8651994497936 107.99424002751032 772.7009972489683 104.65753954607979 779.1326083218706 104.65753954607979C786.0961571526822 104.65753954607979 789.1427097661623 108.42946182943604 790.6418070839064 112.2981000687758L798.5241574965612 110.26706499312243C796.0579006189821 102.67486244841817 790.2065852819807 97.25876891334251 779.0842503438789 97.25876891334251C767.5750515818431 97.25876891334251 759.0640474552957 103.73873796423659 759.0640474552957 113.023469738652C759.0640474552957 120.61567228335626 763.7547713204951 125.45147008253095 773.5714408528197 127.7726530261348L782.5660247592847 129.90040405777165C787.8854023383768 131.1577114855571 790.4967331499312 133.62396836313619 790.4967331499312 137.3475326685007C790.4967331499312 141.7964666437414 785.6609353507565 145.52003094910592 778.117090784044 145.52003094910592C771.6371217331499 145.52003094910592 767.2365457359009 142.86034215955982 765.689090440165 136.91231086657496L757.4198762035763 138.89498796423658C759.3541953232461 148.22807771664375 767.0914718019256 153.16059147180192 778.2138067400275 153.16059147180192Z M820.8171853507565 119.60015474552958C820.8171853507565 110.36378094910592 826.6685006877578 105.0927613480055 834.4541351444292 105.0927613480055C841.9979797111416 105.0927613480055 846.6403455983493 110.07363308115544 846.6403455983493 118.3912052957359V152.0H855.3931396148555V117.6658356258597C855.3931396148555 103.98052785419532 847.9943689821183 97.25876891334251 837.0654659559834 97.25876891334251C830.0052011691885 97.25876891334251 824.347317744154 100.11188961485557 820.8171853507565 107.31722833562586V79.94661279229712H812.112749312242V152.0H820.8171853507565Z" fill="#acb2bb"/></svg><svg class="lk lk-l" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 887 200"><g><defs><linearGradient id="mk" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><g transform="translate(200,0) scale(-1,1)"><line x1="24" y1="152" x2="182" y2="152" stroke="#2563eb" stroke-width="3" stroke-linecap="round" opacity=".6"/><path d="M46 152 C66 108 88 58 128 28 C114 78 122 124 160 152 Z" fill="url(#mk)"/><line x1="128" y1="28" x2="88" y2="58" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="88" cy="58" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="128" y1="28" x2="114" y2="78" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="114" cy="78" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="46" y1="152" x2="66" y2="108" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="66" cy="108" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><line x1="160" y1="152" x2="122" y2="124" stroke="#1e3a8a" stroke-opacity=".7" stroke-width="1.6"/><circle cx="122" cy="124" r="3.6" fill="#fff" stroke="#2563eb" stroke-width="1.6"/><rect x="122" y="22" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="40" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/><rect x="154" y="146" width="12" height="12" fill="#fff" stroke="#2563eb" stroke-width="2.4"/></g></g><path d="M220.52832702888583 152.0H235.18079436038514V118.00434147180192C235.18079436038514 112.58824793672628 234.79393053645117 101.9978507565337 234.64885660247592 93.24505674002751C237.2118294360385 102.91665233837689 240.11330811554333 113.023469738652 241.80583734525447 118.00434147180192L253.94368982118294 152.0H266.3716901650619L278.31611072902336 118.00434147180192C280.00863995873453 112.87839580467676 283.0551925722146 102.38471458046769 285.4730914718019 92.66476100412655C285.32801753782667 101.75606086657497 284.94115371389273 112.58824793672628 284.94115371389273 118.00434147180192V152.0H299.78705295735904V79.94661279229712H277.05880330123796L265.5496045392022 113.023469738652C264.0988651994498 117.61747764786796 261.87439821182943 127.24071526822559 260.23022696011003 135.02634972489685C258.5376977303989 127.19235729023384 256.31323074277856 117.5691196698762 254.86249140302613 113.023469738652L243.1598607290234 79.94661279229712H220.52832702888583Z M324.4825051581843 152.0H340.779143741403L346.1468792984869 135.26813961485556H371.728249656121L377.2894171251719 152.0H393.6827716643741L368.4399071526822 79.94661279229712H349.0967159559835ZM349.8220856258597 123.71058287482806 351.9014786795048 117.23061382393398C354.0775876891334 109.97691712517195 356.20533872077027 101.41755502063273 358.6232376203576 91.50416953232462C361.13785247592847 101.32083906464925 363.41067744154054 109.8318431911967 365.7318603851444 117.23061382393398L367.90796939477303 123.71058287482806Z M418.4265818431912 152.0H433.175765130674V131.39950137551583L442.7506447730399 120.85746217331499L463.20606946354883 152.0H480.66329951856943L452.9541781292985 111.13750859697387L479.8895718707015 79.94661279229712H461.8520460797799L444.20138411279225 100.64382737276479C439.4139442916093 106.44678473177441 436.0772438101788 110.99243466299862 432.93397524071526 116.0216643741403L433.175765130674 99.62830983493811V79.94661279229712H418.4265818431912Z M537.1299432599725 152.96715955983493C556.2313445667124 152.96715955983493 570.7387379642365 139.47528370013754 570.7387379642365 116.0216643741403C570.7387379642365 92.47132909215956 556.2313445667124 78.97945323246218 537.1299432599725 78.97945323246218C518.0285419532324 78.97945323246218 503.52114855570835 92.47132909215956 503.52114855570835 116.0216643741403C503.52114855570835 139.4269257221458 518.0285419532324 152.96715955983493 537.1299432599725 152.96715955983493ZM537.1299432599725 139.86214752407153C525.9592503438789 139.86214752407153 518.5121217331499 131.44785935350757 518.5121217331499 116.0216643741403C518.5121217331499 100.54711141678129 525.9592503438789 92.08446526822559 537.1299432599725 92.08446526822559C548.300636176066 92.08446526822559 555.747764786795 100.49875343878955 555.747764786795 116.0216643741403C555.747764786795 131.44785935350757 548.300636176066 139.86214752407153 537.1299432599725 139.86214752407153Z" fill="#0e0f11"/><path d="M613.6999656121045 152.0H622.4527596286107V110.84736072902339C622.4527596286107 105.28619325997249 622.2593277166437 96.77518913342504 622.1142537826685 89.90835625859697C624.9673744841815 98.37100240715269 627.7721372077028 106.78529057771664 629.3679504814305 110.84736072902339L645.712947042641 152.0H653.6920134112792L669.7952200825309 110.84736072902339C671.4393913342503 106.64021664374141 674.4375859697386 97.98413858321871 677.048916781293 89.76328232462174C676.8554848693259 97.25876891334251 676.7104109353506 105.52798314993123 676.7104109353506 110.84736072902339V152.0H685.7533528198073V79.94661279229712H672.648340784044L655.1427527510316 125.4031121045392C653.7403713892709 129.0299604539202 651.5159044016506 136.13858321870703 649.8233751719395 141.7964666437414C648.1308459422282 135.94515130674003 645.8580209766162 128.88488651994498 644.5039975928472 125.4031121045392L626.7566196698762 79.94661279229712H613.6999656121045Z M724.8265990371389 153.16059147180192C735.9005759972489 153.16059147180192 743.9763583218706 147.59942400275102 746.4909731774414 139.4269257221458L738.0766850068775 137.10574277854195C736.0456499312241 142.6185522696011 731.2582101100412 145.42331499312243 724.8749570151306 145.42331499312243C715.3000773727647 145.42331499312243 708.7233923658871 139.23349381017883 708.2881705639614 127.91772696011004H747.361416781293V124.29087861072902C747.361416781293 104.31903370013755 735.2719222833562 97.25876891334251 723.8110814993122 97.25876891334251C709.0618982118293 97.25876891334251 699.4870185694634 108.81632565337001 699.4870185694634 125.4031121045392C699.4870185694634 142.03825653370015 709.1586141678129 153.16059147180192 724.8265990371389 153.16059147180192ZM708.3365285419532 120.5673143053645C708.8684662998623 112.2981000687758 714.5263497248968 104.99604539202201 723.8110814993122 104.99604539202201C732.7089494497936 104.99604539202201 737.6898211829435 111.3792984869326 738.5119068088032 120.5673143053645Z M778.2138067400275 153.16059147180192C790.8835969738651 153.16059147180192 799.5396750343879 146.24540061898213 799.5396750343879 136.76723693259973C799.5396750343879 129.36846629986246 794.9456671251719 124.484310522696 785.1289975928473 122.16312757909216L776.956499312242 120.22880845942228C770.6216041953232 118.72971114167814 767.8651994497936 116.50524415405778 767.8651994497936 112.49153198074278C767.8651994497936 107.99424002751032 772.7009972489683 104.65753954607979 779.1326083218706 104.65753954607979C786.0961571526822 104.65753954607979 789.1427097661623 108.42946182943604 790.6418070839064 112.2981000687758L798.5241574965612 110.26706499312243C796.0579006189821 102.67486244841817 790.2065852819807 97.25876891334251 779.0842503438789 97.25876891334251C767.5750515818431 97.25876891334251 759.0640474552957 103.73873796423659 759.0640474552957 113.023469738652C759.0640474552957 120.61567228335626 763.7547713204951 125.45147008253095 773.5714408528197 127.7726530261348L782.5660247592847 129.90040405777165C787.8854023383768 131.1577114855571 790.4967331499312 133.62396836313619 790.4967331499312 137.3475326685007C790.4967331499312 141.7964666437414 785.6609353507565 145.52003094910592 778.117090784044 145.52003094910592C771.6371217331499 145.52003094910592 767.2365457359009 142.86034215955982 765.689090440165 136.91231086657496L757.4198762035763 138.89498796423658C759.3541953232461 148.22807771664375 767.0914718019256 153.16059147180192 778.2138067400275 153.16059147180192Z M820.8171853507565 119.60015474552958C820.8171853507565 110.36378094910592 826.6685006877578 105.0927613480055 834.4541351444292 105.0927613480055C841.9979797111416 105.0927613480055 846.6403455983493 110.07363308115544 846.6403455983493 118.3912052957359V152.0H855.3931396148555V117.6658356258597C855.3931396148555 103.98052785419532 847.9943689821183 97.25876891334251 837.0654659559834 97.25876891334251C830.0052011691885 97.25876891334251 824.347317744154 100.11188961485557 820.8171853507565 107.31722833562586V79.94661279229712H812.112749312242V152.0H820.8171853507565Z" fill="#4a4f57"/></svg><span class="man">Manual</span></a>
+  <div class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z M15.5 15.5l5 5"/></svg>
+    <input id="q" type="search" placeholder="Search tools, keys, how-tos" autocomplete="off" aria-label="Search the manual">
+    <span class="hint"><kbd>/</kbd></span>
+    <div id="results" class="results" role="listbox" hidden></div>
+  </div>
+  <span class="ver">v0.71.0</span>
+  <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
+    <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
+    <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+  </button>
+</header>
+<div class="shell">
+<nav class="side" aria-label="Manual">
+<div class="ng"><p>Start</p><ul>
+<li><a href="index.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Mako Mesh Manual</a></li>
+<li><a href="getting-started.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Getting Started</a></li>
+</ul></div>
+<div class="ng"><p>Modeling</p><ul>
+<li><a href="create.html"><i style="--c:#ffac2e;--cl:#a86600"></i>Create</a></li>
+<li><a href="curves-deform.html"><i style="--c:#30e3ff;--cl:#008296"></i>Curves &amp; Deform</a></li>
+<li><a href="cuts.html"><i style="--c:#ff5c47;--cl:#ea1b00"></i>Cuts</a></li>
+<li><a href="finish.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Bevels &amp; Finish</a></li>
+<li><a href="smart-inset.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Smart Inset</a></li>
+<li><a href="edit-mode.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Edit Mode Tools</a></li>
+<li><a href="history.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>History</a></li>
+<li><a href="measure-pivot.html"><i style="--c:#bbff51;--cl:#508400"></i>Measure, Pivot &amp; Align</a></li>
+</ul></div>
+<div class="ng"><p>Retopology</p><ul>
+<li><a href="retopo.html" aria-current="page" class="on"><i style="--c:#ff70d0;--cl:#e00097"></i>Retopo</a></li>
+<li><a href="sheet-rig.html"><i style="--c:#bbff51;--cl:#508400"></i>Sheet Rig</a></li>
+</ul></div>
+<div class="ng"><p>Pipeline</p><ul>
+<li><a href="export-qc.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Export &amp; Studio QC</a></li>
+<li><a href="bake-uv.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Bake &amp; UV</a></li>
+</ul></div>
+<div class="ng"><p>Workflow</p><ul>
+<li><a href="workflow.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Palette, Shortcuts, Profiles &amp; Favorites</a></li>
+<li><a href="preferences.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Preferences</a></li>
+<li><a href="keymaps.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Keymaps</a></li>
+</ul></div>
+<div class="ng"><p>Reference</p><ul>
+<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>More Modules</a></li>
+<li><a href="troubleshooting.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Troubleshooting &amp; FAQ</a></li>
+<li><a href="changelog.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Changelog</a></li>
+<li><a href="license.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>License &amp; Credits</a></li>
+</ul></div>
+</nav>
+<main id="main">
+  <div class="hero">
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8C6.5 4 12.5 4 16.5 8 M2.5 8V17 M2.5 17C5.5 14 8.5 13.6 11.5 14.4 M9.5 5.1V14 M2.5 12.5C6.5 8.5 12.5 8.5 16.5 12.5 M16.5 8V12.5 M13.5 21.5l.7-3 6-6a1.6 1.6 0 0 1 2.3 2.3l-6 6Z"/></svg><span>Mako Mesh 0.71.0 · Blender 4.2.0+ · tested on 5.3.1</span></p>
+    <h1>Retopo</h1>
+    <p class="lede">From a dense sculpt, scan or boolean result to clean quads — by hand with Quad Draw, in one click with Auto Quads, or as a Subdivision-ready cage with Quad Cage. Then check it.</p>
+  </div>
+  <div class="content">
+<figure class="shot narrow"><a href="img/panel/tab_retopo.png" class="zoom"><img alt="The Retopo tab." src="img/panel/tab_retopo.png" loading="lazy"></a><figcaption>Retopo: the three steps, then the automatic tools and the checks.</figcaption></figure>
+<h2 id="pick-your-route"><a class="anchor" href="#pick-your-route" aria-hidden="true">#</a>Pick your route</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Your mesh</th>
+<th>Route</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A sculpt, a scan or an AI mesh, and you want control of every loop</td>
+<td><a href="#tool-make_live">Make Live</a> → <a href="#tool-quad_draw">Quad Draw</a></td>
+</tr>
+<tr>
+<td>The same, and you want it done now</td>
+<td><a href="#tool-auto_quads">Auto Quads</a> (your Quad Draw strokes can guide it)</td>
+</tr>
+<tr>
+<td>A hard-surface part made with cuts, to subdivide</td>
+<td><a href="#tool-quad_cage">Quad Cage</a></td>
+</tr>
+<tr>
+<td>A model sheet and no sculpt yet</td>
+<td><a href="#quad-draw-without-a-sculpt">Quad Draw on a plane</a> over the <a href="sheet-rig.html">Sheet Rig</a></td>
+</tr>
+<tr>
+<td>A design you want rebuilt as even quads</td>
+<td><a href="#tool-smart_retopo">Smart Retopo</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Finish every route with <a href="#tool-topo_guide">Topology Guide</a> and <a href="#tool-check_mesh">Check Mesh</a>.</p>
+<h2 id="1-the-surface-to-draw-on"><a class="anchor" href="#1-the-surface-to-draw-on" aria-hidden="true">#</a>1 · The surface to draw on</h2>
+<section class="tool" id="tool-make_live" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.make_live">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 20.5L6 15H21.5L18 20.5Z M12 13.5s-4.2-3.6-4.2-7.1a4.2 4.2 0 0 1 8.4 0c0 3.5-4.2 7.1-4.2 7.1Z M11 6.4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></span><div class="tt"><h3 id="make-live"><a class="anchor" href="#make-live" aria-hidden="true">#</a>Make Live</h3><p class="where">Retopo tab <span class="also">also in More › Origin</span></p></div></header>
+<p class="what">Make the active part a live surface: things you create or move stick to it (toggle)</p>
+<p>The live part gets a light tint. Its wireframe follows <strong>Live Wireframe</strong>: Auto (not on dense sculpts) → On → Off. <strong>Live Off</strong> turns it off and restores your snapping.</p>
+</section>
+<h2 id="2-draw-quads-by-hand"><a class="anchor" href="#2-draw-quads-by-hand" aria-hidden="true">#</a>2 · Draw quads by hand</h2>
+<section class="tool" id="tool-quad_draw" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.quad_draw">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5l10-2 1 10.5-10 2Z M2.9 5.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M12.9 3.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M13.9 14a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M3.9 16a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M19 15.5v6 M16 18.5h6"/></svg></span><div class="tt"><h3 id="quad-draw"><a class="anchor" href="#quad-draw" aria-hidden="true">#</a>Quad Draw</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">Draw a clean mesh over the Live surface. Click: dot (drag a vertex onto another: they weld) · Shift: quad from the nearest points, by an open corner it completes the quad · Ctrl by an inner edge: edge loop at the cursor (Ctrl+MMB: centered), by the border: extend · Tab+drag: strip · Shift+drag: relax · X: symmetry · Right click: options</p>
+<h4>Keys</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Keys</th>
+<th>What they do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="kc"><kbd>LMB</kbd></span></td>
+<td>Place a dot · drag a vertex or an edge (it welds on release)</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Shift</kbd><kbd>LMB</kbd></span></td>
+<td>Fill a quad from the nearest points; by an open corner it completes the square</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Shift</kbd></span> + drag</td>
+<td>Relax brush (pen pressure works) · <span class="kc"><kbd>M</kbd></span> cycles the relax mode: Auto-Lock, Interior, Border, All</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Shift</kbd></span> + <span class="kc"><kbd>MMB</kbd></span> drag</td>
+<td>Relax only the selection</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd><kbd>LMB</kbd></span></td>
+<td>Insert an edge loop at the cursor (previewed) · by the border: extend</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd></span> + <span class="kc"><kbd>MMB</kbd></span></td>
+<td>Insert the loop centered</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>L</kbd></span></td>
+<td>Insert a loop on the nearest edge</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Tab</kbd></span> + drag</td>
+<td>Lay a strip of quads · <span class="kc"><kbd>Tab</kbd></span> + <span class="kc"><kbd>MMB</kbd></span> extends the whole border</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>LMB</kbd></span></td>
+<td>Delete a face, or a whole edge loop (it lights up red first)</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd></span> + <span class="kc"><kbd>MMB</kbd></span></td>
+<td>Slide an edge loop</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>X</kbd></span> · <span class="kc"><kbd>Shift</kbd><kbd>X</kbd></span> · <span class="kc"><kbd>Ctrl</kbd><kbd>X</kbd></span></td>
+<td>Symmetry on/off · next axis · Object / World space</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>F</kbd></span></td>
+<td>Patch the hole under the mouse with quads — <span class="kc"><kbd>Wheel</kbd></span> turns the grid, <span class="kc"><kbd>Ctrl</kbd><kbd>Wheel</kbd></span> changes its shape, <span class="kc"><kbd>Shift</kbd><kbd>Wheel</kbd></span> cycles the layouts, click / <span class="kc"><kbd>F</kbd></span> / <span class="kc"><kbd>Enter</kbd></span> keeps, <span class="kc"><kbd>Esc</kbd></span> / <span class="kc"><kbd>RMB</kbd></span> takes it out</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>C</kbd></span></td>
+<td>Contours: drag across a limb for a ring; the next ring bridges into a tube; <span class="kc"><kbd>Wheel</kbd></span> = points per ring</td>
+</tr>
+<tr>
+<td><kbd>[</kbd> <kbd>]</kbd></td>
+<td>Brush size</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>R</kbd></span> <span class="kc"><kbd>R</kbd></span></td>
+<td>Relax everything (press twice)</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>P</kbd></span> · <span class="kc"><kbd>D</kbd></span> · <span class="kc"><kbd>Ctrl</kbd><kbd>D</kbd></span></td>
+<td>Plane ↔ Live surface · depth lock · lock at the hovered vertex</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>RMB</kbd></span></td>
+<td>Options menu: auto-weld, tolerance, relax mode, symmetry, offset, back faces</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Enter</kbd></span> / <span class="kc"><kbd>Esc</kbd></span></td>
+<td>Finish · <span class="kc"><kbd>Y</kbd></span> re-enters the tool</td>
+</tr>
+</tbody>
+</table></div>
+<p>The corner of the view counts faces, triangles, n-gons and poles live, and marks them on the mesh.</p>
+</section>
+
+<aside class="co co-planned" id="planned-quaddraw_smart_fill" data-planned="quaddraw_smart_fill"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 7.5V12l3 2"/></svg><b>Quad Draw: smart Shift fill</b> <span class="pill">Not in this version yet</span></div><p><span class="kc"><kbd>Shift</kbd><kbd>LMB</kbd></span> that guesses the best quad from more than the nearest points. This section is filled in when the feature ships.</p></aside>
+<h3 id="quad-draw-without-a-sculpt"><a class="anchor" href="#quad-draw-without-a-sculpt" aria-hidden="true">#</a>Quad Draw without a sculpt</h3>
+<p>With no Live part, Quad Draw draws on a plane facing the view through the 3D cursor — poly-by-poly modeling over a model sheet. <span class="kc"><kbd>P</kbd></span> switches between plane and Live surface. In the front view block the outline, then go to the side view and drag points: they keep the depth they had. <span class="kc"><kbd>D</kbd></span> locks the depth.</p>
+<h3 id="contours-a-limb-in-one-go"><a class="anchor" href="#contours-a-limb-in-one-go" aria-hidden="true">#</a>Contours: a limb in one go</h3>
+<p>In Quad Draw press <span class="kc"><kbd>C</kbd></span>, drag across the arm at the shoulder, then at the elbow and the wrist: the rings bridge into a tube. <span class="kc"><kbd>Wheel</kbd></span> sets the points per ring.</p>
+<section class="tool" id="tool-retopo_relax" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.retopo_relax">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M4 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M18 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M18 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></span><div class="tt"><h3 id="relax-on-surface"><a class="anchor" href="#relax-on-surface" aria-hidden="true">#</a>Relax on Surface</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">Even out the retopology and stick it back onto the live surface</p>
+
+</section>
+
+<section class="tool" id="tool-stick_to_live" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.stick_to_live">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18 M12 21v-6 M8.5 3.5h7 M10 3.5v5l-2.5 3.5v3h9v-3L14 8.5v-5"/></svg></span><div class="tt"><h3 id="stick-to-surface"><a class="anchor" href="#stick-to-surface" aria-hidden="true">#</a>Stick to Surface</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">Drop the selected parts onto the live surface (closest point, standing on the normal)</p>
+
+</section>
+<h2 id="automatic"><a class="anchor" href="#automatic" aria-hidden="true">#</a>Automatic</h2>
+<section class="tool" id="tool-auto_quads" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.auto_quads">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5"/></svg></span><div class="tt"><h3 id="auto-quads"><a class="anchor" href="#auto-quads" aria-hidden="true">#</a>Auto Quads</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">One click from a dense sculpt, scan or AI mesh to clean quads: target face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends. Works on millions of triangles</p>
+<h4>Options</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Faces</strong></td>
+<td>Target face count</td>
+</tr>
+<tr>
+<td><strong>Keep Hard Edges</strong>, <strong>Hard Angle</strong></td>
+<td>Keep sharp features as edge paths</td>
+</tr>
+<tr>
+<td><strong>Symmetry</strong></td>
+<td>None, X, Y or Z</td>
+</tr>
+<tr>
+<td><strong>Use Strokes as Guides</strong></td>
+<td>Quad Draw strokes (or a retopo mesh stuck to the part): their open edges and sharp / seam edges become edge paths of the result</td>
+</tr>
+<tr>
+<td><strong>Adaptive</strong></td>
+<td>More quads where it bends</td>
+</tr>
+<tr>
+<td><strong>Relax</strong>, <strong>Variation</strong></td>
+<td>Smoothing passes; try another layout</td>
+</tr>
+</tbody>
+</table></div>
+<p>Meshes that aren't closed are repaired first, or Auto Quads tells you exactly why it can't run. Your selection is restored afterwards.</p>
+</section>
+
+<section class="tool" id="tool-quad_cage" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.quad_cage">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5"/></svg></span><div class="tt"><h3 id="quad-cage"><a class="anchor" href="#quad-cage" aria-hidden="true">#</a>Quad Cage</h3><p class="where">Cuts tab <span class="also">also in Retopo tab</span></p></div></header>
+<p class="what">Boolean result to an all-quad cage that subdivides cleanly and keeps its hard edges (support loops or creases). The design stays as a hidden reference: run it again on the cage to redo it with other settings</p>
+<p>See the full option list on the <a href="cuts.html#tool-quad_cage">Cuts page</a>.</p>
+</section>
+
+<section class="tool" id="tool-quad_cage_back" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.quad_cage_back">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></span><div class="tt"><h3 id="cage-design"><a class="anchor" href="#cage-design" aria-hidden="true">#</a>Cage → Design</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">Delete the Quad Cage and show the design it was built from</p>
+
+</section>
+
+<section class="tool" id="tool-clean_to_quads" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.clean_to_quads">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 2.5l-4 8.5 M6 11h10.5l2 10H3.5Z M8 15v6 M12 15v6"/></svg></span><div class="tt"><h3 id="clean-to-quads"><a class="anchor" href="#clean-to-quads" aria-hidden="true">#</a>Clean to Quads</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">Light clean-up of the mesh itself: weld, dissolve flat leftovers (hard edges kept), pair triangles into quads. All Quads splits every face once so only quads are left</p>
+
+</section>
+
+<section class="tool" id="tool-smart_retopo" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.smart_retopo">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12v12H3Z M9 9v12 M3 15h12 M18.5 2.5c.3 2.4 1.1 3.2 3.5 3.5-2.4.3-3.2 1.1-3.5 3.5-.3-2.4-1.1-3.2-3.5-3.5 2.4-.3 3.2-1.1 3.5-3.5Z"/></svg></span><div class="tt"><h3 id="smart-retopo"><a class="anchor" href="#smart-retopo" aria-hidden="true">#</a>Smart Retopo</h3><p class="where">Retopo tab <span class="also">also in More › Finish</span></p></div></header>
+<p class="what">Design first, topology later: rebuild the part as clean, even quads that follow the design (the design stays as a hidden reference)</p>
+
+</section>
+
+<section class="tool" id="tool-patch_pattern_modal" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.patch_pattern_modal">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H16A5 5 0 0 1 21 8V16A5 5 0 0 1 16 21H8A5 5 0 0 1 3 16V8A5 5 0 0 1 8 3Z M9 3v18 M15 3v18 M3 9h18 M3 15h18"/></svg></span><div class="tt"><h3 id="patch-patterns"><a class="anchor" href="#patch-patterns" aria-hidden="true">#</a>Patch Patterns</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">Fill a hole with quads and pick the layout with the wheel (grid, 1, 2 or 3 poles): put the mouse by the hole (or select its border), then wheel, click or Enter to keep, Esc to take it out</p>
+<p>Layouts: <strong>Grid</strong> (no pole), and <strong>1</strong>, <strong>2</strong> or <strong>3 poles</strong>. Odd borders get one triangle in their sharpest corner. Inside Quad Draw, <span class="kc"><kbd>F</kbd></span> does the same.</p>
+</section>
+<h2 id="check-and-fix"><a class="anchor" href="#check-and-fix" aria-hidden="true">#</a>Check and fix</h2>
+<section class="tool" id="tool-topo_guide" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.topo_guide">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18h-18Z M6.5 3v18 M3 17.5h18"/></svg></span><div class="tt"><h3 id="topology-guide"><a class="anchor" href="#topology-guide" aria-hidden="true">#</a>Topology Guide</h3><p class="where">Retopo tab <span class="also">also in More › Finish</span></p></div></header>
+<p class="what">Score this mesh for Subdivision (A-F) and mark what to fix in the viewport, with a short tip at each spot: poles on curves or hard edges, triangles / n-gons on curves, hard edges without support loops, dents and pinches after Subdivision. Click again to hide</p>
+
+</section>
+
+<section class="tool" id="tool-topo_guide_report" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.topo_guide_report">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.75 4.35A1.9 1.9 0 1 0 9.55 4.35A1.9 1.9 0 1 0 5.75 4.35 M7.65 7.68L7.65 13.85 M4.33 10.05L10.97 10.05 M7.65 13.85L5.28 19.55 M7.65 13.85L10.03 19.55 M14 18.2l2.6 2.6L21.5 15.5"/></svg></span><div class="tt"><h3 id="topology-report"><a class="anchor" href="#topology-report" aria-hidden="true">#</a>Topology Report</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">What a good Subdivision mesh is, and what this one needs: each problem explained, with Select buttons</p>
+
+</section>
+
+<section class="tool" id="tool-check_mesh" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.check_mesh">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 2.5l-4 8.5 M6 11h10.5l2 10H3.5Z M8 15v6 M12 15v6"/></svg></span><div class="tt"><h3 id="check-mesh"><a class="anchor" href="#check-mesh" aria-hidden="true">#</a>Check Mesh</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">Rig-ready check: n-gons, triangles, poles, non-manifold, open borders, lamina, zero-area, flipped normals, loose geometry, unapplied scale and X symmetry, with a Select button for each issue</p>
+<p>Each issue has a <strong>Select</strong> button: click it, fix the selection (with Mako's tools or Blender's), and run Check Mesh again. It reads the final result, with modifiers.</p>
+</section>
+
+<section class="tool" id="tool-edit_edge_flow" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.edit_edge_flow">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7C8 4.5 16 4.5 20.5 7 M3.5 12C8 9.5 16 9.5 20.5 12 M3.5 17C8 14.5 16 14.5 20.5 17 M9 5.3V18.5 M15 5.3V18.5"/></svg></span><div class="tt"><h3 id="edit-edge-flow"><a class="anchor" href="#edit-edge-flow" aria-hidden="true">#</a>Edit Edge Flow</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">Move the selected edge loops so they follow the curvature of the loops around them (Edit Edge Flow). Adjust 1 = follow the curve, 0 = straight between the neighbors. Editable in the History</p>
+
+</section>
+<h2 id="rig-ready-topology"><a class="anchor" href="#rig-ready-topology" aria-hidden="true">#</a>Rig-ready topology</h2>
+<section class="tool" id="tool-mirror_topology" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.mirror_topology">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.5h6v13h-6Z M3.5 12h6 M6.5 5.5v13 M14.5 5.5h6v13h-6Z M12 3v2 M12 7.5v2 M12 12v2 M12 16.5v2 M12 21v0.5"/></svg></span><div class="tt"><h3 id="mirror-keep-ids"><a class="anchor" href="#mirror-keep-ids" aria-hidden="true">#</a>Mirror (keep IDs)</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">Mirror one half onto the other through the topology across X, keeping every vertex ID (order and count don&#x27;t change: blend shapes, skin weights and UVs keep working). Needs a topologically symmetric mesh with a center line on X = 0</p>
+
+</section>
+
+<section class="tool" id="tool-topo_lock" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.topo_lock">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8C6.5 4 12.5 4 16.5 8 M2.5 8V17 M2.5 17C5.5 14 8.5 13.6 11.5 14.4 M9.5 5.1V14 M2.5 12.5C6.5 8.5 12.5 8.5 16.5 12.5 M16.5 8V12.5 M13.5 21.5l.7-3 6-6a1.6 1.6 0 0 1 2.3 2.3l-6 6Z"/></svg></span><div class="tt"><h3 id="lock-topology"><a class="anchor" href="#lock-topology" aria-hidden="true">#</a>Lock Topology</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">Warn when an operation changes this part&#x27;s vertex count or order (blend-shape safe). Click again to unlock</p>
+
+</section>
+
+<section class="tool" id="tool-transfer_by_id" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.transfer_by_id">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8C6.5 4 12.5 4 16.5 8 M2.5 8V17 M2.5 17C5.5 14 8.5 13.6 11.5 14.4 M9.5 5.1V14 M2.5 12.5C6.5 8.5 12.5 8.5 16.5 12.5 M16.5 8V12.5 M13.5 21.5l.7-3 6-6a1.6 1.6 0 0 1 2.3 2.3l-6 6Z"/></svg></span><div class="tt"><h3 id="transfer-by-id"><a class="anchor" href="#transfer-by-id" aria-hidden="true">#</a>Transfer by ID</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">Transfer by component ID: copy vertex positions from the other selected mesh (same vertex count and order) onto the active one, directly or as a shape key</p>
+
+</section>
+
+<section class="tool" id="tool-qc_run" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.qc_run">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 2.5l-4 8.5 M6 11h10.5l2 10H3.5Z M8 15v6 M12 15v6"/></svg></span><div class="tt"><h3 id="studio-qc"><a class="anchor" href="#studio-qc" aria-hidden="true">#</a>Studio QC</h3><p class="where">Retopo tab</p></div></header>
+<p class="what">QC profiles (Game prop, Film hero subD, Creature rig-ready or your JSON): UV overlaps / flips, n-gons in deforming areas, loops around eyes/mouth, naming, frozen transforms, history, poly budget. Select buttons</p>
+<p>Studio QC is covered with the exports: <a href="export-qc.html#tool-qc_run">Export &amp; Studio QC</a>.</p>
+</section>
+<h2 id="every-retopo-tool"><a class="anchor" href="#every-retopo-tool" aria-hidden="true">#</a>Every Retopo tool</h2>
+<div class="tgrid">
+<h4 class="tg-h">1 · The surface to draw on</h4>
+<ul class="tg">
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.make_live"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 20.5L6 15H21.5L18 20.5Z M12 13.5s-4.2-3.6-4.2-7.1a4.2 4.2 0 0 1 8.4 0c0 3.5-4.2 7.1-4.2 7.1Z M11 6.4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></span><div><b>Make Live</b><span>Make the active part a live surface: things you create or move stick to it (toggle)</span></div></li>
+</ul>
+<h4 class="tg-h">2 · Draw quads by hand</h4>
+<ul class="tg">
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.quad_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5l10-2 1 10.5-10 2Z M2.9 5.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M12.9 3.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M13.9 14a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M3.9 16a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M19 15.5v6 M16 18.5h6"/></svg></span><div><b>Quad Draw</b><span>Draw a clean mesh over the Live surface. Click: dot (drag a vertex onto another: they weld) · Shift: quad from the nearest points, by an open corner it completes the quad · Ctrl by an inner edge: edge loop at the cursor (Ctrl+MMB: centered), by the border: extend · Tab+drag: strip · Shift+drag: relax · X: symmetry · Right click: options</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.retopo_relax"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M4 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M18 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M18 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></span><div><b>Relax on Surface</b><span>Even out the retopology and stick it back onto the live surface</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.stick_to_live"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18 M12 21v-6 M8.5 3.5h7 M10 3.5v5l-2.5 3.5v3h9v-3L14 8.5v-5"/></svg></span><div><b>Stick to Surface</b><span>Drop the selected parts onto the live surface (closest point, standing on the normal)</span></div></li>
+</ul>
+<h4 class="tg-h">Smart Retopo · design first, topology later</h4>
+<ul class="tg">
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.smart_retopo"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12v12H3Z M9 9v12 M3 15h12 M18.5 2.5c.3 2.4 1.1 3.2 3.5 3.5-2.4.3-3.2 1.1-3.5 3.5-.3-2.4-1.1-3.2-3.5-3.5 2.4-.3 3.2-1.1 3.5-3.5Z"/></svg></span><div><b>Smart Retopo</b><span>Design first, topology later: rebuild the part as clean, even quads that follow the design (the design stays as a hidden reference)</span></div></li>
+</ul>
+<h4 class="tg-h">New tools</h4>
+<ul class="tg">
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.check_mesh"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 2.5l-4 8.5 M6 11h10.5l2 10H3.5Z M8 15v6 M12 15v6"/></svg></span><div><b>Check Mesh</b><span>Rig-ready check: n-gons, triangles, poles, non-manifold, open borders, lamina, zero-area, flipped normals, loose geometry, unapplied scale and X symmetry, with a Select button for each issue</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.mirror_topology"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.5h6v13h-6Z M3.5 12h6 M6.5 5.5v13 M14.5 5.5h6v13h-6Z M12 3v2 M12 7.5v2 M12 12v2 M12 16.5v2 M12 21v0.5"/></svg></span><div><b>Mirror (keep IDs)</b><span>Mirror one half onto the other through the topology across X, keeping every vertex ID (order and count don&#x27;t change: blend shapes, skin weights and UVs keep working). Needs a topologically symmetric mesh with a center line on X = 0</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.edit_edge_flow"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7C8 4.5 16 4.5 20.5 7 M3.5 12C8 9.5 16 9.5 20.5 12 M3.5 17C8 14.5 16 14.5 20.5 17 M9 5.3V18.5 M15 5.3V18.5"/></svg></span><div><b>Edit Edge Flow</b><span>Move the selected edge loops so they follow the curvature of the loops around them (Edit Edge Flow). Adjust 1 = follow the curve, 0 = straight between the neighbors. Editable in the History</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.sheet_open"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3.5H14.5A2 2 0 0 1 16.5 5.5V12.5A2 2 0 0 1 14.5 14.5H4.5A2 2 0 0 1 2.5 12.5V5.5A2 2 0 0 1 4.5 3.5Z M2.5 12l3.5-3.5 3.5 3.5 2-2 3.5 3.5 M11.5 7a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M18.5 15v6.5 M15.25 18.25h6.5"/></svg></span><div><b>Model Sheet</b><span>Step 0: the model sheet. Opens the split editor, or adds a sheet (old photo references are converted)</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.qc_run"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 2.5l-4 8.5 M6 11h10.5l2 10H3.5Z M8 15v6 M12 15v6"/></svg></span><div><b>Studio QC</b><span>QC profiles (Game prop, Film hero subD, Creature rig-ready or your JSON): UV overlaps / flips, n-gons in deforming areas, loops around eyes/mouth, naming, frozen transforms, history, poly budget. Select buttons</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.topo_lock"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8C6.5 4 12.5 4 16.5 8 M2.5 8V17 M2.5 17C5.5 14 8.5 13.6 11.5 14.4 M9.5 5.1V14 M2.5 12.5C6.5 8.5 12.5 8.5 16.5 12.5 M16.5 8V12.5 M13.5 21.5l.7-3 6-6a1.6 1.6 0 0 1 2.3 2.3l-6 6Z"/></svg></span><div><b>Lock Topology</b><span>Warn when an operation changes this part&#x27;s vertex count or order (blend-shape safe). Click again to unlock</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.transfer_by_id"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8C6.5 4 12.5 4 16.5 8 M2.5 8V17 M2.5 17C5.5 14 8.5 13.6 11.5 14.4 M9.5 5.1V14 M2.5 12.5C6.5 8.5 12.5 8.5 16.5 12.5 M16.5 8V12.5 M13.5 21.5l.7-3 6-6a1.6 1.6 0 0 1 2.3 2.3l-6 6Z"/></svg></span><div><b>Transfer by ID</b><span>Transfer by component ID: copy vertex positions from the other selected mesh (same vertex count and order) onto the active one, directly or as a shape key</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.quad_cage"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5"/></svg></span><div><b>Quad Cage</b><span>Boolean result to an all-quad cage that subdivides cleanly and keeps its hard edges (support loops or creases). The design stays as a hidden reference: run it again on the cage to redo it with other settings</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.clean_to_quads"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 2.5l-4 8.5 M6 11h10.5l2 10H3.5Z M8 15v6 M12 15v6"/></svg></span><div><b>Clean to Quads</b><span>Light clean-up of the mesh itself: weld, dissolve flat leftovers (hard edges kept), pair triangles into quads. All Quads splits every face once so only quads are left</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.topo_guide"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18h-18Z M6.5 3v18 M3 17.5h18"/></svg></span><div><b>Topology Guide</b><span>Score this mesh for Subdivision (A-F) and mark what to fix in the viewport, with a short tip at each spot: poles on curves or hard edges, triangles / n-gons on curves, hard edges without support loops, dents and pinches after Subdivision. Click again to hide</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.topo_guide_report"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.75 4.35A1.9 1.9 0 1 0 9.55 4.35A1.9 1.9 0 1 0 5.75 4.35 M7.65 7.68L7.65 13.85 M4.33 10.05L10.97 10.05 M7.65 13.85L5.28 19.55 M7.65 13.85L10.03 19.55 M14 18.2l2.6 2.6L21.5 15.5"/></svg></span><div><b>Topology Report</b><span>What a good Subdivision mesh is, and what this one needs: each problem explained, with Select buttons</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.quad_cage_back"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></span><div><b>Cage → Design</b><span>Delete the Quad Cage and show the design it was built from</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.auto_quads"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5"/></svg></span><div><b>Auto Quads</b><span>One click from a dense sculpt, scan or AI mesh to clean quads: target face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends. Works on millions of triangles</span></div></li>
+<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.patch_pattern_modal"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H16A5 5 0 0 1 21 8V16A5 5 0 0 1 16 21H8A5 5 0 0 1 3 16V8A5 5 0 0 1 8 3Z M9 3v18 M15 3v18 M3 9h18 M3 15h18"/></svg></span><div><b>Patch Patterns</b><span>Fill a hole with quads and pick the layout with the wheel (grid, 1, 2 or 3 poles): put the mouse by the hole (or select its border), then wheel, click or Enter to keep, Esc to take it out</span></div></li>
+</ul>
+</div>
+  </div>
+  <nav class="pn"><a class="prev" href="history.html"><span>Previous</span>History</a><a class="next" href="sheet-rig.html"><span>Next</span>Sheet Rig</a></nav>
+  <footer class="foot">
+    <p>Mako Mesh 0.71.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
+    <p><a href="Mako-Mesh-Manual-0.71.0.pdf">Download as PDF</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
+  </footer>
+</main>
+<aside class="toc"><p>On this page</p><ul><li><a href="#pick-your-route">Pick your route</a></li><li><a href="#1-the-surface-to-draw-on">1 · The surface to draw on</a></li><li><a href="#2-draw-quads-by-hand">2 · Draw quads by hand</a></li><li><a href="#automatic">Automatic</a></li><li><a href="#check-and-fix">Check and fix</a></li><li><a href="#rig-ready-topology">Rig-ready topology</a></li><li><a href="#every-retopo-tool">Every Retopo tool</a></li></ul></aside>
+</div>
+<div id="lb" class="lb" hidden><img alt=""></div>
+<script src="assets/search-index.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

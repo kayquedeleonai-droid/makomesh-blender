@@ -39,12 +39,14 @@ def lock(obj):
     obj[LOCK] = json.dumps(signature(obj.data))
     if WARN in obj:
         del obj[WARN]
+    _lock_changed()
 
 
 def unlock(obj):
     for k in (LOCK, WARN):
         if k in obj:
             del obj[k]
+    _lock_changed()
 
 
 def locked(obj):
@@ -123,13 +125,36 @@ def _tick():
     return None
 
 
+_lock_cache = {"key": None, "any": False}
+
+
+def _any_lock(scene):
+    """Is any object of the scene locked? Scanned again only when the scene's object count changes, after
+    load / undo, or when a lock is set or cleared (this runs on every depsgraph update)."""
+    key = (scene.as_pointer(), len(scene.objects))
+    if _lock_cache["key"] != key:
+        _lock_cache["any"] = any(LOCK in o for o in scene.objects)
+        _lock_cache["key"] = key
+    return _lock_cache["any"]
+
+
+def _lock_changed(*_args):
+    _lock_cache["key"] = None
+
+
+@bpy.app.handlers.persistent
+def _on_reload(*_args):
+    _lock_changed()
+
+
 @bpy.app.handlers.persistent
 def _on_depsgraph(scene, depsgraph):
-    if _flags["pending"] or not any(LOCK in o for o in scene.objects):
+    if _flags["pending"]:
         return
-    for u in depsgraph.updates:
-        if not u.is_updated_geometry:
-            continue
+    geo = [u for u in depsgraph.updates if u.is_updated_geometry]
+    if not geo or not _any_lock(scene):
+        return                                   # moving / selecting parts: nothing to check
+    for u in geo:
         idb = u.id
         if isinstance(idb, bpy.types.Object) and LOCK in idb or isinstance(idb, bpy.types.Mesh):
             _flags["pending"] = True
@@ -169,7 +194,7 @@ again to unlock"""
     bl_label = "Lock Topology"
     bl_options = {'REGISTER', 'UNDO'}
 
-    action: EnumProperty(items=[('TOGGLE', "Toggle", ""), ('LOCK', "Lock", ""), ('UNLOCK', "Unlock", "")],
+    action: EnumProperty(name="Action", items=[('TOGGLE', "Toggle", ""), ('LOCK', "Lock", ""), ('UNLOCK', "Unlock", "")],
                          default='TOGGLE')
 
     def execute(self, context):
@@ -240,11 +265,17 @@ def register():
         bpy.utils.register_class(c)
     if _on_depsgraph not in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
+    for hl in (bpy.app.handlers.load_post, bpy.app.handlers.undo_post, bpy.app.handlers.redo_post):
+        if _on_reload not in hl:
+            hl.append(_on_reload)
 
 
 def unregister():
     if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)
+    for hl in (bpy.app.handlers.load_post, bpy.app.handlers.undo_post, bpy.app.handlers.redo_post):
+        if _on_reload in hl:
+            hl.remove(_on_reload)
     if bpy.app.timers.is_registered(_tick):
         bpy.app.timers.unregister(_tick)
     _flags["pending"] = False

@@ -20,6 +20,7 @@ import time
 
 import bmesh
 import bpy
+from bpy.app.handlers import persistent
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from mathutils import Vector
 
@@ -45,7 +46,7 @@ KINDS = {
     'POLE_6': ("6+ pole", 2, (1.0, 0.4, 0.6),
                "Six or more edges in one vertex make a visible bump or dimple. Split it into two 5-poles."),
     'TRI_CURVED': ("Triangle on a curve", 2, (0.95, 0.3, 0.9),
-                   "A triangle on a curve pinches under Subdivision. Pair it with a neighbour into a quad, or move it "
+                   "A triangle on a curve pinches under Subdivision. Pair it with a neighbor into a quad, or move it "
                    "to a flat area."),
     'NGON_CURVED': ("N-gon on a curve", 3, (0.85, 0.2, 1.0),
                     "An n-gon on a curve makes a lumpy, pinched patch. Cut it into quads."),
@@ -62,8 +63,8 @@ KINDS = {
     'UNEVEN': ("Uneven spacing", 1, (0.35, 0.65, 1.0),
                "Face size jumps here on a curve: the subdivided surface wobbles. Spread the loops more evenly."),
     'DENT': ("Dent under SubD", 2, (1.0, 0.85, 0.2),
-             "This face is flat in the cage but bends after Subdivision (a dent): its neighbours pull it. Hold the "
-             "panel with support loops, or pull the neighbours flat."),
+             "This face is flat in the cage but bends after Subdivision (a dent): its neighbors pull it. Hold the "
+             "panel with support loops, or pull the neighbors flat."),
     'PINCH': ("Pinch under SubD", 2, (1.0, 0.25, 0.45),
               "The subdivided normal jumps here (pinching). Usually a pole or a triangle on a curve, or two edges "
               "too close together."),
@@ -282,6 +283,11 @@ def analyze(obj, angle=math.radians(30.0), subd=True, bm=None, max_faces=60000):
         if ln < 1e-9:
             continue
         for f in e.link_faces:
+            fh = [x for x in f.edges if x in hard]
+            if len(fh) == 2 and fh[0] is not fh[1]:
+                cv = set(fh[0].verts) & set(fh[1].verts)
+                if cv and hard_deg.get(next(iter(cv)), 0) >= 3:
+                    continue              # the corner patch of a held corner: it is the support itself
             w = _face_width(f, e)
             if w > max(0.5 * ln, size * 0.04) and w > size * 0.012:
                 missing.append(e)
@@ -321,13 +327,7 @@ def analyze(obj, angle=math.radians(30.0), subd=True, bm=None, max_faces=60000):
     for kind, *_r in issues:
         counts[kind] += 1
     counts['NO_SUPPORT'] = len(missing)
-    pen = sum(WEIGHT[KINDS[k][1]] * n for k, n in counts.items())
-    pen = pen * 1000.0 / max(nf, 250)            # weighted problems per 1000 faces
-    score = max(0, min(100, int(round(100.0 * math.exp(-pen * 0.0037)))))
-    if nonman:
-        score = min(score, 30)
-    out["score"] = score
-    out["grade"] = "A" if score >= 90 else "B" if score >= 75 else "C" if score >= 60 else "D" if score >= 40 else "F"
+    out["score"], out["grade"] = score_of(counts, nf, nonman)
     out["counts"] = counts
     out["issues"] = issues
     quads = sum(1 for f in bm.faces if len(f.verts) == 4)
@@ -339,6 +339,21 @@ def analyze(obj, angle=math.radians(30.0), subd=True, bm=None, max_faces=60000):
     if own:
         bm.free()
     return out
+
+
+def grade_of(score):
+    return "A" if score >= 90 else "B" if score >= 75 else "C" if score >= 60 else "D" if score >= 40 else "F"
+
+
+def score_of(counts, nf, nonman=0, skip=()):
+    """(score 0-100, grade) from the issue counts; skip: kinds left out (e.g. the design's own open borders when
+    judging a cage made from it)."""
+    pen = sum(WEIGHT[KINDS[k][1]] * n for k, n in counts.items() if k not in skip)
+    pen = pen * 1000.0 / max(nf, 250)            # weighted problems per 1000 faces
+    score = max(0, min(100, int(round(100.0 * math.exp(-pen * 0.0037)))))
+    if nonman:
+        score = min(score, 30)
+    return score, grade_of(score)
 
 
 def top_tips(res, n=3):
@@ -556,6 +571,7 @@ def _refresh():
     return None
 
 
+@persistent
 def _depsgraph_cb(scene, depsgraph):
     if not is_on() or _state["stale"]:
         return
@@ -589,7 +605,7 @@ after Subdivision. Click again to hide"""
     bl_label = "Topology Guide"
     bl_options = {'REGISTER'}
 
-    action: EnumProperty(items=[('TOGGLE', "Toggle", ""), ('ON', "On", ""), ('OFF', "Off", "")],
+    action: EnumProperty(name="Action", items=[('TOGGLE', "Toggle", ""), ('ON', "On", ""), ('OFF', "Off", "")],
                          default='TOGGLE', options={'SKIP_SAVE'})
     show_info: BoolProperty(name="Show Good Spots Too", default=False, options={'SKIP_SAVE'},
                             description="Also mark poles that sit well (flat panels)")
@@ -702,7 +718,7 @@ class MODPRO_OT_topo_guide_select(bpy.types.Operator):
     bl_label = "Select Problem"
     bl_options = {'REGISTER', 'UNDO'}
 
-    kind: StringProperty()
+    kind: StringProperty(name="Kind", )
 
     @classmethod
     def poll(cls, context):

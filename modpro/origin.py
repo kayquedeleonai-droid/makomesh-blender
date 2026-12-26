@@ -62,6 +62,31 @@ def _compensate(obj, local_matrix):
         c.matrix_parent_inverse = inv @ c.matrix_parent_inverse
 
 
+def data_users(obj):
+    """Every object using obj's mesh/curve (Alt+D linked duplicates share it). [obj] when it isn't shared."""
+    d = getattr(obj, "data", None)
+    if d is None or d.users <= 1:
+        return [obj]
+    us = [o for o in bpy.data.objects if o.data is not None and o.data == d]
+    if obj not in us:
+        us.append(obj)
+    return us
+
+
+def _compensate_users(obj, local_matrix):
+    """_compensate for every object sharing obj's data: they all see the moved data, so they all keep still."""
+    for u in data_users(obj):
+        _compensate(u, local_matrix)
+
+
+SHARED_MSG = ("{name}: its mesh is shared with {n} other part(s) (linked duplicates) that have a different "
+              "{what}: make it single-user first (Object > Relations > Make Single User)")
+
+
+def _same(m1, m2, tol=1e-6):
+    return all(abs(m1[i][j] - m2[i][j]) <= tol * max(1.0, abs(m2[i][j])) for i in range(4) for j in range(4))
+
+
 def _transform_data(obj, m):
     if obj.type == 'MESH' and obj.mode == 'EDIT':
         bm = bmesh.from_edit_mesh(obj.data)
@@ -69,7 +94,10 @@ def _transform_data(obj, m):
         bmesh.update_edit_mesh(obj.data)
     else:
         obj.data.transform(m)
-        obj.data.update()
+        if hasattr(obj.data, "update"):         # meshes; curves / lattices have no update()
+            obj.data.update()
+        else:
+            obj.data.update_tag()
 
 
 def set_origin(obj, p=None, anchor=None, keep=True):
@@ -94,13 +122,13 @@ def set_origin(obj, p=None, anchor=None, keep=True):
             if st.mesh is not None:
                 st.mesh.transform(m)
         history.replay(obj, check_manual=False)
-        _compensate(obj, Matrix.Translation(p))
+        _compensate_users(obj, Matrix.Translation(p))
         return True
 
     if not live:
         if obj.type in {'MESH', 'CURVE'}:
             _transform_data(obj, Matrix.Translation(-p))
-            _compensate(obj, Matrix.Translation(p))
+            _compensate_users(obj, Matrix.Translation(p))
             return True
         return False
 
@@ -119,7 +147,7 @@ def set_origin(obj, p=None, anchor=None, keep=True):
         s.origin_offset = shift_old + p
     rebuild(obj)
     lo_after, _ = bounds(local_points(obj))
-    _compensate(obj, Matrix.Translation(lo_before - lo_after))
+    _compensate_users(obj, Matrix.Translation(lo_before - lo_after))
     return True
 
 
@@ -140,7 +168,7 @@ class MODPRO_OT_origin(bpy.types.Operator):
     bl_label = "Origin"
     bl_options = {'REGISTER', 'UNDO'}
 
-    mode: EnumProperty(items=ORIGIN_MODES)
+    mode: EnumProperty(name="Mode", items=ORIGIN_MODES)
 
     @classmethod
     def description(cls, context, props):
@@ -170,9 +198,17 @@ class MODPRO_OT_origin(bpy.types.Operator):
             return {'FINISHED'}
 
         objs = [o for o in context.selected_objects if o.type in {'MESH', 'CURVE'}] or [active]
+        if active in objs:                       # the active part first: it decides for its shared data
+            objs.remove(active)
+            objs.insert(0, active)
+        done_data = set()
         for o in objs:
             if o.get("modpro_cutter") is not None and o != active:
                 continue
+            if o.data is not None:
+                if o.data.as_pointer() in done_data:
+                    continue                     # shared mesh: moved once, every user already kept still
+                done_data.add(o.data.as_pointer())
             mw_inv = o.matrix_world.inverted()
             if self.mode == 'CENTER':
                 set_origin(o, anchor=('CENTER', 'CENTER', 'CENTER'), keep=ui.origin_keep)
@@ -201,9 +237,30 @@ def _bake_if_history(obj):
 
 
 def _apply_scale(obj):
+    """Apply the object's scale to its data. Returns a message (str) when it can't be done (shared data whose
+    users have different scales, or a procedural part sharing its mesh); else None / True."""
     sc = obj.scale.copy()
     if all(abs(c - 1) < 1e-9 for c in sc):
         return
+    users = data_users(obj)
+    if len(users) > 1:
+        s0 = obj.modpro
+        if s0.live and s0.kind != 'NONE':
+            return SHARED_MSG.format(name=obj.name, n=len(users) - 1, what="set of parameters")
+        if any(any(abs(a - b) > 1e-6 * max(1.0, abs(b)) for a, b in zip(u.scale, sc)) for u in users):
+            return SHARED_MSG.format(name=obj.name, n=len(users) - 1, what="scale")
+        # every user has the same scale: apply it once to the shared data, reset it on all of them
+        _bake_if_history(obj)
+        obj.modpro.live = False
+        m = Matrix.Diagonal(sc).to_4x4()
+        _transform_data(obj, m)
+        for u in users:
+            u.modpro.live = False
+            loc, rot, _ = u.matrix_world.decompose()
+            u.matrix_world = Matrix.Translation(loc) @ rot.to_matrix().to_4x4()
+            for c in u.children:
+                c.matrix_parent_inverse = m @ c.matrix_parent_inverse
+        return None
     _bake_if_history(obj)
     s = obj.modpro
     uniform = abs(sc.x - sc.y) < 1e-6 and abs(sc.y - sc.z) < 1e-6
@@ -244,14 +301,30 @@ def _apply_scale(obj):
         c.matrix_parent_inverse = m @ c.matrix_parent_inverse
 
 
-def _rebase(obj, new_mw):
-    """Troca a matriz do objeto mantendo a geometria e os filhos parados no mundo."""
-    _bake_if_history(obj)
+def _rebase(obj, new_mw, new_for=None):
+    """Change the object's matrix keeping the geometry and the children still in the world.
+    Shared data: new_for(user) gives each user's new matrix; it is done once only when every user needs the same
+    change of its data. Returns a message (str) when it can't be done."""
     delta = new_mw.inverted() @ obj.matrix_world
+    users = data_users(obj)
+    plan = [(obj, new_mw)]
+    if len(users) > 1:
+        if new_for is None:
+            return SHARED_MSG.format(name=obj.name, n=len(users) - 1, what="placement")
+        for u in users:
+            if u == obj:
+                continue
+            nm = new_for(u)
+            if not _same(nm.inverted() @ u.matrix_world, delta):
+                return SHARED_MSG.format(name=obj.name, n=len(users) - 1, what="rotation or scale")
+            plan.append((u, nm))
+    _bake_if_history(obj)
     _transform_data(obj, delta)
-    obj.matrix_world = new_mw
-    for c in obj.children:
-        c.matrix_parent_inverse = delta @ c.matrix_parent_inverse
+    for u, nm in plan:
+        u.matrix_world = nm
+        for c in u.children:
+            c.matrix_parent_inverse = delta @ c.matrix_parent_inverse
+    return None
 
 
 ALIGN_ACTIONS = [
@@ -270,7 +343,7 @@ class MODPRO_OT_align(bpy.types.Operator):
     bl_label = "Align"
     bl_options = {'REGISTER', 'UNDO'}
 
-    action: EnumProperty(items=ALIGN_ACTIONS)
+    action: EnumProperty(name="Action", items=ALIGN_ACTIONS)
 
     @classmethod
     def description(cls, context, props):
@@ -293,29 +366,51 @@ class MODPRO_OT_align(bpy.types.Operator):
             if fr is None:
                 self.report({'WARNING'}, "Nothing selected")
                 return {'CANCELLED'}
-            active.modpro.live = False
             m, _w, _d = fr
             loc, _rot, sc = active.matrix_world.decompose()
             rot = m.to_3x3().normalized()
-            _rebase(active, Matrix.Translation(loc) @ rot.to_4x4() @ Matrix.Diagonal(sc).to_4x4())
+            why = _rebase(active, Matrix.Translation(loc) @ rot.to_4x4() @ Matrix.Diagonal(sc).to_4x4())
+            if why:
+                self.report({'WARNING'}, why)
+                return {'CANCELLED'}
+            active.modpro.live = False
             return {'FINISHED'}
         if context.mode != 'OBJECT':
             bpy.ops.object.mode_set(mode='OBJECT')
+        warn = []
+        done_data = set()
         for o in objs:
+            if a in {'APPLY_SCALE', 'APPLY_ROT'} and o.data is not None:
+                if o.data.as_pointer() in done_data:
+                    continue                     # shared data already applied once for all its users
+                done_data.add(o.data.as_pointer())
             if a == 'TO_CURSOR':
                 o.matrix_world.translation = context.scene.cursor.location
             elif a == 'DROP':
                 zs = [(o.matrix_world @ Vector(c)).z for c in o.bound_box]
                 o.matrix_world.translation.z -= min(zs)
             elif a == 'APPLY_SCALE':
-                _apply_scale(o)
+                why = _apply_scale(o)
+                if isinstance(why, str):
+                    warn.append(why)
             elif a == 'APPLY_ROT':
-                o.modpro.live = False
-                loc, _rot, sc = o.matrix_world.decompose()
-                _rebase(o, Matrix.Translation(loc) @ Matrix.Diagonal(sc).to_4x4())
+                def _no_rot(u):
+                    loc, _rot, sc = u.matrix_world.decompose()
+                    return Matrix.Translation(loc) @ Matrix.Diagonal(sc).to_4x4()
+                if len(data_users(o)) > 1 and o.modpro.live and o.modpro.kind != 'NONE':
+                    warn.append(SHARED_MSG.format(name=o.name, n=len(data_users(o)) - 1, what="set of parameters"))
+                    continue
+                why = _rebase(o, _no_rot(o), new_for=_no_rot)
+                if why:
+                    warn.append(why)
+                else:
+                    for u in data_users(o):
+                        u.modpro.live = False
             elif a == 'RESET_ROT':
                 o.rotation_euler = (0, 0, 0)
                 o.rotation_quaternion = (1, 0, 0, 0)
+        if warn:
+            self.report({'WARNING'}, warn[0] + (f" (+{len(warn) - 1} more)" if len(warn) > 1 else ""))
         return {'FINISHED'}
 
 
@@ -343,7 +438,7 @@ class MODPRO_OT_cursor(bpy.types.Operator):
     bl_label = "3D Cursor"
     bl_options = {'REGISTER', 'UNDO'}
 
-    mode: EnumProperty(items=CURSOR_MODES)
+    mode: EnumProperty(name="Mode", items=CURSOR_MODES)
     align: bpy.props.BoolProperty(name="Align Rotation", default=False)
 
     @classmethod

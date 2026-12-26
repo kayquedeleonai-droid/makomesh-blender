@@ -1,0 +1,96 @@
+---
+title: Getting Started
+slug: getting-started
+group: Start
+cat: brand
+summary: Install Mako Mesh, take the four-card tour and learn the panel's anatomy. Five minutes, then you're modeling.
+---
+
+## Requirements
+
+- **Blender 4.2 or later** (the add-on is a Blender extension). This manual was checked against **Blender 5.3.1**.
+- Windows, macOS or Linux — anything Blender runs on. Mako draws its panel with Blender's own GPU module.
+- *Optional:* **Allow Online Access** (*Edit › Preferences › System › Network*) if you want Mako to tell you about updates.
+
+## Install
+
+1. Download the Mako Mesh `.zip` from your Superhive library. **Don't unzip it.**
+2. In Blender: *Edit › Preferences › Get Extensions*, open the **⌄** menu in the top-right corner and pick **Install from Disk…** Choose the zip.
+3. Close Preferences. The Mako panel appears in the 3D view, and a short tour opens once.
+
+:::tip title="Drag and drop works too"
+In Blender 4.2 and later you can drop the zip straight onto Blender's window to install it.
+:::
+
+To update later, install the newer zip the same way: your favorites, profiles, theme and preferences are kept. If online access is on, Mako checks for a newer version when Blender starts and shows an **Update** button in the panel header; after an update, a card lists what's new.
+
+:::note title="Why the package says “modpro”"
+Blender lists the extension as **Mako Mesh**. Inside the zip, the add-on's folder and its settings keep the id `modpro`, so files and preferences from earlier versions keep working. You never need to type it.
+:::
+
+## The four-card tour
+
+The first time Mako starts, four cards explain the essentials: **the panel**, **favorites & keys**, **Quad Draw** and the **Sheet Rig**. Skip it any time; open it again from the command palette ([[Alt+Space]], type “tour”) or from the About card (click the **MAKO** wordmark › **Tour**).
+
+<div class="row2" markdown="1">
+
+![Tour card 1: the panel.](img/ui/tour_1.png "Card 1 · The panel")
+
+![Tour card 2: favorites and keys.](img/ui/tour_2.png "Card 2 · Favorites & keys")
+
+</div>
+
+## Panel anatomy
+
+The **Mako panel** is a compact card drawn inside every 3D view (it is not Blender's N sidebar). It docks to the right edge by default; drag its header to float it or dock it left.
+
+:::generated anatomy
+
+### Show, hide, dock
+
+| Do this | How |
+|---|---|
+| Show / hide the panel | [[Ctrl+Alt+Shift+Space]] over the 3D view {op=modpro.panel_toggle key="Ctrl+Alt+Shift+Space"} |
+| Tuck it away in one viewport | **Collapse** (») in the header: a small tab stays on the edge; click it to bring the panel back |
+| Dock or float | Drag the header: near the left or right edge it docks (a cyan bar shows where), anywhere else it floats. The **Dock** / **Float** button switches between docked (top right) and floating. |
+| Darker or lighter | [[Ctrl+Wheel]] over the panel, or *More › Display › Panel tone* (Black, Graphite, Abyss) and the **Darkness** slider |
+| Pull a tab out | Drag a tab out of the panel: it becomes a floating window. Rest it on a viewport edge to make an edge bar of icons; drop it back on the panel to put it back. **Reset Layout** (*More › Display*) puts everything back. |
+
+With the view split into several viewports, each one keeps its own dock side, fold state and open tab.
+
+:::tip title="N is still Blender's sidebar"
+By default [[N]] opens Blender's own sidebar. If you prefer [[N]] to show and hide the Mako panel, turn on **N key shows / hides the Mako panel** in [Preferences](preferences.html).
+:::
+
+### Three tones
+
+The panel comes in three neutral tones. Text and category colors never change, only the greys.
+
+<div class="row2" markdown="1">
+
+![Graphite tone.](img/panel/panel_graphite.png "Graphite"){.narrow}
+
+![Abyss tone.](img/panel/panel_abyss.png "Abyss"){.narrow}
+
+</div>
+
+### How the panel talks to you
+
+- **Hover any tile**: the tip line under the grid shows its name, what it does and its key. With **Animated tooltips** on, many tiles also play a short animation.
+- **Grey tile**: it can't run right now — it needs a selection, Edit Mode, or a second part. Hover it to see why.
+- **Blue** always means *selected* or *primary* (the active tab underline, a toggle that is on, the picked History step). A **category color** only tells you which family a tool belongs to. **Amber and red** are only for warnings and destructive buttons.
+- **A small corner wedge** on a Pivot button means it has options: click the wedge (or right-click the button) to open its drawer.
+
+![The tip line naming the hovered tool.](img/panel/tip_drawcutter.png "Hover a tile: name · what it does · key. Here, Draw Cutter in the Cuts tab.")
+
+## Your first five minutes
+
+1. Press [[Alt+Space]] over the viewport and type what you want — “bevel”, “quad”, “sheet”. [[Enter]] runs it.
+2. Hold [[?]] (that's [[Shift+/]]) or [[F1]] over the viewport: every Mako key, with the ones for your current mode highlighted. Tap it to pin the sheet.
+3. **Create › Cube**. Type a size in the balloon next to the part, then press ✓ or click away.
+4. [[Tab]] into Edit Mode, select the top face, press [[E]] and drag: that extrude is now a **History step**. Press [[I]] for a Smart Inset step, [[Ctrl+B]] for a bevel step.
+5. Open the **History** bar at the bottom of the panel, click the first Extrude and drag its Distance: everything after it rebuilds. That's the whole idea. Read [History](history.html) next.
+
+:::tip title="A practice file"
+The Superhive download includes a demo scene (`Mako-Mesh-Demo.blend`) with a model sheet and a half-modeled prop to practice on.
+:::

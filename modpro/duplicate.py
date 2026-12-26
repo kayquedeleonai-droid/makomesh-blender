@@ -3,7 +3,7 @@
 Drag moves the copies (a linear Array along the drag), the wheel changes the count, Ctrl+wheel switches to a
 radial array around the 3D cursor (the axis is the part's local axis closest to the view direction). The result is
 an Array modifier named "Mako Duplicate" (listed in the History with the other modifiers), so count and spacing can
-be changed later; click / Enter keeps it, right click / Esc takes it away.
+be changed later; click / Enter keeps it, right-click / Esc takes it away.
 """
 
 from math import pi

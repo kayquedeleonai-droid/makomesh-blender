@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Portions adapted from Instant Meshes (https://github.com/wjakob/instant-meshes),
+# Copyright (c) 2015 Wenzel Jakob, BSD 3-Clause License — see licenses/BSD-3-Clause-InstantMeshes.txt
 """Field-aligned quad layout (Instant Meshes style, numpy only).
 
 Used by Quad Cage (every patch between hard edges) and Auto Quads (the whole surface, guide strokes included).
@@ -246,6 +249,7 @@ def smooth_orientations(V, N, Q, E, fixed=None, iters=60, col=None):
 # 2. position field (extrinsic, Jakob et al. 2015)
 # ---------------------------------------------------------------------------------------------------------------
 
+# Adapted from Instant Meshes src/field.cpp (middle_point), BSD-3-Clause, (c) 2015 Wenzel Jakob.
 def _middle(p0, n0, p1, n1):
     n0p0, n0p1 = _dot(n0, p0), _dot(n0, p1)
     n1p0, n1p1 = _dot(n1, p0), _dot(n1, p1)
@@ -256,6 +260,8 @@ def _middle(p0, n0, p1, n1):
     return 0.5 * (p0 + p1) - 0.25 * (n0 * l0[:, None] + n1 * l1[:, None])
 
 
+# Adapted from Instant Meshes src/field.cpp (position_floor / position_round / compat_position_extrinsic),
+# BSD-3-Clause, (c) 2015 Wenzel Jakob.
 def _floor(o, q, t, p, H):
     d = p - o
     return o + q * (np.floor(_dot(q, d) / H) * H)[:, None] + t * (np.floor(_dot(t, d) / H) * H)[:, None]

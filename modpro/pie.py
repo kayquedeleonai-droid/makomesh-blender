@@ -38,7 +38,7 @@ class VIEW3D_MT_modpro_pie(bpy.types.Menu):
         col = pie.column(align=True)
         col.scale_y = 1.2
         col.label(text="Finish", icon_value=icon("sec_acabamento"))
-        col.operator("modpro.finish", text="Hard-surface", icon_value=icon("finish"))
+        col.operator("modpro.finish", text="Hard-Surface", icon_value=icon("finish"))
         row = col.row(align=True)
         for a in "XYZ":
             row.operator("modpro.mirror", text=a, icon_value=icon(f"mirror_{a.lower()}")).axis = a

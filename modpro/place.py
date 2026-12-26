@@ -2,7 +2,7 @@
 
 A ghost of the part follows the mouse over any surface, standing on the normal. Wheel = size, Ctrl+wheel = spin
 around the normal, click = stamp a copy, Shift+click = stamp a row of copies from the last one to here (spaced by
-the part's footprint), right click / Esc = done. The part is the active object, or a Library part (key).
+the part's footprint), right-click / Esc = done. The part is the active object, or a Library part (key).
 """
 
 from math import radians
@@ -263,7 +263,7 @@ Wheel = size, Ctrl+wheel = spin, click = stamp a copy, Shift+click = a row of co
         if context.area is not None:
             context.area.header_text_set(
                 f"Place on Surface: {len(self.placed)} placed · size {self.scale:.2f}  |  click = stamp · Shift+click "
-                f"= row · wheel = size · Ctrl+wheel = spin · Esc / right click = done")
+                f"= row · wheel = size · Ctrl+wheel = spin · Esc / right-click = done")
 
     def _objs(self):
         return bpy.data.objects.get(self.src_name), bpy.data.objects.get(self.ghost_name)

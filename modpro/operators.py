@@ -1,6 +1,7 @@
 """Operadores do Mako."""
 
 import bpy
+from .editcheck import guard_poll
 from bpy.props import BoolProperty, EnumProperty, StringProperty, FloatProperty
 
 from .placement import selection_frame
@@ -197,6 +198,7 @@ class MODPRO_OT_finalize(bpy.types.Operator):
         return {'FINISHED'}
 
 
+@guard_poll
 class MODPRO_OT_edit_mesh(bpy.types.Operator):
     """Enter Edit Mode. Meshes keep actions in the history (the base stays editable)"""
     bl_idname = "modpro.edit_mesh"
@@ -233,7 +235,7 @@ class MODPRO_OT_add_modifier(bpy.types.Operator):
     bl_label = "Add Modifier"
     bl_options = {'REGISTER', 'UNDO'}
 
-    type: EnumProperty(items=MOD_ITEMS)
+    type: EnumProperty(name="Type", items=MOD_ITEMS)
 
     @classmethod
     def description(cls, context, props):
@@ -250,7 +252,7 @@ class MODPRO_OT_add_modifier(bpy.types.Operator):
     def execute(self, context):
         obj = context.active_object
         if obj.type == 'CURVE' and self.type in {'BOOLEAN', 'WEIGHTED_NORMAL'}:
-            self.report({'WARNING'}, "This modifier only works on meshes. Convert the curve first.")
+            self.report({'WARNING'}, "This modifier only works on meshes. Convert the curve first")
             return {'CANCELLED'}
         name = next(i[1] for i in MOD_ITEMS if i[0] == self.type)
         m = obj.modifiers.new(name, self.type)
@@ -308,8 +310,10 @@ class MODPRO_OT_modifier_action(bpy.types.Operator):
 
     def execute(self, context):
         obj = context.active_object
-        m = obj.modifiers.get(self.name)
+        m = obj.modifiers.get(self.name) if obj is not None and hasattr(obj, "modifiers") else None
         if not m:
+            self.report({'WARNING'}, f"No modifier '{self.name}' on the active part" if obj is not None
+                        else "Select a part first")
             return {'CANCELLED'}
         if self.action == 'REMOVE':
             obj.modifiers.remove(m)
@@ -381,13 +385,14 @@ class MODPRO_OT_curve_to_mesh(bpy.types.Operator):
         return {'FINISHED'}
 
 
+@guard_poll
 class MODPRO_OT_shade(bpy.types.Operator):
     """Change the shading of the selected parts"""
     bl_idname = "modpro.shade"
     bl_label = "Shading"
     bl_options = {'REGISTER', 'UNDO'}
 
-    mode: EnumProperty(items=[('FLAT', "Flat", ""), ('SMOOTH', "Smooth", ""), ('AUTO', "Auto", "")])
+    mode: EnumProperty(name="Mode", items=[('FLAT', "Flat", ""), ('SMOOTH', "Smooth", ""), ('AUTO', "Auto", "")])
 
     @classmethod
     def description(cls, context, props):

@@ -2,6 +2,20 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.72.0
+
+Release candidate for 1.0. **Requires Blender 4.5 LTS or newer** (tested on 4.5, 5.0, 5.1, 5.2 and 5.3). Blender 4.2–4.4 users can keep 0.71.
+
+- **A panel you can read at a glance**: tabs in job order (Create › Curves › Cuts › Finish › Retopo › Measure), labelled families, one tab per tool, a distinct icon for every tool, "what + when" tooltips, Extras hidden by default, palette search by purpose ("hole", "round edge", "clean boolean"). Header wordmark is now "MAKO".
+- **Quad Draw smart Shift fill**: Shift previews exactly the quad that will be made under the cursor — reusing border edges and dots, continuing strips, filling gaps and holes, a triangle only when no quad fits, never overlapping; Shift+Wheel tries the next candidate; works with symmetry. Many Quad Draw fixes and much faster hover.
+- **Hard-surface**: Smart Menu (Shift+Q), Repeat Cut (Alt+Shift+R), Bevel Width (drag on many parts), Strip Width (resize chamfers/fillets keeping UVs), Draw Cutter Make/Intersect modes, point snapping, fine depth and % of wall; Boolean Cleanup keeps cuts live; To Fillet/Unchamfer handle closed loops and corners; Sharpen covers later cuts; consistent modal keys and clean Esc/right-click exits.
+- **History**: right-click step menu (Rename, Duplicate, Turn Off, Bake up to Here, Unlock, Copy to Selected, Delete), deterministic rebuilds, 5–6× faster drags, safe Delete History confirm, safe on linked/override data.
+- **Retopo**: Quad Cage after Sharpen grades A, Auto Quads on open meshes and redo in place, tighter UV packing on hard-surface parts, unsaved-file bake warning, design found by pointer (not by name).
+- **Smart Inset** is 10–30× faster on dense meshes.
+- **Contact Us / Send Feedback** dialog (email or GitHub issue; you see everything before it's sent).
+- **Fixes**: Sculpt Remesh crash on tiny/flat parts, Origin on linked duplicates, STL mm export scale, Section View naming, Show Dimensions speed, scene-update cost with many objects, Shift+Right-click 3D cursor kept (Tools ring on Alt+Right-click), Weld/Emboss/Terrain/Scatter on older Blender, timers left after disable, the updater verifies the download's SHA-256, bug reports no longer include file paths.
+- English UI review (US spelling, consistent key notation, standard industry terms). Licences (GPL, OFL, BSD) now ship inside the package.
+
 ## 0.71.0
 
 - **Quad Cage**: field-aligned layout (cross field from curvature, borders and strokes); about half the poles overall and two thirds fewer on curved areas, 0 on hard edges. Four-sided patches become clean grids. New Topology option: Auto / Keep / Remesh — light, mostly-quad meshes are cleaned and given holding loops instead of remeshed (default cube: 5,578 → 54 faces).

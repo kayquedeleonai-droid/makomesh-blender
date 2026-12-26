@@ -51,7 +51,7 @@ FIELDS = {
     'DISSOLVE': [("dissolve_angle", "Angle")],
     'QUADS': [],
     'MARK': [("mark_kind", "Type"), ("mark_value", "Strength"), ("mark_clear", "Clear")],
-    'SYMMETRIZE': [("sym_axis", "Axis"), ("sym_positive", "From + to -")],
+    'SYMMETRIZE': [("sym_axis", "Axis"), ("sym_positive", "From + to −")],
     'CLEANUP': [("clean_dist", "Distance")],
     'MOVE': [("influence", "Influence")],
     'CHECKPOINT': [],

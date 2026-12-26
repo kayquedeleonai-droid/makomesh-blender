@@ -568,3 +568,47 @@ UI10 = {'draw_cut': 'M2.5 20.5h19 M4.5 20.5V12.5h8.5v8 M14 15l6.5-6.5a1.5 1.5 0 
         'unchamfer': 'M3.5 20.5V3.5h17 M3.5 12.5l2.6-2.6 M8.4 7.6l2.6-2.6 M13.5 13.5l4-4 M14.5 9.5h3v3',
         'bool_clean': 'M3.5 9.5h11v11h-11Z M18 2.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z M17.5 14l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5Z'}
 KEYS.update(UI10)
+
+# clar11 (clarity pass): one glyph per tool where two tools of a tab shared one (Check Mesh / Studio QC / Clean to
+# Quads, Quad Cage / Auto Quads, the three Clear marks…). Same 24 grid, 1.75 stroke, no fills. The "strike"
+# variants are a mark's own glyph crossed out (Clear Sharp = Mark Sharp with a slash).
+_SLASH = ' M4.5 20.5L20.5 4.5'
+UI11 = {
+    'instant_cut': 'M3.5 6.5h10v10h-10Z M19 2.5l-3 7h4.5l-3.5 8',
+    'check_mesh': 'M3.5 3.5h12v12h-12Z M3.5 9.5h12 M9.5 3.5v12 M13.5 18.5l2.5 2.5 5-5.5',
+    'studio_qc': 'M6 4.5h12v16H6Z M9.5 2.5h5v3.5h-5Z M9 13l2.2 2.2 4.3-4.7',
+    'clean_quads': 'M2.5 17.5l4-8 4 8Z M13.5 9.5h8v8h-8Z',
+    'auto_quads': 'M3 8.5h11.5V20H3Z M3 14.25h11.5 M8.75 8.5V20 M18.5 2.5v6 M15.5 5.5h6',
+    'lock': 'M5.5 11h13v9.5h-13Z M8.5 11V8a3.5 3.5 0 0 1 7 0v3 M12 14.5v2.5',
+    'transfer_id': 'M3 4.5h7v7H3Z M14 12.5h7v7h-7Z M10 8h4.5a3 3 0 0 1 3 3v1.5 M15.5 10.5l2 2 2-2',
+    'vertex_bevel': 'M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M12 3v6.5 M3.5 18l6.3-4.6 M20.5 18l-6.3-4.6',
+    'smart_inset': 'M3.5 3.5h13v13h-13Z M7.5 7.5h5v5h-5Z M3.5 3.5l4 4 M16.5 3.5l-4 4 M3.5 16.5l4-4 M16.5 16.5l-4-4 '
+                   'M19.5 15v6 M16.5 18h6',
+    'target_weld': 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M12 2.5v4 M12 17.5v4 M2.5 12h4 M17.5 12h4 '
+                   'M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0',
+    'append_poly': 'M3.5 20L7 8h7.5l3 12Z M19.5 2.5v6 M16.5 5.5h6',
+    'soft_select': 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 '
+                   'M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+    'bake_live': 'M7 3v6a5 5 0 0 0 10 0V3 M7 3h3 M14 3h3 M12 14.5v5 M9.5 17L12 19.5 14.5 17 M5 21.5h14',
+    'export_cage': 'M3.5 7.5h11v11h-11Z M3.5 13h11 M9 7.5v11 M14.5 3h6.5v6.5 M21 3l-6 6',
+    'export_cage_abc': 'M3.5 7.5h11v11h-11Z M3.5 13h11 M9 7.5v11 M18 2.5v8 M15 7.5l3 3 3-3',
+    'decal': 'M4 4h12l4 4v12H4Z M16 4v4h4 M8 12h8 M8 16h5',
+    'maya_keys': 'M2.5 6h19v12h-19Z M6.5 15V9l2.75 3.5L12 9v6 M15 9.5h3 M15 12h3 M15 14.5h3',
+    'photo': 'M3 5h18v14H3Z M3 16l5-5 4 4 3-3 6 6 M14.5 8.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0',
+}
+UI11['var_bevel'] = 'M3.5 20.5V10L10 3.5h10.5 M13.5 12.5h7 M13.5 16.5h5 M13.5 20.5h3'
+UI11['keys_edit'] = 'M2.5 6.5h14v10h-14Z M6 11.5h7 M14.5 19.5l5.5-5.5a1.4 1.4 0 0 1 2 2l-5.5 5.5-2.5.5Z'
+UI11['unmark_vfillet'] = KEYS['vfillet'] + _SLASH
+UI11['repeat_cut'] = 'M2.5 20.5h12 M4 20.5V14h7v6.5 M15.5 6.5a4 4 0 1 1 1.2 2.9 M14 3.5v3h3'
+UI11['bevel_width'] = 'M3.5 20.5V11L11 3.5h9.5 M13 14.5l5.5 5.5 M13 14.5h3 M13 14.5v3 M18.5 20h-3 M18.5 20v-3'
+UI11['strip_width'] = 'M3.5 20.5V13.5L13.5 3.5h7 M3.5 9L9 3.5 M14 16.5h7 M14 16.5l2-2 M14 16.5l2 2 M21 16.5l-2-2 M21 16.5l-2 2'
+UI11['smart_menu'] = 'M3.5 5h11 M3.5 10h8 M3.5 15h8 M3.5 20h8 M18 10l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z'
+UI11['sheet_pick'] = 'M3 3.5h18v17H3Z M6 17a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0 M15 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0 M8.8 15.6l6.4-6.2'
+UI11['unmark_sharp'] = KEYS['mark_sharp'] + _SLASH
+UI11['unmark_crease'] = KEYS['mark_crease'] + _SLASH
+UI11['unmark_seam'] = KEYS['mark_seam'] + _SLASH
+UI11['unmark_weight'] = KEYS['bevel_weight'] + _SLASH
+KEYS.update(UI11)
+
+# Send Feedback: a speech bubble with two lines
+KEYS['feedback'] = 'M4 5h16v11H10l-4.5 3.5V16H4Z M8 9h8 M8 12.5h5'

@@ -81,6 +81,7 @@ def build_sections(context):
         ("Ctrl+Shift+Space", "Search popup (classic)", True, False),
         ("Ctrl+Shift+Alt+Space", "Show / hide the Mako panel", True, False),
         ("Shift+Alt+A", "Mako pie menu", True, False),
+        ("Shift+Q", "Smart Menu: the first items follow the selection", True, False),
         ("RMB", "Marking menu: modes", True, not rmb),
         (("Shift+RMB" if tools_mod == 'SHIFT' else "Alt+RMB"), "Marking menu: tools", True, not rmb),
         ("Ctrl+Wheel", "Over the panel: darker / lighter", True, False),
@@ -91,10 +92,10 @@ def build_sections(context):
     smooth = get("smooth_keys", 'ALT')
     sm_combo = {"ALT": "Alt+1 / 2 / 3", "MAYA": "1 / 2 / 3"}.get(smooth, "Alt+1 / 2 / 3")
     out.append(dict(key="model", title="Modeling", icon="Cube", focus=True, note="", items=[
-        ("E", "Extrude as a History step", edit_, not hist),
+        (("Ctrl+E" if maya else "E"), "Extrude as a History step", edit_, not hist),
         ("I", "Smart Inset as a History step", edit_, not hist),
         ("Ctrl+B", "Bevel as a History step", edit_, not hist),
-        (sm_combo, "Smooth preview: off / cage / smooth", True, smooth == 'OFF'),
+        (sm_combo, "Smooth Preview: Cage / Cage + Smooth / Smooth", True, smooth == 'OFF'),
         ("PgUp / PgDn", "Smooth preview: more / fewer levels", True, smooth == 'OFF'),
         ("Y", "Back into the last drawing tool", True, not get("maya_nav", False)),
         ("H", "Hide / show the History balloons", True, not get("balloon_h", False)),
@@ -131,8 +132,8 @@ def build_sections(context):
     ]))
 
     out.append(dict(key="tools", title="Inside tools", icon="Inset", focus=edit_, note="", items=[
-        ("Wheel / B", "Smart Inset: region ↔ individual", edit_, False),
-        ("Alt / E / C", "Smart Inset: outset · even · collapse / clamp", edit_, False),
+        ("B / I", "Smart Inset: region ↔ individual (Spread is the default)", edit_, False),
+        ("O / E / C", "Smart Inset: outset · even · collapse / clamp", edit_, False),
         ("Ctrl / Shift", "Smart Inset: depth · precise", edit_, False),
         ("R / C / F", "Instant Cut: rectangle · circle · freehand", True, False),
         ("Ctrl", "Instant Cut: square / round", True, False),
@@ -144,7 +145,7 @@ def build_sections(context):
     out.append(dict(key="maya", title="Maya keys", icon="Settings", focus=maya,
                     note="" if maya else "off · Preferences › Keys", items=[
         ("Q / W / E / R", "Select · move · rotate · scale", maya, not maya),
-        ("1 / 2 / 3", "Smooth preview", maya, not maya),
+        ("1 / 2 / 3", "Smooth Preview: Cage / Cage + Smooth / Smooth", maya, not maya),
         ("Alt+LMB", "Orbit", maya, not (maya or get("maya_nav", False))),
         ("Alt+MMB", "Pan", maya, not (maya or get("maya_nav", False))),
         ("Alt+RMB", "Zoom", maya, not (maya or get("maya_nav", False))),

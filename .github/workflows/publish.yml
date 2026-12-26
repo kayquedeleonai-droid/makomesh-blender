@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
+      new: ${{ steps.v.outputs.new }}
     steps:
       - uses: actions/checkout@v4
 
@@ -35,12 +36,21 @@ jobs:
 
       - name: Version
         id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           V=$(python -c "import tomllib; print(tomllib.load(open('modpro/blender_manifest.toml','rb'))['version'])")
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "Mako Mesh $V"
+          # publish only a NEW version (a push without a version bump must never replace what users download)
+          if gh release view "v$V" >/dev/null 2>&1 && [ "${{ github.event_name }}" = "push" ]; then
+            echo "new=false" >> "$GITHUB_OUTPUT"; echo "v$V already released: nothing to publish"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Build zip and index.json
+        if: steps.v.outputs.new == 'true'
         env:
           REPO: ${{ github.repository }}
         run: |
@@ -71,9 +81,11 @@ jobs:
           idx.write_text(json.dumps(data, indent=2))
           PY
           cp build/Mako-Mesh-$V.zip site/Mako-Mesh-latest.zip
+          if [ -d manual ]; then cp -r manual site/manual; fi
           ls -la site
 
       - name: GitHub Release (once per version)
+        if: steps.v.outputs.new == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -85,11 +97,13 @@ jobs:
           fi
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.v.outputs.new == 'true'
         with:
           path: site
 
   deploy:
     needs: build
+    if: needs.build.outputs.new == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -6,9 +6,13 @@ https://help.autodesk.com/cloudhelp/2016/ENU/Maya/files/GUID-ED28E6BC-6141-491C-
 
 Click             : drop a dot on the live surface (or drag an existing vertex over it; let go on another
                     vertex and they weld, the target lights up before you let go; the tolerance is in pixels)
-Shift + click     : fill a quad from the 4 nearest open points (3 makes a triangle); the quad is previewed.
-                    By an open corner of a quad (and no free dot under the mouse) the quad is completed with
-                    a new point where the mouse is
+Shift + hover     : previews the face under the cursor, built from the dots and open (border) vertices around
+                    it (qdfill.py): closes against existing border edges, continues the strip just filled, fills
+                    holes / gaps between faces, never a bow-tie or a face over another. Three points and the
+                    cursor make a quad with a new point at the cursor; a 3-sided gap gets a triangle only when no
+                    quad fits. With symmetry it works on the mirrored half too (the real face is made)
+Shift + click     : makes exactly the previewed face (nothing when nothing is previewed)
+Shift + wheel     : the next / previous candidate face at the cursor
 Shift + drag      : relax brush (mode: Auto-Lock / Interior / Border / All, M cycles). Auto-Lock: a stroke that
                     starts on a border vertex relaxes the border too, any other stroke only the interior
 Shift + MMB drag  : relax only the selected vertices (nothing selected: Blender's pan)
@@ -195,8 +199,10 @@ def extend(context, obj, bm, edge, target_w):
     try:
         f = bm.faces.new((a, b, new[1], new[0]))
     except ValueError:
+        for v in new:
+            bm.verts.remove(v)
         return None
-    _orient(context, obj, f)
+    _wind(context, obj, f)
     for x in bm.verts:
         x.select = False
     for v in new:
@@ -223,15 +229,26 @@ def face_under(bm, to2d, mouse, obj):
     return best
 
 
+def _delete_faces(bm, faces):
+    """Deletes faces and the edges / vertices only they used (the user's loose dots elsewhere stay)."""
+    edges = {e for f in faces for e in f.edges}
+    verts = {v for f in faces for v in f.verts}
+    bmesh.ops.delete(bm, geom=list(faces), context='FACES_ONLY')
+    dead_e = [e for e in edges if e.is_valid and not e.link_faces]
+    if dead_e:
+        for e in dead_e:
+            bm.edges.remove(e)
+    dead_v = [v for v in verts if v.is_valid and not v.link_edges]
+    if dead_v:
+        bmesh.ops.delete(bm, geom=dead_v, context='VERTS')
+
+
 def delete_at(bm, to2d, mouse, obj):
     f0 = face_under(bm, to2d, mouse, obj)
     faces = [f0] if f0 is not None else \
         nearest(bm.faces, to2d, mouse, lambda f: _world(obj, f.calc_center_median()), n=1, maxdist=60)
     if faces:
-        bmesh.ops.delete(bm, geom=faces, context='FACES_ONLY')
-        loose = [v for v in bm.verts if not v.link_edges]
-        if loose:
-            bmesh.ops.delete(bm, geom=loose, context='VERTS')
+        _delete_faces(bm, faces)
         return True
     dots = nearest([v for v in bm.verts if not v.link_edges], to2d, mouse, lambda v: _world(obj, v.co), 1, 30)
     if dots:
@@ -456,13 +473,13 @@ def delete_loop(bm, e):
     """Ctrl+Shift on an edge: an inner loop is dissolved; a border loop takes its faces with it."""
     loop = edge_loop(e)
     if e.is_boundary:
-        faces = list({f for x in loop for f in x.link_faces})
-        bmesh.ops.delete(bm, geom=faces, context='FACES_ONLY')
+        _delete_faces(bm, list({f for x in loop for f in x.link_faces}))
     else:
+        verts = {v for x in loop for v in x.verts}
         bmesh.ops.dissolve_edges(bm, edges=loop, use_verts=True)
-    loose = [v for v in bm.verts if not v.link_edges]
-    if loose:
-        bmesh.ops.delete(bm, geom=loose, context='VERTS')
+        loose = [v for v in verts if v.is_valid and not v.link_edges]
+        if loose:
+            bmesh.ops.delete(bm, geom=loose, context='VERTS')
     return len(loop)
 
 
@@ -915,10 +932,13 @@ class ScreenCache:
             self.nr = nr.reshape(-1, 3)
         return self.nr
 
-    def get(self, bm, obj, region, rv3d, rev, skip_moving=True):
+    def get(self, bm, obj, region, rv3d, rev, skip_moving=True, mat=None):
+        """Screen points of every vertex (NaN: behind the eye or culled). mat: project with this matrix instead
+        of the object's (Quad Draw's symmetry: the mirrored images of the vertices)."""
         n = len(bm.verts)
+        mw = obj.matrix_world if mat is None else mat
         view = (bool(self.cull), tuple(tuple(r) for r in rv3d.perspective_matrix),
-                tuple(tuple(r) for r in obj.matrix_world), region.width, region.height)
+                tuple(tuple(r) for r in mw), region.width, region.height)
         key = (rev, n, len(bm.edges)) + view
         if key == self.key:
             return self.xy
@@ -930,7 +950,7 @@ class ScreenCache:
                 return np.zeros((0, 2), np.float32)       # nothing hovered this frame (not the slow path)
         self._pending_view = None
         co = self.co
-        m = np.array(rv3d.perspective_matrix) @ np.array(obj.matrix_world)
+        m = np.array(rv3d.perspective_matrix) @ np.array(mw)
         h = co @ m[:3, :3].T + m[:3, 3]
         w = co @ m[3, :3] + m[3, 3]
         xy = np.full((n, 2), np.nan, dtype=np.float32)
@@ -940,9 +960,9 @@ class ScreenCache:
         if self.cull and getattr(rv3d, "view_matrix", None) is not None and n:
             # the back of the mesh (normals facing away from the eye) can't be hovered or picked
             nr = self._normals()
-            nm = np.array(obj.matrix_world.to_3x3().inverted().transposed())
+            nm = np.array(mw.to_3x3().inverted().transposed())
             nw = nr @ nm.T
-            pw = co @ np.array(obj.matrix_world.to_3x3()).T + np.array(obj.matrix_world.translation)
+            pw = co @ np.array(mw.to_3x3()).T + np.array(mw.translation)
             vi = rv3d.view_matrix.inverted()
             if getattr(rv3d, "is_perspective", True):
                 look = pw - np.array(vi.translation)
@@ -1081,7 +1101,7 @@ def weld(bm, v, to2d, obj, px=None, exclude=()):
     if pv is None:
         return None
     best, bd = None, px
-    skip = set(exclude)
+    skip = set(exclude) | {o for f in v.link_faces for o in f.verts}    # (a quad's own corner: it would collapse)
     for o in bm.verts:
         if o is v or o in skip:
             continue
@@ -1136,10 +1156,87 @@ def complete_corner(context, obj, bm, corner, hit_w, normal_w):
     except ValueError:
         bm.verts.remove(n)
         return None
-    _orient(context, obj, f)
+    _wind(context, obj, f)
     for x in bm.verts:
         x.select = False
     f.select = True
+    return f
+
+
+def _wind(context, obj, face):
+    """Winding of a new face: the same way round as the faces it touches (each shared edge run the other way),
+    by majority; with no neighbour (or a tie) it follows the surface / the view (see _orient)."""
+    votes = 0
+    for l in face.loops:
+        for lo in l.edge.link_loops:
+            if lo.face is face:
+                continue
+            votes += -1 if lo.vert is l.vert else 1
+    if votes < 0:
+        face.normal_flip()
+    elif votes == 0:
+        _orient(context, obj, face)
+    face.normal_update()
+
+
+def _select_only(bm, face=None, verts=()):
+    for x in bm.faces:
+        x.select = False
+    for x in bm.edges:
+        x.select = False
+    for x in bm.verts:
+        x.select = False
+    if face is not None:
+        face.select = True
+    for v in verts:
+        v.select = True
+
+
+def mirror_world(obj, live=None):
+    """World -> world reflection of Quad Draw's symmetry (None when symmetry is off)."""
+    if not symmetry_on(obj):
+        return None
+    ai = 'XYZ'.index(sym_axis_of(obj) or SETTINGS["sym_axis"])
+    F = sym_frame(obj, live)
+    S = Matrix.Identity(4)
+    S[ai][ai] = -1.0
+    try:
+        return F @ S @ F.inverted()
+    except ValueError:
+        return None
+
+
+def fill_cand(context, obj, bm, cand):
+    """Makes the face a smart Shift fill found (qdfill.Cand): existing vertices are used as they are (no
+    duplicates), a corner at the cursor becomes a new vertex on the surface. Returns the face or None."""
+    bm.verts.ensure_lookup_table()
+    if any(i >= len(bm.verts) for i in cand.verts):
+        return None
+    got = {i: bm.verts[i] for i in cand.verts if i >= 0}     # (before a new vertex outdates the table)
+    vs, new = [], None
+    for i in cand.verts:
+        if i >= 0:
+            vs.append(got[i])
+        else:
+            if cand.cursor_w is None:
+                return None
+            p, nrm = cand.cursor_w
+            c = _closest(context, p)
+            p = c[0] + c[1] * _lift(obj) if c is not None else p + nrm * _lift(obj)
+            new = bm.verts.new(_local(obj, p))
+            vs.append(new)
+    if len(set(vs)) != len(vs) or bm.faces.get(vs) is not None:
+        if new is not None:
+            bm.verts.remove(new)
+        return None
+    try:
+        f = bm.faces.new(vs)
+    except ValueError:
+        if new is not None:
+            bm.verts.remove(new)
+        return None
+    _wind(context, obj, f)
+    _select_only(bm, f)
     return f
 
 
@@ -1165,7 +1262,7 @@ def weld_target(bm, v, to2d, obj, px=None):
     if pv is None:
         return None
     best, bd = None, px
-    skip = {o for e in v.link_edges for o in e.verts}     # same rule as weld: never its own neighbours
+    skip = {o for e in v.link_edges for o in e.verts} | {o for f in v.link_faces for o in f.verts}   # as weld
     for o in bm.verts:
         if o is v or o in skip:
             continue
@@ -1748,7 +1845,7 @@ def _hud_tag(x, y, txt, s, warn=False):
 
 
 class MODPRO_OT_quad_draw(bpy.types.Operator):
-    """Draw a clean mesh over the Live surface, like Maya's Quad Draw. Click: dot (drag a vertex onto another: they weld) · Shift: quad from the nearest points, by an open corner it completes the quad · Ctrl by an inner edge: edge loop at the cursor (Ctrl+MMB: centred), by the border: extend · Tab+drag: strip · Shift+drag: relax · X: symmetry · Right click: options"""
+    """Draw a clean mesh over the Live surface, like Maya's Quad Draw. Click: dot (drag a vertex onto another: they weld) · Shift: the quad under the cursor is previewed, click makes it (Shift+Wheel: next candidate) · Ctrl by an inner edge: edge loop at the cursor (Ctrl+MMB: centred), by the border: extend · Tab+drag: strip · Shift+drag: relax · X: symmetry · Right click: options"""
     bl_idname = "modpro.quad_draw"
     bl_label = "Quad Draw"
     bl_options = {'REGISTER', 'UNDO'}
@@ -1793,7 +1890,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         lock = " · D depth lock on" if _plane_mode[0] and SETTINGS["depth_lock"] else ""
         context.workspace.status_text_set(
             f"Quad Draw {where} · P switch{lock}:  Click dot / drag vertex (weld {int(_weld_px())}px)  |  "
-            f"Shift+Click quad  |  Shift+Drag relax ({RELAX_NAMES[_relax_mode_now()]}, M mode) · Shift+MMB selection  |  "
+            f"Shift+Click quad under the cursor (Shift+Wheel next)  |  Shift+Drag relax ({RELAX_NAMES[_relax_mode_now()]}, M mode) · Shift+MMB selection  |  "
             f"Ctrl+Click loop at cursor · Ctrl+MMB centred · by the border: extend  |  Tab+Drag strip  |  "
             f"X symmetry ({sym}) · Shift+X axis · Ctrl+X space  |  Ctrl+Shift+Click delete  |  Ctrl+Shift+MMB slide  |  "
             f"Tab+MMB extend border  |  F patch  |  C contours  |  [ ] brush  |  R R relax all  |  "
@@ -2003,6 +2100,15 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             if event.type == 'MOUSEMOVE':
                 self.region.tag_redraw()
                 return {'RUNNING_MODAL'}
+        if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and event.value == 'PRESS' and event.shift and \
+                not event.ctrl and self.press is None and self.drag is None:
+            bm = self._bm()                          # Shift + wheel: the next / previous candidate face
+            if MODPRO_OT_quad_draw._smart(self, context, bm) is not None:
+                step = 1 if event.type == 'WHEELDOWNMOUSE' else -1
+                self._sf_nth = max(0, getattr(self, "_sf_nth", 0) + step)
+                self._sf_nth_at = tuple(self.mouse)
+                self.region.tag_redraw()
+                return {'RUNNING_MODAL'}
         if event.type == 'TAB':                     # Maya's Tab: held, a drag extends a border edge
             self.tab = event.value == 'PRESS' or (event.value != 'RELEASE' and self.tab)
             self.region.tag_redraw()
@@ -2185,11 +2291,11 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 bpy.ops.ed.undo_push(message="Quad Draw loop")
                 return {'RUNNING_MODAL'}
             hit = self._hit(context)
-            es = nearest(border_edges(bm), self.to2d, self.mouse,
-                         lambda e: _world(obj, (e.verts[0].co + e.verts[1].co) / 2), 1, 400)
+            be = MODPRO_OT_quad_draw._nearest_border(self, bm, 400)
+            es = [be] if be is not None else []
             if hit is not None and es:
                 f = extend(context, obj, bm, es[0], hit[0])
-                self.strip = self._eref(bm, self._far_edge(f, es[0])) if f is not None else None
+                self.strip = MODPRO_OT_quad_draw._weld_strip(self, bm, f, es[0])
                 snap_center(context, obj, bm)
                 self._update()
                 self.press = (self.mouse[0], self.mouse[1], False, True)
@@ -2220,8 +2326,9 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 if hit is not None:
                     add_dot(obj, bm, hit[0], hit[1])
                     snap_center(context, obj, bm)
-                self._update()
-                bpy.ops.ed.undo_push(message="Quad Draw")
+                    self._update()
+                    bpy.ops.ed.undo_push(message="Quad Draw")
+                self.press = None                 # (one undo step per dot: the release pushes nothing more)
         return {'RUNNING_MODAL'}
 
     def _fast(self, bm):
@@ -2236,6 +2343,175 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             return self._sc.get(bm, self.obj, self.region, self.rv3d, self._rev)
         except Exception:
             return None
+
+    # ------------------------------------------------------------ smart Shift fill (see qdfill.py)
+    def _view_key(self):
+        pm = getattr(getattr(self, "rv3d", None), "perspective_matrix", None)
+        return tuple(tuple(r) for r in pm) if pm is not None else id(self.to2d)
+
+    def _sf_scene(self, context, bm):
+        """What the smart fill searches: screen points of the vertices (from the screen cache when there is a
+        real view), their mirror images with symmetry on, the edges, the last filled face."""
+        from . import qdfill as QF
+        obj = self.obj
+        bm.verts.index_update()
+        bm.verts.ensure_lookup_table()
+        n = len(bm.verts)
+        mw = obj.matrix_world
+        live = L.live_object(context)
+        mirror = mirror_world(obj, live)
+        nan = (float("nan"), float("nan"))
+        xy = self._fast(bm)
+        img = None
+        if xy is not None:
+            if len(xy) != n:
+                return None                       # the view is moving over a big mesh: no hover this frame
+            E = self._sc.edges
+            xy = np.asarray(xy, np.float64)
+            if mirror is not None:
+                if not hasattr(self, "_sc_img"):
+                    self._sc_img = ScreenCache()
+                self._sc_img.cull = self._sc.cull
+                try:
+                    img = self._sc_img.get(bm, obj, self.region, self.rv3d, getattr(self, "_rev", 0),
+                                           mat=mirror @ mw)
+                    img = np.asarray(img, np.float64) if img is not None and len(img) == n else None
+                except Exception:
+                    img = None
+        else:
+            if np is None:
+                return None
+            xy = np.array([self.to2d(mw @ v.co) or nan for v in bm.verts], np.float64).reshape(-1, 2)
+            E = np.array([(e.verts[0].index, e.verts[1].index) for e in bm.edges], np.int64).reshape(-1, 2)
+            if mirror is not None:
+                mm = mirror @ mw
+                img = np.array([self.to2d(mm @ v.co) or nan for v in bm.verts], np.float64).reshape(-1, 2)
+        last = []
+        for i, co in getattr(self, "_sf_last", None) or ():
+            if 0 <= i < n and (bm.verts[i].co - co).length_squared < 1e-12:
+                last.append(i)
+        plane_side = plane_side_w = None
+        if mirror is not None:
+            ai = 'XYZ'.index(sym_axis_of(obj) or SETTINGS["sym_axis"])
+            try:
+                to_l = sym_frame(obj, live).inverted() @ mw
+            except ValueError:
+                to_l = None
+            tol = 1e-4 * _size_hint(obj)
+            if to_l is not None:
+                def plane_side(i, to_l=to_l, ai=ai, tol=tol):
+                    d = (to_l @ bm.verts[i].co)[ai]
+                    return 0.0 if abs(d) <= tol else d
+                fi = sym_frame(obj, live).inverted()
+                stol = 0.015 * _size_hint(obj)          # (snap_center puts these on the plane)
+
+                def plane_side_w(p, fi=fi, ai=ai, tol=stol):
+                    d = (fi @ p)[ai]
+                    return 0.0 if abs(d) <= tol else d
+        if _plane_mode[0]:
+            vr = getattr(getattr(self, "rv3d", None), "view_rotation", None)
+            vd = (vr @ Vector((0.0, 0.0, -1.0))) if vr is not None else None
+            normal_at = (lambda p, vd=vd: vd) if vd is not None else None
+        else:
+            def normal_at(p):
+                h = L.closest_live(context, p)
+                return h[1] if h is not None else None
+        sc = QF.Scene(bm, xy, E, img=img, world=lambda i: mw @ bm.verts[i].co, last=last,
+                      cursor=lambda: self._hit(context), weld_px=_weld_px(), mirror_w=mirror,
+                      plane_side=plane_side, normal_at=normal_at, plane_side_w=plane_side_w)
+        for arr, cache in ((xy, getattr(self, "_sc", None)), (img, getattr(self, "_sc_img", None))):
+            if arr is not None and cache is not None and getattr(cache, "mid", None) is not None:
+                sc.midhalf[id(arr)] = (cache.mid, cache.half)      # edge boxes, already projected
+        return sc
+
+    def _smart(self, context, bm):
+        """The face Shift + click makes here (and Shift + hover previews): a qdfill.Cand or None. Cached per
+        mouse position, view and mesh change, so the preview and the click are the same face."""
+        from . import qdfill as QF
+        nth = getattr(self, "_sf_nth", 0)
+        anchor = getattr(self, "_sf_nth_at", None)
+        if nth and (anchor is None or abs(self.mouse[0] - anchor[0]) + abs(self.mouse[1] - anchor[1]) > 10):
+            nth = self._sf_nth = 0                # moved away: back to the best face
+        key = (nth, getattr(self, "_rev", 0), tuple(self.mouse), MODPRO_OT_quad_draw._view_key(self), len(bm.verts), len(bm.edges),
+               len(bm.faces), symmetry_on(self.obj), _plane_mode[0], tuple(getattr(self, "_sf_last", None) or ()))
+        hit = getattr(self, "_sf_cache", None)
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        cand = None
+        try:
+            sc = MODPRO_OT_quad_draw._sf_scene(self, context, bm)
+            if sc is not None:
+                cand = QF.find(sc, self.mouse, getattr(self, "_sf_nth", 0))
+                self._sf_stats = sc.stats
+        except Exception as e:                    # never let the hover break the tool
+            print("Mako quad draw (fill):", e)
+            cand = None
+        self._sf_cache = (key, cand)
+        return cand
+
+    def _smart_fill(self, context, bm):
+        """Shift + click: makes the previewed face. Returns it or None."""
+        cand = MODPRO_OT_quad_draw._smart(self, context, bm)
+        if cand is None:
+            return None
+        f = fill_cand(context, self.obj, bm, cand)
+        self._sf_nth = 0
+        if f is not None:
+            bm.verts.index_update()
+            self._sf_last = tuple((v.index, v.co.copy().freeze()) for v in f.verts)
+        return f
+
+    def _weld_strip(self, bm, f, edge):
+        """After Ctrl / Tab extend: the two new corners join an open vertex they land on (closing a strip onto
+        existing retopo instead of leaving doubles). Returns the strip's next edge (index pair) or None."""
+        if f is None:
+            return None
+        far = MODPRO_OT_quad_draw._far_edge(f, edge)
+        if far is None:
+            return None
+        a, b = edge.verts
+        new = list(far.verts)
+        kept = []
+        if SETTINGS["auto_weld"]:
+            xy = getattr(getattr(self, "_sc", None), "xy", None) if np is not None else None
+            bm.verts.ensure_lookup_table()
+            for v in new:
+                if not v.is_valid:
+                    continue
+                skip = {a, b} | set(new) | {o for g in v.link_faces for o in g.verts}
+                pv = self.to2d(_world(self.obj, v.co))
+                best = None
+                if pv is not None:
+                    px = _weld_px()
+                    if xy is not None and len(xy) <= len(bm.verts) and len(xy):
+                        with np.errstate(invalid='ignore'):
+                            d2 = (xy[:, 0] - pv[0]) ** 2 + (xy[:, 1] - pv[1]) ** 2
+                        cand = np.nonzero(d2 <= px * px)[0]
+                        cand = cand[np.argsort(d2[cand])]
+                        bm.verts.ensure_lookup_table()     # (a weld just before outdates it)
+                        pool = [bm.verts[int(i)] for i in cand[:8] if int(i) < len(bm.verts)]
+                    else:
+                        pool = nearest(list(bm.verts), self.to2d, pv, lambda x: _world(self.obj, x.co), 8, px)
+                    for o in pool:
+                        if o not in skip and o.is_valid and (not o.link_faces or o.is_boundary):
+                            q = self.to2d(_world(self.obj, o.co))
+                            if q is not None and (Vector(q) - Vector(pv)).length <= px:
+                                best = o
+                                break
+                if best is not None:
+                    bmesh.ops.pointmerge(bm, verts=[v, best], merge_co=best.co.copy())
+                    kept.append(best)
+                else:
+                    kept.append(v)
+        else:
+            kept = new
+        kept = [v for v in kept if v.is_valid]
+        if len(kept) != 2 or kept[0] is kept[1]:
+            return None
+        e = bm.edges.get(kept)
+        if e is None or len(e.link_faces) > 1:
+            return None                                  # closed onto existing faces: the strip ends here
+        return MODPRO_OT_quad_draw._eref(bm, e)
 
     def _vert_hover(self, bm, px=12):
         """The vertex under the mouse (within px), or None."""
@@ -2506,8 +2782,8 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
     def _start_border(self, context):
         bm = self._bm()
         obj = self.obj
-        es = nearest(border_edges(bm), self.to2d, self.mouse,
-                     lambda e: _world(obj, (e.verts[0].co + e.verts[1].co) / 2), 1, 120)
+        be = MODPRO_OT_quad_draw._nearest_border(self, bm, 120)
+        es = [be] if be is not None else []
         if not es:
             return False
         chain = border_chain(es[0])
@@ -2602,12 +2878,106 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
 
     def _ctrl_target(self, bm):
         """With Ctrl: ('loop', edge) by an inner edge of a quad, else ('extend', border edge), or None."""
-        e = edges_near(bm, self.to2d, self.mouse, self.obj, maxdist=24)
+        xy = self._fast(bm) if hasattr(self, "_fast") else None
+        if xy is not None and len(xy) == len(bm.verts) and getattr(self._sc, "edges", None) is not None:
+            bm.verts.ensure_lookup_table()
+            i = self._sc.edge(xy, self.mouse, 24)       # (the screen cache: no Python loop over every edge)
+            e = None
+            if i is not None:
+                a, b = self._sc.edges[i]
+                e = bm.edges.get((bm.verts[int(a)], bm.verts[int(b)]))
+        else:
+            e = edges_near(bm, self.to2d, self.mouse, self.obj, maxdist=24)
         if e is not None and not (e.is_boundary or e.is_wire) and any(len(f.verts) == 4 for f in e.link_faces):
             return ("loop", e)
+        be = MODPRO_OT_quad_draw._nearest_border(self, bm, 400)
+        return ("extend", be) if be is not None else None
+
+    def _nearest_border(self, bm, maxpx):
+        """The border (or wire) edge whose middle is nearest the mouse on screen, within maxpx, or None. Uses the
+        screen cache (vectorised) when there is a real view."""
+        xy = self._fast(bm) if hasattr(self, "_fast") else None
+        sc = getattr(self, "_sc", None)
+        if xy is not None and len(xy) == len(bm.verts) and getattr(sc, "edges", None) is not None and \
+                len(sc.edges) == len(bm.edges):
+            key = (getattr(self, "_rev", 0), len(bm.verts), len(bm.edges), len(bm.faces))
+            bmk = getattr(self, "_bmask", None)
+            if bmk is None or bmk[0] != key:
+                bmk = (key, np.array([e.is_boundary or e.is_wire for e in bm.edges], bool))
+                self._bmask = bmk
+            mask = bmk[1]
+            if not mask.any():
+                return None
+            E = sc.edges
+            mid = (xy[E[:, 0]] + xy[E[:, 1]]) * 0.5
+            with np.errstate(invalid='ignore'):
+                d2 = (mid[:, 0] - self.mouse[0]) ** 2 + (mid[:, 1] - self.mouse[1]) ** 2
+            d2 = np.where(mask & ~np.isnan(d2), d2, np.inf)
+            k = int(np.argmin(d2))
+            if not np.isfinite(d2[k]) or d2[k] > maxpx * maxpx:
+                return None
+            bm.verts.ensure_lookup_table()
+            return bm.edges.get((bm.verts[int(E[k, 0])], bm.verts[int(E[k, 1])]))
         es = nearest(border_edges(bm), self.to2d, self.mouse,
-                     lambda e: _world(self.obj, (e.verts[0].co + e.verts[1].co) / 2), 1, 400)
-        return ("extend", es[0]) if es else None
+                     lambda e: _world(self.obj, (e.verts[0].co + e.verts[1].co) / 2), 1, maxpx)
+        return es[0] if es else None
+
+    def _face_under(self, bm):
+        """face_under, but only over the faces around the mouse (screen cache) when there is a real view."""
+        xy = self._fast(bm) if hasattr(self, "_fast") else None
+        if xy is None or len(xy) != len(bm.verts):
+            return face_under(bm, self.to2d, self.mouse, self.obj)
+        mx, my = self.mouse
+        with np.errstate(invalid='ignore'):
+            d2 = (xy[:, 0] - mx) ** 2 + (xy[:, 1] - my) ** 2
+        idx = np.argsort(np.where(np.isnan(d2), np.inf, d2))[:48]
+        bm.verts.ensure_lookup_table()
+        bm.verts.index_update()
+        faces = {f for i in idx if np.isfinite(d2[i]) for f in bm.verts[int(i)].link_faces}
+        if not faces:
+            return None
+        from mathutils.geometry import intersect_point_tri_2d
+        m = Vector(self.mouse)
+        best, bd = None, 1e18
+        for f in faces:
+            pts = [xy[v.index] for v in f.verts]
+            if any(p[0] != p[0] for p in pts):
+                continue
+            pts = [Vector((float(p[0]), float(p[1]))) for p in pts]
+            if any(intersect_point_tri_2d(m, pts[0], pts[i], pts[i + 1]) for i in range(1, len(pts) - 1)):
+                d = (sum(pts, Vector((0, 0))) / len(pts) - m).length
+                if d < bd:
+                    best, bd = f, d
+        return best
+
+    def _weld_target(self, bm, v):
+        """weld_target through the screen cache (the draw runs it every frame while a vertex is dragged)."""
+        xy = self._fast(bm) if hasattr(self, "_fast") else None
+        if xy is None or len(xy) != len(bm.verts) or v is None or not v.is_valid:
+            return weld_target(bm, v, self.to2d, self.obj)
+        pv = self.to2d(_world(self.obj, v.co))
+        if pv is None:
+            return None
+        px = _weld_px()
+        with np.errstate(invalid='ignore'):
+            d2 = (xy[:, 0] - pv[0]) ** 2 + (xy[:, 1] - pv[1]) ** 2
+        cand = np.nonzero(d2 < px * px)[0]
+        if not len(cand):
+            return None
+        skip = {o for e in v.link_edges for o in e.verts} | {o for f in v.link_faces for o in f.verts} | {v}
+        bm.verts.ensure_lookup_table()
+        best, bd = None, px
+        for i in cand[np.argsort(d2[cand])][:12]:
+            o = bm.verts[int(i)]
+            if o in skip:
+                continue
+            q = self.to2d(_world(self.obj, o.co))
+            if q is None:
+                continue
+            d = (Vector(q) - Vector(pv)).length
+            if d < bd:
+                best, bd = o, d
+        return best
 
     def _vget(self, i):
         bm = self._bm()
@@ -2702,7 +3072,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 hit = self._hit(context)
                 if hit is not None:
                     f = extend(context, obj, bm, edge, hit[0])
-                    self.strip = self._eref(bm, self._far_edge(f, edge)) if f is not None else None
+                    self.strip = MODPRO_OT_quad_draw._weld_strip(self, bm, f, edge)
                     snap_center(context, obj, bm)
                     self._update()
 
@@ -2736,14 +3106,11 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         elif self.press is not None:
             px, py, sh, ct = self.press
             if sh and not ct and not self.brushing:
-                corner = self._corner(bm)
-                hit = self._hit(context) if corner is not None else None
-                if corner is not None and hit is not None:
-                    complete_corner(context, obj, bm, corner, hit[0], hit[1])
-                else:
-                    vs = nearest(open_verts(bm), self.to2d, self.mouse, lambda v: _world(obj, v.co), 4, 400)
-                    fill(context, obj, bm, vs, self.to2d)
-            changed = True
+                changed = MODPRO_OT_quad_draw._smart_fill(self, context, bm) is not None    # exactly the previewed face (or none)
+                if changed:
+                    snap_center(context, obj, bm)
+            else:
+                changed = True
         self.press = None
         self.brushing = False
         self.strip = None
@@ -2803,11 +3170,63 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         on_c = A2.hx(A2.BRAND2) if A2 else (0.55, 0.78, 1.0, 1)
         _hud_bar(16 * s, 48 * s, [(k, v, on_c if act else None) for k, v, act in items], s)
 
+    def _dot_list(self, bm):
+        """Indices of the loose dots (cached per mesh change: the draw doesn't walk the whole mesh each frame)."""
+        key = (getattr(self, "_rev", 0), len(bm.verts), len(bm.edges))
+        c = getattr(self, "_dots_c", None)
+        if c is None or c[0] != key:
+            bm.verts.ensure_lookup_table()
+            c = (key, [i for i, v in enumerate(bm.verts) if not v.link_edges])
+            self._dots_c = c
+        else:
+            bm.verts.ensure_lookup_table()
+        return [i for i in c[1] if i < len(bm.verts)]
+
+    def _draw_cand(self, cand, s):
+        """The Shift preview: the face (translucent fill + outline), its corners, the new point at the cursor;
+        with symmetry, a face found on the mirrored half is also shown where it is made."""
+        pts = cand.pts
+        amber = (1.0, 0.8, 0.2, 0.95)
+        try:
+            import gpu
+            from gpu_extras.batch import batch_for_shader
+            sh = hud._sh()
+            gpu.state.blend_set('ALPHA')
+            tris = []
+            for i in range(1, len(pts) - 1):
+                tris += [pts[0], pts[i], pts[i + 1]]
+            b = batch_for_shader(sh, 'TRIS', {"pos": tris})
+            sh.bind()
+            sh.uniform_float("color", (1.0, 0.8, 0.2, 0.22))
+            b.draw(sh)
+        except Exception as e:
+            print("Mako quad draw (preview fill):", e)
+        for i in range(len(pts)):
+            line(*pts[i], *pts[(i + 1) % len(pts)], 2.5 * s, amber)
+        for v, p in zip(cand.verts, pts):
+            if v < 0:
+                hud.rrect(p[0] - 5 * s, p[1] - 5 * s, 10 * s, 10 * s, 5 * s, amber)
+            else:
+                ring(p[0], p[1], 5 * s, 1.6 * s, amber, seg=16)
+        if cand.side == 1:                          # found on the mirrored half: the real face goes here
+            obj = self.obj
+            bm = self._bm()
+            bm.verts.ensure_lookup_table()
+            real = []
+            for v in cand.verts:
+                if v >= 0:
+                    real.append(self.to2d(_world(obj, bm.verts[v].co)) if v < len(bm.verts) else None)
+                else:
+                    real.append(self.to2d(cand.cursor_w[0]) if cand.cursor_w else None)
+            if all(real):
+                for i in range(len(real)):
+                    line(*real[i], *real[(i + 1) % len(real)], 1.4 * s, (1.0, 0.8, 0.2, 0.45))
+
     def _draw(self):
         if bpy.context.region != self.region or getattr(self, "_ui_hover", False):
             return
         try:
-            s = bpy.context.preferences.system.ui_scale
+            s = bpy.context.preferences.system.ui_scale or 1.0      # (0 when no window is open)
             mx, my = self.mouse
             bm = self._bm()
             obj = self.obj
@@ -2821,23 +3240,10 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 draw_menu(self, s)
                 return
             col = BRAND_RGBA
-            corner = self._corner(bm) if self.shift and not self.ctrl and not self.brushing else None
-            if corner is not None:
-                pts = [self.to2d(_world(obj, v.co)) for v in corner] + [(mx, my)]
-                if all(pts):
-                    for i in range(4):
-                        line(*pts[i], *pts[(i + 1) % 4], 2.5 * s, (1, 0.8, 0.2, 0.95))
-                    hud.rrect(mx - 4 * s, my - 4 * s, 8 * s, 8 * s, 4 * s, (1, 0.8, 0.2, 0.95))
-            elif self.shift and not self.ctrl:
-                vs = nearest(open_verts(bm), self.to2d, self.mouse, lambda v: _world(obj, v.co), 4, 400)
-                pts = [self.to2d(_world(obj, v.co)) for v in vs]
-                pts = [p for p in pts if p is not None]
-                if len(pts) >= 3:
-                    from math import atan2
-                    c = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
-                    pts.sort(key=lambda p: atan2(p[1] - c[1], p[0] - c[0]))
-                    for i in range(len(pts)):
-                        line(*pts[i], *pts[(i + 1) % len(pts)], 2.5 * s, (1, 0.8, 0.2, 0.95))
+            if self.shift and not self.ctrl and not self.brushing:
+                cand = MODPRO_OT_quad_draw._smart(self, bpy.context, bm)      # the very face a click makes
+                if cand is not None:
+                    MODPRO_OT_quad_draw._draw_cand(self, cand, s)
             tgt = self._ctrl_target(bm) if self.ctrl and not self.shift else None
             if tgt is not None and tgt[0] == "loop":
                 e_ = tgt[1]                              # the loop follows the cursor along the edge
@@ -2845,8 +3251,8 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 for i in range(len(pl) - 1):
                     line(*pl[i], *pl[i + 1], 2.5 * s, (1, 0.8, 0.2, 0.95))
             elif (self.ctrl or self.tab) and not self.shift:
-                es = nearest(border_edges(bm), self.to2d, self.mouse,
-                             lambda e: _world(obj, (e.verts[0].co + e.verts[1].co) / 2), 1, 400)
+                be = MODPRO_OT_quad_draw._nearest_border(self, bm, 400)
+                es = [be] if be is not None else []
                 if es:
                     a = self.to2d(_world(obj, es[0].verts[0].co))
                     b = self.to2d(_world(obj, es[0].verts[1].co))
@@ -2876,7 +3282,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                     if pa and pb:
                         line(*pa, *pb, 3 * s, (0.97, 0.36, 0.36, 0.95))
             elif self.alt or (self.ctrl and self.shift):  # delete: the face under the mouse goes red
-                f = face_under(bm, self.to2d, self.mouse, obj)
+                f = MODPRO_OT_quad_draw._face_under(self, bm)
                 if f is not None:
                     pts = [self.to2d(_world(obj, v.co)) for v in f.verts]
                     if all(pts):
@@ -2909,7 +3315,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             if self.drag is not None:                 # auto-weld: the vertex it will join lights up
                 bm.verts.ensure_lookup_table()
                 dv = bm.verts[self.drag] if 0 <= self.drag < len(bm.verts) else None
-                t = weld_target(bm, dv, self.to2d, obj) if SETTINGS["auto_weld"] else None
+                t = MODPRO_OT_quad_draw._weld_target(self, bm, dv) if SETTINGS["auto_weld"] else None
                 if t is not None:
                     pt = self.to2d(_world(obj, t.co))
                     if pt:
@@ -2921,11 +3327,10 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 lbl = f"Weld {int(_weld_px())} px" if SETTINGS["auto_weld"] else "Auto-weld off"
                 _hud_tag(mx + 14 * s, my - 22 * s, lbl, s)
             ring(mx, my, 7 * s, 1.8 * s, col)
-            for v in bm.verts:
-                if not v.link_edges:
-                    p = self.to2d(_world(obj, v.co))
-                    if p:
-                        hud.rrect(p[0] - 4 * s, p[1] - 4 * s, 8 * s, 8 * s, 4 * s, (*BRAND_RGBA[:3], 0.95))
+            for i in MODPRO_OT_quad_draw._dot_list(self, bm):
+                p = self.to2d(_world(obj, bm.verts[i].co))
+                if p:
+                    hud.rrect(p[0] - 4 * s, p[1] - 4 * s, 8 * s, 8 * s, 4 * s, (*BRAND_RGBA[:3], 0.95))
             if _plane_mode[0] and SETTINGS["depth_lock"] and SETTINGS["depth_point"] is not None:
                 pdp = self.to2d(SETTINGS["depth_point"])         # where the locked depth was taken
                 if pdp:

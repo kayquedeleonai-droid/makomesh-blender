@@ -39,6 +39,7 @@ from mathutils import Vector
 
 END_SNAP = 1.02               # edges that would end shorter than 2 % of their length are collapsed too
 ENGINE_KEY = "inset"          # key in a History step's `data` JSON: "smart" (default) or "blender"
+PREVIEW_COST = 0.08           # Smart Inset slower than this (s): drags preview with Blender's inset
 SPREAD_K = 0.35               # Spread: an inner corner keeps at least 35 % of its outer radius
 CURVE_TURN = radians(40.0)    # Spread: vertices turning less than this are samples of a curve (a rounded corner)
 MODES = ('SPREAD', 'COLLAPSE', 'CLAMP')
@@ -396,6 +397,39 @@ class _Check:
         bad |= self._crossings(edges, F, moving_keys)
         return bad
 
+    def session(self, key, F, moving_keys):
+        """An incremental check for a fixed key mapping and moving set: `F` may then change only for the keys
+        given to `_Session.bad(changed)` (the clean-up passes move a few vertices each time)."""
+        return _Session(self, key, F, moving_keys)
+
+    def _frame(self, f1, f2):
+        """(unit normal, x, y) of the plane two faces are compared in, None if they face too differently.
+        Depends on the two faces only: cached."""
+        fp = self.__dict__.setdefault("_fp", {})
+        k = (f1, f2)
+        r = fp.get(k, 0)
+        if r == 0:
+            n1, n2 = self.fnorm[f1], self.fnorm[f2]
+            if n1.dot(n2) < 0.5:
+                r = None
+            else:
+                nn = n1 + n2
+                x, y = _basis(nn)
+                r = (nn.normalized(), x, y)
+            fp[k] = r
+        return r
+
+    def _pair_cross(self, F, a, b, f1, c, d, f2):
+        fr = self._frame(f1, f2)
+        if fr is None:
+            return False
+        nh, x, y = fr
+        Fa, Fb, Fc, Fd = F[a], F[b], F[c], F[d]
+        if abs((Fc - Fa).dot(nh)) > 0.25 * max((Fa - Fb).length, (Fc - Fd).length):
+            return False
+        return _seg_cross((Fa.dot(x), Fa.dot(y)), (Fb.dot(x), Fb.dot(y)), (Fc.dot(x), Fc.dot(y)),
+                          (Fd.dot(x), Fd.dot(y)), self.eps)
+
     def _crossings(self, edges, F, moving_keys):
         el = [(a, b, fi) for (a, b), fi in edges.items()]
         if len(el) < 2:
@@ -433,18 +467,179 @@ class _Check:
                     if pk in seen:
                         continue
                     seen.add(pk)
-                    n1, n2 = self.fnorm[f1], self.fnorm[f2]
-                    if n1.dot(n2) < 0.5:
-                        continue
-                    nn = n1 + n2
-                    # far apart along the normal: not touching on the surface
-                    if abs((F[c] - F[a]).dot(nn.normalized())) > 0.25 * max((F[a] - F[b]).length,
-                                                                             (F[c] - F[d]).length):
-                        continue
-                    x, y = _basis(nn)
-                    P = [(F[k].dot(x), F[k].dot(y)) for k in (a, b, c, d)]
-                    if _seg_cross(P[0], P[1], P[2], P[3], self.eps):
+                    # (faces facing too differently, or far apart along the normal: not touching on the surface)
+                    if self._pair_cross(F, a, b, f1, c, d, f2):
                         bad.update(k for k in (a, b, c, d) if k in moving_keys)
+        return bad
+
+
+class _Session:
+    """_Check.bad, kept up to date: the faces, short edges and crossing pairs are found once, then only the ones
+    touching moved keys are checked again (the grid cell is fixed at the first call). Same rules as _Check.bad."""
+
+    def __init__(self, check, key, F, moving_keys):
+        self.c = check
+        self.F = F
+        self.mk = moving_keys
+        nf = len(check.faces)
+        self.fks = [None] * nf
+        self.key_faces = {}
+        edges = {}
+        for fi, vs in enumerate(check.faces):
+            ks = []
+            for v in vs:
+                k = key(v)
+                if not ks or ks[-1] != k:
+                    ks.append(k)
+            if len(ks) > 1 and ks[0] == ks[-1]:
+                ks.pop()
+            self.fks[fi] = ks
+            for k in set(ks):
+                self.key_faces.setdefault(k, []).append(fi)
+            for i in range(len(ks)):
+                a, b = ks[i], ks[(i + 1) % len(ks)]
+                if a != b:
+                    edges.setdefault((a, b) if a < b else (b, a), fi)
+        self.el = [(a, b, fi) for (a, b), fi in edges.items()]
+        self.key_edges = {}
+        for idx, (a, b, _fi) in enumerate(self.el):
+            self.key_edges.setdefault(a, []).append(idx)
+            self.key_edges.setdefault(b, []).append(idx)
+        self.bad_faces = set()
+        for fi in range(nf):
+            if not self._face_ok(fi):
+                self.bad_faces.add(fi)
+        self.short = set()
+        for idx in range(len(self.el)):
+            self._edge_len(idx)
+        if self.el:
+            lens = sorted((F[a] - F[b]).length for a, b, _ in self.el)
+            self.cell = max(lens[len(lens) // 2], check.size * 1e-4)
+        else:
+            self.cell = 1.0
+        self.grid = {}
+        self.cells = [()] * len(self.el)
+        self.cross = {}                     # edge -> set of edges it crosses
+        for idx in range(len(self.el)):
+            self._insert(idx)
+        seen = set()
+        for lst in self.grid.values():
+            n = len(lst)
+            for ii in range(n):
+                for jj in range(ii + 1, n):
+                    i, j = lst[ii], lst[jj]
+                    pk = (i, j) if i < j else (j, i)
+                    if pk in seen:
+                        continue
+                    seen.add(pk)
+                    self._test(i, j)
+
+    def _face_ok(self, fi):
+        c = self.c
+        ks = self.fks[fi]
+        if not (len(ks) >= 3 and len(set(ks)) == len(ks)):
+            return False
+        x, y = c.basis[fi]
+        F = self.F
+        return _poly_ok([(F[k].dot(x), F[k].dot(y)) for k in ks], c.eps_area, c.eps)
+
+    def _edge_len(self, idx):
+        a, b, _fi = self.el[idx]
+        if (self.F[a] - self.F[b]).length < self.c.eps_len:
+            self.short.add(idx)
+        else:
+            self.short.discard(idx)
+
+    def _cells_of(self, idx):
+        a, b, _fi = self.el[idx]
+        pa, pb = self.F[a], self.F[b]
+        cell = self.cell
+        i0 = [int(min(pa[i], pb[i]) // cell) for i in range(3)]
+        i1 = [int(max(pa[i], pb[i]) // cell) for i in range(3)]
+        if (i1[0] - i0[0] + 1) * (i1[1] - i0[1] + 1) * (i1[2] - i0[2] + 1) > 4096:
+            i1 = [min(i1[i], i0[i] + 15) for i in range(3)]
+        return [(gx, gy, gz) for gx in range(i0[0], i1[0] + 1) for gy in range(i0[1], i1[1] + 1)
+                for gz in range(i0[2], i1[2] + 1)]
+
+    def _insert(self, idx):
+        cs = self._cells_of(idx)
+        self.cells[idx] = cs
+        g = self.grid
+        for ck in cs:
+            g.setdefault(ck, []).append(idx)
+
+    def _remove(self, idx):
+        g = self.grid
+        for ck in self.cells[idx]:
+            lst = g.get(ck)
+            if lst is not None:
+                try:
+                    lst.remove(idx)
+                except ValueError:
+                    pass
+                if not lst:
+                    del g[ck]
+        self.cells[idx] = ()
+        for j in self.cross.pop(idx, ()):
+            s = self.cross.get(j)
+            if s is not None:
+                s.discard(idx)
+                if not s:
+                    del self.cross[j]
+
+    def _test(self, i, j):
+        a, b, f1 = self.el[i]
+        c, d, f2 = self.el[j]
+        if a == c or a == d or b == c or b == d:
+            return
+        mk = self.mk
+        if not (a in mk or b in mk or c in mk or d in mk):
+            return
+        if self.c._pair_cross(self.F, a, b, f1, c, d, f2):
+            self.cross.setdefault(i, set()).add(j)
+            self.cross.setdefault(j, set()).add(i)
+
+    def bad(self, changed=()):
+        """Moving keys in a broken face, a too-short edge or a crossing, after the keys in `changed` moved."""
+        if changed:
+            faces, eds = set(), set()
+            for k in changed:
+                faces.update(self.key_faces.get(k, ()))
+                eds.update(self.key_edges.get(k, ()))
+            for fi in faces:
+                if self._face_ok(fi):
+                    self.bad_faces.discard(fi)
+                else:
+                    self.bad_faces.add(fi)
+            for idx in eds:
+                self._edge_len(idx)
+                self._remove(idx)
+            for idx in eds:
+                self._insert(idx)
+            done = set()
+            g = self.grid
+            for idx in eds:
+                for ck in self.cells[idx]:
+                    for j in g.get(ck, ()):
+                        if j == idx:
+                            continue
+                        pk = (idx, j) if idx < j else (j, idx)
+                        if pk in done:
+                            continue
+                        done.add(pk)
+                        if j in self.cross.get(idx, ()):
+                            continue
+                        self._test(idx, j)
+        mk = self.mk
+        bad = set()
+        for fi in self.bad_faces:
+            bad.update(k for k in self.fks[fi] if k in mk)
+        for idx in self.short:
+            a, b, _fi = self.el[idx]
+            bad.update(k for k in (a, b) if k in mk)
+        for i, js in self.cross.items():
+            a, b, _fi = self.el[i]
+            bad.update(k for k in (a, b) if k in mk)
         return bad
 
 
@@ -1021,14 +1216,15 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
 
     # faces touching moved vertices; reference normals from the barely-inset copy (all valid there)
     faces_l, fnorm, faces_of = [], [], {}
-    cpf = list(cp.faces)
-    for f in bm.faces:
+    cp.faces.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+    near = {f.index: f for i in moving for f in bm.verts[i].link_faces}     # (in index order, as bm.faces)
+    for fx in sorted(near):
+        f = near[fx]
         idx = [v.index for v in f.verts]
-        if not any(i in mset for i in idx):
-            continue
         n = _newell([Pt0[i] for i in idx])
         if n.length < 1e-20:
-            n = cpf[f.index].normal.copy()
+            n = cp.faces[f.index].normal.copy()
         fi = len(faces_l)
         faces_l.append(idx)
         fnorm.append(n.normalized() if n.length > 0 else Vector((0, 0, 1)))
@@ -1056,7 +1252,10 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     cp.free()
 
     nbrs = {i: [] for i in moving}
-    for e in bm.edges:
+    bm.edges.index_update()
+    near_e = {e.index: e for i in moving for e in bm.verts[i].link_edges}
+    for ex in sorted(near_e):
+        e = near_e[ex]
         a, b = e.verts[0].index, e.verts[1].index
         if a in mset and b in mset:
             nbrs[a].append(b)
@@ -1157,11 +1356,14 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
         rset = set(roots)
         clamped = set()
         stuck_set = set()
+        sess = check.session(vkey, F, rset)
+        moved = ()
         for _pass in range(60):
-            bad = check.bad(vkey, F, rset)
+            bad = sess.bad(moved)
             if not bad:
                 clean = True
                 break
+            moved = set()
             for g in bad:
                 span = end[g] - front.ts[g]
                 if span <= 1e-4:
@@ -1170,8 +1372,11 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
                 end[g] = front.ts[g] + span * 0.75
                 clamped.add(g)
                 place(g)
+                moved.add(g)
             if stuck_set and _pass > 30:
                 break
+            if not moved:
+                break               # only stuck vertices are left: the next passes would see exactly the same
         if clean:
             break
         # couldn't be cleaned by pulling single vertices back (they merged already): stop those loops earlier
@@ -1204,15 +1409,20 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     bm.verts.ensure_lookup_table()
     vl_c = bm.verts.layers.int.get("_si_vid")
     vl_t = target.verts.layers.int.get("_si_vid")
-    kd = KDTree(len(bm.verts))
-    for i, v in enumerate(bm.verts):
-        kd.insert(v.co, i)
-    kd.balance()
     need = set(moving) | {src[i] for i in moving if comp[i] in skip}
+    # only vertices sharing an id with a needed one can be its match (new vertices copy their source's id)
+    need_ids = {bm.verts[i][vl_c] for i in need}
+    cand_v = [i for i, v in enumerate(bm.verts) if v[vl_c] in need_ids]
+    kd = KDTree(len(cand_v))
+    for i in cand_v:
+        kd.insert(bm.verts[i].co, i)
+    kd.balance()
     tmap = {}
     used = set()
     tol = size * 1e-6
     for tv in target.verts:
+        if tv[vl_t] not in need_ids:
+            continue
         cands = kd.find_range(tv.co, tol)
         if not cands:
             continue
@@ -1269,6 +1479,82 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     return _inner(bm)
 
 
+def _harmonic_solve(interior, nb, base, region_co, vl, disp):
+    """The harmonic move of the interior vertices (weights 1/edge length, the rim's move fixed), solved with
+    conjugate gradients in numpy: the same system the Gauss-Seidel loop iterates on, solved to convergence in a
+    fraction of the time. Writes disp[v] for each interior vertex. False when numpy isn't there (caller iterates)."""
+    try:
+        import numpy as np
+    except ImportError:
+        return False
+    n = len(interior)
+    index = {v: i for i, v in enumerate(interior)}
+    pos = [base[v] for v in interior]          # rest positions: interior first, then the rim neighbors
+    rim_i, rim_d = {}, []
+    ri, rj = [], []                            # (interior row, column in pos)
+    for i, v in enumerate(interior):
+        for u in nb[v]:
+            j = index.get(u)
+            if j is None:
+                j = rim_i.get(u)
+                if j is None:
+                    j = rim_i[u] = len(pos)
+                    pos.append(region_co.get(u[vl], u.co))
+                    rim_d.append(disp[u])
+            ri.append(i)
+            rj.append(j)
+    P = np.array([tuple(c) for c in pos], dtype=np.float64).reshape(-1, 3)
+    D = np.array([tuple(d) for d in rim_d], dtype=np.float64).reshape(-1, 3)
+    ri = np.asarray(ri, dtype=np.int64)
+    rj = np.asarray(rj, dtype=np.int64)
+    w = 1.0 / np.maximum(np.linalg.norm(P[rj] - P[ri], axis=1), 1e-12)
+    diag = np.bincount(ri, weights=w, minlength=n)
+    diag[diag == 0.0] = 1.0                    # no neighbors: stays where it is (move 0)
+    on_rim = rj >= n
+    rhs = np.zeros((n, 3))
+    if on_rim.any():
+        wr, rr, cr = w[on_rim], ri[on_rim], rj[on_rim] - n
+        for k in range(3):
+            rhs[:, k] = np.bincount(rr, weights=wr * D[cr, k], minlength=n)
+    inner_e = ~on_rim
+    rows, cols, ws = ri[inner_e], rj[inner_e], w[inner_e]
+
+    rows3 = (rows[:, None] * 3 + np.arange(3)[None, :]).ravel()
+    ws3 = np.repeat(ws, 3)
+
+    def matvec(x):
+        y = diag[:, None] * x
+        if len(ws):
+            y -= np.bincount(rows3, weights=ws3 * x[cols].ravel(), minlength=3 * n).reshape(n, 3)
+        return y
+
+    # Jacobi-preconditioned conjugate gradients, the three coordinates at once
+    x = np.zeros((n, 3))
+    r = rhs.copy()
+    z = r / diag[:, None]
+    p = z.copy()
+    rz = (r * z).sum(axis=0)
+    bnorm = max(float(np.abs(rhs).max()), 1e-300)
+    for _it in range(4 * n + 200):
+        if float(np.abs(r).max()) <= 1e-8 * bnorm:
+            break
+        Ap = matvec(p)
+        pAp = (p * Ap).sum(axis=0)
+        alpha = np.where(np.abs(pAp) > 1e-300, rz / np.where(pAp == 0, 1.0, pAp), 0.0)
+        x += p * alpha
+        r -= Ap * alpha
+        z = r / diag[:, None]
+        rz_new = (r * z).sum(axis=0)
+        beta = np.where(np.abs(rz) > 1e-300, rz_new / np.where(rz == 0, 1.0, rz), 0.0)
+        p = z + p * beta
+        rz = rz_new
+    if not np.all(np.isfinite(x)):
+        return False
+    for i, v in enumerate(interior):
+        disp[v] = Vector((float(x[i, 0]), float(x[i, 1]), float(x[i, 2])))
+    return True
+
+
 def _spread_interior(target, region_co, uvfit=None, iters=400):
     """Spread with vertices inside the region: Blender's inset moves only the rim of the region, so the first row of
     inner faces gets squeezed (the rim 'thins'). The inner vertices follow the rim instead: their move is the
@@ -1303,7 +1589,8 @@ def _spread_interior(target, region_co, uvfit=None, iters=400):
     nb = {v: [e.other_vert(v) for e in v.link_edges if e.other_vert(v) in verts] for v in interior}
     for v in interior:
         disp[v] = Vector((0.0, 0.0, 0.0))
-    for _it in range(iters):
+    solved = _harmonic_solve(interior, nb, base, region_co, vl, disp)
+    for _it in range(0 if solved else iters):
         delta = 0.0
         for v in interior:
             ns = nb[v]
@@ -1385,9 +1672,10 @@ def _sel_center_2d(context, obj, bm):
 
 
 class MODPRO_OT_smart_inset(bpy.types.Operator):
-    """Inset that never folds: every vertex keeps its own inner vertex, rounded corners stay rounded in proportion.
-    Mouse = thickness, Ctrl = depth, wheel/B/I = individual or region, Alt = outset, E = even thickness,
-    C = spread / collapse / clamp, Shift = precise, click/Enter = done, Esc = cancel"""
+    """Inset that never folds: every vertex keeps its own inner vertex, rounded corners stay rounded in proportion
+    (Spread by default). Mouse = thickness, Ctrl = depth, B or I = individual or region, O = outset,
+    E = even thickness, C = spread / collapse / clamp, Shift = precise, Alt + mouse or wheel = navigate,
+    click/Enter = done, Esc = cancel"""
     bl_idname = "modpro.smart_inset"
     bl_label = "Smart Inset"
     bl_options = {'REGISTER', 'UNDO'}
@@ -1413,8 +1701,13 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
         return o is not None and o.type == 'MESH' and context.mode == 'EDIT_MESH'
 
     # --- shared ---
+    def _engine(self):
+        # while dragging on a heavy part the preview uses Blender's inset; the Smart result follows when the
+        # mouse rests and on confirm
+        return 'BLENDER' if getattr(self, "_preview", False) else self.engine
+
     def _data(self):
-        return pack_options("blender" if self.engine == 'BLENDER' else "smart", self.even, self.mode)
+        return pack_options("blender" if self._engine() == 'BLENDER' else "smart", self.even, self.mode)
 
     def _apply_direct(self, context):
         obj = context.active_object
@@ -1425,7 +1718,7 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
         faces = [f for f in bm.faces if f.select]
         if not faces:
             return False
-        if self.engine == 'BLENDER':
+        if self._engine() == 'BLENDER':
             inner = classic_bm(bm, faces, self.thickness, self.depth, self.individual, self.outset)
         else:
             inner = inset_bm(bm, faces, self.thickness, depth=self.depth, individual=self.individual,
@@ -1500,6 +1793,9 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
         self.obj = obj
         self.step_index = -1
         self._orig = None
+        self._cost = 0.0
+        self._pending = False
+        self._timer = None
         if self._use_history(context):
             from . import history
             st = history.add_step(context, 'INSET', thickness=1e-4, depth=0.0,
@@ -1519,14 +1815,37 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
         h = self.obj.modpro_hist
         return h.steps[self.step_index] if 0 <= self.step_index < len(h.steps) else None
 
-    def _refresh(self, context):
-        if self.step_index >= 0:
-            st = self._step()
-            if st is not None:
-                self._set_step(st)
-        else:
-            self._apply_direct(context)
+    def _refresh(self, context, drag=False):
+        """Recompute. drag=True (mouse moves): when the Smart result took longer than PREVIEW_COST, show Blender's
+        inset now and the Smart one once the mouse rests (timer) or on confirm."""
+        import time
+        heavy = self.engine == 'SMART' and getattr(self, "_cost", 0.0) > PREVIEW_COST
+        self._preview = bool(drag and heavy)
+        t = time.perf_counter()
+        try:
+            if self.step_index >= 0:
+                st = self._step()
+                if st is not None:
+                    self._set_step(st)
+            else:
+                self._apply_direct(context)
+        finally:
+            if not self._preview:
+                self._cost = time.perf_counter() - t
+            self._pending = self._preview
+            self._preview = False
+            self._last_move = time.perf_counter()
+        if self._pending and getattr(self, "_timer", None) is None and context.window is not None:
+            try:
+                self._timer = context.window_manager.event_timer_add(0.05, window=context.window)
+            except Exception:
+                self._timer = None
         self._header(context)
+
+    def _settle(self, context):
+        """The Smart result after a preview."""
+        if getattr(self, "_pending", False):
+            self._refresh(context)
 
     def _header(self, context):
         try:
@@ -1544,7 +1863,8 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
                 f"  ·  {'Individual' if self.individual else 'Region'} (B)"
                 f"  ·  Outset {'on' if self.outset else 'off'} (O)  ·  Even {'on' if self.even else 'off'} (E)"
                 f"  ·  {self.mode.title()} (C)  ·  Ctrl depth · Shift precise · Alt+mouse navigates"
-                f"  ·  click/Enter ok · Esc/RMB/Ctrl+Z cancel")
+                f"  ·  click/Enter ok · Esc/RMB/Ctrl+Z cancel"
+                f"{'  ·  quick preview (Smart result when the mouse rests)' if getattr(self, '_pending', False) else ''}")
 
     NUM_KEYS = {'ZERO': '0', 'ONE': '1', 'TWO': '2', 'THREE': '3', 'FOUR': '4', 'FIVE': '5', 'SIX': '6',
                 'SEVEN': '7', 'EIGHT': '8', 'NINE': '9', 'NUMPAD_0': '0', 'NUMPAD_1': '1', 'NUMPAD_2': '2',
@@ -1595,8 +1915,13 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
                 self.depth = self.base_d + (d - self.anchor) * k
             else:
                 self.thickness = max(1e-4, self.base_t + (self.anchor - d) * k)
-            self._refresh(context)
+            self._refresh(context, drag=True)
             return {'RUNNING_MODAL'}
+        if event.type == 'TIMER':
+            import time
+            if getattr(self, "_pending", False) and time.perf_counter() - getattr(self, "_last_move", 0.0) > 0.15:
+                self._settle(context)
+            return {'PASS_THROUGH'}
         if event.value == 'PRESS':
             if event.type == 'Z' and (event.ctrl or getattr(event, "oskey", False)):
                 return self._end(context, False)          # Ctrl+Z steps back: the inset is undone
@@ -1649,6 +1974,15 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
         return {'RUNNING_MODAL'}
 
     def _end(self, context, ok):
+        if getattr(self, "_timer", None) is not None:
+            try:
+                context.window_manager.event_timer_remove(self._timer)
+            except Exception:
+                pass
+            self._timer = None
+        if ok:
+            self._settle(context)          # the drag showed Blender's preview: make the Smart result
+        self._pending = False
         if context.area:
             context.area.header_text_set(None)
         if self.step_index >= 0:

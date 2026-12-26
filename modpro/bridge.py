@@ -4,7 +4,7 @@ Bridge: select two border edge loops (or open border chains) → faces between t
 smoothness. One editable step (F9 / Adjust Last Operation).
 
 Append to Polygon: click a border edge, then click points (in empty space, or on border vertices to reuse them):
-Enter / right click builds the face, which continues the surface (its normal agrees with the face it grows from).
+Enter / right-click builds the face, which continues the surface (its normal agrees with the face it grows from).
 Backspace removes the last point, Esc cancels.
 """
 
@@ -74,7 +74,7 @@ def bridge(bm, edges, segments=1, twist=0, smooth=0.0):
 
 
 class MODPRO_OT_bridge(bpy.types.Operator):
-    """Bridge (Maya): faces between two selected border loops, with segments and twist"""
+    """Bridge: faces between two selected border loops, with segments and twist"""
     bl_idname = "modpro.bridge"
     bl_label = "Bridge"
     bl_options = {'REGISTER', 'UNDO'}
@@ -181,7 +181,7 @@ def _draw_append(op, context):
 
 
 class MODPRO_OT_append_polygon(bpy.types.Operator):
-    """Append to Polygon (Maya): click a border edge, then click points; Enter builds the face"""
+    """Append to Polygon: click a border edge, then click points; Enter builds the face"""
     bl_idname = "modpro.append_polygon"
     bl_label = "Append to Polygon"
     bl_options = {'REGISTER', 'UNDO'}
@@ -203,7 +203,7 @@ class MODPRO_OT_append_polygon(bpy.types.Operator):
         self._h = bpy.types.SpaceView3D.draw_handler_add(_draw_append, (self, context), 'WINDOW', 'POST_VIEW')
         context.window_manager.modal_handler_add(self)
         context.workspace.status_text_set("Append to Polygon · click a border edge, then points (on a border "
-                                          "vertex: reuse it) · Backspace: undo point · Enter / right click: build · "
+                                          "vertex: reuse it) · Backspace: undo point · Enter / right-click: build · "
                                           "Esc: cancel")
         return {'RUNNING_MODAL'}
 

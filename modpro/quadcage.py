@@ -1333,12 +1333,21 @@ def _coons_patch(bm, R, p, fs, loops, verts, interior, border, tree, np, FQ):
 # Triangles -> all quads
 # ---------------------------------------------------------------------------
 
+def _join_triangles(bm, tris, face_angle, shape_angle):
+    """bmesh join_triangles; topology_influence only exists from Blender 4.4."""
+    try:
+        bmesh.ops.join_triangles(bm, faces=tris, cmp_sharp=True, angle_face_threshold=face_angle,
+                                 angle_shape_threshold=shape_angle, topology_influence=1.0)
+    except TypeError:
+        bmesh.ops.join_triangles(bm, faces=tris, cmp_sharp=True, angle_face_threshold=face_angle,
+                                 angle_shape_threshold=shape_angle)
+
+
 def pair_triangles(bm, L_feat, L_kind=None):
     for e in bm.edges:
         e.smooth = not e[L_feat]
     tris = [f for f in bm.faces if len(f.verts) == 3]
-    bmesh.ops.join_triangles(bm, faces=tris, cmp_sharp=True, angle_face_threshold=math.radians(25.0),
-                             angle_shape_threshold=math.radians(70.0), topology_influence=1.0)
+    _join_triangles(bm, tris, math.radians(25.0), math.radians(70.0))
     if L_kind is None:
         return
     # a quad holding both hard edges of a line vertex (not a corner) would fold its support ring: split it back
@@ -1917,11 +1926,241 @@ def fit_limit(bm, L, bvh, iterations=4, skip=(), damping=0.7):
 # Whole pipeline
 # ---------------------------------------------------------------------------
 
-def _source(context, src):
+# Finishing modifiers: they round / shade the design but are not the design. Quad Cage reads the design without
+# them and turns their marks (sharp, bevel weight, crease, the bevel's own angle) into hard edges, so the cage gets
+# clean holding loops instead of remeshing (or keeping) thousands of tiny bevel faces.
+FINISH_TYPES = {'BEVEL', 'WEIGHTED_NORMAL', 'SUBSURF', 'MULTIRES', 'TRIANGULATE', 'SMOOTH', 'CORRECTIVE_SMOOTH',
+                'LAPLACIANSMOOTH', 'DECIMATE', 'EDGE_SPLIT'}
+FINISH_NAMES = {"Sharpen Bevel", "Sharpen Weld", "Sharpen Smooth", "Sharpen Normals", "MP Shade Restore"}
+
+
+def finishing_mods(src):
+    """Modifiers Quad Cage leaves out: bevels and what follows them for shading (Weld right after a bevel, Smooth by
+    Angle node groups, Weighted Normal), subdivision, triangulate, smoothing. Booleans, mirror, array, solidify...
+    stay: they are the design."""
+    out = []
+    prev_bevel = False
+    for m in getattr(src, "modifiers", ()):
+        g = getattr(m, "node_group", None) if m.type == 'NODES' else None
+        fin = (m.type in FINISH_TYPES or m.name in FINISH_NAMES or
+               (m.type == 'WELD' and prev_bevel) or
+               (g is not None and (g.get("mako_auto_smooth") or g.name.startswith("Smooth by Angle"))))
+        if fin:
+            out.append(m)
+        prev_bevel = m.type == 'BEVEL' or (prev_bevel and fin)
+    return out
+
+
+def _source(context, src, design_only=True):
+    """(working bmesh, scale matrix, place matrix, info). design_only: evaluated without the finishing modifiers;
+    info['skipped'] names them, info['angle'] is the smallest angle limit of a skipped angle-limited bevel."""
     from . import retopo
     scale_m, place_m = retopo._frames(src)
-    bm = retopo._eval_bm(context, src, scale_m)
-    return bm, scale_m, place_m
+    skipped, ang = [], None
+    if design_only and src.type == 'MESH':
+        for m in finishing_mods(src):
+            if not m.show_viewport:
+                continue
+            if m.type == 'BEVEL' and m.limit_method == 'ANGLE':
+                ang = m.angle_limit if ang is None else min(ang, m.angle_limit)
+            skipped.append(m)
+    try:
+        for m in skipped:
+            m.show_viewport = False
+        bm = retopo._eval_bm(context, src, scale_m)
+    finally:
+        for m in skipped:
+            m.show_viewport = True
+    return bm, scale_m, place_m, {"skipped": [m.name for m in skipped], "angle": ang}
+
+
+def unbevel(bm, Lq, max_turn=math.radians(135.0)):
+    """Collapse applied bevel bands (a Sharpen Step, an applied Bevel modifier) back to sharp edges, in place.
+
+    A band is a run of thin faces (narrower than a fifth of the cage's quad edge) joined along their long sides, with
+    real faces on both sides that turn 20..135 degrees from each other. Its short "rung" edges (and the tiny corner
+    patches where bands meet) are merged into one vertex each, placed where the flanking face planes meet (the sharp
+    corner the bevel rounded off), so the volume stays and the cage gets a clean hard edge instead of a strip of
+    sliver faces. Thin ribs (parallel flanks) and hole walls are left alone. Returns the number of merged groups."""
+    if not bm.faces or Lq <= 0:
+        return 0
+    bm.normal_update()
+    tw = Lq * 0.2
+    info = {}
+    for f in bm.faces:
+        ls = [e.calc_length() for e in f.edges]
+        le = max(ls)
+        if le < 1e-12:
+            continue
+        w = f.calc_area() / le
+        if w < tw and le > 2.5 * w:
+            info[f] = (w, le)
+    if not info:
+        return 0
+
+    def long_edge(e, f):
+        w, le = info[f]
+        return e.calc_length() > max(2.0 * w, 0.5 * le)
+    # components of thin faces joined along their long sides
+    comp = {}
+    bands = []
+    for f0 in info:
+        if f0 in comp:
+            continue
+        stack, cur = [f0], []
+        comp[f0] = len(bands)
+        while stack:
+            f = stack.pop()
+            cur.append(f)
+            for e in f.edges:
+                if not long_edge(e, f):
+                    continue
+                for g in e.link_faces:
+                    if g is not f and g in info and g not in comp and long_edge(e, g):
+                        comp[g] = len(bands)
+                        stack.append(g)
+        bands.append(cur)
+    doomed = set()
+    for faces in bands:
+        width = sum(info[f][0] for f in faces)
+        if width > tw * 1.5 or len(faces) > 12:
+            continue
+        flanks = []
+        fs = set(faces)
+        for f in faces:
+            for e in f.edges:
+                if long_edge(e, f):
+                    flanks += [g for g in e.link_faces if g not in fs and g not in info]
+        if len(flanks) < 2:
+            continue
+        turn = max(a.normal.angle(b.normal, 0.0) for a in flanks for b in flanks)
+        if turn < math.radians(20.0) or turn > max_turn:
+            continue
+        doomed |= fs
+    if not doomed:
+        return 0
+    # tiny corner patches touching the bands (where two or three bevels meet) go too
+    grow = True
+    while grow:
+        grow = False
+        for f in {g for d in list(doomed) for v in d.verts for g in v.link_faces} - doomed:
+            if max(e.calc_length() for e in f.edges) < tw * 1.5:
+                doomed.add(f)
+                grow = True
+    short = set()
+    for f in doomed:
+        for e in f.edges:
+            if f in info and long_edge(e, f):
+                continue
+            if e.calc_length() < tw * 1.5:
+                short.add(e)
+    # vertex groups joined by short edges
+    parent = {}
+
+    def find(v):
+        while parent.get(v, v) is not v:
+            parent[v] = parent.get(parent[v], parent[v])
+            v = parent[v]
+        return v
+    for e in short:
+        a, b = find(e.verts[0]), find(e.verts[1])
+        if a is not b:
+            parent[a] = b
+    groups = {}
+    for e in short:
+        for v in e.verts:
+            groups.setdefault(find(v), set()).add(v)
+    plans = []
+    from mathutils import Matrix
+    for vs in groups.values():
+        if len(vs) < 2:
+            continue
+        c = sum((v.co for v in vs), Vector()) / len(vs)
+        span = max((v.co - c).length for v in vs)
+        planes = []
+        for v in vs:
+            for f in v.link_faces:
+                if f in doomed or f.calc_area() < 1e-14:
+                    continue
+                n = f.normal
+                if all(n.angle(m, 0.0) > math.radians(8.0) for m, _p in planes):
+                    planes.append((n.copy(), f.calc_center_median()))
+        eps = 0.02
+        A = Matrix(((eps, 0, 0), (0, eps, 0), (0, 0, eps)))
+        bb = c * eps
+        for n, p in planes:
+            for i in range(3):
+                for j in range(3):
+                    A[i][j] += n[i] * n[j]
+            bb += n * n.dot(p)
+        try:
+            x = A.inverted() @ bb
+        except ValueError:
+            x = c
+        if (x - c).length > max(span * 3.0, 1e-9):
+            x = c
+        plans.append((list(vs), x))
+    n = 0
+    for vs, x in plans:
+        vs = [v for v in vs if v.is_valid]
+        if len(vs) < 2:
+            continue
+        bmesh.ops.pointmerge(bm, verts=vs, merge_co=x)
+        n += 1
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges[:], dist=Lq * 1e-4)
+    bm.normal_update()
+    return n
+
+
+def zero_area_faces(bm, size=None):
+    """Faces with (almost) no area: below a millionth of the mean face area."""
+    if not bm.faces:
+        return []
+    areas = [f.calc_area() for f in bm.faces]
+    mean = sum(areas) / len(areas)
+    tol = max(mean * 1e-6, 1e-12)
+    return [f for f, a in zip(bm.faces, areas) if a <= tol]
+
+
+def fix_zero_faces(bm, rounds=4):
+    """Collapse the shortest edge of every (almost) zero-area face. Returns how many are left (0 normally)."""
+    for _r in range(rounds):
+        bad = zero_area_faces(bm)
+        if not bad:
+            return 0
+        edges = set()
+        for f in bad:
+            if f.is_valid:
+                edges.add(min(f.edges, key=lambda e: e.calc_length()))
+        bmesh.ops.collapse(bm, edges=[e for e in edges if e.is_valid])
+        bmesh.ops.dissolve_degenerate(bm, edges=bm.edges[:], dist=1e-9)
+        bm.normal_update()
+    return len(zero_area_faces(bm))
+
+
+def signed_volume(bm):
+    vol = 0.0
+    for f in bm.faces:
+        vs = [v.co for v in f.verts]
+        for i in range(1, len(vs) - 1):
+            vol += vs[0].dot(vs[i].cross(vs[i + 1]))
+    return vol / 6.0
+
+
+def guide_score(cage, angle=math.radians(30.0), open_design=False):
+    """Topology Guide's grade for a cage bmesh (the same score the user sees with the Guide on). open_design: the
+    design itself has open borders (Suzanne's eyes): the cage's open borders are not held against it."""
+    from . import topoguide
+    try:
+        res = topoguide.analyze(None, angle=angle, bm=cage)
+        if open_design and res["counts"].get("HOLE"):
+            return topoguide.score_of(res["counts"], res["stats"]["faces"], res["counts"].get("NON_MANIFOLD", 0),
+                                      skip=("HOLE",))
+        return res["score"], res["grade"]
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        return 0, "F"
 
 
 def prepare(bm):
@@ -2101,10 +2340,14 @@ def stats(cage, src_bm, angle=math.radians(30.0), subd_levels=2, L=None):
             flat += 1
         else:
             curved += 1
+    v_src, v_sub = signed_volume(src_bm), signed_volume(sub)
+    closed = not any(len(e.link_faces) != 2 for e in src_bm.edges)
+    vol_err = ((v_sub - v_src) / abs(v_src) * 100.0) if closed and abs(v_src) > 1e-12 else 0.0
     sub.free()
     dists.sort()
     angs.sort()
     return {
+        "zero_faces": len(zero_area_faces(cage)), "vol_err_pct": vol_err,
         "faces": nf, "quads_pct": quads / nf * 100.0 if nf else 0.0, "tris": sum(1 for f in cage.faces if len(f.verts) == 3),
         "ngons": sum(1 for f in cage.faces if len(f.verts) > 4),
         "non_manifold": h['non_manifold'], "borders": h['boundary'], "self_x": h['self_x'],
@@ -2192,61 +2435,138 @@ def keep_cage(src_bm, angle=math.radians(30.0), use_marks=True, support='SUPPORT
     return bm, None, info
 
 
+KEEP_MIN_SCORE_AUTO = 75      # Auto keeps the topology only when the Topology Guide grades the result B or better
+KEEP_MIN_SCORE = 40           # an explicit Keep Topology never hands back an F-grade cage
+TIME_CAP = 60.0               # seconds: no second remesh attempt after this
+
+
+def _try_unbevel(src_bm, target_faces=0):
+    """unbevel() on a copy; kept only when it stays closed / manifold and the volume moves less than 1.5 %."""
+    if len(src_bm.faces) < 8:
+        return 0
+    lo = Vector([min(v.co[i] for v in src_bm.verts) for i in range(3)])
+    hi = Vector([max(v.co[i] for v in src_bm.verts) for i in range(3)])
+    size = max(hi - lo) or 1.0
+    area = sum(f.calc_area() for f in src_bm.faces)
+    Lq = edge_length_for(area, target_faces, size)
+    trial = src_bm.copy()
+    try:
+        n = unbevel(trial, Lq)
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        trial.free()
+        return 0
+    if not n:
+        trial.free()
+        return 0
+
+    def opened(b):
+        return sum(1 for e in b.edges if len(e.link_faces) != 2)
+    v0, v1 = signed_volume(src_bm), signed_volume(trial)
+    ok = opened(trial) <= opened(src_bm) and abs(v0) > 1e-12 and abs(v1 - v0) / abs(v0) < 0.015 and \
+        not zero_area_faces(trial)
+    if ok:
+        src_bm.clear()
+        tmp = bpy.data.meshes.new("_qc_unbevel")
+        trial.to_mesh(tmp)
+        src_bm.from_mesh(tmp)
+        bpy.data.meshes.remove(tmp)
+    trial.free()
+    return n if ok else 0
+
+
 def quad_cage(context, src, **kw):
     """Build '<name> Cage' next to the design (hidden as reference). Returns (object, info) or (None, message).
-    mode: 'AUTO' (keep the topology of a light quad mesh, remesh the rest), 'KEEP' or 'REMESH'."""
+    mode: 'AUTO' (keep the topology of a light quad mesh when that grades B or better, remesh the rest), 'KEEP' or
+    'REMESH'. The design is read without its finishing modifiers (Sharpen's bevel / weld / smooth / normals, any
+    Bevel, Subdivision...): their marks become the cage's hard edges (design_only=False reads the full stack)."""
     add_subd = kw.pop("add_subd", True)
     mode = kw.pop("mode", 'AUTO')
-    src_bm, scale_m, place_m = _source(context, src)
+    design_only = kw.pop("design_only", True)
+    time_cap = kw.pop("time_cap", TIME_CAP)
+    t_start = time.time()
+    src_bm, scale_m, place_m, sinfo = _source(context, src, design_only)
     if len(src_bm.faces) < 4:
         src_bm.free()
         return None, "The design has no faces"
+    nb = 0
+    if kw.pop("unbevel", True):
+        nb = _try_unbevel(src_bm, kw.get("target_faces", 0))
+    angle = kw.get("angle", math.radians(30.0))
+    if sinfo["angle"] is not None and kw.get("use_marks", True) and sinfo["angle"] < angle:
+        angle = max(math.radians(1.0), sinfo["angle"])          # an angle-limited bevel marks down to its angle
+        kw["angle"] = angle
     from . import validate as _val
     try:
         src_h = _val.health(src_bm, time_box=1.0)        # the design's own faults don't count against the cage
     except Exception:
         src_h = {"self_x": 0, "non_manifold": 0}
     sx0, nm0 = src_h.get("self_x", 0) or 0, src_h.get("non_manifold", 0) or 0
+    open_design = any(len(e.link_faces) == 1 for e in src_bm.edges)
     auto = mode == 'AUTO'
     if auto:
         tmp = bpy.data.meshes.new("_qc_kind")
         src_bm.to_mesh(tmp)
         mode = input_kind(tmp)
         bpy.data.meshes.remove(tmp)
+    note = ""
     if mode == 'KEEP':
-        cage, L, info = keep_cage(src_bm, kw.get("angle", math.radians(30.0)), kw.get("use_marks", True),
-                                  kw.get("support", 'SUPPORT'), kw.get("support_width", 0.18))
-        info.update(stats(cage, src_bm, kw.get("angle", math.radians(30.0))))
+        sw = kw.get("support_width", 0.18)
+        while True:
+            cage, L, info = keep_cage(src_bm, angle, kw.get("use_marks", True), kw.get("support", 'SUPPORT'), sw)
+            info.update(stats(cage, src_bm, angle))
+            # the holding loops round the part off: tighter loops until the volume is within 1 %
+            if abs(info["vol_err_pct"]) <= 1.0 or sw <= 0.035 or info.get("support_used") != 'SUPPORT':
+                break
+            cage.free()
+            sw = max(0.03, sw * 0.5)
+        info["support_width_used"] = sw
+        score, grade = guide_score(cage, angle, open_design)
+        info["guide_score"], info["guide_grade"] = score, grade
         grow = max(1.0, info["faces"] / max(1, len(src_bm.faces)))
         clean = (info["self_x"] <= sx0 * grow * 1.5 and
                  info["non_manifold"] <= nm0 * grow + max(2, int(info["faces"] * 0.002)) and
-                 info["quads_pct"] >= 99.0)
-        if clean or not auto:
+                 info["quads_pct"] >= 99.0 and info["zero_faces"] == 0 and abs(info["vol_err_pct"]) <= 1.0)
+        need = KEEP_MIN_SCORE_AUTO if auto else KEEP_MIN_SCORE
+        if score >= need and (clean or (not auto and info["zero_faces"] == 0)):
+            info["unbevelled"] = nb
+            info["skipped_mods"] = ", ".join(sinfo["skipped"])
             src_bm.free()
             return _cage_object(context, src, cage, info, place_m, add_subd)
-        cage.free()                      # the holding loops would fold here: remesh instead
-    # the field layout is tried first; a cage that comes out tangled (self-intersections, holes) is rebuilt with the
-    # plain isotropic layout, and the cleanest one is kept (the field one on a tie)
+        note = f"Keep Topology would grade {grade} ({score}/100)" + ("" if clean else " with faults") + \
+            ": remeshed instead"
+        cage.free()                      # star poles / folds here: remesh instead
+    # the field layout is tried first; a cage that comes out tangled (self-intersections, holes, zero-area faces,
+    # volume off by more than 1 %) is rebuilt with the plain isotropic layout, and the best one is
+    # kept (the field one on a tie)
     attempts = [dict(kw)]
     if kw.get("flow", "FIELD") == "FIELD":
         attempts += [dict(kw, flow='ISOTROPIC')]
-    best, best_bad, err = None, None, None
+    best, best_key, err = None, None, None
     for a in attempts:
+        if best is not None and time.time() - t_start > time_cap:
+            break
+        work = src_bm.copy()
         try:
-            cage, L, info = build_cage(src_bm, **a)
-            info.update(stats(cage, src_bm, kw.get("angle", math.radians(30.0))))
+            cage, L, info = build_cage(work, **a)
+            info.update(stats(cage, work, angle))
         except Exception as ex:          # never leave a half-made object behind
             import traceback
             traceback.print_exc()
             err = ex
+            work.free()
             continue
+        work.free()
         info["flow"] = 0 if a.get("flow", "FIELD") != "FIELD" else a.get("field_levels", 1)
         bad = (max(0, info["self_x"] - sx0) + max(0, info["non_manifold"] - nm0) +
-               (1 if info["quads_pct"] < 99.0 else 0))
-        if best is None or bad < best_bad:
+               (1 if info["quads_pct"] < 99.0 else 0) + info["zero_faces"] +
+               (1 if abs(info["vol_err_pct"]) > 1.0 else 0))
+        key = bad
+        if best is None or key < best_key:
             if best is not None:
                 best[0].free()
-            best, best_bad = (cage, L, info), bad
+            best, best_key = (cage, L, info), key
         else:
             cage.free()
         if bad == 0:
@@ -2255,7 +2575,16 @@ def quad_cage(context, src, **kw):
         src_bm.free()
         return None, f"Quad Cage failed: {err}"
     cage, L, info = best
+    if info.get("zero_faces"):
+        info["zero_faces"] = fix_zero_faces(cage)
+        info["faces"] = len(cage.faces)
+        info["quads_pct"] = sum(1 for f in cage.faces if len(f.verts) == 4) / max(1, len(cage.faces)) * 100.0
+    info["guide_score"], info["guide_grade"] = guide_score(cage, angle, open_design)
     info["mode"] = "remesh"
+    info["note"] = note
+    info["unbevelled"] = nb
+    info["skipped_mods"] = ", ".join(sinfo["skipped"])
+    info["seconds"] = time.time() - t_start
     src_bm.free()
     return _cage_object(context, src, cage, info, place_m, add_subd)
 
@@ -2287,7 +2616,8 @@ def _cage_object(context, src, cage, info, place_m, add_subd):
         m.levels = 2
         m.render_levels = 2
         m.boundary_smooth = 'PRESERVE_CORNERS'
-    obj[SRC_KEY] = src.name
+    from . import retopo as _rt
+    _rt.link_source(obj, src, SRC_KEY)
     for k, v in info.items():
         if isinstance(v, (int, float, str)):
             obj[f"modpro_qcage_{k}"] = v
@@ -2302,10 +2632,8 @@ def _cage_object(context, src, cage, info, place_m, add_subd):
 
 
 def source_of(o):
-    if o is None:
-        return None
-    n = o.get(SRC_KEY)
-    return bpy.data.objects.get(n) if n else None
+    from . import retopo as _rt
+    return _rt.source_from(o, SRC_KEY)
 
 
 # ---------------------------------------------------------------------------
@@ -2333,8 +2661,7 @@ def clean_to_quads(bm, angle=math.radians(30.0), planar=math.radians(1.0), all_q
         bmesh.ops.triangulate(bm, faces=ngons, quad_method='BEAUTY', ngon_method='BEAUTY')
     tris = [f for f in bm.faces if len(f.verts) == 3]
     if tris:
-        bmesh.ops.join_triangles(bm, faces=tris, cmp_sharp=True, angle_face_threshold=math.radians(40.0),
-                                 angle_shape_threshold=math.radians(60.0), topology_influence=1.0)
+        _join_triangles(bm, tris, math.radians(40.0), math.radians(60.0))
     if all_quads and bad():
         split_all_quads(bm)
     bm.normal_update()
@@ -2445,9 +2772,13 @@ The design stays as a hidden reference: run it again on the cage to redo it with
         col.prop(self, "add_subd")
 
     def execute(self, context):
+        from . import retopo as _rt
         o = context.active_object
         src = source_of(o)
         redo = src is not None
+        if redo and not _rt.in_view_layer(context, src):
+            self.report({'WARNING'}, _rt.EXCLUDED_MSG.format(name=src.name))
+            return {'CANCELLED'}
         if redo:
             src.hide_set(False)
             data = o.data
@@ -2466,8 +2797,16 @@ The design stays as a hidden reference: run it again on the cage to redo it with
             self.report({'WARNING'}, info)
             return {'CANCELLED'}
         how = "kept the topology" if info.get("mode") == "keep" else "remeshed"
-        self.report({'INFO'}, f"Quad Cage ({how}): {info['faces']} faces, {info['quads_pct']:.0f}% quads, "
-                              f"{info['seconds']:.1f} s. The design is hidden (Cage → Design brings it back)")
+        q = info['quads_pct']
+        qs = "100" if info['faces'] and info.get('quads_pct', 0) >= 100.0 else f"{min(q, 99.9):.1f}"
+        extra = ""
+        if info.get("skipped_mods"):
+            extra += " Read without the finishing modifiers (their marks are the hard edges)."
+        if info.get("note"):
+            extra += " " + info["note"] + "."
+        self.report({'INFO'}, f"Quad Cage ({how}): Topology {info.get('guide_grade', '?')} "
+                              f"({info.get('guide_score', 0)}/100), {info['faces']} faces, {qs}% quads, "
+                              f"{info['seconds']:.1f} s.{extra} The design is hidden (Cage → Design brings it back)")
         return {'FINISHED'}
 
 
@@ -2482,8 +2821,12 @@ class MODPRO_OT_quad_cage_back(bpy.types.Operator):
         return source_of(context.active_object) is not None and context.mode == 'OBJECT'
 
     def execute(self, context):
+        from . import retopo as _rt
         o = context.active_object
         src = source_of(o)
+        if not _rt.in_view_layer(context, src):       # nothing is deleted when the design can't come back
+            self.report({'WARNING'}, _rt.EXCLUDED_MSG.format(name=src.name))
+            return {'CANCELLED'}
         data = o.data
         bpy.data.objects.remove(o)
         if data.users == 0:

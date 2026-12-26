@@ -18,7 +18,7 @@ Python API (Quad Draw can call it, see bottom of this docstring):
     s = PatchSession(context, obj, ring_idx); s.cycle(+1); s.keep() / s.cancel()
 
 Operators: modpro.patch_pattern (fills the selected closed border; F9: pattern + variant), modpro.patch_pattern_modal
-(mouse by a hole or a selected border: wheel cycles the patterns, click/Enter keeps, Esc/right click takes it out).
+(mouse by a hole or a selected border: wheel cycles the patterns, click/Enter keeps, Esc/right-click takes it out).
 """
 import math
 
@@ -904,7 +904,7 @@ def ring_near_mouse(context, obj, bm, mouse, maxpx=200):
 
 def qd_cycle(op, context, step=1):
     """Called from Quad Draw's modal while its F patch preview is up (op.patch): swaps the grid for the next
-    layout. op.patch keeps working with Quad Draw's own keep (click/F/Enter) and take-out (Esc/right click), which
+    layout. op.patch keeps working with Quad Draw's own keep (click/F/Enter) and take-out (Esc/right-click), which
     delete the selected faces of the preview."""
     pt = getattr(op, "patch", None)
     if not pt:
@@ -933,7 +933,7 @@ def qd_cycle(op, context, step=1):
     op._rev = getattr(op, "_rev", 0) + 1
     try:
         context.workspace.status_text_set(f"Patch layout {ses.label}  |  Shift+Wheel next layout  |  "
-                                          "Click / Enter keep  |  Esc take out")
+                                          "Click / Enter keep  |  Esc remove")
     except Exception:
         pass
     return ok
@@ -964,7 +964,7 @@ variant. Odd borders get one triangle in their sharpest corner"""
         bm = bmesh.from_edit_mesh(obj.data)
         loop = selected_loop(bm)
         if loop is None:
-            self.report({'WARNING'}, "Select one closed open border (a hole's edges, Alt+click)")
+            self.report({'WARNING'}, "Select one closed border loop (the edges around a hole, Alt+click)")
             return {'CANCELLED'}
         bm.verts.index_update()
         ses = PatchSession(context, obj, [v.index for v in loop], self.pattern, live=self.on_live)
@@ -992,7 +992,7 @@ def _draw_hud(self, context):
         blf.size(0, 11)
         blf.color(0, 1, 1, 1, 0.6)
         blf.position(0, self.mouse[0] + 18, self.mouse[1] - 38, 0)
-        blf.draw(0, "Wheel layout · Click/Enter keep · Esc out")
+        blf.draw(0, "Wheel layout · Click/Enter keep · Esc remove")
     except Exception:
         pass
 
@@ -1037,7 +1037,7 @@ class MODPRO_OT_patch_pattern_modal(bpy.types.Operator):
     def _status(self, context):
         try:
             context.workspace.status_text_set(f"Patch {self.ses.label}  |  Wheel next/previous layout  |  "
-                                              "Click / Enter keep  |  Esc / right click take out")
+                                              "Click / Enter keep  |  Esc / right-click remove")
         except Exception:
             pass
         if context.area:

@@ -60,7 +60,7 @@ def ray_hit(context, item, mx, my):
 
 class MODPRO_OT_sheet_add(bpy.types.Operator, ImportHelper):
     """Add a model sheet: one picture with all the views (they are found and split for you), or one picture per
-    view (front, side, top... in the file name). Lands at the 3D cursor; never selectable"""
+    view (front, side, top… in the file name). Lands at the 3D cursor; never selectable"""
     bl_idname = "modpro.sheet_add"
     bl_label = "Add Sheet"
     bl_options = {'REGISTER', 'UNDO'}
@@ -220,7 +220,7 @@ class MODPRO_OT_sheet_depth(bpy.types.Operator):
     bl_label = "Sheet Depth"
     bl_options = {'REGISTER', 'UNDO'}
 
-    mode: EnumProperty(items=[('CYCLE', "Cycle", "")] + S.DEPTH_ITEMS, default='CYCLE')
+    mode: EnumProperty(name="Mode", items=[('CYCLE', "Cycle", "")] + S.DEPTH_ITEMS, default='CYCLE')
 
     @classmethod
     def poll(cls, context):
@@ -300,7 +300,7 @@ class MODPRO_OT_sheet_pick(bpy.types.Operator):
 class MODPRO_OT_sheet_real_scale(bpy.types.Operator):
     """Type the real length between the two points you clicked: the sheet is scaled to match"""
     bl_idname = "modpro.sheet_real_scale"
-    bl_label = "Real Length"
+    bl_label = "Sheet Real Length"
     bl_options = {'REGISTER', 'UNDO'}
 
     length: FloatProperty(name="Real Length", default=1.0, min=1e-6, subtype='DISTANCE', unit='LENGTH', precision=4)
@@ -327,7 +327,7 @@ class MODPRO_OT_sheet_scale(bpy.types.Operator):
     bl_label = "Sheet Scale"
     bl_options = {'REGISTER', 'UNDO'}
 
-    mode: EnumProperty(items=[('AUTO', "From the Sheet", "")] + S.SCALE_ITEMS, default='AUTO')
+    mode: EnumProperty(name="Mode", items=[('AUTO', "From the Sheet", "")] + S.SCALE_ITEMS, default='AUTO')
 
     @classmethod
     def poll(cls, context):

@@ -1,7 +1,7 @@
 """A2: the compact Mako panel (the approved design), on a strict design system.
 
 A charcoal card, 268 px wide at UI scale 1, whose height hugs its content. Top to bottom: header (fin logo,
-MAKO Mod wordmark, Search / Update / Settings / Dock / Collapse), the Pivot card (Origin · Cursor | Mirror X Y Z |
+WORDMARK (MAKO), Search / Update / Settings / Dock / Collapse), the Pivot card (Origin · Cursor | Mirror X Y Z |
 Apply L R S ; Shading | Flatten | Gizmo | Align, with a one-line caption), the favourites 1-8, six category tabs
 plus More, a fixed-height grid of tool tiles with a one-line tip, and a one-line History bar. Pivot options open in
 a drawer laid OVER the panel (nothing below moves).
@@ -78,6 +78,13 @@ ICON_TAB = 16
 TAB_ANIM = 0.16         # seconds: the tab underline glides
 
 
+# the wordmark, in one place: the bold caps word and an optional lighter second word (the owner is choosing between
+# "MAKO" and "MAKO Mesh": set WORDMARK_SUB = "Mesh" for the second). PRODUCT names it in tooltips.
+WORDMARK = "MAKO"
+WORDMARK_SUB = ""
+PRODUCT = "Mako Mesh"
+
+
 def S(v, s):
     """A design size scaled by the UI scale, rounded to whole pixels."""
     return int(round(v * s))
@@ -102,9 +109,11 @@ def base(y, h, size):
     return int(round(y + (h - 0.7 * size) / 2))
 
 
-# the six category tabs: (design key, section, name)
-CATS = (("create", "criar", "Create"), ("curves", "curvas", "Curves"), ("deform", "deformar", "Deform"),
-        ("cuts", "cortes", "Cuts"), ("measure", "medida", "Measure"), ("retopo", "retopo", "Retopo"))
+# the six category tabs, in the order of the job: block out › profiles › cut › finish › retopo, and Measure (set
+# up / check size). Deform, Edit, Origin, Display and Library sit behind More. (design key, section, name)
+CATS = (("create", "criar", "Create"), ("curves", "curvas", "Curves"), ("cuts", "cortes", "Cuts"),
+        ("finish", "acabamento", "Finish"), ("retopo", "retopo", "Retopo"), ("measure", "medida", "Measure"))
+CAT_GLYPH = {"finish": "sec_acabamento"}       # a tab whose design key has no category glyph of its own
 CAT_OF_SEC = {sec: key for key, sec, _n in CATS}
 CAT_NAME = {sec: name for _k, sec, name in CATS}
 SEC_OF_CAT = {key: sec for key, sec, _n in CATS}
@@ -304,7 +313,11 @@ def card(area):
 
 
 def set_card(area, kind):
-    """Opens (or, the same again, closes) a card laid over the panel: 'about', 'update' or 'whatsnew'."""
+    """Opens (or, the same again, closes) a card laid over the panel: 'about', 'update' or 'whatsnew'. 'extras' is
+    no card: it shows / hides the Extras family of the expanded grid (the panel routes it here as a card action)."""
+    if kind == "extras":
+        P().state["a2_extras"] = not P().state.get("a2_extras", False)
+        return
     st = P().state
     cards = st.setdefault("a2_card", {})
     k = _akey(area)
@@ -335,7 +348,7 @@ def _whats_new(ver):
 
 def _card_rows(kind):
     if kind == "about":
-        return 5
+        return 6
     if kind == "update":
         return 4
     return 2 + len(WHATS_NEW)
@@ -343,10 +356,35 @@ def _card_rows(kind):
 
 def _card_h(kind, s):
     if kind == "about":
-        return S(192, s)
+        return S(224, s)
     if kind == "update":
         return S(150, s)
-    return S(104, s) + len(_whats_new("")[1]) * S(32, s)
+    fs = S(FS_SM, s)
+    room = S(W, s) - 2 * S(M, s) - 2 * S(12, s) - S(12, s)
+    rows = sum(max(len(_wn_rows(ln, fs, room, s)[1]), 1) for ln in _whats_new("")[1])
+    n = len(_whats_new("")[1])
+    return S(104, s) + rows * S(14, s) + n * S(18, s)
+
+
+def _wn_rows(line, fs, room, s):
+    """A What's New bullet -> (bold headline or "", [lines]): greedy whole-word wrap (breaks at spaces only, so a
+    hyphenated word stays whole); the first line leaves room for the headline."""
+    p = P()
+    head, sep, rest = line.partition(": ")
+    if not sep or p.tw(head, fs, bold=True) > room * 0.6:
+        head, rest = "", line
+    hw_ = int(math.ceil(p.tw(head + ": ", fs, bold=True))) if head else 0
+    rows, cur = [], ""
+    for wd in rest.split():
+        lim = room - (hw_ if not rows else 0)
+        if cur and p.tw(cur + " " + wd, fs) > lim:
+            rows.append(cur)
+            cur = wd
+        else:
+            cur = (cur + " " + wd).strip()
+    if cur:
+        rows.append(cur)
+    return head, rows
 
 
 def _card_rect(context, area, bl, x0, top, iw, s):
@@ -411,30 +449,35 @@ def _draw_card(context, c, area, rect, s):
         _draw_logo(x + pad, top - lg, lg, False)
         tx = x + pad + lg + S(10, s)
         sp_ = S(2, s) or 1
-        p.text(tx, top - S(16, s), "MAKO", fl, col("txt"), bold=True, spacing=sp_)
-        mw = sum(p.tw(ch, fl, bold=True) for ch in "MAKO") + sp_ * 3
-        p.text(tx + int(math.ceil(mw)) + S(5, s), top - S(16, s), "Mod", fl, col("label"))
+        p.text(tx, top - S(16, s), WORDMARK, fl, col("txt"), bold=True, spacing=sp_)
+        mw = sum(p.tw(ch, fl, bold=True) for ch in WORDMARK) + sp_ * (len(WORDMARK) - 1)
+        if WORDMARK_SUB:
+            p.text(tx + int(math.ceil(mw)) + S(5, s), top - S(16, s), WORDMARK_SUB, fl, col("label"))
         p.text(tx, top - S(32, s), f"{ver} · for Blender {bpy.app.version_string.split()[0]}", fs, col("muted"))
         yy = top - lg - S(14, s)
-        p.text(x + pad, yy, "Hard-surface and organic modelling", fs, col("label"))
+        p.text(x + pad, yy, "Cut. Bevel. Change your mind.", fs, col("label"))
         p.text(x + pad, yy - S(14, s), "Design & code: the Mako team", fs, col("muted"))
         bw = (w - 2 * pad - S(6, s)) // 2
         bh = S(26, s)
         by = yy - S(24, s) - bh
-        _card_btn(c, x + pad, by, bw, bh, "What's new", ("a2_card", "whatsnew"), s, hint=f"The highlights of {ver}")
-        _card_btn(c, x + pad + bw + S(6, s), by, bw, bh, "Shortcut sheet",
+        _card_btn(c, x + pad, by, bw, bh, "What's New", ("a2_card", "whatsnew"), s, hint=f"The highlights of {ver}")
+        _card_btn(c, x + pad + bw + S(6, s), by, bw, bh, "Shortcut Sheet",
                   ("op", "modpro.shortcut_sheet", {}, True, "Shortcut Sheet", "shortcuts", "visual"), s,
                   hint="Every Mako key on one sheet")
         by -= bh + S(6, s)
-        _card_btn(c, x + pad, by, bw, bh, "Tour", ("op", "modpro.tour", {}, True, "Tour", "play", "visual"), s,
+        _card_btn(c, x + pad, by, bw, bh, "Take the Tour", ("op", "modpro.tour", {}, True, "Take the Tour", "play", "visual"), s,
                   hint="A one-minute walk through the panel")
         _card_btn(c, x + pad + bw + S(6, s), by, bw, bh, "Profiles", ("a2_profiles",), s,
                   hint="Save or load a setup (keys, panel, theme)")
         by -= bh + S(6, s)
-        _card_btn(c, x + pad, by, bw, bh, "Check for updates", ("upd_btn",), s, hint="Looks for a newer Mako")
-        _card_btn(c, x + pad + bw + S(6, s), by, bw, bh, "Report a bug", ("op", "modpro.bug_report", {}, True,
+        _card_btn(c, x + pad, by, bw, bh, "Check for Updates", ("upd_btn",), s, hint="Looks for a newer Mako")
+        _card_btn(c, x + pad + bw + S(6, s), by, bw, bh, "Report a Bug", ("op", "modpro.bug_report", {}, True,
                                                                          "Report a Bug", "bug_report", "visual"), s,
                   hint="Opens a report with your system details")
+        by -= bh + S(6, s)
+        _card_btn(c, x + pad, by, 2 * bw + S(6, s), bh, "Send Feedback",
+                  ("op", "modpro.feedback", {}, True, "Send Feedback", "feedback", "visual"), s,
+                  hint="A bug, an idea or praise. You see everything before it's sent")
     elif kind == "update":
         band = S(44, s)
         p.rr(x + 1, y + h - band - 1, w - 2, band, r - 1, p._mix(hx(BRAND), col("pop"), 0.20))
@@ -453,7 +496,7 @@ def _draw_card(context, c, area, rect, s):
         bw = (w - 2 * pad - S(6, s)) // 2
         by = y + pad
         _card_btn(c, x + pad, by, bw, bh, "Later", ("a2_card", kind), s)
-        _card_btn(c, x + pad + bw + S(6, s), by, bw, bh, "Update now", ("a2_upd_install",), s, primary=True,
+        _card_btn(c, x + pad + bw + S(6, s), by, bw, bh, "Update Now", ("a2_upd_install",), s, primary=True,
                   hint="Downloads and installs it · keep Blender open")
     else:
         title, items = _whats_new(ver)
@@ -463,32 +506,19 @@ def _draw_card(context, c, area, rect, s):
         tx_ = x + pad + S(12, s)
         room = w - 2 * pad - S(12, s)
         for line in items:                       # "Headline: the line": the headline set in bold
-            head, sep, rest = line.partition(": ")
-            if not sep or p.tw(head, fs, bold=True) > room * 0.6:
-                head, rest = "", line
+            head, rows = _wn_rows(line, fs, room, s)
             p.rr(x + pad, yy - S(1, s), S(6, s), S(6, s), S(3, s), hx(BRAND2))
             hw_ = 0
             if head:
                 p.text(tx_, yy - S(2, s), head + ":", fs, col("txt"), bold=True)
                 hw_ = int(math.ceil(p.tw(head + ": ", fs, bold=True)))
-            # the rest: first line after the headline, the second under it (cut with … if longer)
-            first = p.wrap(rest, fs, room - hw_, 1)[0] if rest else ""
-            if first.endswith("…"):
-                words, got = rest.split(), ""
-                for wd in words:
-                    if p.tw((got + " " + wd).strip(), fs) > room - hw_:
-                        break
-                    got = (got + " " + wd).strip()
-                first = got
-            p.text(tx_ + hw_, yy - S(2, s), first, fs, col("label"))
-            tail = rest[len(first):].strip()
-            if tail:
-                p.text(tx_, yy - S(16, s), _cut(tail, fs, room), fs, col("label"))
-            yy -= S(32, s)
+            for i, ln in enumerate(rows):        # whole words, never cut: the card grows instead
+                p.text(tx_ + (hw_ if i == 0 else 0), yy - S(2, s) - i * S(14, s), ln, fs, col("label"))
+            yy -= S(14, s) * max(len(rows), 1) + S(18, s)
         bh = S(26, s)
-        _card_btn(c, x + pad, y + pad, S(84, s), bh, "See all", ("op", "modpro.tour", {"mode": 'WHATS_NEW'}, True,
+        _card_btn(c, x + pad, y + pad, S(84, s), bh, "See All", ("op", "modpro.tour", {"mode": 'WHATS_NEW'}, True,
                   "What's New", "play", "visual"), s, hint="The whole release on one card")
-        _card_btn(c, x + w - pad - S(84, s), y + pad, S(84, s), bh, "Got it", ("a2_card", kind), s, primary=True)
+        _card_btn(c, x + w - pad - S(84, s), y + pad, S(84, s), bh, "Got It", ("a2_card", kind), s, primary=True)
 
 
 def expanded(area):
@@ -543,7 +573,8 @@ def hist_open():
 def sig(area):
     st = P().state
     return (drawer(area), expanded(area), more_open(area), hist_open(), steps_on(),
-            time.time() - st.get("hist_confirm", 0.0) < 3.0, st.get("hist_drag"), st.get("a2_card"))
+            time.time() - st.get("hist_confirm", 0.0) < 3.0, st.get("hist_drag"), st.get("a2_card"),
+            st.get("a2_extras", False))
 
 
 def more_sections():
@@ -565,13 +596,22 @@ def shown_sections(context, area):
 
 
 def sec_icon(sec):
-    return CAT_OF_SEC.get(sec) or "sec_" + sec
+    cat = CAT_OF_SEC.get(sec)
+    return CAT_GLYPH.get(cat, cat) if cat else "sec_" + sec
+
+
+def cat_hex(cat):
+    """A tab's colour: the design category's, else its section's (saturated the same way)."""
+    c_ = VI.cat_color(cat)
+    if c_:
+        return c_.lstrip("#")
+    return VI.saturate(P().SEC_HEX.get(SEC_OF_CAT.get(cat, ""), "9ea4ad")).lstrip("#")
 
 
 def sec_hex(sec):
     cat = CAT_OF_SEC.get(sec)
     if cat:
-        return VI.cat_color(cat).lstrip("#")
+        return cat_hex(cat)
     return VI.saturate(P().SEC_HEX.get(sec, "9ea4ad")).lstrip("#")
 
 
@@ -609,10 +649,11 @@ def _pivot_h(context, area, s, nocaps=None):
     return (S(PV_PAD, s) + 2 * S(PV_BTN, s) + 2 * (S(2, s) + S(CAPTION_H, s)) + S(PV_ROWGAP, s) + S(2, s))
 
 
-def _tiles(context, shown):
-    """[(sec, tile, group title)] of the shown sections, as the A2 grid shows them: Create in four families,
-    Measure without its units (they are the settings strip) and its section cut (it is in Cuts), with a Sheet
-    group; Cuts gets the section cut as its last group. Library and not-ready sections are drawn apart."""
+def _tiles(context, shown, extras=True):
+    """[(sec, tile, family)] of the shown sections, as the A2 grid shows them. Each tab's tools come in labelled
+    families in workflow order (newtools.LAYOUT), with the names, tips and homes of the panel catalog; Measure
+    without its units (they are the settings strip) and its section cut (it is in Cuts). Library and not-ready
+    sections are drawn apart. extras=False leaves the "Extras" family out (hidden until the user opens it)."""
     out = []
     for sec in shown:
         if sec == "biblioteca":
@@ -620,18 +661,140 @@ def _tiles(context, shown):
         rows = _rec_tiles(context, sec)
         if rows is None:
             continue
-        if sec == "criar":
-            rows = [(sec, t, _create_group(t)) for _s, t, _g in rows]
-        elif sec == "medida":
-            rows = [(sec, t, _measure_group(t)) for _s, t, _g in rows
-                    if t["idname"] not in SECTION_IDS and t.get("icon") not in UNIT_TILES]
-            order = {"Measure": 0, "Sheet": 1, "More": 2}
-            rows.sort(key=lambda r: order.get(r[2], 3))
+        if sec == "medida":
+            rows = [r for r in rows if r[1]["idname"] not in SECTION_IDS and r[1].get("icon") not in UNIT_TILES]
         elif sec == "cortes" and "medida" not in shown:
             more = _rec_tiles(context, "medida") or []
             rows = rows + [("cortes", t, "Section view") for _s, t, _g in more if t["idname"] in SECTION_IDS]
-        out += rows
+        out += _arrange(context, sec, rows, extras)
     return out
+
+
+# ---------------------------------------------------------------------------
+# the panel catalog (newtools.py): names, families, tips, homes
+# ---------------------------------------------------------------------------
+
+def _cat():
+    try:
+        from . import newtools as NT
+        return NT
+    except Exception:
+        return None
+
+
+def tile_keys(t):
+    """The catalog keys of a tile, most specific first (see newtools.py)."""
+    idn = t["idname"]
+    txt = t.get("orig", t.get("text", ""))
+    pr = ",".join(f"{k}={v}" for k, v in sorted((t.get("props") or {}).items()))
+    out = [f"{idn}#{txt}"]
+    if t.get("icon"):
+        out.append(f"{idn}@{t['icon']}")
+    if pr:
+        out.append(f"{idn}|{pr}")
+    out.append(idn)
+    return out
+
+
+def tile_info(t):
+    """(catalog key, name or None, tip or None) of a tile; (None, None, None) when the catalog doesn't know it."""
+    NT = _cat()
+    tips = getattr(NT, "TIPS", {}) if NT else {}
+    for k in tile_keys(t):
+        if k in tips:
+            nm, tip = tips[k]
+            return k, nm, tip
+    return None, None, None
+
+
+def _layout_index(sec):
+    """{key: (family index, index in family, family)} of a section, and the family names in order."""
+    NT = _cat()
+    fams = (getattr(NT, "LAYOUT", {}) if NT else {}).get(sec, [])
+    idx = {}
+    for fi, (fam, keys) in enumerate(fams):
+        for ki, k in enumerate(keys):
+            idx.setdefault(k, (fi, ki, fam))
+    return idx, [f for f, _k in fams]
+
+
+def _home_ok(t, sec, NT):
+    home = getattr(NT, "HOME", {}) if NT else {}
+    h = home.get(t["idname"])
+    return h is None or h == sec
+
+
+def _arrange(context, sec, rows, extras=True):
+    """One section's rows -> [(sec, tile, family)] in the catalog's order, renamed, with each tile's tip and the
+    hint of the group it came from (shown while it can't run). Tools that live in another tab (HOME) are left out,
+    tools PLACEd here from another tab come in."""
+    NT = _cat()
+    place = getattr(NT, "PLACE", {}) if NT else {}
+    skip = getattr(NT, "SKIP", set()) if NT else set()
+    keep = [(t, g) for _s, t, g in rows if _home_ok(t, sec, NT) and place.get(t["idname"], sec) == sec
+            and not any(k in skip for k in tile_keys(t))]
+    for idn, to in place.items():           # tools moved here from their sidebar section
+        if to != sec:
+            continue
+        for osec in SECTIONS:
+            if osec == sec or osec == "biblioteca":
+                continue
+            rec = P()._cache_rec(context, osec)
+            if not rec["ready"]:
+                continue
+            for title, _ic, tiles in rec["groups"]:
+                keep += [(t, "") for t in tiles if t["idname"] == idn and all(t is not k[0] for k in keep)]
+    idx, fams = _layout_index(sec)
+    nf = len(fams)
+    xi = fams.index("Extras") if "Extras" in fams else None
+    out, seen = [], set()
+    for i, (t, g) in enumerate(keep):
+        key, nm, tip = tile_info(t)
+        fi, ki, fam = next((idx[k] for k in tile_keys(t) if k in idx), (None, None, None))
+        if fi is None:                       # not in the layout: "More", after the families, before Extras
+            fi, ki, fam = (xi if xi is not None else nf) - 0.5, i, "More"
+        if fam == "Extras" and not extras:
+            continue
+        nt = dict(t)
+        nt["orig"] = t.get("orig", t["text"])
+        if nm:
+            nt["text"] = nm
+        if tip:
+            nt["tip"] = tip
+        _head, hint = P().split_title(g) if g else ("", "")
+        if hint:
+            nt["hint"] = hint
+        nt["ckey"] = key
+        sig = (nt["idname"], tuple(sorted((a, str(b)) for a, b in nt["props"].items())))
+        if sig in seen:
+            continue
+        seen.add(sig)
+        out.append(((fi, ki, i), (sec, nt, fam)))
+    out.sort(key=lambda r: r[0])
+    return [r[1] for r in out]
+
+
+def is_extra(row):
+    return row[2] == "Extras"
+
+
+def pin_rank(row):
+    """Where a tile sits in the two-row grid: its place in PINNED, else after the pinned ones."""
+    NT = _cat()
+    pins = (getattr(NT, "PINNED", {}) if NT else {}).get(row[0], [])
+    for k in tile_keys(row[1]):
+        if k in pins:
+            return pins.index(k)
+    return len(pins) + 1
+
+
+def tab_purpose(sec):
+    NT = _cat()
+    return (getattr(NT, "TAB_PURPOSE", {}) if NT else {}).get(sec, "")
+
+
+def extras_open():
+    return bool(P().state.get("a2_extras", False))
 
 
 UNIT_TILES = {"unit_m": "m", "unit_cm": "cm", "unit_mm": "mm"}
@@ -654,10 +817,14 @@ def _items(tiles):
 
 
 def _items_tools(item):
+    if item[0] == "xtra":                   # the Extras toggle: no tool of its own
+        return []
     return list(item[2]) if item[0] == "units" else [item[2]]
 
 
 def _tools_in(item):
+    if item[0] == "xtra":
+        return 0
     return len(item[2]) if item[0] == "units" else 1
 
 
@@ -670,6 +837,8 @@ def _flow(items, max_rows=None, reserve_last=False, grouped=False):
     for it in items:
         span = it[4]
         g = it[3]
+        if grouped and last_g is None and g and not out:      # the first family is labelled too
+            heads[0] = g
         if grouped and last_g is not None and g != last_g:
             if col_ > 0:
                 col_, row = 0, row + 1
@@ -691,12 +860,22 @@ def _grid_model(context, area, s):
     """What the tool area shows and how tall it is: dict(items placed, group heads, more cell, rows, strip...)."""
     p = P()
     shown = shown_sections(context, area)
-    tiles = _tiles(context, shown)
-    items = _items(tiles)
-    n_tools = len(tiles)
-    units = _unit_tiles(context, shown)
-    strip = "units" if units and shown == ["medida"] else ("steps" if shown == ["retopo"] and steps_on() else None)
+    every_tile = _tiles(context, shown)
+    core = [r for r in every_tile if not is_extra(r)]
+    extra = [r for r in every_tile if is_extra(r)]
     exp = expanded(area)
+    if exp:                                 # every tool, in its labelled family; Extras only once opened
+        tiles = core + (extra if extras_open() else [])
+    else:                                   # two rows: each tab's essentials first (newtools.PINNED)
+        order = {sec: i for i, sec in enumerate(shown)}
+        tiles = [r for _k, r in sorted(((order.get(r[0], 0), pin_rank(r), i), r) for i, r in enumerate(core))]
+    items = _items(tiles)
+    if exp and extra:                       # the Extras toggle closes the expanded grid
+        items.append(("xtra", extra[0][0], len(extra), "Extras", 1))
+    n_tools = len(core)
+    units = _unit_tiles(context, shown)
+    strip = "units" if units and shown == ["medida"] else \
+        ("steps" if shown == ["retopo"] and steps_on() and not exp else None)
     max_rows = 1 if strip else 2
     plain = _flow(items)
     overflow = ((plain[-1][2] + 1) if plain else 0) > max_rows
@@ -731,7 +910,7 @@ def _grid_model(context, area, s):
         h = area_h + S(4, s) + S(NOTE_H, s)
     if lib:
         h += (S(8, s) if h else 0) + int(math.ceil(p._library_height(context, iw, s)))
-    return {"shown": shown, "tiles": tiles, "placed": placed, "more": more_cell, "rows": rows, "strip": strip,
+    return {"shown": shown, "tiles": tiles, "core": core, "extra": extra, "placed": placed, "more": more_cell, "rows": rows, "strip": strip,
             "heads": heads, "units": units, "height": h, "only_lib": only_lib, "lib": lib,
             "area_h": 0 if only_lib else area_h, "strip_h": strip_h}
 
@@ -1168,10 +1347,23 @@ def _fit_spacing(txt, size, room, s):
 
 
 def _tile_name(sec, t, group=""):
-    nm = t["text"]
+    if t.get("orig") is not None and t["text"] != t["orig"]:      # the catalog's name (newtools.TIPS)
+        return t["text"]
+    nm = t.get("orig", t["text"])
     if group == "Section view":
         return SHORT_NAMES["section"].get(nm, nm)
     return SHORT_NAMES.get(sec, {}).get(nm, nm)
+
+
+def _tile_glyph(sec, t):
+    """The vector icon of a tile: its own glyph (newtools.GLYPHS by catalog key, then by its sidebar name), else
+    the section's glyph."""
+    NT = _cat()
+    gl = getattr(NT, "GLYPHS", {}) if NT else {}
+    for k in tile_keys(t):
+        if k in gl and VI.has(gl[k]):
+            return gl[k]
+    return VI.for_tile(t.get("icon"), t.get("orig", t["text"])) or (sec_icon(sec) if VI.has(sec_icon(sec)) else None)
 
 
 def _is_spline(t):
@@ -1414,27 +1606,28 @@ def _draw_head(context, c, area, x, top, w, s):
     _draw_logo(x0 + (hb - lg) // 2, by + (hb - lg) // 2, lg, hov)
     ver = "v" + p._version()
     if hov:
-        _tip(f"Mako Mod {ver}", "Click: keep only the header and the Pivot buttons" if not p._minimised(area)
+        _tip(f"{PRODUCT} {ver}", "Click: keep only the header and the Pivot buttons" if not p._minimised(area)
              else "Click: bring the tools back", x0, by)
-    # wordmark: MAKO in tracked caps + Mod lighter
+    # wordmark: WORDMARK in tracked caps (+ WORDMARK_SUB lighter, when set)
     fs = S(FS_MD, s)
     wx = x0 + hb + S(4, s)
     bl_ = base(by, hb, fs)
-    # a narrow panel (small view) keeps its five buttons whole: "Mod", then the wordmark, give way first
+    # a narrow panel (small view) keeps its five buttons whole: the second word, then the wordmark, give way first
     room = (x + w - S(M, s) - 5 * hb - 4 * S(4, s)) - S(6, s) - wx
     sp_ = S(1.5, s) or 1
-    wm = sum(p.tw(ch, fs, bold=True) for ch in "MAKO") + sp_ * 3
-    wm_w = int(math.ceil(wm)) + S(4, s) + int(math.ceil(p.tw("Mod", fs)))
+    wm = sum(p.tw(ch, fs, bold=True) for ch in WORDMARK) + sp_ * (len(WORDMARK) - 1)
+    wm_w = int(math.ceil(wm)) + (S(4, s) + int(math.ceil(p.tw(WORDMARK_SUB, fs))) if WORDMARK_SUB else 0)
     if wm_w <= room:
-        p.text(wx, bl_, "MAKO", fs, col("txt"), bold=True, spacing=sp_)
-        p.text(wx + int(math.ceil(wm)) + S(4, s), bl_, "Mod", fs, col("label"))
+        p.text(wx, bl_, WORDMARK, fs, col("txt"), bold=True, spacing=sp_)
+        if WORDMARK_SUB:
+            p.text(wx + int(math.ceil(wm)) + S(4, s), bl_, WORDMARK_SUB, fs, col("label"))
     elif wm <= room:
-        p.text(wx, bl_, "MAKO", fs, col("txt"), bold=True, spacing=sp_)
+        p.text(wx, bl_, WORDMARK, fs, col("txt"), bold=True, spacing=sp_)
         wm_w = int(math.ceil(wm))
     else:
         wm_w = 0
     if wm_w and c.hit(wx, by, wm_w, hb, ("a2_card", "about"), clipped=False):
-        _tip(f"Mako Mod {ver}", "Click: About · what's new, shortcuts, updates", wx, by)
+        _tip(f"{PRODUCT} {ver}", "Click: About · what's new, shortcuts, updates", wx, by)
     upd_state = p._update_card_state()
     bw, gap = hb, S(4, s)
     bx = x + w - S(M, s) - bw
@@ -2175,6 +2368,8 @@ def _draw_tabs(context, c, area, x, top, w, s):
     cells = _tab_cells(x, w)
     p.rr(x, ty, w, 1, 0, col("border"))
     active = None
+    global _TAB_NAMES_ALL
+    _TAB_NAMES_ALL = _tab_names_fit(cells[0][1], s) and drawer(area) is None
     for i, (cat, sec, name) in enumerate(CATS):
         tx, tw_ = cells[i]
         if _tab(context, c, cat, sec, name, tx, ty, tw_, sec in shown, s):
@@ -2186,8 +2381,9 @@ def _draw_tabs(context, c, area, x, top, w, s):
     cc = hx(sec_hex(act_sec)) if any_more else (col("txt") if hov or more_open(area) else col("muted"))
     _icon("More", tx + tw_ / 2, ty + th - S(8, s) - S(ICON_TAB, s) / 2, S(ICON_TAB, s), cc)
     fs = S(FS_SM, s)
-    if (any_more or hov) and "tabs" not in _CUR:
-        p.text(tx + tw_ // 2, ty + S(7, s), "More", fs, col("txt") if any_more else col("muted"), 'C')
+    if "tabs" not in _CUR and (any_more or hov or _TAB_NAMES_ALL):
+        p.text(tx + tw_ // 2, ty + S(7, s), "More", fs if any_more else S(FS_XS, s), col("txt") if any_more else
+               (col("label") if hov else col("muted")), 'C')
     if any_more:
         active = (tx, tw_, sec_hex(act_sec))
     if hov:
@@ -2236,14 +2432,14 @@ def _tab(context, c, cat, sec, name, tx, ty, tw_, active, s):
     compact = "tabs" in _CUR                      # a short view: icons only (the name is in the tooltip)
     hov = c.hit(tx, ty, tw_, th, ("tab", sec), clipped=False)
     away = sec in p.state["float"] or sec in p.state["edge"]
-    cc = hx(VI.cat_color(cat).lstrip("#"))
+    cc = hx(cat_hex(cat))
     ic = cc if active or away else (col("txt") if hov else col("muted"))
-    _icon(cat, tx + tw_ / 2, ty + th - S(8, s) - S(ICON_TAB, s) / 2, S(ICON_TAB, s), ic)
+    _icon(CAT_GLYPH.get(cat, cat), tx + tw_ / 2, ty + th - S(8, s) - S(ICON_TAB, s) / 2, S(ICON_TAB, s), ic)
     fs = S(FS_SM, s)
     if active and compact:
         pass
-    elif active:                                  # the label only under the picked tab (and the hovered one)
-        p.text(tx + tw_ // 2, ty + S(7, s), name, fs, col("txt"), 'C')
+    elif active:                                  # every tab is named (a newcomer reads where things are)
+        p.text(tx + tw_ // 2, ty + S(7, s), name, fs, col("txt"), 'C', spacing=_tab_spacing(name, tw_, s))
         url = p.tutorial_url(sec)
         if url:
             bx, by = tx + tw_ - S(10, s), ty + th - S(12, s)
@@ -2252,15 +2448,42 @@ def _tab(context, c, cat, sec, name, tx, ty, tw_, active, s):
             hud._fill_aa([(bx, by), (bx + tsz, by + tsz / 2), (bx, by + tsz)], hx("f87171", 1.0 if th_ else 0.7))
             if th_:
                 _tip("Tutorial", url, bx, by)
-    elif hov and not compact:
-        p.text(tx + tw_ // 2, ty + S(7, s), name, fs, col("muted"), 'C')
+    elif not compact and (_TAB_NAMES_ALL or hov):  # the others named too, a step smaller and quieter
+        fx = S(FS_XS, s)
+        p.text(tx + tw_ // 2, ty + S(7, s), name, fx, col("label") if hov else col("muted"), 'C',
+               spacing=_tab_spacing(name, tw_, s, fx))
     if away and not active:
         d = S(4, s)
         p.rr(tx + (tw_ - d) // 2, ty + S(2, s), d, d, d / 2, cc)
     if hov:
-        _tip(SECTIONS[sec][1], "Click: its tools below · Shift+click: add / remove · drag out: float it", tx, ty)
-        _hover_tool(name, "click: its tools · Shift+click: add · drag out: float")
+        _tip(SECTIONS[sec][1], (tab_purpose(sec) + " · " if tab_purpose(sec) else "")
+             + "Shift+click: add / remove · drag out: float it", tx, ty)
+        _hover_tool(name, tab_purpose(sec).lower()[:1] + tab_purpose(sec)[1:] if tab_purpose(sec) else
+                    "click: its tools · Shift+click: add · drag out: float")
     return active
+
+
+_TAB_NAMES_ALL = True
+
+
+def _tab_names_fit(cell_w, s):
+    """Every tab can show its name: the names (a step smaller, at the tightest tracking) keep 4 px apart. When they
+    can't (a narrow panel) or a drawer lies over the tab row, only the picked tab (and the hovered one) is named."""
+    p = P()
+    fx = S(FS_XS, s)
+    ws = []
+    for nm in [n for _k, _s, n in CATS] + ["More"]:
+        wn = p.tw(nm, fx)
+        ws.append(min(wn, max(wn - 0.6 * s * (len(nm) - 1), 0)) if wn > cell_w - S(2, s) else wn)
+    return all(ws[i] / 2 + ws[i + 1] / 2 <= cell_w - S(4, s) for i in range(len(ws) - 1))
+
+
+def _tab_spacing(name, tw_, s, size=None):
+    """Tracking that keeps a tab's name inside its cell (a hair tighter for the longest, e.g. Measure); when even
+    that can't, the tightest allowed (the neighbours' names are a step smaller and leave the room)."""
+    size = size or S(FS_SM, s)
+    sp = _fit_spacing(name, size, tw_ - S(2, s), s)
+    return sp if sp is not None else -0.6 * s
 
 
 def _draw_chips(context, c, area, x, top, w, s):
@@ -2329,13 +2552,15 @@ def _draw_grid(context, c, area, x, top, w, s, clip=None):
             if it[0] == "units":
                 tw_ = cols[ci + it[4] - 1][0] + cols[ci + it[4] - 1][1] - tx
                 _units_tile(context, c, it[1], it[2], it[3], tx, ty, tw_, s)
+            elif it[0] == "xtra":
+                _extras_tile(c, tx, ty, cols[ci][1], it[2], s)
             else:
                 _tile(context, c, it[1], it[2], it[3], tx, ty, cols[ci][1], s, it[3], rooms.get((row, ci)))
         if gm["more"] is not None:
             ci, row, big, small = gm["more"]
             ty = cell_y(row)
             if clip is None or not (ty > clip[1] + clip[3] or ty + th < clip[1]):
-                _more_tile(c, cols[ci][0], ty, cols[ci][1], big, small, len(gm["tiles"]), area, s)
+                _more_tile(c, cols[ci][0], ty, cols[ci][1], big, small, len(gm["core"]), area, s)
         if not gm["tiles"]:
             _empty_state(context, c, x, top - area_h, w, area_h, shown, s)
         # the tip line: the hovered tool (name · what it does · its key), else the tab's note
@@ -2358,7 +2583,7 @@ def _empty_state(context, c, x, y, w, h, shown, s):
     else:
         sec = shown[0]
         t1 = "Select a part to use the " + SECTIONS[sec][1].split(",")[0] + " tools"
-        t2 = "Click a part in the view (or Ctrl Shift Space to search)"
+        t2 = "Click a part in the view · Alt+Space finds any tool"
         ic = sec_icon(sec)
     cy = y + h // 2
     _icon(ic, x + w / 2, cy + S(14, s), S(24, s), col("off_icon"))
@@ -2366,22 +2591,35 @@ def _empty_state(context, c, x, y, w, h, shown, s):
     p.text(x + w // 2, cy - S(22, s), _cut(t2, S(FS_XS, s), w - S(8, s)), S(FS_XS, s), col("muted"), 'C')
 
 
-def _more_tile(c, tx, ty, cw, big, small, n, area, s):
+def _more_tile(c, tx, ty, cw, big, small, n, area, s, act=None, tip=None):
     p = P()
     cs = S(CELL, s)
     bx, by = tx + (cw - cs) // 2, ty + S(TILE_H, s) - cs
-    hov = c.hit(tx, ty, cw, S(TILE_H, s), ("a2_expand",))
+    hov = c.hit(tx, ty, cw, S(TILE_H, s), act or ("a2_expand",))
     if hov:
         p.rr(bx, by, cs, cs, S(R_LG, s), col("hover"))
     _dashed(bx + 0.5, by + 0.5, cs - 1, cs - 1, S(R_LG, s), col("label") if hov else col("more_line"), s)
     fs = S(FS_MD, s)
     p.text(bx + cs // 2, base(by, cs, fs), big, fs, col("txt") if hov else col("label"), 'C', bold=True)
     p.text(tx + cw // 2, ty + S(LABEL_H - 11 - LINE_H // 2, s), small, S(FS_SM, s), col("txt") if hov else col("label"), "C")
-    if hov:
+    if hov and tip:
+        _hover_tool(tip[0], tip[1].lower()[:1] + tip[1][1:])
+        _tip(tip[0], tip[1], tx, ty)
+    elif hov:
         _hover_tool(f"All {n} tools" if small == "More" else "Fewer tools",
                     "show every tool of this tab" if small == "More" else "back to two rows")
         _tip(f"All {n} tools" if small == "More" else "Fewer tools",
              "Show every tool of this tab" if small == "More" else "Back to two rows", tx, ty)
+
+
+def _extras_tile(c, tx, ty, cw, n, s):
+    """The Extras toggle at the end of the expanded grid: "+n Show" while the extras are hidden, "− Hide" after.
+    (It rides on the card action: set_card("extras") flips it, see set_card.)"""
+    opn = extras_open()
+    _more_tile(c, tx, ty, cw, "\u2212" if opn else f"+{n}", "Hide" if opn else "Show", n, None, s,
+               act=("a2_card", "extras"),
+               tip=("Hide the extras", "Back to the hard-surface tools") if opn else
+               (f"{n} extras", "Rarely used and non-hard-surface tools of this tab"))
 
 
 ALWAYS_OK = {"modpro.quad_draw"}       # runs in the 3D view anyway (plane mode without Live)
@@ -2405,7 +2643,7 @@ def _label_rooms(placed, cols, s):
         colw = cols[ci][1]
         sl = [max(0.0, (cols[cj][1] - nat[(row, cj)][1]) / 2) if (row, cj) in nat else colw / 2
               for cj in (ci - 1, ci + 1) if 0 <= cj < len(cols)] or [colw / 2]
-        hard = max(colw - S(2, s), int(colw + 2 * min(sl) - S(4, s)))
+        hard = max(colw - S(2, s), int(colw + 2 * min(sl) - S(8, s)))     # 4 px clear of each neighbour
         if " " not in nm and _fit_spacing(nm, size, hard, s) is None and nm in FALLBACK_NAMES:
             nm = FALLBACK_NAMES[nm]
         out[(row, ci)] = (nm, hard)
@@ -2434,7 +2672,7 @@ def _tile(context, c, sec, t, title, tx, ty, colw, s, group="", room=None):
     else:                           # at rest: truly flat, the fill only
         bg = col("btn")
         p.rr(bx, by, cs, cs, r, bg)
-    name = VI.for_tile(t.get("icon"), t["text"]) or (sec_icon(sec) if VI.has(sec_icon(sec)) else None)
+    name = _tile_glyph(sec, t)
     cc = hx(hxs) if ok else col("off_icon")
     if not (name and _tool_icon(name, bx + cs / 2, by + cs / 2, S(ICON, s), cc, bg, _is_spline(t), s)):
         isz = S(18, s)
@@ -2449,8 +2687,8 @@ def _tile(context, c, sec, t, title, tx, ty, colw, s, group="", room=None):
     for i, (ln, sp) in enumerate(lines):
         p.text(tx + colw // 2, y1 - i * S(LINE_H, s), ln, fs, lc, 'C', spacing=sp)
     if hov:
-        _head, hint_all = p.split_title(title)
-        desc = p._op_desc(t["idname"]) or t.get("desc") or ""
+        hint_all = t.get("hint") or p.split_title(title)[1]
+        desc = t.get("tip") or p._op_desc(t["idname"]) or t.get("desc") or ""
         why = hint_all or p._why_not(context, t["idname"])
         if not ok:
             p.state["a2_why"] = (t["idname"], why)        # a click on it toasts this same reason
@@ -2677,8 +2915,14 @@ def _tip_line(context, c, gm, x, ny, w, spare, s):
     live_off = [t["text"] for _sec, t, _g in gm["tiles"] if t["idname"] in LIVE_IDS and not p._poll(t["idname"])]
     if live_off and not _live_now(context):
         notes = [("Relax and Stick need a Live surface: Make Live first (or select the retopo part)", False)] + notes
-    if not notes:
-        notes = [("Hover a tool: what it does and its key", False)]
+    tour_w = 0
+    if first_run() and not any(e for _n, e in notes):   # where do I start: the job in three tabs, the tour a click away
+        notes = [("Start: Create › Cuts › Finish", False)] + notes
+        tour_w = _tour_chip(c, x, ny, w, s)
+    if not notes:                          # what this tab is for, then how to learn the rest
+        pur = " · ".join(tab_purpose(sec) for sec in gm["shown"] if tab_purpose(sec))
+        notes = [(pur or "Hover a tool: what it does and its key", False)]
+    w = w - tour_w
     n, err = notes[0]
     colr = hx(G["danger"]) if err else col("muted")
     if p.tw(n, fs) > w - S(8, s) and spare >= S(LINE_H, s):
@@ -2693,6 +2937,38 @@ def _tip_line(context, c, gm, x, ny, w, spare, s):
     more_n = " ".join(t for t, _e in notes[1:])
     if (line.rstrip("…") != n or more_n) and c.over(x, ny, w, S(NOTE_H, s)):
         _tip("Note", n + ((" · " + more_n) if more_n else ""), x, ny)
+
+
+def first_run():
+    """True until the tour was taken or skipped (or What's new seen): the panel shows its "Start" line then."""
+    try:
+        from . import gxui as U_
+        return not U_.load().get("tour_done")
+    except Exception:
+        return False
+
+
+def _tour_chip(c, x, ny, w, s):
+    """A small "▶ Tour" button at the right end of the tip line (first run). Returns the width it takes."""
+    p = P()
+    fs = S(FS_XS, s)
+    nh = S(NOTE_H, s)
+    lab = "Take the tour"
+    cw = int(math.ceil(p.tw(lab, fs))) + S(18, s)
+    cx = x + w - S(2, s) - cw
+    hov = c.hit(cx, ny + S(1, s), cw, nh - S(2, s), ("op", "modpro.tour", {}, True, "Take the Tour", "play", "visual"),
+                clipped=False)
+    _card(cx, ny + S(1, s), cw, nh - S(2, s), S(R_SM, s), p._mix(hx(BRAND), col("btn"), 0.30 if hov else 0.18),
+          hx(BRAND, 0.95 if hov else 0.6))
+    d = S(5, s)
+    ty_ = ny + nh // 2
+    hud._fill_aa([(cx + S(6, s), ty_ - d / 2 - 0.5), (cx + S(6, s) + d * 0.9, ty_), (cx + S(6, s), ty_ + d / 2 + 0.5)],
+                 col("txt"))
+    p.text(cx + S(13, s), base(ny + S(1, s), nh - S(2, s), fs), lab, fs, col("txt"))
+    if hov:
+        _tip("Take the tour", "Four cards, one minute: the panel, favorites & keys, Quad Draw, Sheet Rig", cx, ny)
+        _hover_tool("Take the tour", "one minute: the panel, keys, Quad Draw, Sheet Rig")
+    return cw + S(6, s)
 
 
 def _live_now(context):
@@ -2786,7 +3062,7 @@ def _hist_rows(o):
 
 HROW_A2 = 26            # a History row
 HTOOL = 24              # the History toolbar's buttons (icon buttons 24 x 24)
-CONFIRM_S = 3.0         # seconds "Delete History" waits for its confirming second click
+CONFIRM_S = 5.0         # seconds "Delete History" waits for its confirming second click
 
 
 def _hist_card_h(context, o, s):
@@ -2914,13 +3190,14 @@ def _draw_hist_card(context, c, o, x, top, w, s):
         nm_room = right - (rx + S(40, s))
         p.text(rx + S(40, s), base(yy, rh, fs), _cut(name, fs, nm_room), fs,
                dim or (col("txt") if sel else col("label")))
-        if show_x:                              # × deletes this step (also: right-click, or Del over it)
+        dh = False
+        if show_x:                              # × deletes this step (also: Del over it, or its right-click menu)
             dx_ = rx + rw - S(48, s)
             dh = c.hit(dx_, yy + S(2, s), S(22, s), rh - S(4, s), ("hdel", idx))
             if dh:
                 p.rr(dx_, yy + S(3, s), S(22, s), rh - S(6, s), S(R_SM, s), p._mix(hx(G["danger"]), col("btn"), 0.25))
-                _tip("Delete step", "Remove this step and rebuild the part · also: right-click it, or Del over it",
-                     dx_, yy)
+                _tip("Delete step", "Remove this step and rebuild the part · also: Del with the mouse over it, "
+                     "or right-click > Delete Step", dx_, yy)
             _icon("close", dx_ + S(11, s), yy + rh / 2, S(12, s), hx(G["danger"]) if dh else col("muted"))
         if idx != -1:
             ex = rx + rw - S(24, s)
@@ -2931,6 +3208,14 @@ def _draw_hist_card(context, c, o, x, top, w, s):
         if hv and is_mod:
             _tip(name, "Modifier · works on the result of the steps above, live. Up / Down / Copy / Delete act "
                        "on it; Apply makes it part of the mesh", rx, yy)
+        elif hv and idx == -1:
+            _tip(name, "Where the History starts: everything below is rebuilt from it", rx, yy)
+        elif hv and idx >= 0 and not dh:
+            st_ = h.steps[idx]
+            word, why_ = history.status(h, idx)
+            bits = [b_ for b_ in (why_ or history.step_summary(st_, 3),) if b_]
+            bits.append("Right-click: rename, turn off, bake up to here…")
+            _tip(f"{idx + 1}. {name}", " · ".join(bits), rx, yy)
     p._layout_hist_rows = row_rects
     if drag is not None and drag[2] and row_rects:              # where the dragged step would land
         ly = drag[1]
@@ -2949,12 +3234,19 @@ def _draw_hist_card(context, c, o, x, top, w, s):
     if 0 <= h.active < n and selm is None:
         if history.is_locked(h, h.active):
             yy -= S(30, s)
-            p._chip(c, x + S(8, s), yy + S(2, s), w - S(16, s), S(26, s), "Locked by a Blender edit · Unlock",
-                    ("hist", 'UNLOCK'), s, hx(G["warn"]))
-        elif h.steps[h.active].broken:
+            ck_ = history.last_checkpoint(h) + 1
+            lab_ = f"Locked by hand edit {ck_} · Unlock"
+            if p.tw(lab_, fs) > w - S(28, s):
+                lab_ = "Locked · Unlock"
+            if p._chip(c, x + S(8, s), yy + S(2, s), w - S(16, s), S(26, s), lab_, ("hist", 'UNLOCK'), s,
+                       hx(G["warn"])):
+                _tip("Locked", history.lock_reason(h, h.active) + " (right-click the step)", x + S(8, s), yy)
+        elif h.steps[h.active].broken and h.steps[h.active].enabled:
             yy -= S(30, s)
-            p.text(x + w // 2, base(yy, S(30, s), fs), "Couldn't find where to apply this step", fs,
-                   hx(G["danger"]), 'C')
+            msg_ = "Not found after an earlier change · skipped"
+            p.text(x + w // 2, base(yy, S(30, s), fs), _cut(msg_, fs, w - S(16, s)), fs, hx(G["danger"]), 'C')
+            if c.hit(x, yy, w, S(30, s), ("hist_blocked", history.status(h, h.active)[1]), clipped=False):
+                _tip("Step skipped", history.status(h, h.active)[1], x, yy)
     # toolbar: compact icon buttons for the picked step, then Delete History (red, asks again)
     yy -= S(8, s) + S(HTOOL, s)
     bx = x + S(8, s)

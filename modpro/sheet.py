@@ -41,7 +41,7 @@ VIEW_COLORS = {'FRONT': (0.62, 0.86, 0.30), 'RIGHT': (0.30, 0.78, 0.92), 'LEFT':
                'NONE': (0.55, 0.57, 0.60)}
 DEPTH_ITEMS = [('BEHIND', "Behind", "Drawn behind everything: never hides your model"),
                ('DEPTH', "Depth", "Hides what is behind its plane, like a real card"),
-               ('OVER', "Over", "On top of the model, see-through (x-ray)")]
+               ('OVER', "Over", "On top of the model, see-through (X-Ray)")]
 SCALE_ITEMS = [('SHEET_MODEL', "Sheet + Model", "Scaling the sheet scales the meshes built on it too (S)"),
                ('SHEET_ONLY', "Sheet only", "Scale only the picture around a landmark; meshes stay (Alt+S)")]
 
@@ -73,7 +73,7 @@ class MakoSheetView(bpy.types.PropertyGroup):
     pivot: FloatVectorProperty(name="Pivot", size=2, default=(0, 0), update=_redraw)
     offset: FloatVectorProperty(name="Offset", size=2, default=(0, 0), update=_redraw)
     depth: FloatProperty(name="Depth", default=0.0, subtype='DISTANCE', update=_redraw,
-                         description="Distance of this view's plane from the rig origin, towards its viewer")
+                         description="Distance of this view's plane from the rig origin, toward its viewer")
     flip: BoolProperty(name="Flip", default=False, update=_redraw, description="Mirror left/right")
     show: BoolProperty(name="Show", default=True, update=_redraw)
 

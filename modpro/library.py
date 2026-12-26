@@ -172,7 +172,7 @@ class MODPRO_OT_lib_material(bpy.types.Operator):
     bl_label = "Apply Material"
     bl_options = {'REGISTER', 'UNDO'}
 
-    key: StringProperty()
+    key: StringProperty(name="Item", )
     add_slot: bpy.props.BoolProperty(name="New Slot", default=False)
 
     def invoke(self, context, event):
@@ -234,7 +234,7 @@ class MODPRO_OT_lib_part(bpy.types.Operator):
     bl_label = "Add Part"
     bl_options = {'REGISTER', 'UNDO'}
 
-    key: StringProperty()
+    key: StringProperty(name="Item", )
 
     def execute(self, context):
         if self.key not in PARTS:
@@ -385,7 +385,7 @@ class MODPRO_OT_kit_add(bpy.types.Operator):
     bl_label = "Add Kit"
     bl_options = {'REGISTER', 'UNDO'}
 
-    name: StringProperty()
+    name: StringProperty(name="Name", )
 
     def execute(self, context):
         path = os.path.join(kit_dir(), self.name + ".blend")
@@ -418,7 +418,7 @@ class MODPRO_OT_kit_remove(bpy.types.Operator):
     bl_label = "Delete Kit"
     bl_options = {'REGISTER'}
 
-    name: StringProperty()
+    name: StringProperty(name="Name", )
 
     def invoke(self, context, event):
         return context.window_manager.invoke_confirm(self, event)
@@ -851,9 +851,9 @@ def apply_black_theme(theme):
 class MODPRO_OT_black_theme(bpy.types.Operator):
     """Black: Blender's interface in the black Mako look. Default: back to Blender's own theme (also undoes any theme change you made)"""
     bl_idname = "modpro.black_theme"
-    bl_label = "Mako Theme"
+    bl_label = "Mako Black Theme"
 
-    mode: EnumProperty(items=[('BLACK', "Black", ""), ('DEFAULT', "Default", "")], default='BLACK')
+    mode: EnumProperty(name="Mode", items=[('BLACK', "Black", ""), ('DEFAULT', "Default", "")], default='BLACK')
 
     def execute(self, context):
         bpy.ops.modpro.mako_theme(theme='DEFAULT' if self.mode == 'DEFAULT' else 'MONO')

@@ -100,9 +100,9 @@ class MODPRO_OT_look_cycle(bpy.types.Operator):
 
     look: EnumProperty(name="Look", default='NEXT', items=[
         ('NEXT', "Next", "The next look in the cycle"), ('USER', "Your Shading", "Back to the shading you had"),
-        ('CLAY', "Clay", "Clay matcap with cavity: reads the forms"),
-        ('GLOSSY', "Glossy", "Glossy matcap: shows surface flow and pinching"),
-        ('CURVATURE', "Curvature", "Grey with strong curvature: shows edges and bevels")])
+        ('CLAY', "Clay", "Clay MatCap with cavity: makes the forms easy to read"),
+        ('GLOSSY', "Glossy", "Glossy MatCap: shows surface flow and pinching"),
+        ('CURVATURE', "Curvature", "Gray with strong curvature: shows edges and bevels")])
 
     @classmethod
     def description(cls, context, props):

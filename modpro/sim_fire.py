@@ -217,7 +217,7 @@ class MODPRO_OT_sim_fire_preset(bpy.types.Operator):
     bl_label = "Fire Preset"
     bl_options = {'REGISTER', 'UNDO'}
 
-    preset: EnumProperty(items=[(k, v['label'], "") for k, v in FIRE_PRESETS.items()])
+    preset: EnumProperty(name="Preset", items=[(k, v['label'], "") for k, v in FIRE_PRESETS.items()])
     quality: EnumProperty(name="Quality", default='PREVIEW', items=[
         ('DRAFT', "Draft", "Fast and blocky, plays live while you adjust"),
         ('PREVIEW', "Preview", "Good to judge the look, still plays live"),
@@ -230,7 +230,7 @@ class MODPRO_OT_sim_fire_preset(bpy.types.Operator):
             'TORCH': "Lively flame with a little smoke",
             'CAMPFIRE': "Big fire with thick dark smoke",
             'EXPLOSION': "A burst of fire and smoke that stops emitting after a few frames",
-            'CHIMNEY': "A slow column of grey smoke",
+            'CHIMNEY': "A slow column of gray smoke",
         }[props.preset]
 
     @classmethod
@@ -257,7 +257,7 @@ class MODPRO_OT_sim_fire_quality(bpy.types.Operator):
     bl_label = "Fire Quality"
     bl_options = {'REGISTER', 'UNDO'}
 
-    quality: EnumProperty(items=[('DRAFT', "Draft", "Fast and blocky, plays live"),
+    quality: EnumProperty(name="Quality", items=[('DRAFT', "Draft", "Fast and blocky, plays live"),
                                  ('PREVIEW', "Preview", "Good to judge the look, plays live"),
                                  ('FINAL', "Final", "Fine detail and extra noise, needs a bake")])
 
@@ -298,7 +298,7 @@ class MODPRO_OT_sim_fire_bake(bpy.types.Operator):
     bl_idname = "modpro.sim_fire_bake"
     bl_label = "Bake Fire & Smoke"
 
-    free: EnumProperty(items=[('BAKE', "Bake", ""), ('FREE', "Free", "")], default='BAKE')
+    free: EnumProperty(name="Free Bake", items=[('BAKE', "Bake", ""), ('FREE', "Free", "")], default='BAKE')
 
     @classmethod
     def description(cls, context, props):
@@ -454,11 +454,45 @@ for _c in (MODPRO_OT_sim_fire_preset,):
         _c.execute._modpro_tracked = True
 
 
+@bpy.app.handlers.persistent
+def _move_temp_caches(target=None, *_args):
+    """Saving a file baked while unsaved: the cache sat in Blender's session temp folder, which Blender deletes on
+    quit. Copy it next to the .blend being written (modpro_cache/<domain>) and point the domain there, before the
+    file is written (save_pre gets the path the file is saved to)."""
+    target = target if isinstance(target, str) and target else bpy.data.filepath
+    if not target or os.path.basename(os.path.dirname(os.path.abspath(target))) == "mako_recovery":
+        return                                   # (Mako's recovery copies don't move anything)
+    import shutil
+    tmp = os.path.normcase(os.path.abspath(bpy.app.tempdir or "")) if bpy.app.tempdir else ""
+    if not tmp:
+        return
+    for o in bpy.data.objects:
+        m = o.modifiers.get("Fluid") if o.type == 'MESH' else None
+        if m is None or m.type != 'FLUID' or m.fluid_type != 'DOMAIN':
+            continue
+        ds = m.domain_settings
+        cur = os.path.normcase(os.path.abspath(bpy.path.abspath(ds.cache_directory or "")))
+        if not cur.startswith(tmp):
+            continue
+        safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in o.name)
+        new = os.path.join(os.path.dirname(os.path.abspath(target)), "modpro_cache", safe)
+        try:
+            if os.path.isdir(cur):
+                shutil.copytree(cur, new, dirs_exist_ok=True)
+            ds.cache_directory = new
+        except (OSError, shutil.Error) as ex:
+            print("Mako fire cache: couldn't move the cache next to the file:", ex)
+
+
 def register():
     for c in classes:
         bpy.utils.register_class(c)
+    if _move_temp_caches not in bpy.app.handlers.save_pre:
+        bpy.app.handlers.save_pre.append(_move_temp_caches)
 
 
 def unregister():
+    if _move_temp_caches in bpy.app.handlers.save_pre:
+        bpy.app.handlers.save_pre.remove(_move_temp_caches)
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

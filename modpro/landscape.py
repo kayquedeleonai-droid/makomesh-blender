@@ -112,7 +112,7 @@ def terrain_group():
     max_det = _math(g, 'LOGARITHM', _math(g, 'DIVIDE', I("Feature Size"), _math(g, 'MULTIPLY', cell, 3.0)), 2.0)
     L.new(_math(g, 'MAXIMUM', _math(g, 'MINIMUM', I("Detail"), max_det), 0.0), S(nz.inputs, "Detail"))
     L.new(I("Roughness"), S(nz.inputs, "Roughness"))
-    n = S(nz.outputs, "Factor")
+    n = S(nz.outputs, "Fac") or S(nz.outputs, "Factor")     # identifier "Fac" in every version (named Factor in 5.0+)
     ns = _smooth(g, n, 0.18, 0.82)                     # spread the noise over 0..1
     # ridged: thin sharp crests where the noise crosses the middle, wide valleys elsewhere
     ridge = _math(g, 'SUBTRACT', 1.0, _math(g, 'ABSOLUTE', _math(g, 'SUBTRACT', _math(g, 'MULTIPLY', ns, 2.0), 1.0)))
@@ -438,7 +438,7 @@ class MODPRO_OT_terrain(bpy.types.Operator):
     bl_label = "Landscape"
     bl_options = {'REGISTER', 'UNDO'}
 
-    preset: EnumProperty(items=[('HILLS', "Hills", "Soft green hills"), ('MOUNTAINS', "Mountains", "Mountains with rock and some snow"),
+    preset: EnumProperty(name="Preset", items=[('HILLS', "Hills", "Soft green hills"), ('MOUNTAINS', "Mountains", "Mountains with rock and some snow"),
                                 ('ALPS', "Alps", "Sharp snowy peaks"), ('ISLAND', "Island", "An island: edges go under the sea")])
     size: FloatProperty(name="Size", default=200.0, min=1.0, subtype='DISTANCE')
 
@@ -464,7 +464,7 @@ class MODPRO_OT_ocean(bpy.types.Operator):
     bl_label = "Ocean"
     bl_options = {'REGISTER', 'UNDO'}
 
-    preset: EnumProperty(items=[('CALM', "Calm", ""), ('OCEAN', "Ocean", ""), ('STORM', "Storm", "")])
+    preset: EnumProperty(name="Preset", items=[('CALM', "Calm", ""), ('OCEAN', "Ocean", ""), ('STORM', "Storm", "")])
 
     @classmethod
     def description(cls, context, props):

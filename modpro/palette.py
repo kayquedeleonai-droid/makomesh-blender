@@ -96,27 +96,75 @@ def _op_info(idname):
 
 
 def _panel_sections(context):
-    """{fav key: (section title, desc)} from the panel's own sections (what the tiles show)."""
+    """{fav key: (tab name, tip, tile name, icon)} from the panel's tabs as the A2 grid shows them: the catalog's
+    names and tips (newtools.py), each tool under the one tab it lives in (Extras included: search finds them)."""
     out = {}
     try:
-        from . import panel
         from .icons import SECTIONS
         from . import library as L
-        for sec, (_o, title, _c) in SECTIONS.items():
+        A2 = U.A2
+        for sec in SECTIONS:
             if sec == "biblioteca":
                 continue
             try:
-                rec = panel.record(context, sec)
+                rows = A2._tiles(context, [sec])
             except Exception:
                 continue
-            name = U.A2.CAT_NAME.get(sec, title.split(",")[0])
-            for _t, _ic, tiles in rec["groups"]:
-                for t in tiles:
-                    k = L.fav_key(t["idname"], t["props"])
-                    out.setdefault(k, (name, t.get("desc") or "", t["text"], t.get("icon") or ""))
+            name = A2.CAT_NAME.get(sec) or panel_tab_name(sec)
+            for _s, t, _fam in rows:
+                k = L.fav_key(t["idname"], t["props"])
+                out.setdefault(k, (name, t.get("tip") or t.get("desc") or "", t["text"], t.get("icon") or ""))
     except Exception as e:
         print("Mako palette:", e)
     return out
+
+
+def panel_tab_name(sec):
+    try:
+        from . import panel
+        from .icons import SECTIONS
+        return panel.TAB_NAMES.get(sec, SECTIONS[sec][1].split(",")[0])
+    except Exception:
+        return sec
+
+
+_LT = {}
+
+
+def _layout_tab(idname, props):
+    """(tab name, catalog name, tip) of a tool the catalog places in a tab (newtools.LAYOUT), else None."""
+    pr = ",".join(f"{k}={v}" for k, v in sorted((props or {}).items()))
+    k = (idname, pr)
+    if k in _LT:
+        return _LT[k]
+    got = None
+    try:
+        from . import newtools as NT
+        keys = ([f"{idname}|{pr}"] if pr else []) + [idname]
+        for sec, fams in NT.LAYOUT.items():
+            for _fam, ks in fams:
+                if any(x in ks for x in keys):
+                    hit = next(x for x in keys if x in ks)
+                    nm, tip = NT.TIPS.get(hit, (None, None))
+                    got = (U.A2.CAT_NAME.get(sec) or panel_tab_name(sec), nm, tip)
+                    break
+            if got:
+                break
+        if got and not got[1]:
+            got = None
+    except Exception:
+        got = None
+    _LT[k] = got
+    return got
+
+
+def synonyms(idname):
+    """Purpose words and other apps' terms for a tool (newtools.SYNONYMS): search only, never shown."""
+    try:
+        from . import newtools as NT
+        return getattr(NT, "SYNONYMS", {}).get(idname, "")
+    except Exception:
+        return ""
 
 
 def entries(context=None, refresh=False):
@@ -136,13 +184,18 @@ def entries(context=None, refresh=False):
         section = sec
         if t is not None:
             section = t[0]
-            desc = desc or t[1]
+            desc = t[1] or desc
+            label = t[2] or label               # the name the panel shows
             ic = ic if ic and ic != "search" else t[3]
+        elif _layout_tab(idname, props):        # not on screen now (another mode): the tab the catalog files it in
+            section, label, d_ = _layout_tab(idname, props)
+            desc = d_ or desc
         elif sec in ("Mako", "Edit"):
             section = MODULE_GROUP.get(module, "Mako" if sec == "Mako" else sec)
         fn = idname.split(".")[-1]
         extra = " ".join(v for k, v in KEYWORDS.items() if k in fn or k in label.lower().replace(" ", "_"))
-        words = " ".join((label, section, desc, fn.replace("_", " "), module.replace("_", " "), extra)).lower()
+        words = " ".join((label, section, desc, fn.replace("_", " "), module.replace("_", " "), extra,
+                          synonyms(idname))).lower()
         out.append(dict(key=key, label=label, section=section, icon=ic, idname=idname, props=props, desc=desc,
                         words=words))
     _ENTRIES.update(t=now, list=out)
@@ -438,7 +491,7 @@ def _sec_hex(section):
         if t == name.lower():
             return U.A2.sec_hex(sec)
     other = {"retopo": "retopo", "sheet rig": "medida", "measure": "medida", "history": None, "pivot": None,
-             "smart inset": "cortes", "bevels": "cortes", "cuts": "cortes", "export": None, "check mesh": None,
+             "smart inset": "editar", "bevels": "acabamento", "cuts": "cortes", "export": "acabamento", "check mesh": None,
              "library": "biblioteca", "edit": "editar", "keymaps": None, "panel": None}
     sec = other.get(t, "")
     if sec:

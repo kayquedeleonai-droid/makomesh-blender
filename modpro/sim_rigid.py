@@ -69,7 +69,7 @@ def fill_container(context, items, container, count=30, frames=160, seed=1):
 
 
 class MODPRO_OT_sim_fill(bpy.types.Operator):
-    """Fill the active part (a box, bin, bowl...) with copies of the other selected parts, dropped and settled"""
+    """Fill the active part (a box, bin, bowl…) with copies of the other selected parts, dropped and settled"""
     bl_idname = "modpro.sim_fill"
     bl_label = "Fill Container"
     bl_options = {'REGISTER', 'UNDO'}
@@ -362,14 +362,49 @@ def _constraint(context, coll, a, b, pivot):
     e.location = pivot
     with context.temp_override(object=e, active_object=e, selected_objects=[e], selected_editable_objects=[e]):
         bpy.ops.rigidbody.constraint_add(type='POINT')
+    if e.rigid_body_constraint is None and bpy.app.version >= (4, 3, 0):   # 4.3-5.1 read the active object
+        vl = context.view_layer
+        prev = vl.objects.active
+        vl.objects.active = e
+        try:
+            bpy.ops.rigidbody.constraint_add(type='POINT')
+        finally:
+            vl.objects.active = prev
     c = e.rigid_body_constraint
     c.object1, c.object2 = a, b
     c.disable_collisions = True
     return e
 
 
+MAX_LINKS = 80           # links/segments simulated (the cost grows ~n²: 80 stays within a few seconds)
+
+
+def _pitch(kind, thickness):
+    return thickness * 2.0 * 2 - thickness * 1.0 if kind == 'CHAIN' else thickness * 3.0
+
+
+def chain_count(a, b, kind, slack, thickness):
+    dist = (b - a).length
+    length = max(dist * slack, dist * 1.001)
+    return max(3, int(ceil(length / _pitch(kind, thickness))))
+
+
+def fit_thickness(a, b, kind, slack, thickness, max_links=MAX_LINKS):
+    """The thickness to use so the chain has at most max_links links (thicker links on very long chains)."""
+    n = chain_count(a, b, kind, slack, thickness)
+    if n <= max_links:
+        return thickness
+    dist = (b - a).length
+    length = max(dist * slack, dist * 1.001)
+    t = length / (max_links * _pitch(kind, 1.0)) * 1.0001
+    while chain_count(a, b, kind, slack, t) > max_links:
+        t *= 1.01
+    return t
+
+
 def make_chain(context, a, b, kind='CHAIN', slack=1.25, thickness=0.04, frames=150, collide=False, owner=""):
     scene = context.scene
+    frame0 = scene.frame_current
     rbw = sim._ensure_world(scene)
     old_q = (rbw.substeps_per_frame, rbw.solver_iterations)
     rbw.substeps_per_frame = max(rbw.substeps_per_frame, 30)
@@ -479,6 +514,8 @@ def make_chain(context, a, b, kind='CHAIN', slack=1.25, thickness=0.04, frames=1
     if kind != 'CHAIN' and me.users == 0:
         bpy.data.meshes.remove(me)
     mark_made(out, owner)
+    if scene.frame_current != frame0:
+        scene.frame_set(frame0)               # back on the frame the user was on
     return out
 
 
@@ -510,7 +547,7 @@ class MODPRO_OT_sim_chain(bpy.types.Operator):
     bl_label = "Chain / Cable"
     bl_options = {'REGISTER', 'UNDO'}
 
-    kind: EnumProperty(items=[('CHAIN', "Chain", "Real interlocked links"),
+    kind: EnumProperty(name="Kind", items=[('CHAIN', "Chain", "Real interlocked links"),
                               ('ROPE', "Cable", "A smooth hanging cable/hose (curve you can still edit)")])
     slack: FloatProperty(name="Slack", default=1.25, min=1.0, max=3.0,
                          description="How much longer than the straight distance (more = hangs lower)")
@@ -543,9 +580,14 @@ class MODPRO_OT_sim_chain(bpy.types.Operator):
         if (a - b).length < self.thickness * 3:
             self.report({'WARNING'}, "The two ends are too close")
             return {'CANCELLED'}
-        out = make_chain(context, a, b, self.kind, self.slack, self.thickness, collide=self.collide,
+        th = fit_thickness(a, b, self.kind, self.slack, self.thickness)
+        out = make_chain(context, a, b, self.kind, self.slack, th, collide=self.collide,
                          owner=owner.name if owner else "")
         _select_only(context, [out])
+        if th > self.thickness * 1.0001:
+            from .measure import fmt
+            self.report({'WARNING'}, f"Long {('chain' if self.kind == 'CHAIN' else 'cable')}: thickness raised to "
+                                     f"{fmt(context.scene, th)} to stay within {MAX_LINKS} links")
         return {'FINISHED'}
 
 

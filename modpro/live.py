@@ -512,7 +512,7 @@ KINDS = [('CUBE', "Cube", ""), ('CYLINDER', "Cylinder", ""), ('SPHERE', "Sphere"
 
 
 class MODPRO_OT_place_on_live(bpy.types.Operator):
-    """Click on the live surface to stamp parts on it (right click or Esc to stop)"""
+    """Click on the live surface to stamp parts on it (right-click or Esc to stop)"""
     bl_idname = "modpro.place_on_live"
     bl_label = "Place on Live"
     bl_options = {'REGISTER', 'UNDO'}
@@ -539,7 +539,7 @@ class MODPRO_OT_place_on_live(bpy.types.Operator):
         self.placed = 0
         context.window.cursor_modal_set('CROSSHAIR')
         context.window_manager.modal_handler_add(self)
-        context.workspace.status_text_set("Place on Live: click to place  |  Right click / Esc: done")
+        context.workspace.status_text_set("Place on Live: click to place  |  Right-click / Esc: done")
         return {'RUNNING_MODAL'}
 
     def _end(self, context):

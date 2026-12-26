@@ -1,12 +1,15 @@
-<p align="center"><img src="branding/mako_mesh_icon_256.png" width="96" alt="Mako Mesh"></p>
-
-<h1 align="center">Mako Mesh</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/mako-lockup-dark.svg">
+    <img src="branding/mako-lockup-light.svg" width="360" alt="Mako Mesh">
+  </picture>
+</p>
 <p align="center"><b>Hard-surface modeling for Blender, with a History you can edit.</b><br>
-Blender 4.2+ · tested on 5.3.1 · GPL-3.0-or-later</p>
+Blender 4.5 LTS+ · tested on 4.5, 5.0–5.3 · GPL-3.0-or-later</p>
 
 ---
 
-Mako Mesh puts a fast, compact panel inside the 3D view and turns every Edit Mode action into a step you can change later. Model a part, go back to the third step, make the extrude deeper — everything after it rebuilds. Around that core: live cuts, smart bevels, an inset that never folds, Maya-grade Quad Draw retopology and a Sheet Rig for modeling on a model sheet.
+Mako Mesh puts a fast, compact panel inside the 3D view and turns every Edit Mode action into a step you can change later. Model a part, go back to the third step, make the extrude deeper — everything after it rebuilds. Around that core: live cuts, smart bevels, an inset that never folds, Quad Draw retopology and a Sheet Rig for modeling on a model sheet.
 
 ## Highlights
 
@@ -36,7 +39,7 @@ https://kayquedeleonai-droid.github.io/makomesh-blender/index.json
 
 ## Learn
 
-- [Manual](docs/manual/index.md) — one page per tool group, every shortcut, short how-tos.
+- [Manual](https://kayquedeleonai-droid.github.io/makomesh-blender/manual/) — one page per area, every tool, every shortcut (also as PDF on each release). Source: `docs/manual/src/`.
 - Hold **?** (or **F1**) over the viewport for every key, with the ones for your mode highlighted.
 - One-minute videos: History · Sheet Rig · Smart Inset · Quad Draw · Instant Cut · Dense meshes.
 - Demo scene: `python docs/tools/make_demo_scene.py` (run with Blender) builds a model sheet and a half-modeled prop to practise on.

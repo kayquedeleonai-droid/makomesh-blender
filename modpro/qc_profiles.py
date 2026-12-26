@@ -15,6 +15,7 @@ import re
 
 import bmesh
 import bpy
+from .editcheck import guard_poll
 from bpy.app.handlers import persistent
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 
@@ -343,6 +344,7 @@ pass / warn / fail per rule, with Select buttons"""
             self.report({'WARNING'}, "Select a mesh")
             return {'CANCELLED'}
         context.scene.modpro_qc_profile = self.profile
+        context.scene["modpro_qc_profile_user"] = 1     # the user's choice: exports keep it
         context.scene.modpro_qc_export = True        # working with studio profiles: QC on export
         results, passed = run(o, get_profile(self.profile))
         fails = [r["label"] for r in results if r["status"] == 'FAIL']
@@ -393,13 +395,14 @@ pass / warn / fail per rule, with Select buttons"""
         r.operator("modpro.qc_load_profile", text="Load…", icon='IMPORT')
 
 
+@guard_poll
 class MODPRO_OT_qc_select(bpy.types.Operator):
     """Select the elements that fail this QC rule (Edit Mode)"""
     bl_idname = "modpro.qc_select"
     bl_label = "Select QC Issue"
     bl_options = {'REGISTER', 'UNDO'}
 
-    key: EnumProperty(items=[(k, n, "") for k, n, _e in CHECKS])
+    key: EnumProperty(name="Issue", items=[(k, n, "") for k, n, _e in CHECKS])
 
     def execute(self, context):
         o = _mesh(context)
@@ -416,13 +419,18 @@ class MODPRO_OT_qc_select_part(bpy.types.Operator):
     bl_label = "Select QC Issue on Part"
     bl_options = {'REGISTER', 'UNDO'}
 
-    obj: StringProperty()
-    key: EnumProperty(items=[(k, n, "") for k, n, _e in CHECKS])
+    obj: StringProperty(name="Part", )
+    key: EnumProperty(name="Issue", items=[(k, n, "") for k, n, _e in CHECKS])
 
     def execute(self, context):
         o = bpy.data.objects.get(self.obj)
         if o is None or o.type != 'MESH':
             self.report({'WARNING'}, f"{self.obj} is gone")
+            return {'CANCELLED'}
+        from .editcheck import editable_reason
+        why = editable_reason(o)
+        if why:
+            self.report({'WARNING'}, why)
             return {'CANCELLED'}
         if context.mode != 'OBJECT':
             bpy.ops.object.mode_set(mode='OBJECT')
@@ -434,6 +442,14 @@ class MODPRO_OT_qc_select_part(bpy.types.Operator):
         n = select(o, self.key, get_profile(context.scene.modpro_qc_profile))
         self.report({'INFO'}, f"{o.name}: {n} selected ({LABEL[self.key]})")
         return {'FINISHED'}
+
+
+def _profile_picked(self, context):
+    """Any change of the scene's QC profile (panel, F9, scripts) is the user's pick: exports keep it."""
+    try:
+        self["modpro_qc_profile_user"] = 1
+    except Exception:
+        pass
 
 
 class MODPRO_OT_qc_save_profile(bpy.types.Operator):
@@ -456,6 +472,7 @@ class MODPRO_OT_qc_save_profile(bpy.types.Operator):
             return {'CANCELLED'}
         if not self.filepath:
             context.scene.modpro_qc_profile = normalize(prof)["name"]
+            context.scene["modpro_qc_profile_user"] = 1
             context.scene.modpro_qc_export = True        # working with studio profiles: QC on export
         self.report({'INFO'}, f"QC profile saved: {path}")
         return {'FINISHED'}
@@ -481,6 +498,7 @@ class MODPRO_OT_qc_load_profile(bpy.types.Operator):
             self.report({'ERROR'}, f"Not a QC profile: {e}")
             return {'CANCELLED'}
         context.scene.modpro_qc_profile = prof["name"]
+        context.scene["modpro_qc_profile_user"] = 1
         context.scene.modpro_qc_export = True        # working with studio profiles: QC on export
         self.report({'INFO'}, f"QC profile '{prof['name']}' loaded")
         return {'FINISHED'}
@@ -497,7 +515,8 @@ classes = (MODPRO_OT_qc_run, MODPRO_OT_qc_select, MODPRO_OT_qc_select_part, MODP
 def register():
     for c in classes:
         bpy.utils.register_class(c)
-    bpy.types.Scene.modpro_qc_profile = StringProperty(name="QC Profile", default="Film hero subD")
+    bpy.types.Scene.modpro_qc_profile = StringProperty(name="QC Profile", default="Film hero subD",
+                                                       update=_profile_picked)
     bpy.types.Scene.modpro_qc_export = BoolProperty(
         name="Studio QC before export", default=False,
         description="Export Ready checks the parts with the QC profile first (turned on when you use Studio QC)")

@@ -15,6 +15,7 @@ from collections import deque
 
 import bmesh
 import bpy
+from .editcheck import guard_poll
 from bpy.props import EnumProperty, FloatProperty, IntProperty
 from mathutils import Vector
 
@@ -26,7 +27,7 @@ ISSUES = [
     ('BORDERS', "Open borders", "Edges with a single face (holes)"),
     ('LAMINA', "Lamina faces", "Faces that use exactly the same vertices as another face"),
     ('ZERO_AREA', "Zero area", "Faces with no area and zero-length edges"),
-    ('FLIPPED', "Flipped normals", "Faces facing the opposite way from their neighbours (or inward)"),
+    ('FLIPPED', "Flipped normals", "Faces facing the opposite way from their neighbors (or inward)"),
     ('LOOSE', "Loose geometry", "Vertices without edges and edges without faces"),
     ('SCALE', "Unapplied scale", "The object's scale isn't 1 (or is negative): apply it before rigging"),
     ('SYMMETRY', "Not symmetric (X)", "Vertices without a mirror partner across X (topology or position)"),
@@ -792,7 +793,7 @@ loose geometry, unapplied scale and X symmetry, with a Select button for each is
 
     use_modifiers: bpy.props.BoolProperty(
         name="Modifier Result", default=True,
-        description="Check what you see (the mesh with its modifiers: booleans, bevels...). Off = the base mesh")
+        description="Check what you see (the mesh with its modifiers: booleans, bevels…). Off = the base mesh")
 
     def execute(self, context):
         o = _mesh(context)
@@ -838,7 +839,7 @@ loose geometry, unapplied scale and X symmetry, with a Select button for each is
             n = c.get(k, 0)
             row = col.row(align=True)
             row.label(text=name, icon='CHECKBOX_HLT' if not n else 'ERROR')
-            row.label(text=str(n) if k != 'SCALE' else ("ok" if not n else "apply"))
+            row.label(text=str(n) if k != 'SCALE' else ("OK" if not n else "Apply"))
             if n and ELEM.get(k):
                 op = row.operator("modpro.check_select", text="Select")
                 op.issue = k
@@ -855,13 +856,14 @@ loose geometry, unapplied scale and X symmetry, with a Select button for each is
         r.operator("modpro.mirror_topology", text="Mirror −X → +X").direction = 'NEG'
 
 
+@guard_poll
 class MODPRO_OT_check_select(bpy.types.Operator):
     """Select the elements of this issue (Edit Mode)"""
     bl_idname = "modpro.check_select"
     bl_label = "Select Issue"
     bl_options = {'REGISTER', 'UNDO'}
 
-    issue: EnumProperty(items=[(k, n, d) for k, n, d in ISSUES])
+    issue: EnumProperty(name="Issue", items=[(k, n, d) for k, n, d in ISSUES])
 
     @classmethod
     def description(cls, context, props):
@@ -869,7 +871,11 @@ class MODPRO_OT_check_select(bpy.types.Operator):
 
     def execute(self, context):
         o = _mesh(context)
-        if o is None or ELEM.get(self.issue) is None:
+        if o is None:
+            self.report({'WARNING'}, "Select a mesh part first")
+            return {'CANCELLED'}
+        if ELEM.get(self.issue) is None:
+            self.report({'INFO'}, f"{ISSUE_NAMES.get(self.issue, self.issue)}: nothing to select in the mesh")
             return {'CANCELLED'}
         n = select_issue(o, self.issue)
         self.report({'INFO'}, f"{n} selected ({ISSUE_NAMES[self.issue]})")

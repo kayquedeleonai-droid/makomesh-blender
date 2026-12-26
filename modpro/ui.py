@@ -198,7 +198,7 @@ class VIEW3D_PT_modpro_create(ModProPanel, bpy.types.Panel):
         from . import sdf as SDF
         if not SDF.draw_settings(layout, context.active_object):
             layout.label(text="Select parts and SDF Blend: they melt into one form", icon='INFO')
-        subtitle(layout, "Splines (curves, like 3ds Max)", "spline_edit")
+        subtitle(layout, "Splines (editable curves)", "spline_edit")
         g = big_grid(layout, 4, 1.3)
         for kind, text, ic in (('LINE', "Line", "shape_line"), ('ARC', "Arc", "shape_arc"),
                                ('HELIX', "Helix", "shape_helix"), ('RECT', "Rectangle", "shape_rect"),
@@ -224,7 +224,7 @@ class VIEW3D_PT_modpro_create(ModProPanel, bpy.types.Panel):
             if k in {'CIRCLE', 'NGON', 'STAR', 'DONUT', 'EGG', 'ARC', 'HELIX', 'TEXT'}:
                 col.prop(sh, "radius", text="Size" if k == 'TEXT' else "Radius")
             if k in {'CIRCLE', 'NGON', 'ELLIPSE', 'DONUT', 'EGG', 'ARC', 'HELIX'}:
-                col.prop(sh, "sides", text="Segments per turn" if k == 'HELIX' else "Sides")
+                col.prop(sh, "sides", text="Segments per Turn" if k == 'HELIX' else "Sides")
             if k == 'STAR':
                 col.prop(sh, "sides", text="Points")
             if k in {'STAR', 'DONUT', 'EGG'}:
@@ -642,7 +642,7 @@ class VIEW3D_PT_modpro_curves(ModProPanel, bpy.types.Panel):
             col.prop(cu, "bevel_depth", text="Tube Radius")
             col.prop(cu, "bevel_resolution", text="Divisions Around")
             col.prop(cu, "use_fill_caps", text="Cap Ends")
-            col.prop(cu, "extrude", text="Flatten / stretch")
+            col.prop(cu, "extrude", text="Flatten / Stretch")
         row = layout.row()
         row.scale_y = 1.2
         row.operator("modpro.curve_to_mesh", icon_value=icon("to_mesh"))
@@ -691,7 +691,7 @@ class VIEW3D_PT_modpro_origin(ModProPanel, bpy.types.Panel):
         row.scale_y = 1.3
         op(row, "modpro.origin", "Apply Point", "o_point", mode='POINT')
         if s.live and s.kind != 'NONE':
-            box.prop(ui, "origin_keep", text="Keep pinned when parameters change")
+            box.prop(ui, "origin_keep", text="Keep Pinned When Parameters Change")
             if s.anchor_on:
                 names = {'MIN': "min", 'CENTER': "centro", 'MAX': "max"}
                 zn = {'MIN': "base", 'CENTER': "meio", 'MAX': "topo"}
@@ -1050,7 +1050,7 @@ class VIEW3D_PT_modpro_deform(ModProPanel, bpy.types.Panel):
         row = layout.row()
         row.scale_y = 1.4
         row.operator("modpro.radial_array", icon_value=icon("radial"))
-        layout.label(text="Tip: Shift+S > Cursor to Selected", icon='INFO')
+        layout.label(text="Tip: Shift+S › Cursor to Selected", icon='INFO')
 
 
 # 7 ---------------------------------------------------------------------------
@@ -1144,7 +1144,7 @@ class VIEW3D_PT_modpro_finish(ModProPanel, bpy.types.Panel):
     def draw(self, context):
         layout = self.layout
         obj = context.active_object
-        subtitle(layout, "Weld (select 2-4 parts that touch)", "weld")
+        subtitle(layout, "Weld (select 2–4 parts that touch)", "weld")
         g = big_grid(layout, 3, 1.3)
         op(g, "modpro.weld", "Weld Beads", "weld", style='BEADS')
         op(g, "modpro.weld", "Smooth", "weld_smooth", style='SMOOTH')
@@ -1193,7 +1193,7 @@ class VIEW3D_PT_modpro_finish(ModProPanel, bpy.types.Panel):
                                  depress=bev.limit_method == 'WEIGHT')
                 b.mode = 'WEIGHT'
             from .smooth import preview_state, smooth_mod
-            subtitle(layout, "Sub-D (Smooth Preview)", "sm_smooth")
+            subtitle(layout, "SubD (Smooth Preview)", "sm_smooth")
             state = preview_state(obj)
             g = big_grid(layout, 3, 1.4)
             for mode, label, ic in (('1', "1 Cage", "sm_cage"), ('2', "2 Both", "sm_both"), ('3', "3 Smooth", "sm_smooth")):
@@ -1275,7 +1275,7 @@ class VIEW3D_PT_modpro_retopo(ModProPanel, bpy.types.Panel):
         for t in ("Click: dot · drag a vertex onto another: they weld",
                   "Shift: quad from the nearest points · by an open corner: completes it",
                   "Ctrl by an inner edge: edge loop · by the border: extend",
-                  "Tab + drag: strip · Shift + drag: relax · X: symmetry"):
+                  "Tab+drag: strip · Shift+drag: relax · X: symmetry"):
             col.label(text=t)
         subtitle(layout, "3 · Or let Mako do it", "retopo")
         draw_smart_retopo(layout, context)
@@ -1430,7 +1430,7 @@ class VIEW3D_PT_modpro_sim(ModProPanel, bpy.types.Panel):
         row.prop(ui, "sim_slack")
         row.prop(ui, "sim_thickness")
         if obj is not None and obj.rigid_body is not None:
-            _sim_settings(layout, "Rigid body", obj.rigid_body,
+            _sim_settings(layout, "Rigid Body", obj.rigid_body,
                            [("type", "Type"), ("collision_shape", "Shape"), ("mass", "Mass"),
                             ("friction", "Friction"), ("restitution", "Bounciness")])
 
@@ -1454,7 +1454,7 @@ class VIEW3D_PT_modpro_sim(ModProPanel, bpy.types.Panel):
                     props.append(("uniform_pressure_force", "Pressure"))
                 _sim_settings(layout, "Cloth", cl.settings, props)
             if any(m.type == 'SOFT_BODY' for m in obj.modifiers):
-                _sim_settings(layout, "Soft body", obj.soft_body,
+                _sim_settings(layout, "Soft Body", obj.soft_body,
                                [("pull", "Stretch"), ("push", "Squash"), ("bend", "Bending"), ("damping", "Damping"),
                                 ("mass", "Mass")])
 
@@ -1508,7 +1508,7 @@ class VIEW3D_PT_modpro_sim(ModProPanel, bpy.types.Panel):
             if ds.cache_type == 'REPLAY':
                 box.label(text="Plays live: press Play to watch it", icon='PLAY')
             if sim_fire.baking():
-                box.label(text="Baking... progress in the status bar (Esc stops)", icon='SORTTIME')
+                box.label(text="Baking… progress shows in the status bar (Esc stops)", icon='SORTTIME')
             row = box.row(align=True)
             row.scale_y = 1.3
             op(row, "modpro.sim_fire_bake", "Bake in Background", "bake", free='BAKE')
@@ -1766,7 +1766,7 @@ class VIEW3D_PT_modpro_measure(ModProPanel, bpy.types.Panel):
         box = layout.box()
         if cur:
             row = box.row()
-            row.label(text=f"1 unit = 1 m · shown in {measure.UNITS[cur][2]} · parts born real size", icon='CHECKMARK')
+            row.label(text=f"1 unit = 1 m · shown in {measure.UNITS[cur][2]} · new parts at real size", icon='CHECKMARK')
             row.operator("modpro.real_scale", text="", icon='X').off = True
         else:
             box.label(text="Off: parts use Mako's classic sizes", icon='INFO')
@@ -1826,7 +1826,7 @@ class VIEW3D_PT_modpro_measure(ModProPanel, bpy.types.Panel):
         if ui.scale_checked:
             box = layout.box()
             if not measure.CHECK:
-                box.label(text="Everything is at a sane scale", icon='CHECKMARK')
+                box.label(text="Every part has a clean scale (1, 1, 1)", icon='CHECKMARK')
             else:
                 for name, problem, _fix in measure.CHECK[:12]:
                     row = box.row(align=True)
@@ -1836,7 +1836,7 @@ class VIEW3D_PT_modpro_measure(ModProPanel, bpy.types.Panel):
                     else:
                         row.label(text=problem, icon='ERROR')
                 if len(measure.CHECK) > 12:
-                    box.label(text=f"... and {len(measure.CHECK) - 12} more")
+                    box.label(text=f"… and {len(measure.CHECK) - 12} more")
                 if any(f for _n, _p, f in measure.CHECK):
                     op(box, "modpro.scale_check", "Apply Scale on Listed Parts", "set_size", fix=True)
 
@@ -1858,7 +1858,7 @@ class VIEW3D_PT_modpro_view(ModProPanel, bpy.types.Panel):
         box.operator("modpro.hud_reset", icon='PIVOT_BOUNDBOX')
         box = layout.box()
         box.label(text="Mako Panel", icon='WINDOW')
-        box.prop(ui, "panel_show", text="Show in the viewport", toggle=True)
+        box.prop(ui, "panel_show", text="Show in Viewport", toggle=True)
         box.row().prop(ui, "panel_tone", expand=True)       # one panel style (A2); Classic stays in code only
         box.prop(ui, "panel_darkness", slider=True)
         box.prop(ui, "pivot_bar")
@@ -1876,7 +1876,7 @@ class VIEW3D_PT_modpro_view(ModProPanel, bpy.types.Panel):
                        depress=(cur == k) or (k == "DEFAULT" and not cur)).theme = k
         subtitle(layout, "Studio Light (product-photo lighting)", "studio")
         row = layout.row(align=True)
-        for k, t in (('GREY', "Studio Grey"), ('DARK', "Studio Dark"), ('WHITE', "Studio White")):
+        for k, t in (('GREY', "Studio Gray"), ('DARK', "Studio Dark"), ('WHITE', "Studio White")):
             row.operator("modpro.studio", text=t, icon_value=icon("studio")).look = k
         if bpy.data.collections.get("Mako Studio") is not None:
             layout.operator("modpro.studio", text="Remove Studio", icon='X').remove = True
@@ -1884,6 +1884,7 @@ class VIEW3D_PT_modpro_view(ModProPanel, bpy.types.Panel):
         g = layout.grid_flow(columns=3, even_columns=True, align=True)
         g.operator("modpro.shortcuts", icon_value=icon("shortcuts"))
         g.operator("modpro.bug_report", icon_value=icon("bug_report"))
+        g.operator("modpro.feedback", text="Send Feedback", icon_value=icon("feedback"))
         g.operator("modpro.check_update", text="Updates", icon_value=icon("update"))
         g.operator("modpro.shortcut_sheet", text="Shortcut Sheet", icon_value=icon("shortcuts"))
         g.operator("modpro.tour", text="Tour", icon_value=icon("play"))
@@ -1915,12 +1916,12 @@ class VIEW3D_PT_modpro_view(ModProPanel, bpy.types.Panel):
             return
         row = layout.row()
         row.scale_y = 1.4
-        row.prop(ov, "show_wireframes", text="Wireframe over solid (all)", toggle=True,
+        row.prop(ov, "show_wireframes", text="Wireframe Over Solid (all)", toggle=True,
                  icon_value=icon("wire"))
         col = layout.column(align=True)
         col.active = ov.show_wireframes
         col.prop(ov, "wireframe_opacity", text="Opacity", slider=True)
-        col.prop(ov, "wireframe_threshold", text="Visible edges", slider=True)
+        col.prop(ov, "wireframe_threshold", text="Visible Edges", slider=True)
         obj = context.active_object
         if obj and obj.type in {'MESH', 'CURVE'}:
             box = layout.box()
@@ -1934,6 +1935,7 @@ class MODPRO_OT_tweak_done(bpy.types.Operator):
     """Finish adjusting: the action stays as it is and the balloon closes"""
     bl_idname = "modpro.tweak_done"
     bl_label = "Finish Adjusting"
+    bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
         tw.finish(context)

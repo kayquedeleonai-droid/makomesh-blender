@@ -93,8 +93,12 @@ def _enable(module):
         loaded, _state = addon_utils.check(module)
         if not loaded:
             addon_utils.enable(module, default_set=False)
-    except Exception:
-        pass
+    except Exception as ex:
+        try:
+            from .support import log_error
+            log_error(f"enable {module}", ex)
+        except Exception:
+            pass
 
 
 def is_helper(o):
@@ -183,6 +187,13 @@ def default_path(context, preset):
     return os.path.join(folder, bpy.path.clean_name(base) + EXT[preset])
 
 
+def usd_has_units():
+    try:
+        return "convert_scene_units" in bpy.ops.wm.usd_export.get_rna_type().properties
+    except Exception:
+        return False
+
+
 def run_export(context, preset, filepath, objs, stl_units='MM', keep=frozenset({'MIRROR'}), cage_units='M'):
     os.makedirs(os.path.dirname(os.path.abspath(filepath)) or ".", exist_ok=True)
     saved = cage_mods_off(objs, keep, preset) if preset in CAGE_PRESETS else []
@@ -220,22 +231,26 @@ def run_export(context, preset, filepath, objs, stl_units='MM', keep=frozenset({
                                          apply_unit_scale=True, axis_forward='X', axis_up='Z',
                                          mesh_smooth_type='FACE', use_tspace=True, **common)
         elif preset == 'STL':
-            scale = 1000.0 if stl_units == 'MM' else 1.0
+            # Blender units -> meters (Unit Scale), then meters -> mm for slicers
+            scale = (1000.0 if stl_units == 'MM' else 1.0) * scene_unit_scale(context.scene)
             bpy.ops.wm.stl_export(filepath=filepath, export_selected_objects=True, apply_modifiers=True,
                                   global_scale=scale, ascii_format=False)
         elif preset == 'OBJ':
             bpy.ops.wm.obj_export(filepath=filepath, export_selected_objects=True, apply_modifiers=True,
                                   export_materials=True, forward_axis='NEGATIVE_Z', up_axis='Y')
         elif preset == 'USD_CAGE':
-            bpy.ops.wm.usd_export(filepath=filepath, selected_objects_only=True, export_subdivision='BEST_MATCH',
-                                  evaluation_mode='VIEWPORT', export_animation=False, export_materials=True,
-                                  export_uvmaps=True, export_normals=False, triangulate_meshes=False,
-                                  convert_scene_units='CENTIMETERS' if cage_units == 'CM' else 'METERS')
+            kw = dict(filepath=filepath, selected_objects_only=True, export_subdivision='BEST_MATCH',
+                      evaluation_mode='VIEWPORT', export_animation=False, export_materials=True,
+                      export_uvmaps=True, export_normals=False, triangulate_meshes=False)
+            if _op_has("wm.usd_export", "convert_scene_units"):         # Blender 4.4+
+                kw["convert_scene_units"] = 'CENTIMETERS' if cage_units == 'CM' else 'METERS'
+            bpy.ops.wm.usd_export(**kw)
         elif preset == 'ABC_CAGE':
             f = context.scene.frame_current
             bpy.ops.wm.alembic_export(filepath=filepath, selected=True, start=f, end=f, subdiv_schema=True,
                                       apply_subdiv=False, evaluation_mode='VIEWPORT', uvs=True, normals=False,
-                                      triangulate=False, global_scale=100.0 if cage_units == 'CM' else 1.0,
+                                      triangulate=False,
+                                      global_scale=(100.0 if cage_units == 'CM' else 1.0) * scene_unit_scale(context.scene),
                                       as_background_job=False)
     finally:
         temp = []
@@ -255,6 +270,23 @@ def run_export(context, preset, filepath, objs, stl_units='MM', keep=frozenset({
             if o.name in context.view_layer.objects:
                 o.select_set(True)
         context.view_layer.objects.active = prev_act
+
+
+def scene_unit_scale(scene):
+    """Meters per Blender unit (Scene > Units > Unit Scale); 1 when the unit system is None."""
+    us = scene.unit_settings
+    if us.system == 'NONE' or not us.scale_length or us.scale_length <= 0:
+        return 1.0
+    return float(us.scale_length)
+
+
+def _op_has(idname, prop):
+    """Does this Blender's operator have that property (options added in newer versions)?"""
+    try:
+        mod, name = idname.split(".")
+        return prop in getattr(getattr(bpy.ops, mod), name).get_rna_type().properties
+    except Exception:
+        return False
 
 
 class MODPRO_OT_export(bpy.types.Operator):
@@ -307,7 +339,7 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
         row.prop(self, "qc_first")
         sub = row.row()
         sub.active = qc_wanted(context, self.qc_first)
-        sub.label(text=context.scene.modpro_qc_profile)
+        sub.label(text=qc_profile_for(context, self.preset))
         if self.preset == 'STL':
             col.prop(self, "stl_units")
         if self.preset in CAGE_PRESETS:
@@ -327,7 +359,7 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
             self.report({'WARNING'}, "Nothing to export (select parts, or turn off Selected Only)")
             return {'CANCELLED'}
         if qc_wanted(context, self.qc_first) and not self.force:
-            rep = qc_gate(context, objs)
+            rep = qc_gate(context, objs, self.preset)
             if rep is not None and not rep["passed"]:
                 PENDING.clear()
                 PENDING.update(preset=self.preset, filepath=path, selected_only=self.selected_only,
@@ -356,6 +388,9 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
                 self.report({'WARNING'}, msg + f" · not watertight: {names} open edges")
                 return {'FINISHED'}
             msg += " · watertight ✓"
+        if self.preset == 'USD_CAGE' and self.cage_units == 'CM' and not usd_has_units():
+            self.report({'WARNING'}, msg + " · in meters: USD centimeters need Blender 4.4 or later")
+            return {'FINISHED'}
         self.report({'INFO'}, msg)
         return {'FINISHED'}
 
@@ -376,12 +411,25 @@ def qc_wanted(context, mode):
     return bool(getattr(context.scene, "modpro_qc_export", False))
 
 
-def qc_gate(context, objs):
-    """Run the scene's Studio QC profile on the mesh parts about to be exported. Returns
+GAME_PRESETS = {'GLB', 'FBX_UNITY', 'FBX_UNREAL'}
+
+
+def qc_profile_for(context, preset=None):
+    """The QC profile an export is checked with. A game export on the untouched default ("Film hero subD", which
+    wants a subD cage) is checked as a "Game prop" instead; a profile the user picked, loaded or saved is kept."""
+    scene = context.scene
+    name = getattr(scene, "modpro_qc_profile", "") or ""
+    if preset in GAME_PRESETS and name == "Film hero subD" and not scene.get("modpro_qc_profile_user"):
+        return "Game prop"
+    return name
+
+
+def qc_gate(context, objs, preset=None):
+    """Run the Studio QC profile (qc_profile_for) on the mesh parts about to be exported. Returns
     {"profile", "passed", "parts": {name: {"passed", "results"}}} or None when there is no profile / no mesh."""
     try:
         from . import qc_profiles as QP
-        prof = QP.get_profile(context.scene.modpro_qc_profile)
+        prof = QP.get_profile(qc_profile_for(context, preset))
     except Exception:
         return None
     if prof is None:
@@ -404,7 +452,7 @@ def qc_gate(context, objs):
 class MODPRO_OT_export_qc_report(bpy.types.Operator):
     """Studio QC stopped the export: what fails, part by part, with Select buttons and Export Anyway"""
     bl_idname = "modpro.export_qc_report"
-    bl_label = "Export: Studio QC report"
+    bl_label = "Export: Studio QC Report"
     bl_options = {'INTERNAL'}
 
     def invoke(self, context, event):

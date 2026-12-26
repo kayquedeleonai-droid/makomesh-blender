@@ -11,6 +11,7 @@ or more open loops) gets a cut joining its loops. Unwrap (angle based), the same
 pack into 0-1 or across UDIM tiles (each tile keeps the same density)."""
 import heapq
 import math
+import time
 
 import bpy
 import bmesh
@@ -231,15 +232,34 @@ def _scale_uv(faces, uv, k, about):
             l[uv].uv = about + (l[uv].uv - about) * k
 
 
+TARGET_COVERAGE = 0.70        # share of the 0-1 square the islands should fill
+MAX_SPLITS = 6                # at most this many extra cuts to reach it
+SPLIT_FACES = 20000           # denser parts get no extra cuts (each try is a full unwrap + pack)
+SPLIT_SECONDS = 45.0          # safety net only: no new cut after this long
+
+
 def auto_unwrap(context, objs, angle=math.radians(60), patch_borders=True, hard_edges=True, use_angle=True,
-                keep_existing=True, margin=0.01, udim_tiles=1, tex_size=2048, rotate=True):
-    """Seams + unwrap + equal density + pack for objs (meshes). Returns a dict report."""
-    rep = {"seams": 0, "islands": 0, "tiles": udim_tiles, "density_spread": 0.0}
+                keep_existing=True, margin=None, udim_tiles=1, tex_size=2048, rotate=True, margin_px=4,
+                target_coverage=TARGET_COVERAGE):
+    """Seams + unwrap + equal density + pack for objs (meshes). Returns a dict report (coverage = share of the
+    0-1 square, or of the tiles, covered by islands). margin: in UV units; None = margin_px pixels of tex_size.
+    Hidden faces stay hidden and the face selection comes back as it was."""
+    rep = {"seams": 0, "islands": 0, "tiles": udim_tiles, "density_spread": 0.0, "coverage": 0.0, "splits": 0}
     objs = [o for o in objs if o.type == 'MESH' and len(o.data.polygons)]
     if not objs:
         return None
     if context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
+    if margin is None:
+        margin = max(0.0, margin_px) / float(max(16, tex_size))
+    saved = {}
+    for o in objs:
+        ps = o.data.polygons
+        hid = [False] * len(ps)
+        sel = [False] * len(ps)
+        ps.foreach_get("hide", hid)
+        ps.foreach_get("select", sel)
+        saved[o.name] = (hid, sel)
     for o in context.selected_objects:
         o.select_set(False)
     for o in objs:
@@ -257,20 +277,106 @@ def auto_unwrap(context, objs, angle=math.radians(60), patch_borders=True, hard_
     sync = ts.use_uv_select_sync
     ts.use_uv_select_sync = False             # UV ops act on the selected faces only (UDIM packs tile by tile)
     try:
-        _unwrap_pack(context, objs, rep, margin, udim_tiles, tex_size, rotate)
+        _unwrap_pack(context, objs, rep, margin, udim_tiles, tex_size, rotate, target_coverage)
     finally:
         ts.use_uv_select_sync = sync
         if context.mode != 'OBJECT':
             bpy.ops.object.mode_set(mode='OBJECT')
+        for o in objs:                               # the user's hidden faces and selection come back
+            hid, sel = saved.get(o.name, (None, None))
+            if hid is not None and len(hid) == len(o.data.polygons):
+                restore_faces(o.data, hid, sel)
+            o["modpro_uv_coverage"] = round(rep.get("coverage", 0.0) * 100.0, 1)
     return rep
 
 
-def _unwrap_pack(context, objs, rep, margin, udim_tiles, tex_size, rotate):
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.reveal()
+def restore_faces(me, hid, sel):
+    """Face hide / select flags back, vertices and edges following their faces."""
+    me.polygons.foreach_set("select", sel)
+    me.polygons.foreach_set("hide", hid)
+    vsel = [False] * len(me.vertices)
+    vhid = [True] * len(me.vertices)
+    esel = [False] * len(me.edges)
+    ehid = [True] * len(me.edges)
+    ek = {k: i for i, k in enumerate(me.edge_keys)}
+    for p in me.polygons:
+        for v in p.vertices:
+            vsel[v] = vsel[v] or p.select
+            vhid[v] = vhid[v] and p.hide
+        for k in p.edge_keys:
+            i = ek.get(k)
+            if i is not None:
+                esel[i] = esel[i] or p.select
+                ehid[i] = ehid[i] and p.hide
+    me.vertices.foreach_set("select", vsel)
+    me.vertices.foreach_set("hide", vhid)
+    me.edges.foreach_set("select", esel)
+    me.edges.foreach_set("hide", ehid)
+    me.update()
+
+
+def uv_coverage(objs, tiles=1):
+    """Share of the UV square (or of the tiles) covered by the islands (edit-mode bmesh)."""
+    tot = 0.0
+    for o in objs:
+        bm = bmesh.from_edit_mesh(o.data)
+        uv = bm.loops.layers.uv.active
+        if uv is None:
+            continue
+        tot += sum(_poly_area2([l[uv].uv for l in f.loops]) for f in bm.faces)
+    return tot / max(1, tiles)
+
+
+def _pack(margin, rotate, shape, rot_method='CARDINAL'):
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.select_all(action='SELECT')
+    kw = dict(udim_source='CLOSEST_UDIM', rotate=rotate, scale=True, margin=margin, shape_method=shape)
+    try:
+        bpy.ops.uv.pack_islands(rotate_method=rot_method, margin_method='ADD', **kw)
+    except TypeError:                                # older Blender: no rotate / margin method
+        bpy.ops.uv.pack_islands(**kw)
+
+
+def _mean_fill(objs):
+    """Area-weighted share of their bounding boxes the islands fill (1 = rectangles: box packing is exact)."""
+    tot = acc = 0.0
+    for o in objs:
+        bm = bmesh.from_edit_mesh(o.data)
+        uv = bm.loops.layers.uv.active
+        for faces in _islands(bm, lambda e: e.seam or len(e.link_faces) != 2):
+            fill, a = _island_fill(faces, uv)
+            tot += a
+            acc += a * fill
+    return acc / tot if tot > 0 else 1.0
+
+
+def _snapshot(objs):
+    out = []
+    for o in objs:
+        bm = bmesh.from_edit_mesh(o.data)
+        uv = bm.loops.layers.uv.active
+        out.append((o, [e.seam for e in bm.edges], [l[uv].uv.copy() for f in bm.faces for l in f.loops]))
+    return out
+
+
+def _restore(snap):
+    for o, seams, uvs in snap:
+        bm = bmesh.from_edit_mesh(o.data)
+        uv = bm.loops.layers.uv.active
+        for e, sm in zip(bm.edges, seams):
+            e.seam = sm
+        it = iter(uvs)
+        for f in bm.faces:
+            for l in f.loops:
+                l[uv].uv = next(it)
+        bmesh.update_edit_mesh(o.data, loop_triangles=False, destructive=False)
+
+
+def _unwrap_all(objs, margin):
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=margin)
+    recut = 0
     for _round in range(4):                          # islands that came out stretched or folded: cut in two, redo
         cut = 0
         for o in objs:
@@ -280,12 +386,16 @@ def _unwrap_pack(context, objs, rep, margin, udim_tiles, tex_size, rotate):
                 if len(faces) >= 8 and island_bad(faces, uv, o.matrix_world):
                     cut += _cut_closed(faces)
             bmesh.update_edit_mesh(o.data, loop_triangles=False, destructive=False)
-        rep["recut"] = rep.get("recut", 0) + cut
+        recut += cut
         if not cut:
             break
         bpy.ops.mesh.select_all(action='SELECT')
         bpy.ops.uv.select_all(action='SELECT')
         bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=margin)
+    return recut
+
+
+def _equal_density(objs, tex_size):
     for o in objs:                                   # the same texel density on every island of every part
         bm = bmesh.from_edit_mesh(o.data)
         uv = bm.loops.layers.uv.active
@@ -297,11 +407,87 @@ def _unwrap_pack(context, objs, rep, margin, udim_tiles, tex_size, rotate):
                 c = sum(cs, Vector((0.0, 0.0))) / len(cs)
                 _scale_uv(faces, uv, (1024.0 / tex_size) / d, c)
         bmesh.update_edit_mesh(o.data, loop_triangles=False, destructive=False)
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.select_all(action='SELECT')
+
+
+def _island_fill(faces, uv):
+    """UV area of the island / area of its bounding box (1 = a rectangle, ~0.785 = a disk, low = an L or a ring)."""
+    us = [l[uv].uv for f in faces for l in f.loops]
+    w = max(u.x for u in us) - min(u.x for u in us)
+    h = max(u.y for u in us) - min(u.y for u in us)
+    a = sum(_poly_area2([l[uv].uv for l in f.loops]) for f in faces)
+    return (a / (w * h) if w * h > 1e-12 else 1.0), a
+
+
+def _split_worst(objs, min_faces=24):
+    """Cut the island that wastes the most room (big, and far from filling its box) in two. Returns the new seam
+    edges as (object, edge index) to take back if it did not help, or [] when nothing is worth cutting."""
+    best = None
+    for o in objs:
+        bm = bmesh.from_edit_mesh(o.data)
+        uv = bm.loops.layers.uv.active
+        for faces in _islands(bm, lambda e: e.seam or len(e.link_faces) != 2):
+            if len(faces) < min_faces:
+                continue
+            fill, a = _island_fill(faces, uv)
+            waste = a * (1.0 / max(fill, 1e-3) - 1.0)
+            if fill < 0.9 and (best is None or waste > best[0]):
+                best = (waste, o, faces)
+    if best is None:
+        return []
+    _w, o, faces = best
+    bm = bmesh.from_edit_mesh(o.data)
+    bm.edges.index_update()
+    before = {e for f in faces for e in f.edges if e.seam}
+    _cut_closed(faces)
+    new = [(o, e.index) for f in faces for e in f.edges if e.seam and e not in before]
+    bmesh.update_edit_mesh(o.data, loop_triangles=False, destructive=False)
+    return list(set(new))
+
+
+def _unwrap_pack(context, objs, rep, margin, udim_tiles, tex_size, rotate, target=TARGET_COVERAGE):
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.reveal(select=False)                # every face is unwrapped; auto_unwrap hides them again after
+    rep["recut"] = _unwrap_all(objs, margin)
+    _equal_density(objs, tex_size)
     if udim_tiles <= 1:
-        bpy.ops.uv.pack_islands(udim_source='CLOSEST_UDIM', rotate=rotate, scale=True, margin=margin,
-                                shape_method='CONCAVE')
+        nf = sum(len(o.data.polygons) for o in objs)
+
+        def pack():
+            # box-like islands (hard-surface parts): rectangle packing, instant and as tight as it gets for them.
+            # Rounded islands (organic): Blender's shape packer nests them (it is slow on a few box islands)
+            _pack(margin, rotate, 'AABB')
+            c = uv_coverage(objs)
+            if c >= target or _mean_fill(objs) > 0.9:
+                return c
+            snap = _snapshot(objs)
+            _pack(margin, rotate, 'CONCAVE')
+            c2 = uv_coverage(objs)
+            if c2 < c:
+                _restore(snap)
+                return c
+            return c2
+        cov = pack()
+        # still under the target: cut the island wasting the most room in two, unwrap and pack again; the best
+        # layout seen is kept (cuts that did not help are taken back)
+        best = (cov, _snapshot(objs), 0) if cov < target else None
+        t0 = time.time()
+        k = 0
+        for k in range(MAX_SPLITS if target > 0 and nf <= SPLIT_FACES else 0):
+            if cov >= target or time.time() - t0 > SPLIT_SECONDS:
+                break
+            if not _split_worst(objs):
+                break
+            _unwrap_all(objs, margin)
+            _equal_density(objs, tex_size)
+            cov = pack()
+            if cov > best[0]:
+                best = (cov, _snapshot(objs) if cov < target else None, k + 1)
+        if best is not None:
+            if best[0] > cov and best[1] is not None:
+                _restore(best[1])
+                cov = best[0]
+            rep["splits"] = best[2]
+        rep["coverage"] = cov
     else:
         per_obj = []
         for o in objs:
@@ -338,8 +524,12 @@ def _unwrap_pack(context, objs, rep, margin, udim_tiles, tex_size, rotate):
                 bm.select_flush_mode()
                 bmesh.update_edit_mesh(o.data, loop_triangles=False, destructive=False)
             bpy.ops.uv.select_all(action='SELECT')
-            bpy.ops.uv.pack_islands(udim_source='CLOSEST_UDIM', rotate=rotate, scale=True, margin=margin,
-                                    shape_method='CONCAVE')
+            try:
+                bpy.ops.uv.pack_islands(udim_source='CLOSEST_UDIM', rotate=rotate, rotate_method='CARDINAL',
+                                        scale=True, margin_method='FRACTION', margin=margin, shape_method='CONCAVE')
+            except TypeError:
+                bpy.ops.uv.pack_islands(udim_source='CLOSEST_UDIM', rotate=rotate, scale=True, margin=margin,
+                                        shape_method='CONCAVE')
             off = Vector((t % 10, t // 10))
             for o, faces in mine:
                 uv = bmesh.from_edit_mesh(o.data).loops.layers.uv.active
@@ -366,6 +556,7 @@ def _unwrap_pack(context, objs, rep, margin, udim_tiles, tex_size, rotate):
             _scale_uv(faces, uv, k, Vector((t % 10, t // 10)))
         for o in objs:
             bmesh.update_edit_mesh(o.data, loop_triangles=False, destructive=False)
+        rep["coverage"] = uv_coverage(objs, udim_tiles)
     # report: islands and how even the density came out
     ds = []
     for o in objs:
@@ -399,8 +590,12 @@ density everywhere and pack (0-1 or UDIM tiles). Closed parts and tubes are open
     udim_tiles: IntProperty(name="UDIM Tiles", default=1, min=1, max=20,
                             description="1 = everything in 0-1; more = spread the islands over UDIM tiles "
                                         "(1001, 1002...) at the same texel density")
-    margin: FloatProperty(name="Margin", default=0.01, min=0.0, max=0.1)
+    margin_px: IntProperty(name="Margin (px)", default=4, min=0, max=64,
+                           description="Space between islands, in pixels of the texture size below")
     tex_size: IntProperty(name="Texture Size", default=2048, min=64, max=16384)
+    target_coverage: FloatProperty(name="Fill Target", default=TARGET_COVERAGE, min=0.0, max=0.9, subtype='FACTOR',
+                                   description="Islands that waste room are cut (up to 6 times) until they fill "
+                                               "this much of the square. 0 = never add cuts")
     show_checker: BoolProperty(name="Show Checker", default=False,
                                description="Put a checker on the part right after, to see stretching")
 
@@ -413,7 +608,8 @@ density everywhere and pack (0-1 or UDIM tiles). Closed parts and tubes are open
         mode = context.mode
         objs = [o for o in context.selected_objects if o.type == 'MESH'] or [context.active_object]
         rep = auto_unwrap(context, objs, self.angle, self.patch_borders, self.hard_edges, self.use_angle,
-                          self.keep_existing, self.margin, self.udim_tiles, self.tex_size)
+                          self.keep_existing, None, self.udim_tiles, self.tex_size, margin_px=self.margin_px,
+                          target_coverage=self.target_coverage)
         if rep is None:
             self.report({'WARNING'}, "No faces to unwrap")
             return {'CANCELLED'}
@@ -424,7 +620,9 @@ density everywhere and pack (0-1 or UDIM tiles). Closed parts and tubes are open
         if mode == 'EDIT_MESH':
             bpy.ops.object.mode_set(mode='EDIT')
         tiles = f" · {self.udim_tiles} UDIM tiles" if self.udim_tiles > 1 else ""
-        self.report({'INFO'}, f"{rep['islands']} islands · {rep['seams']} new seams · density spread "
+        cut = f" (+{rep['splits']} cuts to fill)" if rep.get("splits") else ""
+        self.report({'INFO'}, f"{rep['islands']} islands{cut} · {rep['coverage'] * 100:.0f}% of the UV square "
+                              f"used · {rep['seams']} new seams · density spread "
                               f"{rep['density_spread'] * 100:.0f}%{tiles}")
         return {'FINISHED'}
 

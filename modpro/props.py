@@ -342,8 +342,8 @@ class ModProUI(bpy.types.PropertyGroup):
     align_x: BoolProperty(name="Align X", default=False)
     align_y: BoolProperty(name="Align Y", default=False)
     align_z: BoolProperty(name="Align Z", default=False)
-    align_anchor: EnumProperty(name="Line up", default='CENTER', update=lambda s, c: _arrange_update(s, c), items=[
-        ('MIN', "Min", "Line up their low sides"), ('CENTER', "Center", "Line up their centres"),
+    align_anchor: EnumProperty(name="Line Up", default='CENTER', update=lambda s, c: _arrange_update(s, c), items=[
+        ('MIN', "Min", "Line up their low sides"), ('CENTER', "Center", "Line up their centers"),
         ('MAX', "Max", "Line up their high sides")])
     spread_axis: EnumProperty(name="Spread", default='NONE', items=[
         ('NONE', "None", ""), ('X', "X", ""), ('Y', "Y", ""), ('Z', "Z", "")])
@@ -392,9 +392,9 @@ class ModProUI(bpy.types.PropertyGroup):
     hud_px: FloatProperty(default=0.0)
     hud_py: FloatProperty(default=0.0)
     origin_x: EnumProperty(name="X", default='CENTER', items=[
-        ('MIN', "Min", "-X side"), ('CENTER', "Center", ""), ('MAX', "Max", "+X side")])
+        ('MIN', "Min", "−X side"), ('CENTER', "Center", ""), ('MAX', "Max", "+X side")])
     origin_y: EnumProperty(name="Y", default='CENTER', items=[
-        ('MIN', "Min", "-Y side"), ('CENTER', "Center", ""), ('MAX', "Max", "+Y side")])
+        ('MIN', "Min", "−Y side"), ('CENTER', "Center", ""), ('MAX', "Max", "+Y side")])
     origin_z: EnumProperty(name="Z", default='MIN', items=[
         ('MIN', "Base", "Bottom"), ('CENTER', "Middle", ""), ('MAX', "Top", "Top")])
     cursor_x: EnumProperty(name="X", default='CENTER', items=[
@@ -413,7 +413,7 @@ class ModProUI(bpy.types.PropertyGroup):
     sim_fabric: EnumProperty(name="Fabric", default='COTTON', items=[
         ('SILK', "Silk", "Light and flowy"), ('COTTON', "Cotton", "Everyday fabric"),
         ('LEATHER', "Leather", "Thick and stiff"), ('RUBBER', "Rubber", "Stretchy, good for inflating")])
-    hud_place: EnumProperty(name="Balloon Place", default='DOCK', update=lambda self, ctx: _redraw_views(ctx), items=[
+    hud_place: EnumProperty(name="Balloon Position", default='DOCK', update=lambda self, ctx: _redraw_views(ctx), items=[
         ('DOCK', "Docked", "Balloons sit in a column on the right side of the view: they never move"),
         ('FLOAT', "Floating", "Balloons follow the part and glide smoothly when the view turns")])
     hud_steps: EnumProperty(name="Balloons", default='ACTIVE', items=[
@@ -422,11 +422,8 @@ class ModProUI(bpy.types.PropertyGroup):
     gizmo_on: BoolProperty(name="Mako Gizmo", default=False, update=_gizmo_upd,   # retired in 0.31.1: Blender's gizmo
                            description="Mako's own move/rotate/scale gizmo on the selection in Edit Mode "
                                        "(Blender's tool gizmo is hidden while it is on)")
-    gizmo_mode: EnumProperty(name="Gizmo", default='MOVE', items=[
-        ('ALL', "All", "Move, rotate and scale together"), ('MOVE', "Move", ""), ('ROTATE', "Rotate", ""),
-        ('SCALE', "Scale", "")])
     gizmo_orient: EnumProperty(name="Axes", default='NORMAL', items=[
-        ('NORMAL', "Component", "Follow the selection: Z = normal, X = along the edge (like Maya)"),
+        ('NORMAL', "Component", "Follow the selection: Z = normal, X = along the edge"),
         ('LOCAL', "Local", "The part's axes"), ('GLOBAL', "World", "World axes")])
     gizmo_size: FloatProperty(name="Gizmo Size", default=1.0, min=0.3, max=3.0)
     ref_p1: FloatVectorProperty(size=3, subtype='XYZ')
@@ -438,7 +435,7 @@ class ModProUI(bpy.types.PropertyGroup):
                                 description="How far a slide moves (0 = the part's own length)")
     rig_group: StringProperty(name="Group", default="", description="Share one slider (e.g. Aileron, Flaps, Doors)")
     rig_factor: FloatProperty(name="Factor", default=1.0, min=-2.0, max=2.0,
-                              description="How the part follows its group: -1 = opposite (other wing)")
+                              description="How the part follows its group: −1 = opposite (other wing)")
     rig_active: StringProperty(default="")
     nature_active: StringProperty(default="")
     emboss_active: StringProperty(default="")
@@ -453,7 +450,7 @@ class ModProUI(bpy.types.PropertyGroup):
         description="How the Mako panel in the 3D view looks")
     panel_tone: EnumProperty(name="Panel Tone", default='BLACK', items=[
         ('BLACK', "Black", "Near-black panel, like the classic one"),
-        ('GRAPHITE', "Graphite", "Charcoal grey with a soft gradient"),
+        ('GRAPHITE', "Graphite", "Charcoal gray with a soft gradient"),
         ('ABYSS', "Abyss", "Deepest black: for dark rooms and dark viewports")],
         update=lambda self, context: _panel_redraw(),
         description="The color of the A2 panel")
@@ -468,10 +465,10 @@ class ModProUI(bpy.types.PropertyGroup):
     panel_collapsed: BoolProperty(name="Panel Collapsed", default=False, options={'HIDDEN'},
                                   description="The panel is tucked away to a small tab; sections taken out of it stay")
     panel_show: BoolProperty(name="Mako Panel", default=True,
-                             description="The Mako panel in the 3D view (Ctrl Shift Alt Space). "
+                             description="The Mako panel in the 3D view (Ctrl+Alt+Shift+Space). "
                                          "While it is on, the sidebar only shows the settings it opens",
                              update=lambda self, ctx: _panel_changed(self, ctx))
-    panel_dock: EnumProperty(name="Panel Place", default='RIGHT', items=[
+    panel_dock: EnumProperty(name="Panel Position", default='RIGHT', items=[
         ('RIGHT', "Docked Right", "Fixed to the right edge, full height, like a sidebar "
                                   "(the navigation gizmo is hidden while it is there)"),
         ('LEFT', "Docked Left", "Fixed to the left edge, next to the toolbar, full height"),
@@ -499,7 +496,7 @@ class ModProUI(bpy.types.PropertyGroup):
     retopo_symmetry: EnumProperty(name="Symmetry", default='NONE', items=[
         ('NONE', "Off", ""), ('X', "X", ""), ('Y', "Y", ""), ('Z', "Z", "")])
     retopo_relax: IntProperty(name="Relax", default=6, min=0, max=50, description="Even out the quads")
-    multicut_snap: IntProperty(name="Snap Step", default=25, min=1, max=50, subtype='PERCENTAGE',
+    multicut_snap: IntProperty(name="Snap Step", default=10, min=1, max=50, subtype='PERCENTAGE',
                                description="With Shift, Multi-Cut points jump in steps of this % of the edge")
     measure_show: BoolProperty(name="Show Dimensions", default=False,
                                description="Show the size of the selected parts (and selected edges in Edit Mode) in the viewport")

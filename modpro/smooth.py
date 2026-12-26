@@ -4,6 +4,7 @@ This is the ONE smooth-preview implementation and the only owner of its keys (Al
 Page Up / Page Down). subdpreview.py (the "SubD Preview" tile, cage wire + crease overlay) calls into it."""
 
 import bpy
+from .editcheck import guard_poll
 from bpy.props import EnumProperty, FloatProperty, IntProperty
 
 SMOOTH_NAME = "Smooth Preview"
@@ -83,15 +84,15 @@ def set_preview(o, mode):
 
 
 class MODPRO_OT_smooth_preview(bpy.types.Operator):
-    """Smooth Preview like Maya"""
+    """Smooth subdivision preview: Cage, Cage + Smooth or Smooth"""
     bl_idname = "modpro.smooth_preview"
     bl_label = "Smooth Preview"
     bl_options = {'REGISTER', 'UNDO'}
 
-    mode: EnumProperty(items=[('1', "Cage", "1: the real (low) mesh, smooth preview off"),
+    mode: EnumProperty(name="Mode", items=[('1', "Cage", "1: the real (low) mesh, smooth preview off"),
                               ('2', "Cage + Smooth", "2: smooth surface with the cage edges on top"),
                               ('3', "Smooth", "3: only the smooth surface")])
-    level: IntProperty(default=0, min=-1, max=1, options={'SKIP_SAVE'},
+    level: IntProperty(name="Level", default=0, min=-1, max=1, options={'SKIP_SAVE'},
                        description="+1/-1 changes the subdivision level (Page Up / Page Down)")
 
     @classmethod
@@ -102,7 +103,7 @@ class MODPRO_OT_smooth_preview(bpy.types.Operator):
             return "Less smooth (Page Down): one less subdivision level"
         return {'1': "1 · Cage: the real mesh, smooth preview off",
                 '2': "2 · Cage + Smooth: smooth surface with the editable cage on top",
-                '3': "3 · Smooth: only the smooth surface (render shows it too)"}[props.mode]
+                '3': "3 · Smooth: only the smooth surface, in the viewport (renders and exports use the real mesh: apply the Subdivision to keep it)"}[props.mode]
 
     @classmethod
     def poll(cls, context):
@@ -124,6 +125,7 @@ class MODPRO_OT_smooth_preview(bpy.types.Operator):
         return {'FINISHED'}
 
 
+@guard_poll
 class MODPRO_OT_support_loops(bpy.types.Operator):
     """Add holding edges next to the hard edges so a subdivision keeps the corners crisp (editable in the history)"""
     bl_idname = "modpro.support_loops"

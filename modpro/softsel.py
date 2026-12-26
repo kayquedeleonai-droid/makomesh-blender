@@ -25,7 +25,7 @@ from mathutils.kdtree import KDTree
 MODES = [('SURFACE', "Surface", "Distance along the mesh (connected): the lip doesn't pull the other lip"),
          ('VOLUME', "Volume", "Straight distance in space, through gaps"),
          ('GLOBAL', "Global", "Straight distance, and the other objects in Edit Mode move too")]
-CURVES = [('SMOOTH', "Smooth", "Maya's default bell"),
+CURVES = [('SMOOTH', "Smooth", "Smooth bell curve (default)"),
           ('LINEAR', "Linear", "A straight ramp"),
           ('SHARP', "Sharp", "A tight point"),
           ('SPHERE', "Dome", "Round, wide top"),
@@ -224,7 +224,7 @@ def _draw_overlay():
 # ---------------------------------------------------------------------------
 
 class MODPRO_OT_soft_select(bpy.types.Operator):
-    """Soft Selection (Maya): moves fade out around the selection. Surface / Volume / Global falloff, curve presets,
+    """Soft Selection: moves fade out around the selection. Surface / Volume / Global falloff, curve presets,
 X symmetry. Every move tool uses it (Blender proportional editing)"""
     bl_idname = "modpro.soft_select"
     bl_label = "Soft Select"
@@ -283,7 +283,7 @@ def radius_from_drag(start, dx):
 
 
 class MODPRO_OT_soft_select_adjust(bpy.types.Operator):
-    """Maya B: tap = soft selection on/off · hold B and drag = radius (circle + gradient on the vertices)"""
+    """B key: tap = soft selection on/off · hold B and drag = radius (circle + gradient on the vertices)"""
     bl_idname = "modpro.soft_select_adjust"
     bl_label = "Soft Select Radius"
     bl_options = {'REGISTER', 'UNDO'}
@@ -323,7 +323,7 @@ class MODPRO_OT_soft_select_adjust(bpy.types.Operator):
         return max(4.0, (b - a).length)
 
     def invoke(self, context, event):
-        if event.type == 'B' and not context.scene.modpro_soft_bkey:
+        if event.type == 'B' and not bkey_on(context.scene):
             return {'PASS_THROUGH'}                    # B left to Blender's box select
         ts = context.scene.tool_settings
         self.start = ts.proportional_size
@@ -381,9 +381,31 @@ classes = (MODPRO_OT_soft_select, MODPRO_OT_soft_select_adjust)
 addon_keymaps = []
 
 
-def _bkey_upd(self, context):
+def bkey_on(scene):
+    """B = soft selection: the scene's "B Key (Maya)" option (Use Maya-Style Keys turns it on)."""
+    return bool(scene is not None and getattr(scene, "modpro_soft_bkey", False))
+
+
+def sync_bkey(scene=None):
+    """The B key item is active only when B soft selection is on, so Blender's box select keeps B otherwise
+    (and Preferences > Keymap shows the real state)."""
+    if scene is None:
+        scene = getattr(bpy.context, "scene", None)
+    on = bkey_on(scene)
     for _km, kmi in addon_keymaps:
-        kmi.active = bool(self.modpro_soft_bkey)
+        try:
+            kmi.active = on
+        except (ReferenceError, RuntimeError):
+            pass
+
+
+def _bkey_upd(self, context):
+    sync_bkey(self)
+
+
+@bpy.app.handlers.persistent
+def _bkey_load_post(*_args):
+    sync_bkey()
 
 
 def register():
@@ -402,10 +424,16 @@ def register():
     if kc:
         km = kc.keymaps.new(name="Mesh", space_type='EMPTY')
         kmi = km.keymap_items.new(MODPRO_OT_soft_select_adjust.bl_idname, 'B', 'PRESS')
+        kmi.active = False                    # off until B soft selection is turned on (scene option / Maya keys)
         addon_keymaps.append((km, kmi))
+    sync_bkey()
+    if _bkey_load_post not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(_bkey_load_post)
 
 
 def unregister():
+    if _bkey_load_post in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(_bkey_load_post)
     for km, kmi in addon_keymaps:
         try:
             km.keymap_items.remove(kmi)

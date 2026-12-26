@@ -1,18 +1,18 @@
 schema_version = "1.0.0"
 
 id = "modpro"
-version = "0.71.0"
+version = "0.72.0"
 name = "Mako Mesh"
-tagline = "Fast hard-surface modeling with procedural parts and editable history"
+tagline = "Hard-surface modeling with procedural parts and editable history"
 maintainer = "Mako Mesh"
 type = "add-on"
 
-blender_version_min = "4.2.0"
+blender_version_min = "4.5.0"
 
 license = ["SPDX:GPL-3.0-or-later"]
 tags = ["Modeling", "Mesh", "User Interface"]
 
 [permissions]
-network = "Check for and download Mako updates (only with Allow Online Access)"
+network = "Check for and download Mako Mesh updates (with online access on)"
 files = "Save kits, exports and bug reports"
 clipboard = "Copy the bug report"

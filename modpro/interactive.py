@@ -1,5 +1,5 @@
 """Blender's own keys (E, I, Ctrl+B) on any mesh become editable History steps, with the same drag feel:
-move the mouse to set the value, click/Enter to confirm, Esc/right click to cancel, Shift = precise, Ctrl = snap,
+move the mouse to set the value, click/Enter to confirm, Esc/right-click to cancel, Shift = precise, Ctrl = snap,
 wheel = bevel segments. When the selection doesn't suit a step, Blender's own tool runs instead, so nothing blocks you."""
 
 import bpy
@@ -78,7 +78,7 @@ class MODPRO_OT_step_drag(bpy.types.Operator):
     bl_label = "Drag Step"
     bl_options = {'REGISTER', 'UNDO'}
 
-    op: EnumProperty(items=[('EXTRUDE', "Extrude", ""), ('INSET', "Inset", ""), ('BEVEL', "Bevel", "")])
+    op: EnumProperty(name="Action", items=[('EXTRUDE', "Extrude", ""), ('INSET', "Inset", ""), ('BEVEL', "Bevel", "")])
 
     @classmethod
     def description(cls, context, props):
@@ -99,7 +99,7 @@ class MODPRO_OT_step_drag(bpy.types.Operator):
 
     def invoke(self, context, event):
         if self.op == 'INSET' and context.mode == 'EDIT_MESH':
-            # I = Smart Inset (Blender's feel: mouse thickness, Ctrl depth, wheel/B individual, Alt outset)
+            # I = Smart Inset (Blender's feel: mouse thickness, Ctrl depth, B or I individual, O outset)
             try:
                 bmi = bmesh.from_edit_mesh(context.active_object.data)
                 if any(f.select for f in bmi.faces):

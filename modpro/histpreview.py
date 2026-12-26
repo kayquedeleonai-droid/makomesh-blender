@@ -32,8 +32,9 @@ def _signature(obj, i):
     from . import history as H
     h = H.hist(obj)
     keys = [H._step_key(h.steps[j]) for j in range(min(i + 1, len(h.steps)))]
-    base = h.base_mesh.name if h.base_mesh is not None else ""
-    return hash((base, tuple(h.base_shift), tuple(keys), H.last_checkpoint(h)))
+    ck = H.last_checkpoint(h)
+    # the start of the History too (a procedural part's settings, the base mesh) and the part's rotation / scale
+    return hash((H._start_key(obj, h, ck), tuple(keys), ck))
 
 
 def compute(obj, i):
@@ -48,13 +49,20 @@ def compute(obj, i):
     if 0 <= ck and i < ck:
         return dict(tris=[], edges=[], verts=0, faces=0, name=name, locked=True, step=i, total=n)
     broken = [st.broken for st in h.steps]
-    bm = H.replay_to_bm(obj, upto=i + 1)
-    try:                                   # a preview must not leave marks: put the broken flags back
-        for st, b in zip(h.steps, broken):
-            if st.broken != b:
-                st.broken = b
-    except AttributeError:
-        pass
+    mods = H.mods_snapshot(obj)            # steps that drive modifiers (Sharpen, Variable Bevel...) set them
+    prev = H._guard
+    H._guard = True
+    try:
+        bm = H.replay_to_bm(obj, upto=i + 1)
+    finally:
+        H._guard = prev
+        try:                               # a preview must not leave marks: broken flags and modifiers back
+            for st, b in zip(h.steps, broken):
+                if st.broken != b:
+                    st.broken = b
+            H.mods_restore(obj, mods)
+        except AttributeError:
+            pass
     if bm is None:
         return None
     try:
@@ -275,12 +283,15 @@ class MODPRO_OT_history_preview(bpy.types.Operator):
         return {'FINISHED'}
 
 
+@bpy.app.handlers.persistent
 def _on_load(_d):
     hide()
     clear_cache()
-
-
-_on_load = bpy.app.handlers.persistent(_on_load)
+    try:
+        from . import history as H
+        H.clear_cache()             # the in-memory rebuild cache belongs to the file that was open
+    except Exception:
+        pass
 classes = (MODPRO_OT_history_preview,)
 
 

@@ -321,7 +321,7 @@ class ModProShape(bpy.types.PropertyGroup):
                           update=_upd)
     corner_segments: IntProperty(name="Corner Steps", default=6, min=1, max=64, update=_upd)
     corner_g2: BoolProperty(name="Continuous Corners (G2)", default=True, update=_upd,
-                            description="Apple-style corners: the curve eases out of the straight edges so "
+                            description="Curvature-continuous corners: the curve eases out of the straight edges so "
                                         "reflections flow over it. Off: plain circular arcs")
 
 
@@ -533,7 +533,7 @@ def rdp(pts, eps):
 class MODPRO_OT_draw_shape(bpy.types.Operator):
     """Draw a shape on a surface or the ground. P Polygon · R Rectangle · C Circle · N NGon · E Ellipse · S Star ·
 D Donut · G Egg · A Arc · L Line · H Helix · F Freehand · T Text. O: solid / curve · X: solid / cut · M: mirror ·
-type numbers for exact sizes (Enter) · Ctrl grid · Shift 15° / square · Backspace undo · Enter / right click finish"""
+type numbers for exact sizes (Enter) · Ctrl grid · Shift 15° / square · Backspace undo · Enter / right-click finish"""
     bl_idname = "modpro.draw_shape"
     bl_label = "Draw Shape"
     bl_options = {'REGISTER', 'UNDO'}
@@ -684,7 +684,7 @@ type numbers for exact sizes (Enter) · Ctrl grid · Shift 15° / square · Back
             f"Draw Shape [{label} · {'Curve' if self.output == 'CURVE' else self.action.title()}{mir}]{extra} · "
             "P R C N E S D G A L H F T: shape · O: solid/curve · X: cut · M: mirror · numbers + Enter: exact size · "
             "Click: corner · Click and drag: round corner (G2) · "
-            "Ctrl grid · Shift 15°/square · Backspace undo · Enter/Right click finish · Esc cancel")
+            "Ctrl grid · Shift 15°/square · Backspace undo · Enter/Right-click finish · Esc cancel")
 
     def _end(self, context):
         bpy.types.SpaceView3D.draw_handler_remove(self._h, 'WINDOW')
@@ -891,7 +891,7 @@ type numbers for exact sizes (Enter) · Ctrl grid · Shift 15° / square · Back
 
 
 class MODPRO_OT_spline_vertex(bpy.types.Operator):
-    """Edit Spline vertex type (like 3ds Max): Corner, Smooth, Bezier, Bezier Corner — on the selected points.
+    """Spline vertex type: Corner, Smooth, Bezier, Bezier Corner — on the selected points.
 Turns the curve into Bezier if needed"""
     bl_idname = "modpro.spline_vertex"
     bl_label = "Spline Vertex Type"

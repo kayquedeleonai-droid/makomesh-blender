@@ -65,8 +65,8 @@ STEP_FIELDS = {
     "pl_width": _dist("Width", 0.03, 1e-4, 0.1),
     "pl_depth": _dist("Depth", 0.03, 1e-4, 0.1),
     "flat_plane": EnumProperty(name="Plane", default='AUTO', update=_step_upd, items=[
-        ('AUTO', "Auto", "The plane the points lie closest to (a row of points: their bumps along the "
-                         "surface are pressed out)"),
+        ('AUTO', "Auto", "The plane the points lie closest to (for a row of points, bumps along the "
+                         "surface are flattened)"),
         ('NORMAL', "Normal", "Square to the average normal: flat as seen from straight on"),
         ('X', "X", "Same X for all: flat across the world X axis"),
         ('Y', "Y", "Same Y for all: flat across the world Y axis (depth)"),
@@ -137,7 +137,7 @@ STEP_FIELDS = {
                                    subtype='ANGLE', update=_step_upd),
     "circ_twist": FloatProperty(name="Twist", default=0.0, min=-radians(180), max=radians(180),
                                 soft_min=-radians(45), soft_max=radians(45), subtype='ANGLE', update=_step_upd,
-                                description="Turn the circle: 0 = the turn that keeps the wireframe straightest"),
+                                description="Rotation of the circle (0 = the angle that keeps the edge flow straightest)"),
     "circ_size": FloatProperty(name="Size", default=1.0, min=0.05, max=2.0, subtype='FACTOR', update=_step_upd),
     "circ_ring": BoolProperty(name="Ring Around", default=True, update=_step_upd,
                               description="Add a ring of quads around the circle (clean topology for subdivision)"),
@@ -212,14 +212,30 @@ def _unpack(s):
 _SIG_TMP = "Mako_sig_tmp"
 
 
+def _attr(me, name, domain, dtype, n, width=1, prop="value"):
+    """A mesh attribute as a numpy array (fast), or None when the mesh has no such attribute."""
+    import numpy as np
+    a = me.attributes.get(name)
+    if a is None or a.domain != domain or len(a.data) != n:
+        return None
+    out = np.zeros(n * width, dtype)
+    try:
+        a.data.foreach_get(prop, out)
+    except (TypeError, RuntimeError):
+        return None
+    return out.reshape(-1, width) if width > 1 else out
+
+
 def sig_mesh(me):
     """Fingerprint of a mesh: counts, three weighted sums of the positions (linear, second moments and one that
-    depends on vertex order, so a centred scale / rotate / mirror by hand is noticed) and the hand marks
-    (seams, sharp edges, smooth faces, creases, bevel weights)."""
+    depends on vertex order, so a centered scale / rotate / mirror by hand is noticed) and the hand marks
+    (seams, sharp edges, smooth faces, creases, bevel weights). Read through the mesh attributes (fast)."""
     import numpy as np
     nv, ne, nf = len(me.vertices), len(me.edges), len(me.polygons)
-    co = np.empty(nv * 3, np.float32)
-    me.vertices.foreach_get("co", co)
+    co = _attr(me, "position", 'POINT', np.float32, nv, 3, "vector")
+    if co is None:
+        co = np.empty(nv * 3, np.float32)
+        me.vertices.foreach_get("co", co)
     co = co.astype(np.float64).reshape(-1, 3)
     x, y, z = co[:, 0], co[:, 1], co[:, 2]
     w = (np.arange(nv) % 13 + 1).astype(np.float64)
@@ -228,31 +244,47 @@ def sig_mesh(me):
     acc3 = float((w * (x - 2.2 * y + 1.3 * z)).sum())
     out = [f"{nv}/{ne}/{nf}/{acc:.5f}/{acc2:.5f}/{acc3:.5f}"]
     # marks weighted by where they are (not by element order: two rebuilds may list edges in another order)
-    ev = np.zeros(ne * 2, np.int32)
-    me.edges.foreach_get("vertices", ev)
+    ev = _attr(me, ".edge_verts", 'EDGE', np.int32, ne, 2)
+    if ev is None:
+        ev = np.zeros(ne * 2, np.int32)
+        me.edges.foreach_get("vertices", ev)
+        ev = ev.reshape(-1, 2)
+    ev = ev.reshape(-1)
     mid = (co[ev[0::2]] + co[ev[1::2]]) * 0.5 if ne else np.zeros((0, 3))
     we = 7.0 + mid @ np.array([1.3, 2.1, 2.9]) if ne else np.zeros(0)
-    for prop in ("use_seam", "use_edge_sharp"):
+    for prop, attr in (("use_seam", "uv_seam"), ("use_edge_sharp", "sharp_edge")):
         b = np.zeros(ne, bool)
-        me.edges.foreach_get(prop, b)
+        if me.attributes.get(attr) is not None:
+            got = _attr(me, attr, 'EDGE', bool, ne)
+            if got is not None:
+                b = got
+        elif ne and attr not in ("uv_seam", "sharp_edge"):
+            me.edges.foreach_get(prop, b)
         out.append(f"{int(b.sum())}:{float((we * b).sum()):.4f}")
-    fsm = np.zeros(nf, bool)
-    me.polygons.foreach_get("use_smooth", fsm)
-    if nf:
-        fc = np.zeros(nf * 3, np.float32)
-        me.polygons.foreach_get("center", fc)
-        wf = 7.0 + fc.astype(np.float64).reshape(-1, 3) @ np.array([1.7, 2.3, 3.1])
+    sf = _attr(me, "sharp_face", 'FACE', bool, nf) if me.attributes.get("sharp_face") is not None else None
+    if sf is not None:
+        fsm = ~sf
+    elif me.attributes.get("sharp_face") is None:
+        fsm = np.ones(nf, bool)           # no sharp_face attribute: every face is smooth
     else:
-        wf = np.zeros(0)
+        fsm = np.zeros(nf, bool)
+        me.polygons.foreach_get("use_smooth", fsm)
+    if nf and fsm.any():
+        # weighted by the place of each face's corners (sum over its loops: no face centers to compute)
+        ls = np.zeros(nf, np.int32)
+        me.polygons.foreach_get("loop_start", ls)
+        lv = _attr(me, ".corner_vert", 'CORNER', np.int32, len(me.loops))
+        if lv is None:
+            lv = np.zeros(len(me.loops), np.int32)
+            me.loops.foreach_get("vertex_index", lv)
+        cw = co[lv] @ np.array([1.7, 2.3, 3.1])
+        wf = 7.0 + np.add.reduceat(cw, ls) if len(cw) else np.zeros(nf)
+    else:
+        wf = np.zeros(nf)
     out.append(f"{int(fsm.sum())}:{float((wf * fsm).sum()):.4f}")
     for name in ("crease_edge", "bevel_weight_edge"):
-        a = me.attributes.get(name)
-        if a is not None and a.domain == 'EDGE' and len(a.data) == ne:
-            v = np.zeros(ne, np.float32)
-            a.data.foreach_get("value", v)
-            out.append(f"{float((we * v.astype(np.float64)).sum()):.4f}")
-        else:
-            out.append("0.0000")
+        v = _attr(me, name, 'EDGE', np.float32, ne)
+        out.append(f"{float((we * v.astype(np.float64)).sum()):.4f}" if v is not None else "0.0000")
     return "/".join(out)
 
 
@@ -291,7 +323,12 @@ def _r(v):
 
 
 def capture(bm):
-    """Guarda onde esta a selecao: posicao exata, posicao relativa a caixa e direcao."""
+    """Guarda onde esta a selecao: posicao exata, posicao relativa a caixa e direcao.
+    Everything selected is stored as one flag (a step on a whole 25k-face part stays a few bytes)."""
+    n = [len(bm.verts), len(bm.edges), len(bm.faces)]
+    if n[0] and all(v.select for v in bm.verts) and all(e.select for e in bm.edges) and \
+            all(f.select for f in bm.faces):
+        return _pack({"n": n, "all": 1, "f": [], "e": [], "v": []})
     lo, size = _bounds(bm)
     d = {"n": [len(bm.verts), len(bm.edges), len(bm.faces)], "lo": _r(lo), "size": _r(size),
          "f": [], "e": [], "v": []}
@@ -350,29 +387,116 @@ def _edge_mid(e):
     return (e.verts[0].co + e.verts[1].co) / 2
 
 
-def restore(bm, packed):
+def _arrays(bm):
+    """(vertex places, edge vertex indices, face centers, face normals) as numpy arrays, in the bmesh's order."""
+    import numpy as np
+    me = bpy.data.meshes.get(_CANON_TMP)
+    if me is None:
+        me = bpy.data.meshes.new(_CANON_TMP)
+    bm.to_mesh(me)
+    try:
+        nv, ne, nf = len(me.vertices), len(me.edges), len(me.polygons)
+        co = np.empty(nv * 3, np.float32)
+        me.vertices.foreach_get("co", co)
+        ev = np.empty(ne * 2, np.int32)
+        me.edges.foreach_get("vertices", ev)
+        fc = np.empty(nf * 3, np.float32)
+        fn = np.empty(nf * 3, np.float32)
+        if nf:
+            me.polygons.foreach_get("center", fc)
+            me.polygons.foreach_get("normal", fn)
+        return (co.astype(np.float64).reshape(-1, 3), ev.reshape(-1, 2), fc.astype(np.float64).reshape(-1, 3),
+                fn.astype(np.float64).reshape(-1, 3))
+    finally:
+        me.clear_geometry()
+
+
+def _match_np(pts, recs, extra, normalized, lo, size, tol):
+    """_match on numpy arrays (a KD tree of the places): for each record the closest free element among its 8
+    nearest, by distance + extra (normal / direction). Returns element indices or None."""
+    import numpy as np
+    if not recs:
+        return []
+    n = len(pts)
+    if not n:
+        return None
+    P = np.round((pts - lo) / size, 6) if normalized else pts
+    kd = kdtree.KDTree(n)
+    for i, c in enumerate(P.tolist()):
+        kd.insert(c, i)
+    kd.balance()
+    used, out = set(), []
+    for r in recs:
+        target = Vector(r[3:6]) if normalized else Vector(r[0:3])
+        best, bs = None, 9e9
+        for _co, i, dist in kd.find_n(target, 8):
+            if i in used:
+                continue
+            score = dist + extra(i, r)
+            if score < bs:
+                best, bs = i, score
+        if best is None or bs > tol:
+            return None
+        used.add(best)
+        out.append(best)
+    return out
+
+
+def restore(bm, packed, out=None):
+    import numpy as np
     d = _unpack(packed)
     if d is None:
         return False
+    if d.get("all"):                    # the step was made on the whole part: the whole part again
+        for seq in (bm.verts, bm.edges, bm.faces):
+            for x in seq:
+                x.select = True
+        if out is not None:
+            out[:] = [list(range(len(bm.faces))), list(range(len(bm.edges))), list(range(len(bm.verts)))]
+        return len(bm.verts) > 0
     for seq in (bm.verts, bm.edges, bm.faces):
         for x in seq:
             x.select = False
-    lo, size = _bounds(bm)
-    diag = max(size.length, 1e-6)
+    co, ev, fc, fn = _arrays(bm)
+    if len(co):
+        lo = co.min(0)
+        size = co.max(0) - lo
+        big = max(float(size.max()), 1e-6)
+        size = np.maximum(size, big * 0.05)
+    else:
+        lo, size = np.zeros(3), np.ones(3)
+    em = (co[ev[:, 0]] + co[ev[:, 1]]) / 2 if len(ev) else np.zeros((0, 3))
+    edir = co[ev[:, 1]] - co[ev[:, 0]] if len(ev) else np.zeros((0, 3))
+    elen = np.sqrt((edir ** 2).sum(1)) if len(ev) else np.zeros(0)
+
+    fnl = fn.tolist()
+    eul = (np.abs(edir) / np.maximum(elen, 1e-30)[:, None]).tolist() if len(ev) else []
+    ell = elen.tolist()
+
+    def face_extra(i, r):
+        n = fnl[i]
+        return 0.5 * (1 - (n[0] * r[6] + n[1] * r[7] + n[2] * r[8]))
+
+    def edge_extra(i, r):
+        if ell[i] <= 0:
+            return 0.3
+        u = eul[i]
+        return 0.3 * max(0.0, 1 - (u[0] * r[6] + u[1] * r[7] + u[2] * r[8]))
+
+    diag = max(float(np.sqrt((size ** 2).sum())), 1e-6)
     tight = diag * 1e-4
     sel = None
     for normalized, tf, te, tv in ((False, tight, tight, tight), (True, 0.35, 0.3, 0.2)):
-        faces = _match(list(bm.faces), d["f"], lambda f: f.calc_center_median(), _face_extra,
-                       lo, size, normalized, tf)
+        faces = _match_np(fc, d["f"], face_extra, normalized, lo, size, tf)
         if faces is None:
             continue
         # posicao exata: restaura tudo (faces, arestas e vertices marcados)
         # posicao relativa: so o principal (faces, senao arestas, senao vertices)
-        edges = _match(list(bm.edges), d["e"], _edge_mid, _edge_extra, lo, size, normalized, te) \
+        edges = _match_np(em, d["e"], edge_extra, normalized, lo, size, te) \
             if (not normalized or not d["f"]) else []
         if edges is None:
             continue
-        verts = _match(list(bm.verts), d["v"], lambda v: v.co, lambda v, r: 0.0, lo, size, normalized, tv) \
+        verts = _match_np(co, d["v"], lambda i, r: 0.0, normalized, lo, size, tv) \
             if (not normalized or (not d["f"] and not d["e"])) else []
         if verts is None:
             continue
@@ -380,7 +504,25 @@ def restore(bm, packed):
         break
     if sel is None:
         return False
-    faces, edges, verts = sel
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    if out is not None:
+        out[:] = [list(sel[0]), list(sel[1]), list(sel[2])]
+    return _select_idx(bm, *sel)
+
+
+def _select_idx(bm, fi, ei, vi, clear=True):
+    if clear:
+        for seq in (bm.verts, bm.edges, bm.faces):
+            for x in seq:
+                x.select = False
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    faces = [bm.faces[i] for i in fi]
+    edges = [bm.edges[i] for i in ei]
+    verts = [bm.verts[i] for i in vi]
     for v in verts:
         v.select = True
     for e in edges:
@@ -444,67 +586,220 @@ def clear_cache(obj=None):
             c[2].free()
 
 
+def _start_key(obj, h, ck):
+    """What the start of a rebuild depends on, without building it (a hash of the base / manual edit mesh, or the
+    procedural part's settings), plus the part's rotation / scale (steps along a world axis use it)."""
+    if ck >= 0:
+        me = h.steps[ck].mesh
+        k = ("ck", ck, me.name, sig_mesh(me))
+    elif h.base_mesh is not None:
+        k = ("base", sig_mesh(h.base_mesh), tuple(round(c, 7) for c in h.base_shift))
+    else:
+        k = base_key(obj)
+    m = obj.matrix_world.to_3x3()
+    return (k, tuple(round(c, 6) for row in m for c in row))
+
+
+# steps that only move points or set marks / weights: the order of the elements stays as it was
+_KEEPS_ORDER = {'MOVE', 'MARK', 'FLATTEN', 'STRAIGHTEN', 'RELAX', 'EDGE_FLOW', 'BEND', 'VBEVEL', 'SHARP_CLEAR'}
+_CANON_TMP = "Mako_order_tmp"
+
+
+ORD = "mako_ord"         # a step's input elements, numbered (int layers that live only during a rebuild)
+ORDS = ("mako_ord", "mako_ord_e", "mako_ord_f")     # one name per domain (mesh attribute names are unique)
+
+
+def _ord_layers(bm, make=True):
+    out = []
+    for seq, name in zip((bm.verts, bm.edges, bm.faces), ORDS):
+        lay = seq.layers.int.get(name)
+        if lay is None and make:
+            lay = seq.layers.int.new(name)
+        out.append(lay)
+    return out
+
+
+def number_elements(bm):
+    """Number every element 1..n (in its order) before a step that changes the topology."""
+    lv, le, lf = _ord_layers(bm)
+    for lay, seq in ((lv, bm.verts), (le, bm.edges), (lf, bm.faces)):
+        for i, x in enumerate(seq, 1):
+            x[lay] = i
+
+
+def drop_numbers(bm):
+    for seq, name in zip((bm.verts, bm.edges, bm.faces), ORDS):
+        lay = seq.layers.int.get(name)
+        if lay is not None:
+            seq.layers.int.remove(lay)
+
+
+def canonical_order(bm):
+    """After a step that changed the topology: elements that were there before keep their order, the new ones
+    (Blender's operators list them in memory order, which changes from one run to the next) go next to the
+    element they came from, ordered by place; brand-new ones go last, by place. So every later step sees the same
+    mesh in the same order on every rebuild (else a dissolve, a bevel, a merge, UVs could come out another way)."""
+    import numpy as np
+    if bm.verts.layers.int.get(ORD) is None:
+        return
+    me = bpy.data.meshes.get(_CANON_TMP)
+    if me is None:
+        me = bpy.data.meshes.new(_CANON_TMP)
+    bm.verts.index_update()
+    bm.edges.index_update()
+    bm.faces.index_update()
+    bm.to_mesh(me)
+    try:
+        nv, ne, nf = len(me.vertices), len(me.edges), len(me.polygons)
+        if nv != len(bm.verts) or ne != len(bm.edges) or nf != len(bm.faces):
+            return
+        co = _attr(me, "position", 'POINT', np.float32, nv, 3, "vector")
+        if co is None:
+            co = np.empty(nv * 3, np.float32)
+            me.vertices.foreach_get("co", co)
+        co = co.astype(np.float64).reshape(-1, 3)
+        ev = np.empty(ne * 2, np.int32)
+        me.edges.foreach_get("vertices", ev)
+        ev = ev.reshape(-1, 2)
+
+        def ids(domain, n):
+            a = _attr(me, ORDS[('POINT', 'EDGE', 'FACE').index(domain)], domain, np.int32, n)
+            if a is None:
+                return np.zeros(n, np.int64)
+            a = a.astype(np.int64)
+            a[a <= 0] = 1 << 40                  # brand-new: after everything that was there
+            return a
+
+        def apply(seq, order):
+            n = len(order)
+            if n and (order != np.arange(n)).any():
+                rank = np.empty(n, np.int64)
+                rank[order] = np.arange(n)
+                rk = rank.tolist()
+                seq.sort(key=lambda x: rk[x.index])
+
+        q = np.round(co * 1e4)
+        nb = np.zeros((nv, 3))
+        deg = np.zeros(nv)
+        if ne:
+            np.add.at(nb, ev[:, 0], co[ev[:, 1]])
+            np.add.at(nb, ev[:, 1], co[ev[:, 0]])
+            np.add.at(deg, ev[:, 0], 1)
+            np.add.at(deg, ev[:, 1], 1)
+        nbq = np.round(nb / np.maximum(deg, 1)[:, None] * 1e4)
+        vo = np.lexsort((nbq[:, 2], nbq[:, 1], nbq[:, 0], deg, q[:, 2], q[:, 1], q[:, 0], ids('POINT', nv)))
+        vrank = np.empty(nv, np.int64)
+        vrank[vo] = np.arange(nv)
+        if ne:
+            er = vrank[ev]
+            eo = np.lexsort((er.max(1), er.min(1), ids('EDGE', ne)))
+        if nf:
+            tot = np.empty(nf, np.int32)
+            me.polygons.foreach_get("loop_total", tot)
+            st = np.empty(nf, np.int32)
+            me.polygons.foreach_get("loop_start", st)
+            lv = _attr(me, ".corner_vert", 'CORNER', np.int32, len(me.loops))
+            if lv is None:
+                lv = np.empty(len(me.loops), np.int32)
+                me.loops.foreach_get("vertex_index", lv)
+            lr = vrank[lv]
+            fo = np.lexsort((np.add.reduceat(lr, st), tot, np.maximum.reduceat(lr, st), np.minimum.reduceat(lr, st),
+                             ids('FACE', nf)))
+        apply(bm.verts, vo)
+        if ne:
+            apply(bm.edges, eo)
+        if nf:
+            apply(bm.faces, fo)
+    finally:
+        me.clear_geometry()
+
+
 def replay_to_bm(obj, upto=None):
     """Rebuild the part from its base (or the last manual topology edit). While a step's value is dragged only
     that step and the ones after it run: the part as it was just before the selected step is kept in memory,
     keyed by everything that made it (the start mesh and every earlier step's values)."""
     h = hist(obj)
     ck = last_checkpoint(h)
-    if ck >= 0:
-        bm = bmesh.new()
-        bm.from_mesh(h.steps[ck].mesh)
-        begin = ck + 1
-    else:
-        bm = _base_bm(obj)
-        begin = 0
-        if bm is None:
-            return None
+    begin = ck + 1 if ck >= 0 else 0
     end = len(h.steps) if upto is None else min(upto, len(h.steps))
-    use_cache = upto is None and len(bm.verts) <= 20000 and begin < end
-    keys, start = [], begin
+    use_cache = upto is None and begin < end
+    keys, start, bm = [], begin, None
+    fresh_copy = False
     if use_cache:
-        run = hash(("mako", sig_bm(bm), begin))
+        run = hash(("mako", _start_key(obj, h, ck), begin))
         for i in range(begin, end):
             run = hash((run, _step_key(h.steps[i])))
             keys.append(run)
         c = _prefix.get(obj.as_pointer())
         if c is not None and begin < c[1] <= end and keys[c[1] - begin - 1] == c[0]:
-            bm.free()
-            bm = c[2].copy()
+            bm = c[2].copy()                # the base is not even built: the cached part replaces it
             start = c[1]
-    snap = h.active if use_cache and begin < h.active < end else None
+            fresh_copy = True
+    if bm is None:
+        if ck >= 0:
+            bm = bmesh.new()
+            bm.from_mesh(h.steps[ck].mesh)
+        else:
+            bm = _base_bm(obj)
+            if bm is None:
+                return None
+    snap = h.active if use_cache and begin < h.active < end and len(bm.verts) <= 200000 else None
+    det = True                      # the elements are in an order that depends only on the History
+    last_on = max((i for i in range(start, end) if h.steps[i].enabled and h.steps[i].op != 'CHECKPOINT'),
+                  default=-1)
     for i in range(start, end):
         st = h.steps[i]
-        if not st.enabled or st.op == 'CHECKPOINT':
-            continue
-        ok = False
-        if i > start or start > begin:  # packed copy: elements in a fixed order (a step's deletions leave holes
-            nb = bm.copy()              # that the next step would refill in another order), so a rebuild from
-            bm.free()                   # the cache and a full one run every step on the very same mesh
-            bm = nb
+        on = st.enabled and st.op != 'CHECKPOINT'
+        sort = not det and (on or i == snap)
+        if sort:
+            canonical_order(bm)         # every step starts from the same mesh in the same order on every rebuild
+            drop_numbers(bm)
+            det = True
+        if sort or i > start or (start > begin and not fresh_copy):
+            nb = bm.copy()              # packed copy: elements in a fixed order, the links around each element
+            bm.free()                   # rebuilt in that order (a sort in place keeps the old ones, and a step's
+            bm = nb                     # deletions leave holes the next step would refill in another order): a
+                                        # rebuild from the cache and a full one run every step on the same mesh
         if i == snap:
             c = _prefix.get(obj.as_pointer())
             if c is None or c[1] != i or c[0] != keys[i - begin - 1]:
                 clear_cache(obj)
                 if len(_prefix) > 32:
                     clear_cache()
-                _prefix[obj.as_pointer()] = (keys[i - begin - 1], i, bm.copy())
+                # stored with its selection: steps without a place of their own (To Chamfer…) use it
+                _prefix[obj.as_pointer()] = (keys[i - begin - 1], i, bm.copy(), None)
+        if not on:
+            continue
+        ok = False
+        if st.op not in _KEEPS_ORDER and (i < last_on or (snap is not None and snap > i)):
+            number_elements(bm)         # its input numbered: what was there keeps its order afterwards
         bm.normal_update()          # a step before may leave new faces without normals (garbage, not zero):
         try:                        # every step starts from true normals, so a rebuild always gives the same part
             if st.op == 'MOVE':
                 ok = _apply_moves(bm, _unpack(st.data) or {"m": []}, st.influence)
             else:
-                if G.ensure_layers(bm, st):
-                    pass
+                G.ensure_layers(bm, st)     # layers first: a new layer invalidates element references
                 if G.NEEDS.get(st.op) is None or (st.op == 'SUPPORT' and st.support_auto):
                     ok = G.apply(st.op, bm, st)
-                elif restore(bm, st.sel):
-                    ok = G.apply(st.op, bm, st)
+                else:
+                    c = _prefix.get(obj.as_pointer()) if i == snap else None
+                    if c is not None and c[1] == i and len(c) > 3 and c[3] is not None and c[3][0] == st.sel:
+                        found = _select_idx(bm, *c[3][1])
+                    else:
+                        got = []
+                        found = restore(bm, st.sel, got)
+                        if found and c is not None and c[1] == i:
+                            _prefix[obj.as_pointer()] = c[:3] + ((st.sel, got),)
+                    if found:
+                        ok = G.apply(st.op, bm, st)
         except Exception as e:  # um passo quebrado nunca derruba a peca
             print("Mako history:", st.name, e)
             ok = False
+        if st.op not in _KEEPS_ORDER:
+            det = False
         if st.broken != (not ok):
             st.broken = not ok
+    drop_numbers(bm)
     bm.normal_update()
     return bm
 
@@ -653,7 +948,7 @@ def replay(obj, check_manual=True):
     h = hist(obj)
     if not len(h.steps) and h.base_mesh is None:
         return False
-    if _guard:
+    if _guard or not_editable(obj):
         return False
     _guard = True
     try:
@@ -827,7 +1122,7 @@ def record_manual(obj):
     """Se a malha foi mexida fora do Mako, guarda isso como um passo."""
     global _guard
     h = hist(obj)
-    if not h.result_sig:
+    if not h.result_sig or not_editable(obj):
         return None
     unshare(obj)        # callers (Origin) may write into the meshes right after: never into another part's
     if obj.mode != 'EDIT':
@@ -918,14 +1213,51 @@ def start_history(obj, bm_now):
         base.free()
 
 
+last_error = [""]       # why the last add_step gave up (for the tool's message)
+
+
+def not_editable(obj):
+    """Why this part's History can't be changed here ("" = it can): linked from a library, a library override
+    (its History can't get new steps), or mesh data from a library."""
+    if obj is None or obj.type != 'MESH':
+        return "Select a mesh part"
+    if obj.library is not None:
+        return f"{obj.name} is linked from a library: make it local first (Object > Relations > Make Local)"
+    if obj.override_library is not None:
+        return (f"{obj.name} is a library override: its History can't get new steps. Make it local first "
+                f"(Object > Relations > Make Local)")
+    me = obj.data
+    if me is not None and (me.library is not None or getattr(me, "override_library", None) is not None):
+        return f"The mesh of {obj.name} comes from a library: make it local first"
+    return ""
+
+
+def _drop_new_history(obj, started):
+    """A tool that gave up leaves no History meshes behind (a History it had just started goes away)."""
+    h = hist(obj)
+    if not started or len(h.steps):
+        return
+    old = [h.base_mesh, h.result_mesh]
+    h.base_mesh = None
+    h.result_mesh = None
+    h.result_sig = ""
+    h.base_shift = (0, 0, 0)
+    h.active = -1
+    for me in old:
+        _drop(me)
+    clear_cache(obj)
+
+
 def add_step(context, op, **params):
     """Executa uma acao na selecao atual e guarda como passo do historico."""
     global _guard
     obj = context.active_object
-    if obj is None or obj.type != 'MESH':
+    last_error[0] = not_editable(obj)
+    if last_error[0]:
         return None
     h = hist(obj)
     bm, owned = current_bm(obj)
+    started = not len(h.steps) and h.base_mesh is None and not h.result_sig
     if not len(h.steps) and h.base_mesh is None:
         start_history(obj, bm)
     if owned:
@@ -951,7 +1283,12 @@ def add_step(context, op, **params):
         if new is None or h.steps[len(h.steps) - 1].broken:
             if new is not None:
                 new.free()
+            dropped = _step_mods(h.steps[len(h.steps) - 1])
             h.steps.remove(len(h.steps) - 1)
+            last_error[0] = f"{G.TITLES.get(op, op)}: the selection doesn't work for this action"
+            if dropped:
+                reconcile_mods(obj, dropped)
+            _drop_new_history(obj, started)
             return None
         write_bm(obj, new)
         save_result(obj, new)
@@ -986,6 +1323,200 @@ def bake(obj):
     for o in _linked(obj):
         if len(o.modpro_hist.steps) or o.modpro_hist.base_mesh is not None:
             bake(o)
+
+
+def bake_to(obj, index):
+    """Bake the History up to step index (and at least up to the last manual topology edit): the part as it is
+    right after that step becomes the new base, the steps up to it go, the later ones stay editable. Returns the
+    number of steps baked (0: nothing done)."""
+    global _guard
+    h = hist(obj)
+    n = len(h.steps)
+    if not 0 <= index < n:
+        return 0
+    j = max(index, last_checkpoint(h))
+    record_manual(obj)
+    n = len(h.steps)
+    bm = replay_to_bm(obj, upto=j + 1)
+    if bm is None:
+        return 0
+    prev = _guard
+    _guard = True
+    try:
+        me = bpy.data.meshes.new(f"Mako {obj.name} base")
+        bm.to_mesh(me)
+        bm.free()
+        old = [h.base_mesh] + [h.steps[k].mesh for k in range(j + 1)]
+        act = h.active
+        for k in range(j, -1, -1):
+            h.steps.remove(k)
+        h.base_mesh = me
+        h.base_shift = (0, 0, 0)
+        h.active = act - (j + 1) if act > j else (0 if len(h.steps) else -1)
+        for m in old:
+            _drop(m)
+    finally:
+        _guard = prev
+    clear_cache(obj)
+    replay(obj, check_manual=False)
+    return j + 1
+
+
+# ---------------------------------------------------------------------------
+# What the panel says about a step: its values, why it is locked / not found
+# ---------------------------------------------------------------------------
+
+def _fmt(st, k):
+    v = getattr(st, k)
+    try:
+        prop = st.bl_rna.properties[k]
+    except KeyError:
+        return str(v)
+    if isinstance(v, bool):
+        return "on" if v else "off"
+    if prop.type == 'ENUM':
+        for it in prop.enum_items:
+            if it.identifier == v:
+                return it.name
+        return str(v)
+    if isinstance(v, float):
+        if prop.subtype == 'ANGLE':
+            return f"{v * 180.0 / pi:.0f}°"
+        if prop.subtype == 'FACTOR':
+            return f"{v:.2f}"
+        if prop.subtype == 'DISTANCE':
+            try:
+                return bpy.utils.units.to_string('METRIC', 'LENGTH', v, precision=3, split_unit=False,
+                                                 compatible_unit=False)
+            except Exception:
+                return f"{v:.3f}"
+        return f"{v:.3g}"
+    if isinstance(v, int):
+        return str(v)
+    return ""
+
+
+def step_summary(st, limit=4):
+    """'Distance 0.25 m · Segments 3' for a step (the first few values of its balloon)."""
+    if st.op == 'CHECKPOINT':
+        return "The mesh as you left it after a hand edit that changed its topology"
+    if st.op == 'MOVE':
+        try:
+            d = _unpack(st.data) or {}
+        except Exception:
+            d = {}
+        bits = []
+        if d.get("m"):
+            bits.append(f"{len(d['m'])} point{'s' if len(d['m']) != 1 else ''} moved")
+        if d.get("k"):
+            bits.append(f"{len(d['k'])} edge mark{'s' if len(d['k']) != 1 else ''}")
+        if d.get("s"):
+            bits.append(f"{len(d['s'])} face{'s' if len(d['s']) != 1 else ''} shaded")
+        return " · ".join(bits) or "Hand edit"
+    out = []
+    for k, label in G.FIELDS.get(st.op, [])[:limit]:
+        try:
+            out.append(f"{label} {_fmt(st, k)}")
+        except Exception:
+            pass
+    return " · ".join(out)
+
+
+def lock_reason(h, index):
+    """Why step index can't be edited now, or "" (it can)."""
+    ck = last_checkpoint(h)
+    if 0 <= index < ck:
+        return (f"Locked: step {ck + 1} is a hand edit that changed the topology, so the steps before it can't be "
+                f"rebuilt. Unlock drops that hand edit; Bake up to here keeps the mesh and starts the History there")
+    return ""
+
+
+def status(h, index):
+    """('locked' | 'off' | 'not found' | '', explanation) of step index."""
+    st = h.steps[index]
+    why = lock_reason(h, index)
+    if why:
+        return "locked", why
+    if not st.enabled:
+        return "off", "Turned off: the part is rebuilt without it (click the eye to turn it back on)"
+    if st.broken:
+        return "not found", ("Skipped: what it was applied to isn't there any more (an earlier step changed it). "
+                             "Change the earlier step back, or delete this one")
+    return "", ""
+
+
+# ---------------------------------------------------------------------------
+# A preview / dry rebuild must leave the part's modifiers alone (some steps drive modifiers on the part)
+# ---------------------------------------------------------------------------
+
+_MOD_SKIP = {"rna_type", "name", "type", "is_override_data_editable", "persistent_uid", "is_active", "is_pinned",
+             "execution_time", "show_expanded", "use_pin_to_last"}
+
+
+def mods_snapshot(obj):
+    snap = []
+    for m in obj.modifiers:
+        vals = {}
+        for p in m.bl_rna.properties:
+            if p.identifier in _MOD_SKIP or p.is_readonly or p.type in {'COLLECTION'}:
+                continue
+            try:
+                v = getattr(m, p.identifier)
+                vals[p.identifier] = tuple(v) if p.type in {'FLOAT', 'INT', 'BOOLEAN'} and \
+                    getattr(p, "array_length", 0) else v
+            except Exception:
+                pass
+        snap.append((m.name, m.type, vals))
+    return snap, (list(obj["mako_step_off"]) if "mako_step_off" in obj else None)
+
+
+def mods_restore(obj, snap):
+    mods, off = snap
+    names = [n for n, _t, _v in mods]
+    for m in list(obj.modifiers):
+        if m.name not in names:
+            obj.modifiers.remove(m)
+    for k, (name, typ, vals) in enumerate(mods):
+        m = obj.modifiers.get(name)
+        if m is None:
+            continue            # removed by the replay: can't come back exactly (never seen in practice)
+        for key, v in vals.items():
+            try:
+                if getattr(m, key) != v and not (isinstance(v, tuple) and tuple(getattr(m, key)) == v):
+                    setattr(m, key, v)
+            except Exception:
+                pass
+    order = [m.name for m in obj.modifiers]
+    want = [n for n in names if n in order]
+    for k, n in enumerate(want):
+        cur = [m.name for m in obj.modifiers].index(n)
+        if cur != k:
+            obj.modifiers.move(cur, k)
+    if off is None:
+        if "mako_step_off" in obj:
+            del obj["mako_step_off"]
+    else:
+        obj["mako_step_off"] = off
+
+
+def base_key(obj):
+    """Everything the start of the History depends on (the base mesh, or the procedural part's settings)."""
+    h = hist(obj)
+    if h.base_mesh is not None:
+        me = h.base_mesh
+        return ("mesh", me.name, len(me.vertices), len(me.polygons), tuple(h.base_shift))
+    vals = []
+    s = getattr(obj, "modpro", None)
+    if s is not None:
+        for p in s.bl_rna.properties:
+            if p.type in {'POINTER', 'COLLECTION'} or p.identifier == "rna_type":
+                continue
+            try:
+                v = getattr(s, p.identifier)
+                vals.append(tuple(v) if hasattr(v, "__len__") and not isinstance(v, str) else v)
+            except Exception:
+                pass
+    return ("proc", tuple(vals), tuple(h.base_shift))
 
 
 def active_step(context):
@@ -1030,8 +1561,12 @@ def copy_to(src, index, targets):
     for o in targets:
         if o is src or o.type != 'MESH' or (_linked(src) and o.data is src.data):
             continue
+        if not_editable(o):
+            failed.append(o.name)
+            continue
         h = hist(o)
         bm, owned = current_bm(o)
+        started = not len(h.steps) and h.base_mesh is None and not h.result_sig
         if not len(h.steps) and h.base_mesh is None:
             start_history(o, bm)
         if owned:
@@ -1056,6 +1591,7 @@ def copy_to(src, index, targets):
                 _guard = False
             replay(o, check_manual=False)
             reconcile_mods(o, names)
+            _drop_new_history(o, started)
             failed.append(o.name)
         else:
             h.active = len(h.steps) - 1
@@ -1076,13 +1612,14 @@ class MODPRO_OT_step(bpy.types.Operator):
     bl_label = "Action"
     bl_options = {'REGISTER', 'UNDO'}
 
-    op: EnumProperty(items=STEP_OPS)
+    op: EnumProperty(name="Action", items=STEP_OPS, description="The action to run and keep as a History step")
     mark_kind: EnumProperty(name="Type", default='SHARP', items=[
         ('SHARP', "Sharp", ""), ('CREASE', "Crease", ""), ('SEAM', "Seam", ""),
         ('BEVEL_WEIGHT', "Bevel Weight", "")])
-    mark_clear: BoolProperty(default=False)
-    sym_axis: EnumProperty(default='X', items=[('X', "X", ""), ('Y', "Y", ""), ('Z', "Z", "")])
-    sym_positive: BoolProperty(default=True)
+    mark_clear: BoolProperty(name="Clear", default=False, description="Remove the mark instead of adding it")
+    sym_axis: EnumProperty(name="Axis", default='X', items=[('X', "X", ""), ('Y', "Y", ""), ('Z', "Z", "")])
+    sym_positive: BoolProperty(name="From + to -", default=True,
+                               description="Mirror the positive side onto the negative side (off: the other way)")
 
     @classmethod
     def description(cls, context, props):
@@ -1090,8 +1627,10 @@ class MODPRO_OT_step(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        o = context.active_object
-        return o is not None and o.type == 'MESH'
+        why = not_editable(context.active_object)
+        if why:
+            cls.poll_message_set(why)
+        return not why
 
     def execute(self, context):
         op = self.op
@@ -1106,7 +1645,7 @@ class MODPRO_OT_step(bpy.types.Operator):
             params = dict(sym_axis=self.sym_axis, sym_positive=self.sym_positive)
         st = add_step(context, op, **params)
         if st is None:
-            self.report({'WARNING'}, f"{G.TITLES[op]}: the selection doesn't work for this action")
+            self.report({'WARNING'}, last_error[0] or f"{G.TITLES[op]}: the selection doesn't work for this action")
             return {'CANCELLED'}
         if op == 'MARK' and self.mark_kind == 'BEVEL_WEIGHT' and not self.mark_clear:
             for m in context.active_object.modifiers:
@@ -1121,7 +1660,7 @@ class MODPRO_OT_hist(bpy.types.Operator):
     bl_label = "History"
     bl_options = {'REGISTER', 'UNDO'}
 
-    action: EnumProperty(items=[
+    action: EnumProperty(name="Action", items=[
         ('BASE', "Base", "Show the base parameters"),
         ('DELETE', "Delete", "Delete the step and rebuild the part"),
         ('DUPLICATE', "Duplicate", "Repeat the step right after"),
@@ -1132,7 +1671,12 @@ class MODPRO_OT_hist(bpy.types.Operator):
         ('REBUILD', "Rebuild", "Rebuild the part from the history"),
         ('UNLOCK', "Unlock", "Remove the manual topology edit that locks the earlier steps (that manual edit is lost)"),
         ('COPY_TO', "Copy to Selected", "Add this step to the other selected parts too"),
+        ('TOGGLE', "Turn On / Off", "Turn the step off (the part is rebuilt without it) or back on"),
+        ('BAKE_TO', "Bake up to Here", "Keep the part as it is after this step: the steps up to it become the "
+                                       "base (no longer editable), the later ones stay editable"),
     ])
+    index: IntProperty(name="Step", default=-1, min=-1,
+                       description="The step to act on (-1: the picked one)")
 
     @classmethod
     def description(cls, context, props):
@@ -1144,19 +1688,42 @@ class MODPRO_OT_hist(bpy.types.Operator):
                 'REBUILD': "Rebuild the part from the history",
                 'UNLOCK': "Remove the manual topology edit that locks the earlier steps (that manual edit is lost)",
                 'COPY_TO': "Add this step to the other selected parts too (found there by its place on the part)",
+                'TOGGLE': "Turn the step off (the part is rebuilt without it) or back on",
+                'BAKE_TO': "Keep the part as it is after this step: the steps up to it become the base (no longer "
+                           "editable), the later ones stay editable. Also unlocks the steps before a hand edit "
+                           "without losing that edit",
                 }.get(props.action, "History")
 
     @classmethod
     def poll(cls, context):
-        o = context.active_object
-        return o is not None and o.type == 'MESH'
+        why = not_editable(context.active_object)
+        if why:
+            cls.poll_message_set(why)
+        return not why
 
     def execute(self, context):
         global _guard
         obj = context.active_object
         h = hist(obj)
+        if 0 <= self.index < len(h.steps):
+            h.active = self.index
         i = h.active
         a = self.action
+        if a == 'TOGGLE':
+            if not 0 <= i < len(h.steps):
+                return {'CANCELLED'}
+            h.steps[i].enabled = not h.steps[i].enabled      # its update rebuilds the part
+            return {'FINISHED'}
+        if a == 'BAKE_TO':
+            if not 0 <= i < len(h.steps):
+                return {'CANCELLED'}
+            n = bake_to(obj, i)
+            if not n:
+                self.report({'WARNING'}, "Nothing to bake")
+                return {'CANCELLED'}
+            self.report({'INFO'}, f"{n} step{'s' if n != 1 else ''} baked into the base · "
+                                  f"{len(h.steps)} still editable")
+            return {'FINISHED'}
         if a == 'BASE':
             h.active = -1
             return {'FINISHED'}
@@ -1238,7 +1805,96 @@ class MODPRO_OT_hist(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (ModProStep, ModProHistory, MODPRO_OT_step, MODPRO_OT_hist)
+class MODPRO_OT_hist_rename(bpy.types.Operator):
+    """Give this History step a name of your own"""
+    bl_idname = "modpro.hist_rename"
+    bl_label = "Rename Step"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    index: IntProperty(name="Step", default=-1, min=-1)
+    name: StringProperty(name="Name", description="The step's name in the History")
+
+    @classmethod
+    def poll(cls, context):
+        why = not_editable(context.active_object)
+        if why:
+            cls.poll_message_set(why)
+        return not why
+
+    def _step(self, context):
+        h = hist(context.active_object)
+        i = self.index if self.index >= 0 else h.active
+        return h.steps[i] if 0 <= i < len(h.steps) else None
+
+    def invoke(self, context, event):
+        st = self._step(context)
+        if st is None:
+            return {'CANCELLED'}
+        self.name = st.name
+        return context.window_manager.invoke_props_dialog(self, width=280)
+
+    def execute(self, context):
+        st = self._step(context)
+        if st is None or not self.name.strip():
+            return {'CANCELLED'}
+        st.name = self.name.strip()[:64]
+        sync_linked(context.active_object)
+        return {'FINISHED'}
+
+
+class MODPRO_MT_history_step(bpy.types.Menu):
+    """Right-click a History step"""
+    bl_idname = "MODPRO_MT_history_step"
+    bl_label = "History Step"
+
+    def draw(self, context):
+        lay = self.layout
+        o = context.active_object
+        if o is None or o.type != 'MESH':
+            return
+        h = hist(o)
+        i = h.active
+        if not 0 <= i < len(h.steps):
+            lay.label(text="Pick a step first")
+            return
+        st = h.steps[i]
+        lay.label(text=f"{i + 1}. {st.name}", icon='TIME')
+        why = lock_reason(h, i)
+        lay.separator()
+        lay.operator("modpro.hist_rename", text="Rename…", icon='SORTALPHA').index = i
+        if st.op != 'CHECKPOINT':
+            op = lay.operator("modpro.hist", text="Duplicate", icon='DUPLICATE')
+            op.action, op.index = 'DUPLICATE', i
+        op = lay.operator("modpro.hist", text="Turn Off" if st.enabled else "Turn On",
+                          icon='HIDE_ON' if st.enabled else 'HIDE_OFF')
+        op.action, op.index = 'TOGGLE', i
+        lay.separator()
+        op = lay.operator("modpro.hist", text="Bake up to Here", icon='IMPORT')
+        op.action, op.index = 'BAKE_TO', i
+        if why:
+            op = lay.operator("modpro.hist", text="Unlock (drop the hand edit)", icon='UNLOCKED')
+            op.action, op.index = 'UNLOCK', i
+        if st.op not in {'CHECKPOINT', 'MOVE'} and any(x is not o and x.type == 'MESH'
+                                                       for x in context.selected_objects):
+            op = lay.operator("modpro.hist", text="Copy to Selected", icon='PASTEDOWN')
+            op.action, op.index = 'COPY_TO', i
+        lay.separator()
+        op = lay.operator("modpro.hist", text="Delete Step", icon='TRASH')
+        op.action, op.index = 'DELETE', i
+
+
+def _scratch_cleanup():
+    for name in (TMP_NAME, _SIG_TMP, _CANON_TMP):
+        me = bpy.data.meshes.get(name)
+        if me is not None and me.users == 0:
+            try:
+                bpy.data.meshes.remove(me)
+            except (ReferenceError, RuntimeError):
+                pass
+
+
+classes = (ModProStep, ModProHistory, MODPRO_OT_step, MODPRO_OT_hist, MODPRO_OT_hist_rename,
+           MODPRO_MT_history_step)
 
 
 def register():
@@ -1249,6 +1905,7 @@ def register():
 
 def unregister():
     clear_cache()
+    _scratch_cleanup()
     del bpy.types.Object.modpro_hist
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

@@ -340,11 +340,11 @@ class MODPRO_OT_crease_set_new(bpy.types.Operator):
     bl_label = "New Crease Set"
     bl_options = {'REGISTER', 'UNDO'}
 
-    source: bpy.props.EnumProperty(items=[('SELECTED', "Selected Edges", ""), ('HARD', "Hard Edges", "")])
+    source: bpy.props.EnumProperty(name="Source", items=[('SELECTED', "Selected Edges", ""), ('HARD', "Hard Edges", "")])
     angle: FloatProperty(name="Angle", default=0.5236, min=0.0175, max=3.1416, subtype='ANGLE')
     strength: FloatProperty(name="Crease", default=1.0, min=0.0, max=1.0, subtype='FACTOR')
     elements: bpy.props.EnumProperty(name="Elements", default='AUTO', items=[
-        ('AUTO', "Auto", "Vertex select mode: vertex creases; edge or face mode: edge creases (like Maya)"),
+        ('AUTO', "Auto", "Vertex select mode: vertex creases; edge or face mode: edge creases"),
         ('EDGES', "Edges", "Crease the selected edges"),
         ('VERTS', "Vertices", "Crease the selected vertices (corner points stay sharp when subdivided)"),
         ('BOTH', "Both", "Crease the selected edges and vertices")])
@@ -409,7 +409,7 @@ class MODPRO_OT_crease_set_edit(bpy.types.Operator):
     bl_label = "Crease Set"
     bl_options = {'REGISTER', 'UNDO'}
 
-    action: bpy.props.EnumProperty(items=[
+    action: bpy.props.EnumProperty(name="Action", items=[
         ('ADD', "Add Selected", "Add the selected edges to this set"),
         ('REMOVE', "Remove Selected", "Take the selected edges out of this set"),
         ('SELECT', "Select", "Select the edges of this set"),
