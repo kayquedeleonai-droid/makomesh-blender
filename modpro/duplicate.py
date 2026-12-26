@@ -128,6 +128,18 @@ def remove(obj):
         del obj["modpro_dup_kind"]
 
 
+def auto_offset(obj, axis=(1.0, 0.0, 0.0), factor=1.2):
+    """Default step between copies: 1.2 × the part's world size along the axis (so copies never overlap and never
+    land 2 m away from a 2 cm screw)."""
+    d = Vector(axis).normalized()
+    pts = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+    ts = [p.dot(d) for p in pts]
+    span = max(ts) - min(ts)
+    if span < 1e-6:
+        span = max(max(obj.dimensions), 1e-3)
+    return tuple(d * span * factor)
+
+
 def nearest_local_axis(obj, dir_world):
     r = obj.matrix_world.to_3x3().normalized()
     d = Vector(dir_world).normalized()
@@ -145,8 +157,9 @@ Ctrl+wheel = radial around the 3D cursor. Kept as an Array modifier (editable in
     mode: EnumProperty(name="Mode", default='LINEAR', items=[('LINEAR', "Linear", "Copies along a line"),
                                                            ('RADIAL', "Radial", "Copies around the 3D cursor")])
     count: IntProperty(name="Count", default=2, min=1, max=1000)
-    offset: FloatVectorProperty(name="Offset", size=3, subtype='TRANSLATION', default=(2.0, 0.0, 0.0),
-                                description="Linear: distance from one copy to the next (world space)")
+    offset: FloatVectorProperty(name="Offset", size=3, subtype='TRANSLATION', default=(0.0, 0.0, 0.0),
+                                description="Linear: distance from one copy to the next (world space). "
+                                            "0 = automatic: 1.2 × the part's size along X")
     axis: EnumProperty(name="Axis", items=AXES, default='Z', description="Radial: the part's local axis to turn about")
 
     @classmethod
@@ -157,6 +170,8 @@ Ctrl+wheel = radial around the 3D cursor. Kept as an Array modifier (editable in
     def execute(self, context):
         obj = context.active_object
         if self.mode == 'LINEAR':
+            if Vector(self.offset).length < 1e-9:
+                self.offset = auto_offset(obj)
             set_linear(obj, self.count, self.offset)
         else:
             set_radial(obj, max(2, self.count), context.scene.cursor.location, self.axis)

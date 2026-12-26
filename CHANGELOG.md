@@ -2,6 +2,32 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.64.0: Model Sheet Rig, Smart Inset, multi-viewport fixes
+
+Mako Sheet Rig (new)
+- Measure › Add Sheet (or Retopo › Model Sheet): drop one model sheet; the views (Front, Side, Back, Top) are found and split, then placed on their axis planes at the 3D cursor.
+- Split editor (Ctrl+'): drag corners, pick each view (Tab), flip (F), line up the Top/Bottom bars and the Center line; the misalignment shows in %.
+- Each view shows only in its matching ortho view, is never selectable, and survives Local View. Depth modes: Behind / Depth / Over (Shift+'). ' hides it in the viewport under the mouse. A small HUD per viewport: opacity, depth, scale, Edit.
+- Real scale from two points; Sheet + Model scaling keeps meshes "built on sheet" in proportion; Sheet-only scaling around a landmark; Bake Sheet Scale.
+- Quad Draw's plane depth, depth lock and World symmetry use the sheet's origin. Old photo references convert to a sheet.
+
+Smart Inset (new, now the default inset)
+- Never folds over itself: short edges merge, crowded vertices stop before crossing. Collapse or Clamp mode, even thickness, depth, outset. Used by I, the ring menu and the panel; the old inset stays available.
+
+Multi-viewport and UI
+- Edge bars no longer show in several viewports (or a second Blender window); floating windows belong to one window and can't get lost under headers or other editors.
+- The "up to date" message is no longer cut off.
+- Thin and tiny viewports: the panel gives way (small tab) instead of overlapping.
+- History card: To Sel. copies a step to the selected parts; locked steps show a lock and a divider; Bake is now "Delete History".
+
+Modeling fixes
+- Clean + Bevel repairs or warns on broken boolean results; overlapping cutters get different depths.
+- Instant Cut handles self-crossing strokes and has a redo panel; Place on Surface too (no copied arrays, rows work).
+- Tubes on arcs/helices are watertight and don't self-intersect; emboss letters fit the face.
+- Check Mesh reads the final result and counts doubled verts, self-intersections and poles.
+- Booleans warn on open parts; exports of unsaved files go to Documents/Mako Mesh Exports.
+- Smart Retopo symmetry has a clean seam; contour rings don't twist; Dynamic Duplicate spacing follows the part's size; Auto Support after a bevel no longer makes zero-length edges.
+
 ## 0.63.2: A History you can trust
 
 - Hand edits are no longer lost on rebuild: a centered scale/rotate, and seams, sharp edges, creases, bevel weights and smooth shading set by hand (recorded as a "Manual edit (marks)" step).

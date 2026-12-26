@@ -129,9 +129,10 @@ def snap_features(bm, segs, corners, edge_length):
     return moved
 
 
-def close_holes(bm):
-    """QuadriFlow sometimes leaves a tiny hole: fill it, as quads when the hole allows."""
-    edges = [e for e in bm.edges if e.is_boundary]
+def close_holes(bm, keep=None):
+    """QuadriFlow sometimes leaves a tiny hole: fill it, as quads when the hole allows. keep(edge) -> True leaves
+    that border open (the seam of a half)."""
+    edges = [e for e in bm.edges if e.is_boundary and not (keep and keep(e))]
     if not edges:
         return 0
     new = bmesh.ops.holes_fill(bm, edges=edges, sides=0)["faces"]
@@ -147,6 +148,66 @@ def close_holes(bm):
                 break
     bm.normal_update()
     return len(new)
+
+
+def symmetrize(bm, axis, edge_length, snap_all=True):
+    """Make the result exactly symmetric with a clean seam: snap vertices that sit almost on the plane onto it, cut
+    at the plane (bisect), drop the negative half, mirror the positive half and weld the seam. QuadriFlow's own
+    symmetry left doubled vertices and overlapping faces at the seam."""
+    a = 'XYZ'.index(axis)
+    eps = max(edge_length * 1e-4, 1e-7)
+    snap = edge_length * 0.12
+    # snap_all: every vertex near the plane (QuadriFlow's symmetric seam has doubled verts just off it); otherwise
+    # only where the surface really crosses the plane (snapping a ridge that only comes close puts a fold there)
+    crossing = [v for v in bm.verts if abs(v.co[a]) < snap and v.co[a] != 0.0
+                and (snap_all or v.is_boundary
+                     or any((e.other_vert(v).co[a] > 0) != (v.co[a] > 0) for e in v.link_edges))]
+    for v in crossing:
+        v.co[a] = 0.0
+    no = Vector((0, 0, 0))
+    no[a] = 1.0
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=eps, plane_co=(0, 0, 0),
+                           plane_no=no, clear_inner=True)
+    neg = [v for v in bm.verts if v.co[a] < -eps]
+    if neg:
+        bmesh.ops.delete(bm, geom=neg, context='VERTS')
+    flat = [f for f in bm.faces if all(abs(v.co[a]) <= eps for v in f.verts)]     # faces lying in the plane
+    if flat:
+        bmesh.ops.delete(bm, geom=flat, context='FACES_ONLY')
+    for v in bm.verts:
+        if abs(v.co[a]) <= eps:
+            v.co[a] = 0.0
+    bmesh.ops.mirror(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], matrix=Matrix.Identity(4),
+                     merge_dist=eps * 10, axis=axis)
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if abs(v.co[a]) <= eps * 10], dist=eps * 10)
+    wire = [e for e in bm.edges if not e.link_faces]
+    if wire:
+        bmesh.ops.delete(bm, geom=wire, context='EDGES')
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    ngons = [f for f in bm.faces if len(f.verts) > 4]
+    if ngons:
+        bmesh.ops.triangulate(bm, faces=ngons, quad_method='BEAUTY', ngon_method='BEAUTY')
+    tris = [f for f in bm.faces if len(f.verts) == 3]
+    if tris:                     # the cut turns quads into a triangle + pentagon pair: join triangles back
+        bmesh.ops.join_triangles(bm, faces=tris, angle_face_threshold=0.7, angle_shape_threshold=0.9,
+                                 cmp_seam=False, cmp_sharp=False, cmp_uvs=False, cmp_vcols=False,
+                                 cmp_materials=False)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+
+
+def seam_defects(bm, axis, band):
+    """Defects near the symmetry plane (|coord| < band): non-manifold or open edges, doubled verts and
+    self-intersecting faces. Defects elsewhere don't depend on how the symmetry was made."""
+    from .validate import doubled_verts, self_intersections
+    a = 'XYZ'.index(axis)
+    near = lambda co: abs(co[a]) < band
+    n = sum(1 for e in bm.edges if len(e.link_faces) != 2 and any(near(v.co) for v in e.verts))
+    n += sum(1 for v in doubled_verts(bm) if near(v.co))
+    n += sum(1 for f in self_intersections(bm)[0] if near(f.calc_center_median()))
+    return n
 
 
 def mark_sharp(bm, angle=0.7):
@@ -173,8 +234,12 @@ def report(bm, src_bm, src_bvh):
     }
 
 
-def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', relax=6, seed=0):
-    """Build '<name> Retopo' from the design. Returns (object, report) or (None, error message)."""
+def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', relax=6, seed=0, _mode='SYM'):
+    """Build '<name> Retopo' from the design. Returns (object, report) or (None, error message).
+    With symmetry, three ways are tried until the result is clean (manifold, closed, no self-intersections):
+    SYM = QuadriFlow's symmetric mode, then made exactly symmetric (symmetrize); HALF = quads on the +half with the
+    seam kept as a border, mirrored and welded (all quads); CUT = plain QuadriFlow cut at the plane and mirrored
+    (always clean, a few triangles on the seam)."""
     t0 = time.time()
     scale_m, place_m = _frames(src)
     src_bm = _eval_bm(context, src, scale_m)
@@ -217,15 +282,28 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
             bpy.ops.object.modifier_apply(modifier=r.name)
         if not me.polygons:
             continue
-        me.use_mirror_x = symmetry == 'X'
-        me.use_mirror_y = symmetry == 'Y'
-        me.use_mirror_z = symmetry == 'Z'
+        half = symmetry != 'NONE' and _mode == 'HALF'
+        if half:                 # fallback: quads on the +half only (seam kept as a border), mirrored afterwards
+            hb = bmesh.new()
+            hb.from_mesh(me)
+            no = Vector((0, 0, 0))
+            no['XYZ'.index(symmetry)] = 1.0
+            bmesh.ops.bisect_plane(hb, geom=hb.verts[:] + hb.edges[:] + hb.faces[:], dist=voxel0 * 1e-3,
+                                   plane_co=(0, 0, 0), plane_no=no, clear_inner=True)
+            hb.to_mesh(me)
+            hb.free()
+            if not me.polygons:
+                continue
+        use_sym = symmetry != 'NONE' and _mode == 'SYM'
+        me.use_mirror_x = use_sym and symmetry == 'X'
+        me.use_mirror_y = use_sym and symmetry == 'Y'
+        me.use_mirror_z = use_sym and symmetry == 'Z'
         with context.temp_override(object=work, active_object=work, selected_objects=[work],
                                    selected_editable_objects=[work]):
             try:
                 res = bpy.ops.object.quadriflow_remesh(mode='FACES', target_faces=target,
                                                        use_preserve_sharp=keep_sharp, use_preserve_boundary=True,
-                                                       use_mesh_symmetry=symmetry != 'NONE',
+                                                       use_mesh_symmetry=use_sym,
                                                        smooth_normals=False, seed=seed + k)
             except RuntimeError:
                 res = {'CANCELLED'}
@@ -245,12 +323,39 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
     # 3. relax + project back onto the design, sharp corners
     bm = bmesh.new()
     bm.from_mesh(me)
-    close_holes(bm)
+    half = symmetry in {'X', 'Y', 'Z'} and _mode == 'HALF'
+    sa = 'XYZ'.index(symmetry) if half else 0
+    if half:
+        lim = edge_length * 0.25
+        close_holes(bm, keep=lambda e: all(abs(v.co[sa]) < lim for v in e.verts))
+        seam = [v for v in bm.verts if v.is_boundary and abs(v.co[sa]) < lim]
+        for v in seam:
+            v.co[sa] = 0.0
+    else:
+        close_holes(bm)
     relax_project(bm, src_bvh, iterations=relax)
+    if half:                     # the seam border stays on the plane
+        for v in bm.verts:
+            if v.is_boundary and abs(v.co[sa]) < edge_length * 0.5 or v.co[sa] < 0:
+                v.co[sa] = 0.0
     if keep_sharp:
         segs, corners = design_features(src_bm)
         snap_features(bm, segs, corners, edge_length)
         bm.normal_update()
+    if symmetry in {'X', 'Y', 'Z'}:
+        # QuadriFlow's symmetric mode can leave doubled verts / overlapping faces on the seam: cut, mirror, weld
+        symmetrize(bm, symmetry, edge_length, snap_all=_mode == 'SYM')
+        nxt = {'SYM': 'HALF', 'HALF': 'CUT'}.get(_mode)
+        if nxt and seam_defects(bm, symmetry, edge_length * 1.5):
+            bm.free()
+            src_bm.free()
+            data = work.data
+            bpy.data.objects.remove(work)
+            if data.users == 0:
+                bpy.data.meshes.remove(data)
+            src.select_set(True)
+            context.view_layer.objects.active = src
+            return smart_retopo(context, src, edge_length, keep_sharp, symmetry, relax, seed, _mode=nxt)
     mark_sharp(bm)
     rep = report(bm, src_bm, src_bvh)
     bm.to_mesh(me)
@@ -388,7 +493,72 @@ class MODPRO_OT_retopo_compare(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (MODPRO_OT_smart_retopo, MODPRO_OT_retopo_back, MODPRO_OT_retopo_compare)
+# ---------------------------------------------------------------------------
+# Quad Draw slide, callable (scripts, F9): the same slide as Ctrl+Shift+MMB in Quad Draw, outside its modal
+# ---------------------------------------------------------------------------
+
+def slide_loop(context, obj, edge, t, on_surface=True):
+    """Slide the edge loop through `edge` (a BMEdge of obj's edit mesh) along its ring: t in -0.95..0.95 is the
+    fraction of the way to the neighbour loop on side A (t > 0) or side B (t < 0). With on_surface the vertices are
+    put back on the Live surface (as Quad Draw does). Returns the number of vertices moved."""
+    from . import quaddraw as Q
+    loop = Q.edge_loop(edge)
+    vs, sides = Q.slide_sides(loop)
+    if not vs:
+        return 0
+    t = max(-0.95, min(0.95, t))
+    mw = obj.matrix_world
+    orig = [mw @ v.co for v in vs]
+    moved = 0
+    for v, o, (a, b) in zip(vs, orig, sides):
+        tgt = a if t >= 0 else b
+        if tgt is None:
+            continue
+        w = o.lerp(mw @ tgt.co, abs(t))
+        if on_surface:
+            c = Q._closest(context, w)
+            if c is not None:
+                w = c[0] + c[1] * Q._lift(obj)
+        v.co = mw.inverted() @ w
+        moved += 1
+    return moved
+
+
+class MODPRO_OT_qd_slide_loop(bpy.types.Operator):
+    """Slide the selected edge loop along its ring, staying on the Live surface (Quad Draw's Ctrl+Shift+MMB slide
+as a regular tool: F9 / redo and scripts can set the amount)"""
+    bl_idname = "modpro.qd_slide_loop"
+    bl_label = "Slide Loop (Quad Draw)"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    factor: FloatProperty(name="Factor", default=0.5, min=-0.95, max=0.95, subtype='FACTOR',
+                          description="How far towards the next loop (negative: the other side)")
+    on_surface: BoolProperty(name="Stay on Surface", default=True,
+                             description="Put the vertices back on the Live surface after sliding")
+
+    @classmethod
+    def poll(cls, context):
+        o = context.active_object
+        return o is not None and o.type == 'MESH' and context.mode == 'EDIT_MESH'
+
+    def execute(self, context):
+        obj = context.active_object
+        bm = bmesh.from_edit_mesh(obj.data)
+        sel = [e for e in bm.edges if e.select]
+        e = bm.select_history.active if isinstance(bm.select_history.active, bmesh.types.BMEdge) else None
+        e = e or (sel[0] if sel else None)
+        if e is None:
+            self.report({'WARNING'}, "Select an edge of the loop to slide")
+            return {'CANCELLED'}
+        n = slide_loop(context, obj, e, self.factor, self.on_surface)
+        if not n:
+            self.report({'WARNING'}, "This edge has no loop to slide along (needs quads on both sides)")
+            return {'CANCELLED'}
+        bmesh.update_edit_mesh(obj.data)
+        return {'FINISHED'}
+
+
+classes = (MODPRO_OT_smart_retopo, MODPRO_OT_retopo_back, MODPRO_OT_retopo_compare, MODPRO_OT_qd_slide_loop)
 
 
 def register():

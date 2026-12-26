@@ -42,3 +42,29 @@ NEW_TOOLS += [
     ("acabamento", "Alembic Cage", "modpro.export_abc_cage", "export_obj",
      "Export the subdivision cage as Alembic (subdivision schema, creases), centimeters"),
 ]
+NEW_TOOLS += [
+    ("editar", "Smart Inset", "modpro.smart_inset", "inset",
+     "Inset that never folds over itself: short edges merge, crowded vertices stop before they cross. "
+     "Mouse = thickness, Ctrl = depth, wheel = individual/region, Alt = outset, C = collapse/clamp"),
+]
+NEW_TOOLS += [   # Mako Sheet Rig (sheet.py)
+    ("medida", "Add Sheet", "modpro.sheet_add", "ref_photo",
+     "Drop one model sheet: the views are found and split, lined up by their top/bottom, placed on the axis planes "
+     "at the 3D cursor. Drawn only in the matching ortho view, never selectable"),
+    ("medida", "Edit Sheet", "modpro.sheet_edit", "ref_origin",
+     "Split editor: drag corners, pick each box's view (Tab), flip (F), move the Top/Bottom bars and the Center "
+     "line. Ctrl+'"),
+    ("medida", "Sheet Scale", "modpro.sheet_scale", "ref_scale",
+     "Scale the sheet. Sheet + Model: the meshes built on it follow. Alt: Sheet only, around a landmark you click"),
+    ("medida", "Show/Hide", "modpro.sheet_toggle", "eye",
+     "Show or hide the model sheet in this viewport only ('). Shift+' cycles Behind / Depth / Over"),
+    ("medida", "Sheet Real Scale", "modpro.sheet_pick", "real_scale",
+     "Click two points of a known length on the sheet and type it: the sheet (and what's built on it) gets real "
+     "size"),
+    ("medida", "Built on Sheet", "modpro.sheet_build_on", "attach",
+     "The selected meshes follow the sheet when it scales (Sheet + Model). Bake Sheet Scale applies it"),
+    ("medida", "Bake Sheet Scale", "modpro.sheet_bake_scale", "apply_scale",
+     "Apply the sheet's scale to the meshes built on it: History and bevel widths follow, the sheet keeps its size"),
+    ("retopo", "Model Sheet", "modpro.sheet_open", "ref_photo",
+     "Step 0: the model sheet. Opens the split editor, or adds a sheet (old photo references are converted)"),
+]

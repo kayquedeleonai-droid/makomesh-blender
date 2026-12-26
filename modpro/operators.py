@@ -289,15 +289,26 @@ class MODPRO_OT_make_tube(bpy.types.Operator):
         return o and o.type == 'CURVE'
 
     def execute(self, context):
-        cu = context.active_object.data
+        from .shape import tube_guard
+        obj = context.active_object
+        cu = obj.data
         if cu.bevel_depth > 0:
             cu.bevel_depth = 0.0
         else:
             cu.bevel_mode = 'ROUND'
-            cu.bevel_depth = 0.05
+            cu.bevel_depth = default_tube_radius(obj)
             cu.bevel_resolution = max(cu.bevel_resolution, 4)
             cu.use_fill_caps = True
+        msg = tube_guard(obj)
+        if msg:
+            self.report({'WARNING'}, msg)
         return {'FINISHED'}
+
+
+def default_tube_radius(obj):
+    """5 cm, but never more than 2% of the curve's size (a small curve got a fat sausage) nor less than 2 mm."""
+    size = max(obj.dimensions) if obj.dimensions.length > 0 else 1.0
+    return max(min(0.05, size * 0.02), 0.002)
 
 
 class MODPRO_OT_curve_to_mesh(bpy.types.Operator):
@@ -493,6 +504,9 @@ class MODPRO_OT_inset(ModProEditOp, bpy.types.Operator):
                          description="Negative sinks the middle, positive raises it")
     individual: BoolProperty(name="Individual Faces", default=False)
     outset: BoolProperty(name="Outset", default=False)
+    engine: EnumProperty(name="Engine", default='SMART', items=[
+        ('SMART', "Smart Inset", "Never folds: short edges merge, crowded vertices stop before they cross"),
+        ('BLENDER', "Blender Inset", "Blender's own Inset (can overlap on dense or concave faces)")])
 
     def execute(self, context):
         if not _has_selection(context, 'FACE'):
@@ -501,6 +515,11 @@ class MODPRO_OT_inset(ModProEditOp, bpy.types.Operator):
         from . import tweak
         st = tweak.start(context, 'INSET', thickness=self.thickness, depth=self.depth,
                     inset_individual=self.individual, outset=self.outset)
+        if st is not None and self.engine == 'BLENDER':
+            from . import smart_inset
+            from . import history
+            st.data = smart_inset.pack_options("blender")
+            history.replay(context.active_object, check_manual=False)     # rebuild with Blender's Inset
         if st is None:
             self.report({'WARNING'}, "The current selection doesn't work for this action")
             return {'CANCELLED'}

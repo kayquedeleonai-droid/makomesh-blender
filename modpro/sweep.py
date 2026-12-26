@@ -347,6 +347,8 @@ Cut makes a groove in the other selected part. Everything stays editable: profil
                 path.parent = target
                 path.matrix_world = mw
             _add_boolean(target, cutter, 'DIFFERENCE')
+            from .hs_tools import flush_cut_warnings
+            flush_cut_warnings(self, target)
             sel = path
         else:
             add_sweep(path, prof, size)

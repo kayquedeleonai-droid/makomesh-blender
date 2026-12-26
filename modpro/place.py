@@ -8,23 +8,41 @@ the part's footprint), right click / Esc = done. The part is the active object, 
 from math import radians
 
 import bpy
-from bpy.props import BoolProperty, FloatProperty, StringProperty
+from bpy.props import (BoolProperty, CollectionProperty, EnumProperty, FloatProperty, FloatVectorProperty,
+                       StringProperty)
 from bpy_extras import view3d_utils
 from mathutils import Matrix, Vector
 
 from .placement import _frame
 
 
+ARRAY_TYPES = {'ARRAY'}
+
+
+def _base_points(src):
+    """Local points of the part itself: the base mesh, not the evaluated result (an Array modifier would make the
+    footprint as long as the whole array)."""
+    if src.type == 'MESH' and len(src.data.vertices):
+        return [v.co for v in src.data.vertices]
+    return [Vector(c) for c in src.bound_box]
+
+
 def _footprint(src):
     """Size of the part across its local X/Y (world scale)."""
-    bb = [Vector(c) for c in src.bound_box]
+    bb = _base_points(src)
     sx = (max(c.x for c in bb) - min(c.x for c in bb)) * abs(src.scale.x)
     sy = (max(c.y for c in bb) - min(c.y for c in bb)) * abs(src.scale.y)
     return max(sx, sy, 1e-4)
 
 
 def _base_z(src):
-    return min(Vector(c).z for c in src.bound_box)
+    return min(c.z for c in _base_points(src))
+
+
+def _drop_arrays(obj):
+    """Remove the Array modifiers a stamp inherited from its source (each stamp is one part, not a row)."""
+    for m in [m for m in obj.modifiers if m.type in ARRAY_TYPES]:
+        obj.modifiers.remove(m)
 
 
 def place_matrix(src, loc, normal, scale=1.0, spin=0.0, x_hint=None):
@@ -39,9 +57,12 @@ def place_matrix(src, loc, normal, scale=1.0, spin=0.0, x_hint=None):
     return m
 
 
-def stamp(context, src, matrix, linked=True):
-    """A copy of src at matrix (linked = shares the mesh: light, edit one edits all)."""
+def stamp(context, src, matrix, linked=True, keep_arrays=False):
+    """A copy of src at matrix (linked = shares the mesh: light, edit one edits all). The source's Array modifiers
+    are not copied unless keep_arrays."""
     new = src.copy()
+    if not keep_arrays:
+        _drop_arrays(new)
     if not linked and src.data is not None:
         new.data = src.data.copy()
     new.parent = None
@@ -67,11 +88,18 @@ def surface_point(obj, co_world):
 
 
 def stamp_row(context, src, surface, a, b, scale=1.0, spin=0.0, x_hint=None, spacing=1.0, linked=True,
-              include_start=False):
-    """Copies from a to b (world points on surface), one every footprint*spacing, each standing on the surface."""
+              include_start=False, keep_arrays=False):
+    """Copies from a to b (world points on surface), one every footprint*spacing, each standing on the surface.
+    At least one copy (at b) when b is closer than one step."""
     step = _footprint(src) * scale * max(spacing, 0.05)
     d = Vector(b) - Vector(a)
     n = int(d.length / step + 1e-6)
+    if n == 0 and d.length > 1e-9:
+        hit = surface_point(surface, b)
+        if hit is None:
+            return []
+        return [stamp(context, src, place_matrix(src, hit[0], hit[1], scale, spin, d.normalized()), linked,
+                      keep_arrays)]
     out = []
     start = 0 if include_start else 1
     along = d.normalized() if d.length > 1e-9 else x_hint
@@ -80,7 +108,7 @@ def stamp_row(context, src, surface, a, b, scale=1.0, spin=0.0, x_hint=None, spa
         hit = surface_point(surface, p)
         if hit is None:
             continue
-        out.append(stamp(context, src, place_matrix(src, hit[0], hit[1], scale, spin, along), linked))
+        out.append(stamp(context, src, place_matrix(src, hit[0], hit[1], scale, spin, along), linked, keep_arrays))
     return out
 
 
@@ -106,6 +134,18 @@ def ray_surface(context, origin, direction, skip):
     return None if best is None else best[1:]
 
 
+class MODPRO_PG_place_stamp(bpy.types.PropertyGroup):
+    """One click of Place on Surface, kept so F9 / redo can place everything again."""
+    kind: EnumProperty(items=[('ONE', "One", ""), ('ROW', "Row", "")])
+    a: FloatVectorProperty(size=3)
+    b: FloatVectorProperty(size=3)
+    normal: FloatVectorProperty(size=3, default=(0, 0, 1))
+    x_hint: FloatVectorProperty(size=3, default=(1, 0, 0))
+    scale: FloatProperty(default=1.0)
+    spin: FloatProperty(default=0.0)
+    surface: StringProperty()
+
+
 class MODPRO_OT_place_parts(bpy.types.Operator):
     """Place the active part (or a Library part) on any surface under the mouse: it stands on the normal.
 Wheel = size, Ctrl+wheel = spin, click = stamp a copy, Shift+click = a row of copies from the last one, Esc = done"""
@@ -119,10 +159,61 @@ Wheel = size, Ctrl+wheel = spin, click = stamp a copy, Shift+click = a row of co
                          description="Copies share the mesh (light; editing one edits all)")
     spacing: FloatProperty(name="Row Spacing", default=1.5, min=0.1, max=20.0,
                            description="Shift+click rows: distance between copies, in part sizes")
+    keep_arrays: BoolProperty(name="Keep Arrays", default=False,
+                              description="Copy the part's Array modifiers into each stamp (off: one part per stamp)")
+    size: FloatProperty(name="Size", default=1.0, min=0.01, max=100.0,
+                        description="Redo: scale every placed copy (on top of the wheel size)")
+    spin_offset: FloatProperty(name="Spin", default=0.0, subtype='ANGLE',
+                               description="Redo: turn every placed copy around its normal")
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    stamps: CollectionProperty(type=MODPRO_PG_place_stamp, options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
         return context.area is not None and context.area.type == 'VIEW_3D'
+
+    def draw(self, context):
+        lay = self.layout
+        lay.use_property_split = True
+        for p in ("size", "spin_offset", "spacing", "linked", "keep_arrays"):
+            lay.prop(self, p)
+
+    def execute(self, context):
+        """Place the stored stamps again (F9 / redo panel, scripts)."""
+        if not len(self.stamps):
+            self.report({'WARNING'}, "Place on Surface: nothing to place (click on a surface, or pass stamps)")
+            return {'CANCELLED'}
+        made = False
+        if self.part:
+            from . import library
+            if self.part not in library.PARTS:
+                self.report({'WARNING'}, f"Unknown Library part: {self.part}")
+                return {'CANCELLED'}
+            bpy.ops.modpro.lib_part(key=self.part)
+            src, made = context.active_object, True
+        else:
+            src = bpy.data.objects.get(self.source) or context.active_object
+        if src is None:
+            self.report({'WARNING'}, "Place on Surface: the part to place is gone")
+            return {'CANCELLED'}
+        n = 0
+        for st in self.stamps:
+            sc = st.scale * self.size
+            sp = st.spin + self.spin_offset
+            if st.kind == 'ROW':
+                surf = bpy.data.objects.get(st.surface)
+                if surf is None:
+                    continue
+                n += len(stamp_row(context, src, surf, Vector(st.a), Vector(st.b), sc, sp, Vector(st.x_hint),
+                                   self.spacing, self.linked, keep_arrays=self.keep_arrays))
+            else:
+                stamp(context, src, place_matrix(src, Vector(st.a), Vector(st.normal), sc, sp, Vector(st.x_hint)),
+                      self.linked, self.keep_arrays)
+                n += 1
+        if made:
+            bpy.data.objects.remove(src)
+        self.report({'INFO'}, f"Placed {n} cop{'y' if n == 1 else 'ies'}")
+        return {'FINISHED'} if n else {'CANCELLED'}
 
     def invoke(self, context, event):
         if context.mode != 'OBJECT':
@@ -140,6 +231,9 @@ Wheel = size, Ctrl+wheel = spin, click = stamp a copy, Shift+click = a row of co
             self.report({'WARNING'}, "Select the part to place (or pick a Library part)")
             return {'CANCELLED'}
         self.src_name = src.name
+        self.source = src.name if not self.made_src else ""
+        self.stamps.clear()
+        self.size, self.spin_offset = 1.0, 0.0
         self.src_display = src.display_type
         src["modpro_place_display"] = src.display_type
         # the ghost: a linked copy drawn as wire that follows the mouse
@@ -149,6 +243,8 @@ Wheel = size, Ctrl+wheel = spin, click = stamp a copy, Shift+click = a row of co
             coll.objects.link(ghost)
         ghost.display_type = 'WIRE'
         ghost.show_in_front = True
+        if not self.keep_arrays:
+            _drop_arrays(ghost)
         ghost["modpro_place_ghost"] = True
         self.ghost_name = ghost.name
         if self.made_src:
@@ -226,12 +322,16 @@ Wheel = size, Ctrl+wheel = spin, click = stamp a copy, Shift+click = a row of co
             if src is None or self.hit is None:
                 return {'RUNNING_MODAL'}
             loc, nor, surf = self.hit
+            st = self.stamps.add()
+            st.scale, st.spin, st.x_hint, st.surface = self.scale, self.spin, self.x_hint, surf.name
             if event.shift and self.last is not None and self.last[1] == surf.name:
+                st.kind, st.a, st.b = 'ROW', self.last[0], loc
                 new = stamp_row(context, src, surf, self.last[0], loc, self.scale, self.spin, self.x_hint,
-                                self.spacing, self.linked)
+                                self.spacing, self.linked, keep_arrays=self.keep_arrays)
             else:
+                st.kind, st.a, st.normal = 'ONE', loc, nor
                 new = [stamp(context, src, place_matrix(src, loc, nor, self.scale, self.spin, self.x_hint),
-                             self.linked)]
+                             self.linked, self.keep_arrays)]
             self.placed += [n.name for n in new]
             self.last = (loc.copy(), surf.name)
             self._header(context)
@@ -242,7 +342,7 @@ Wheel = size, Ctrl+wheel = spin, click = stamp a copy, Shift+click = a row of co
         return {'RUNNING_MODAL'}
 
 
-classes = (MODPRO_OT_place_parts,)
+classes = (MODPRO_PG_place_stamp, MODPRO_OT_place_parts)
 
 
 def register():

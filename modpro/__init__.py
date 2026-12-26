@@ -7,9 +7,12 @@ import bpy
 
 from . import icons, crease, props, history, tweak, operators, hs_tools, applymods, interactive, smooth, multicut, pipe, shape, loft, retopo, topology, origin, sculpt, hud, handles, live, snapalign, arrange, quaddraw, sim, sim_rigid, sim_fire, measure, refs, rig, nature, landscape, emboss, cable, edgetools, sweep, sdf, weld, section, vfillet, export, extras, support, uvbake, sorttools, blenddetail, panellines, library, themes, ui, panel, pie, marking
 from . import bevels, duplicate, place, validate, looks, keymap_maya, weldtools, autosym, instantcut  # new tools (newtools.py)
+from . import smart_inset
+from . import sheet, sheet_draw, sheet_editor, sheet_ops  # Mako Sheet Rig
 
 modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods, interactive, smooth, multicut, pipe, shape, loft, retopo, topology, origin, sculpt, hud, handles, live, snapalign, arrange, quaddraw, sim, sim_rigid, sim_fire, measure, refs, rig, nature, landscape, emboss, cable, edgetools, sweep, sdf, weld, section, vfillet, export, extras, support, uvbake, sorttools, blenddetail, panellines, library, themes, ui, panel, pie, marking,
-           bevels, duplicate, place, validate, looks, keymap_maya, weldtools, autosym, instantcut)
+           bevels, duplicate, place, validate, looks, keymap_maya, weldtools, autosym, instantcut, smart_inset,
+           sheet, sheet_draw, sheet_editor, sheet_ops)
 
 
 def _safe_register_class(cls, _orig=[None]):

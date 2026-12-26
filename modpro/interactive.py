@@ -98,6 +98,15 @@ class MODPRO_OT_step_drag(bpy.types.Operator):
             return {'CANCELLED'}
 
     def invoke(self, context, event):
+        if self.op == 'INSET' and context.mode == 'EDIT_MESH':
+            # I = Smart Inset (Blender's feel: mouse thickness, Ctrl depth, wheel/B individual, Alt outset)
+            try:
+                bmi = bmesh.from_edit_mesh(context.active_object.data)
+                if any(f.select for f in bmi.faces):
+                    bpy.ops.modpro.smart_inset('INVOKE_DEFAULT')
+                    return {'CANCELLED'}
+            except (RuntimeError, AttributeError):
+                pass
         if not use_history(context, self.op):
             if _why:
                 self.report({'INFO'}, f"Blender's own {SPEC[self.op]['label']} (no balloon): {_why}")

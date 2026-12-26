@@ -654,14 +654,15 @@ def draw_support(layout, prefs, context):
     box.label(text="Updates", icon='FILE_REFRESH')
     box.prop(prefs, "check_updates")
     box.prop(prefs, "update_url")
-    row = box.row(align=True)
-    row.operator("modpro.check_update", icon='FILE_REFRESH')
+    box.operator("modpro.check_update", icon='FILE_REFRESH')
     st = update["state"]
     msg = {"idle": "Not checked yet", "off": "Off (no address, or online access is off)",
            "checking": "Checking…", "latest": f"You have the latest ({version_str()})",
            "available": f"Mako {update['version']} is available", "installed": "Installed · restart Blender",
            "error": "Could not check: " + update.get("error", "")}.get(st, st)
-    row.label(text=msg)
+    # its own line under the button (beside it, half a row cut the message off at larger UI scales)
+    icon = {"latest": 'CHECKMARK', "available": 'IMPORT', "error": 'ERROR', "checking": 'SORTTIME'}.get(st, 'INFO')
+    box.label(text=msg, icon=icon)
     if st == "available":
         box.operator("modpro.update_install", text=f"Update to {update['version']}", icon='IMPORT')
     if not online_ok():

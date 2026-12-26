@@ -995,18 +995,37 @@ def _dock_anim_tick():
     return 1 / 60
 
 
+def _too_narrow(region, s=None):
+    """A view narrower than the smallest A2 panel (a thin side view): it shows the panel's tab instead of a panel
+    cut off at its edge, with its buttons out of reach."""
+    if region is None or not A2.on():
+        return False
+    s = scale() if s is None else s
+    try:
+        return region.width < A2.S(200, s) + 2 * A2.S(4, s)
+    except (AttributeError, ReferenceError, TypeError):
+        return False
+
+
+def _tab_only(area, region):
+    return _collapsed(area) or _too_narrow(region)
+
+
 def _panel_box(context, region, area=None):
-    """(x, y, w, h) of the panel's resting place in region coordinates, or None when hidden. Collapsed: the tab."""
+    """(x, y, w, h) of the panel's resting place in region coordinates, or None when hidden. Collapsed (or a view
+    too narrow for the panel): the tab."""
     full = _panel_box_full(context, region, area)
-    if full is None or not _collapsed(area or context.area):
+    if full is None or not _tab_only(area or context.area, region):
         return full
     s = scale()
     tw_, th_ = 18 * s, 72 * s
     x, y, w, h = full
     on_left = x + w / 2 < region.width / 2
-    tx = x if on_left else x + w - tw_
+    tx = x if on_left else min(x + w, region.width) - tw_
     top = y + h - 70 * s
-    return (tx, top - th_, tw_, th_)
+    th_ = max(24 * s, min(th_, region.height - 8 * s))     # a short view: a shorter tab, never off its edges
+    ty = max(min(top - th_, region.height - 4 * s - th_), min(4 * s, max(0.0, region.height - th_)))
+    return (tx, ty, tw_, th_)
 
 
 def _panel_box_full(context, region, area=None):
@@ -1326,7 +1345,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     c = Ctx(s, mouse, None)
     state["_draw_region"] = types.SimpleNamespace(width=region.width, height=region.height)
     gpu.state.blend_set('ALPHA')
-    if _collapsed(area or context.area) and w < 60 * s:   # tucked away: only the tab (and what was taken out)
+    if _tab_only(area or context.area, region) and w < 60 * s:   # tucked away: only the tab (and what was taken out)
         _draw_collapsed_tab(c, x, y, w, h, s, region)
         floats = _draw_detached(context, c, region, s, None, tab_rect=(x, y, w, h))
         _layout_store(key, region, box, c, None)
@@ -2187,6 +2206,11 @@ def _draw_detached(context, c, region, s, panel_rect, tab_rect=None):
     """Floating section windows, edge bars and the collapse arrow; returns their rects (for hit tests)."""
     state["panel_rect_now"] = panel_rect
     state["view_margins"] = _view_margins(context, region)
+    # per viewport too: a window carried over one view docks by that view's toolbar / header, not the last drawn's
+    vm = state.setdefault("view_margins_at", {})
+    if len(vm) > 64:
+        vm.clear()
+    vm[(getattr(region, "x", 0), getattr(region, "y", 0), region.width, region.height)] = state["view_margins"]
     _draw_tear_ghost(s)
     rects = _draw_floats(context, c, region, s)
     rects += _draw_edges(context, c, region, s, panel_rect or tab_rect)
@@ -2229,14 +2253,18 @@ def _draw_collapsed_tab(c, x, y, w, h, s, region):
     else:
         rr(x, y, w, h, 7 * s, (*(HOVER if hov else PANEL)[:3], 0.97))
         _box_outline(x, y, w, h, (*ACC[:3], 0.55) if hov else LINE)
-    _draw_fin(x + w / 2, y + h - 22 * s, 11 * s, (0.35, 0.75, 1.0, 1.0))
-    cx, cy = x + w / 2, y + 18 * s
+    if h >= 56 * s:                                     # a short tab (a short view) keeps only the arrow
+        _draw_fin(x + w / 2, y + h - 22 * s, 11 * s, (0.35, 0.75, 1.0, 1.0))
+    cx, cy = x + w / 2, (y + 18 * s if h >= 56 * s else y + h / 2)
     d = 3.2 * s
     dirx = 1 if on_left else -1                         # points to where the panel comes from
     _aa_line([(cx - dirx * d * 0.6, cy + d), (cx + dirx * d * 0.6, cy), (cx - dirx * d * 0.6, cy - d)],
              TXT if hov else MUTED, 1.6 * s, closed=False)
     if hov:
-        state["tip"] = ("Mako panel", "Click to bring it back", x, y)
+        if _too_narrow(region, s):
+            state["tip"] = ("Mako panel", "This view is too narrow for the panel · widen it to open it here", x, y)
+        else:
+            state["tip"] = ("Mako panel", "Click to bring it back", x, y)
         state["tip_fast"] = True
 
 
@@ -2362,19 +2390,66 @@ def _edge_tiles(context, sec):
     return out
 
 
+def _view_areas_everywhere(context):
+    """Pointers of the 3D views shown now in every window (None when that can't be told)."""
+    try:
+        wins = list(context.window_manager.windows)
+    except (AttributeError, ReferenceError):
+        return None
+    try:
+        return {a.as_pointer() for w_ in wins for a in w_.screen.areas if a.type == 'VIEW_3D'}
+    except (AttributeError, ReferenceError):
+        return None
+
+
+def _heir_area(context):
+    """The one viewport of this screen that takes in what belongs to no viewport on screen (an edge bar whose
+    viewport was closed or sits in another workspace, or one loaded from the preferences): the biggest 3D view,
+    so it never shows in every split at once nor in a thin side view."""
+    best, best_a = None, -1
+    try:
+        for a in context.window.screen.areas:
+            if a.type != 'VIEW_3D':
+                continue
+            r = next((r_ for r_ in a.regions if r_.type == 'WINDOW'), None)
+            ar = (r.width * r.height) if r is not None else 0
+            if ar > best_a:
+                best, best_a = a.as_pointer(), ar
+    except (AttributeError, ReferenceError):
+        return None
+    return best
+
+
 def _edges_here(context):
     """The edge bars this viewport shows: a bar lives on the viewport it was docked in (the others, e.g. side
-    views with references, stay clear). One whose viewport is gone, or loaded from the preferences, shows in all."""
+    views with references, stay clear). One whose viewport isn't on screen (closed, joined, another workspace) or
+    that was loaded from the preferences shows in one viewport only: the biggest one of this screen."""
     edges = state["edge"]
-    owners = state.get("edge_area") or {}
-    if not edges or not owners:
+    if not edges:
         return edges
+    owners = state.get("edge_area") or {}
     try:
         here = context.area.as_pointer() if context.area is not None else None
         alive = {a.as_pointer() for a in context.window.screen.areas if a.type == 'VIEW_3D'}
     except (AttributeError, ReferenceError):
         return edges
-    return {k: v for k, v in edges.items() if owners.get(k) not in alive or owners.get(k) == here}
+    if here is None:
+        return edges                                     # no viewport to tell (drawn without one): all of them
+    shown = _view_areas_everywhere(context) or set()
+    heir = None
+    out = {}
+    for k, v in edges.items():
+        o = owners.get(k)
+        if o == here:
+            out[k] = v
+        elif o in alive or (o is not None and o in shown):
+            continue                                     # its viewport is on screen (here or in another window)
+        else:
+            if heir is None:
+                heir = _heir_area(context)
+            if heir is None or heir == here:
+                out[k] = v
+    return out
 
 
 def _draw_edges(context, c, region, s, panel_rect):
@@ -2386,12 +2461,22 @@ def _draw_edges(context, c, region, s, panel_rect):
     l_, r_, t_ = _view_margins(context, region)
     T = EDGE_T * s
     pad, gap = 5 * s, 3 * s
-    if panel_rect is not None:                          # stay clear of the docked panel
-        px, py, pw, ph = panel_rect                     # (or the small tab of the tucked-away panel)
-        if px < 2:
+    l0_, r0_ = l_, r_                                  # the view's own margins (toolbar, sidebar)
+    panel_low = None
+    if panel_rect is not None:                          # stay clear of the panel on its side of the view
+        px, py, pw, ph = panel_rect                     # (or the small tab of the tucked-away panel); the A2
+        if px + pw / 2 < region.width / 2:              # card sits a gap away from the edge, so go by its side
             l_ = max(l_, px + pw)
-        elif px + pw > region.width - 2:
+        else:
             r_ = max(r_, region.width - px)
+        panel_low = py
+
+    def lr(side):
+        """left / right margins for a bar on this side: a bottom bar keeps the whole width when it passes under
+        the panel (the A2 card hugs its content and rarely reaches down that far)."""
+        if side == "BOTTOM" and panel_low is not None and panel_low > thick.get("BOTTOM", T + 2 * pad) + 12 * s:
+            return l0_, r0_
+        return l_, r_
     order = [k for k, _v in section_order()] + [k for k in edges if k in HIDDEN_SECTIONS]
     step = T + gap
     per_side = {}
@@ -2429,7 +2514,8 @@ def _draw_edges(context, c, region, s, panel_rect):
             if vertical:
                 avail = region.height - t_ - 16 * s - (thick.get("TOP", -6 * s) + 6 * s) - (thick.get("BOTTOM", -6 * s) + 6 * s)
             else:
-                avail = region.width - l_ - r_ - 16 * s - (thick.get("LEFT", -6 * s) + 6 * s) - (thick.get("RIGHT", -6 * s) + 6 * s)
+                hl_, hr_ = lr(side)
+                avail = region.width - hl_ - hr_ - 16 * s - (thick.get("LEFT", -6 * s) + 6 * s) - (thick.get("RIGHT", -6 * s) + 6 * s)
             lines, length = flow(groups, avail)
             layout[side] = (lines, length)
             thick[side] = len(lines) * step - gap + 2 * pad
@@ -2444,7 +2530,7 @@ def _draw_edges(context, c, region, s, panel_rect):
         else:
             lg = thick["LEFT"] + 6 * s if "LEFT" in thick else 0.0
             bw, bh = length, bt
-            bx = l_ + 8 * s + lg
+            bx = lr(side)[0] + 8 * s + lg
             by = region.height - t_ - 6 * s - bh if side == "TOP" else 6 * s
         card(bx, by, bw, bh, 10 * s, (*PANEL[:3], 0.96), LINE)
         rects.append((bx, by, bw, bh))
@@ -2489,7 +2575,7 @@ def _edge_for_mouse(region, mx, my, s):
     """Which edge the mouse is dragging a window onto (or None): it has to come close to that edge, so a tall window
     dropped low on the screen doesn't stick to the bottom by itself. The edges are the view's visible edges: past
     the toolbar on the left, the sidebar on the right and the header on top."""
-    l_, r_, t_ = state.get("view_margins", (0.0, 0.0, 0.0))
+    l_, r_, t_ = (state.get("view_margins_at") or {}).get(tuple(region)) or state.get("view_margins", (0.0, 0.0, 0.0))
     e = 40 * s
     if mx < l_ + e:
         return "LEFT"
@@ -2549,6 +2635,79 @@ def _section_height(context, sec, w, s):
     return hh + _body_height(_cache_rec(context, sec), w, s)
 
 
+def _float_own(sec, key):
+    """The floating window belongs to the Blender window whose viewport it was taken out / moved in: its window
+    coordinates mean nothing in another window (a second main window must not show a copy of it)."""
+    w_ = (_layout.get(key) or {}).get("win")
+    if w_ is not None:
+        state.setdefault("float_win", {})[sec] = w_
+
+
+def _float_window_ok(context, sec):
+    """Does this Blender window draw the floating window? Its own window does; one whose window was closed (or
+    never known) is taken in by the first window that draws it."""
+    fw = state.setdefault("float_win", {})
+    try:
+        here = context.window.as_pointer() if context.window is not None else None
+    except (AttributeError, ReferenceError):
+        here = None
+    if here is None:
+        return True
+    o = fw.get(sec)
+    if o == here:
+        return True
+    if o is not None:
+        try:
+            if o in {w_.as_pointer() for w_ in context.window_manager.windows}:
+                return False
+        except (AttributeError, ReferenceError, TypeError):
+            return False
+    fw[sec] = here
+    return True
+
+
+def _views_rects(context):
+    """Window-coordinate rects of this window's 3D view drawing areas."""
+    out = []
+    try:
+        for area in context.window.screen.areas:
+            if area.type != 'VIEW_3D':
+                continue
+            for r in area.regions:
+                if r.type == 'WINDOW' and r.width > 1 and r.height > 1:
+                    out.append((r.x, r.y, r.width, r.height))
+    except (AttributeError, ReferenceError):
+        pass
+    return out
+
+
+def _float_reachable(wx, wtop, w, hh, s, rects):
+    """(wx, wtop) moved, if need be, so that the window's title shows in a 3D view - enough of it to grab - and
+    isn't lost over another editor, under a header or between viewports (after a split, a join, a closed area or
+    a drop on a border). Unchanged when it already is."""
+    if not rects:
+        return wx, wtop
+    need_w, need_h = 60 * s, min(hh, 18 * s)
+    for rx, ry, rw, rh in rects:
+        iw = min(wx + w, rx + rw) - max(wx, rx)
+        ih = min(wtop, ry + rh) - max(wtop - hh, ry)
+        if iw >= need_w and ih >= need_h:
+            return wx, wtop
+    # into the nearest view: the title's middle to the closest point of each view
+    cx, cy = wx + w / 2, wtop - hh / 2
+    def dist(r):
+        rx, ry, rw, rh = r
+        dx = max(rx - cx, 0, cx - (rx + rw))
+        dy = max(ry - cy, 0, cy - (ry + rh))
+        return dx * dx + dy * dy
+    rx, ry, rw, rh = min(rects, key=dist)
+    wx = max(rx - w + 70 * s, min(wx, rx + rw - 70 * s))
+    if rw < 70 * s:
+        wx = rx
+    wtop = max(ry + min(hh, rh), min(wtop, ry + rh))
+    return wx, wtop
+
+
 def _draw_floats(context, c, region, s):
     """Sections popped out of the panel: windows anywhere in the viewport (drag the title, dock to return).
     A window always stays whole on screen and clear of the docked panel; one taller than the view keeps its
@@ -2564,17 +2723,23 @@ def _draw_floats(context, c, region, s):
     bx0, by0, bx1, by1 = _views_bounds(context, region)
     ox_, oy_ = getattr(region, "x", 0), getattr(region, "y", 0)
     state.setdefault("float_scroll", {})
+    vrects = _views_rects(context)
     for sec, (wx, wtop) in list(state["float"].items()):
         if sec not in SECTIONS:
             state["float"].pop(sec, None)
             continue
+        if not _float_window_ok(context, sec):
+            continue                                  # it lives in another Blender window
         full_h = _section_height(context, sec, w, s)
         max_h = (by1 - by0) - 16 * s
         view_h = min(full_h, max_h)
         # free to go partly off the screen; a strip of its title stays reachable so it can be taken back
         wx = max(bx0 - w + 70 * s, min(wx, bx1 - 70 * s))
         wtop = max(by0 + 30 * s, min(wtop, by1 - 4 * s))
-        state["float"][sec] = (wx, wtop)
+        if sec not in (state.get("lifted"), state.get("carrying")):    # (not while carried: it follows the mouse)
+            wx, wtop = _float_reachable(wx, wtop, w, hh, s, vrects)
+        if state["float"][sec] != (wx, wtop):
+            state["float"][sec] = (wx, wtop)
         fx, ftop = wx - ox_, wtop - oy_               # in this viewport
         bottom = ftop - view_h
         if fx > region.width or fx + w < 0 or bottom > region.height or ftop < 0:
@@ -2764,7 +2929,11 @@ def _draw_tip(c, panel_x, s):
         _tip_kick(1 / 8)                         # the explainer plays at 8 frames a second: this viewport only
     desc = (desc or "").split("\n")[0]
     fs_t, fs_d = round(11 * s), round(10 * s)       # the type tokens: 11 title, 10 body
-    lines = wrap(desc, fs_d, 224 * s, 3) if desc else []
+    reg0_ = bpy.context.region or state.get("_draw_region")
+    wrap_w = max(120 * s, min(224 * s, (reg0_.width if reg0_ else 10000) - 32 * s))   # a small view: narrower
+    if anim and wrap_w < 224 * s:
+        anim = None                                  # no room for the explainer clip in this small view
+    lines = wrap(desc, fs_d, wrap_w, 3) if desc else []
     aw, ah = (224 * s, 140 * s) if anim else (0, 0)
     w = round(max([tw(title, fs_t), aw] + [tw(l, fs_d) for l in lines]) + 24 * s)
     h = round(24 * s + 14 * s * len(lines) + (ah + 8 * s if anim else 0))
@@ -2839,7 +3008,53 @@ def _hist_obj(context):
 
 HROW = 26
 HIST_BTNS = (('UP', "Up"), ('DOWN', "Down"), ('DUPLICATE', "Copy"), ('DELETE', "Delete"),
-             ('RECORD', "Record"), ('BAKE', "Bake"))
+             ('RECORD', "Record"))
+HIST_BTN_ROW2 = 28        # the second row of History buttons: Delete History (and To Sel. with several parts)
+
+
+def _hist_others(context):
+    """The other selected mesh parts a step can be copied to."""
+    o = context.active_object
+    try:
+        return [x for x in context.selected_objects if x is not o and x.type == 'MESH']
+    except (AttributeError, ReferenceError):
+        return []
+
+
+def _move_kind(st):
+    """A MOVE step's tag: "marks" (only sharp / seam / crease marks changed) or "position" (points moved)."""
+    from . import history
+    try:
+        d = history._unpack(st.data) if st.data else {}
+    except Exception:
+        return ""
+    return "position" if d.get("m") else ("marks" if (d.get("k") or d.get("s")) else "")
+
+
+def _hist_blocked(h, i, a):
+    """Why Up / Down can't move step i (a CHECKPOINT keeps its place: nothing moves across it), or ""."""
+    j = i - 1 if a == 'UP' else i + 1
+    if not 0 <= i < len(h.steps):
+        return ""
+    if not 0 <= j < len(h.steps):
+        return "Already the first step" if a == 'UP' else "Already the last step"
+    for k in (i, j):
+        st = h.steps[k]
+        if st.enabled and st.op == 'CHECKPOINT':
+            return "A manual topology edit keeps its place: steps can't move across it"
+    return ""
+
+
+def _lock_icon(cx, cy, size, col):
+    """A small padlock (CHECKPOINT rows): a rounded body and its shackle."""
+    bw, bh = size * 0.72, size * 0.5
+    bx, by = cx - bw / 2, cy - size * 0.45
+    rr(round(bx), round(by), round(bw), round(bh), max(1.0, size * 0.1), col)
+    r_ = size * 0.24
+    pts = [(cx + r_ * math.cos(math.pi * t / 12), by + bh + size * 0.08 + r_ * math.sin(math.pi * t / 12))
+           for t in range(0, 13)]
+    pts = [(cx + r_, by + bh)] + pts + [(cx - r_, by + bh)]
+    _aa_line(pts, col, max(1.2, size * 0.11), closed=False)
 
 
 HIST_MAX_ROWS = 5      # pinned History shows this many rows; the wheel over them scrolls the rest
@@ -2892,7 +3107,7 @@ def _history_height(context, w, s):
     total = n + 1 + nm
     k = min(total, HIST_MAX_ROWS)
     more = 14 * s if total > HIST_MAX_ROWS else 0
-    return 6 * s + k * HROW * s + more + 8 * s + extra + 30 * s + 22 * s + 6 * s
+    return 6 * s + k * HROW * s + more + 8 * s + extra + 30 * s + HIST_BTN_ROW2 * s + 22 * s + 6 * s
 
 
 CURVE_FEATS = (("TUBE", "Tube", "tube"), ("RIBBON", "Ribbon", "c_line"))
@@ -3138,8 +3353,10 @@ def _draw_history(context, c, x, top, w, s):
         return y
     rows = [(-1, "Base: " + (o.modpro.kind.title() if h.base_mesh is None and o.modpro.kind != 'NONE' else "original mesh"),
              "proc", True, False, False)]
+    ops_ = {}
     for i, st in enumerate(h.steps):
         rows.append((i, st.name, G.ICONS.get(st.op, "proc"), st.enabled, history.is_locked(h, i), st.broken))
+        ops_[i] = st.op
     for m in mods:      # modifiers come after the steps: they work on the result, live
         rows.append((("m", m.name), m.name, MOD_ICONS.get(m.type, "proc"), m.show_viewport, False, False))
     first, k = _hist_window(h, nm)
@@ -3174,6 +3391,9 @@ def _draw_history(context, c, x, top, w, s):
                                 "Up / Down / Copy / Delete act on it; Bake applies it", rx, yy)
             continue
         sel = h.active == idx and selm is None
+        op_ = ops_.get(idx)
+        if op_ == 'CHECKPOINT' and idx > 0:      # a line above it: the steps before it are locked behind it
+            rr(rx + 6 * s, yy + HROW * s - 1.5 * s, rw - 12 * s, 1, 0, LINE_HI)
         hov = c.hit(rx, yy, rw - (26 * s if idx >= 0 else 0), HROW * s - 2 * s, ("hstep", idx))
         if sel:
             card(rx, yy, rw, HROW * s - 2 * s, 6 * s, _mix(hexc(hx), CARD2, 0.14), hexc(hx, 0.7))
@@ -3182,11 +3402,16 @@ def _draw_history(context, c, x, top, w, s):
         a = 1.0 if enabled and not locked else 0.35
         if idx >= 0:
             text(rx + 8 * s, yy + 8 * s, f"{idx + 1}", 8.5 * s, DIM)
-        _row_icon(ic, name, rx + 24 * s, yy + 4 * s, 16 * s, a, A2.BRAND2)
+        if op_ == 'CHECKPOINT':
+            _lock_icon(rx + 32 * s, yy + 12 * s, 14 * s, (*(TXT if sel else MUTED)[:3], a))
+        else:
+            _row_icon(ic, name, rx + 24 * s, yy + 4 * s, 16 * s, a, A2.BRAND2)
         col = TXT if sel else MUTED
         text(rx + 46 * s, yy + 8 * s, wrap(name, 9.5 * s, rw - 110 * s, 1)[0], 9.5 * s,
              col if a == 1.0 else DIM)
         tag = "locked" if locked else ("not found" if broken and enabled else "")
+        if not tag and op_ == 'MOVE':
+            tag = _move_kind(h.steps[idx])
         show_x = idx >= 0 and (hov or sel)
         if tag:
             text(rx + rw - (54 if show_x else 32) * s, yy + 8.5 * s, tag, 7.5 * s, hexc("f87171") if broken else DIM, 'R')
@@ -3222,12 +3447,32 @@ def _draw_history(context, c, x, top, w, s):
             yy -= 26 * s
             text(x + w / 2, yy + 8 * s, "Couldn't find where to apply this step", 9 * s, hexc("f87171"), 'C')
             yy -= 4 * s
-    # buttons
+    # buttons: the step's actions, then (a row of its own) the part's whole history
     yy -= 26 * s
-    bw = (w - 20 * s - 5 * 4 * s) / 6
+    nb = len(HIST_BTNS)
+    bw = (w - 20 * s - (nb - 1) * 4 * s) / nb
     for i, (act, label) in enumerate(HIST_BTNS):
         bx = x + 10 * s + i * (bw + 4 * s)
-        _chip(c, bx, yy, bw, 24 * s, label, ("hist", act), s)
+        why = _hist_blocked(h, h.active, act) if act in ('UP', 'DOWN') and selm is None else ""
+        if why:
+            _chip(c, bx, yy, bw, 24 * s, label, ("hist_blocked", why), s, off=True)
+        else:
+            _chip(c, bx, yy, bw, 24 * s, label, ("hist", act), s)
+    yy -= HIST_BTN_ROW2 * s
+    others = _hist_others(context) if selm is None and 0 <= h.active < n else []
+    row2 = [('BAKE', "Apply" if selm is not None else "Delete History")]
+    if others:
+        row2.append(('COPY_TO', "To Sel."))
+    bw2 = (w - 20 * s - (len(row2) - 1) * 4 * s) / len(row2)
+    for i, (act, label) in enumerate(row2):
+        bx = x + 10 * s + i * (bw2 + 4 * s)
+        if _chip(c, bx, yy, bw2, 24 * s, label, ("hist", act), s):
+            state["tip"] = {
+                'BAKE': ("Apply modifier", "Make the selected modifier part of the mesh") if selm is not None else
+                ("Delete History", "Keep the mesh as it is now and clear its steps"),
+                'COPY_TO': ("Copy to selected", f"Add this step to the {len(others)} other selected "
+                            f"part{'s' if len(others) != 1 else ''} too (found there by its place on the part)")}[act] \
+                + (bx, yy)
     yy -= 22 * s
     text(x + w / 2, yy + 7 * s, "The selected " + ("modifier" if selm is not None else "step") + "'s values are in its balloon",
          8 * s, DIM, 'C')
@@ -3339,13 +3584,18 @@ def _hist_mod_action(context, key, what):
     hud.tag_redraw()
 
 
-def _chip(c, x, y, w, h, label, action, s, col=None):
+def _chip(c, x, y, w, h, label, action, s, col=None, off=False):
+    """A small button; off: greyed (it can't act now · a click says why). Returns hovered."""
     hov = c.hit(x, y, w, h, action)
-    card(x, y, w, h, 6 * s, HOVER if hov else CARD, (col or LINE_HI) if hov else LINE)
+    if off:
+        card(x, y, w, h, 6 * s, CARD, LINE)
+    else:
+        card(x, y, w, h, 6 * s, HOVER if hov else CARD, (col or LINE_HI) if hov else LINE)
     size = 8.5 * s
     while tw(label, size) > w - 6 * s and size > 6 * s:
         size -= 0.5 * s
-    text(x + w / 2, y + h / 2 - 3 * s, label, size, (col or TXT) if hov else MUTED, 'C')
+    text(x + w / 2, y + h / 2 - 3 * s, label, size, DIM if off else ((col or TXT) if hov else MUTED), 'C')
+    return hov
 
 
 def _eye(cx, cy, r, col, open_):
@@ -3624,9 +3874,23 @@ def _draw_section(context, c, sec, title, x, top, w, s, floating=False):
         card(ix, iy, 24 * s, 24 * s, 6 * s, _mix(hexc(hx), CARD2, 0.16), hexc(hx, 0.35))
         if not _vicon("sec_" + sec, "", sec, ix + 4 * s, iy + 4 * s, 16 * s):
             image("sec_" + sec, ix + 4 * s, iy + 4 * s, 16 * s, 16 * s)
-        text(ix + 34 * s, top - hh / 2 - 4 * s, title.upper(), 10 * s, TXT, bold=True, spacing=0.6 * s)
-        chevron(x + w - 64 * s, top - hh / 2, 3.5 * s, MUTED, open_)
         cnt = count_tools(sec, context)
+        # the title keeps clear of the tool count (and the tutorial button): a long name ends in "…"
+        room = (x + w - 76 * s - tw(cnt, 8 * s) - 8 * s - (38 * s if tutorial_url(sec) else 0)) - (ix + 34 * s)
+        t_up = title.upper()
+        sp_ = 0.6 * s
+
+        def _tw_sp(t_):
+            return sum(tw(ch, 10 * s) for ch in t_) + sp_ * max(len(t_) - 1, 0)
+        if _tw_sp(t_up) > room:
+            while t_up and _tw_sp(t_up.rstrip(" ,&") + "…") > room:
+                t_up = t_up[:-1]
+            t_up = t_up.rstrip(" ,&") + "…"
+            if hov:
+                state["tip"] = (title, "Drag the title to move the window" if floating else
+                                "Click: open or close · drag it out to float it", x, top - hh)
+        text(ix + 34 * s, top - hh / 2 - 4 * s, t_up, 10 * s, TXT, bold=True, spacing=sp_)
+        chevron(x + w - 64 * s, top - hh / 2, 3.5 * s, MUTED, open_)
         text(x + w - 76 * s, top - hh / 2 - 3.5 * s, cnt, 8 * s, DIM, 'R')
         url = tutorial_url(sec)
         if url:
@@ -4626,11 +4890,15 @@ def draw_cached(context, region, area, mouse):
                     lay = draw_panel(context, region, area, mouse, tip=False)
                 gpu.state.scissor_test_set(False)
             fr["tip"], fr["fast"] = state.pop("tip", None), state.pop("tip_fast", False)
+            # what the live tooltip is placed by: this viewport's panel and windows, not the last one drawn
+            fr["pr"], fr["dr"], fr["ho"] = state.get("panel_rect_now"), state.get("detached_rects"), \
+                state.get("_head_off", 0.0)
             # drawing may itself change what it shows (a loaded record, a clamped scroll): sign the result
             fr["sig"], fr["t"] = _signature(context, region, box, mouse, key), now
         else:
             lay = _layout.get(key)
-        whole = state["float"] or state["edge"] or _collapsed(area)
+        # a toast sits under (or beside) the panel, outside the strip below: show the whole image while it's up
+        whole = state["float"] or state["edge"] or _collapsed(area) or _toast_for(area)
         if not whole:          # the panel plus a strip on each side: the tuck arrow sits just outside it
             m_ = 20 * scale()
             bx0, bx1 = max(0.0, box[0] - m_), min(float(rw), box[0] + box[2] + m_)
@@ -4646,6 +4914,8 @@ def draw_cached(context, region, area, mouse):
     # tooltip, live on top
     if fr.get("tip") is not None:
         state["tip"], state["tip_fast"] = fr["tip"], fr["fast"]
+        if "pr" in fr:
+            state["panel_rect_now"], state["detached_rects"], state["_head_off"] = fr["pr"], fr["dr"], fr["ho"]
     _draw_tip(Ctx(scale(), mouse, None), box[0], scale())
     _draw_ghost(scale())
     return lay
@@ -4773,7 +5043,13 @@ def _prune_layouts(context):
 
 def _find(mx, my, context=None):
     _prune_layouts(context)
+    try:
+        wp = context.window.as_pointer() if context is not None and context.window is not None else None
+    except (AttributeError, ReferenceError):
+        wp = None
     for key, lay in _layout.items():
+        if wp is not None and lay.get("win") not in (None, wp):
+            continue            # another Blender window's viewport: its coordinates aren't this window's
         rx, ry, rw, rh = lay["region"]
         if not (rx <= mx < rx + rw and ry <= my < ry + rh):
             continue
@@ -4786,6 +5062,25 @@ def _find(mx, my, context=None):
                 return key, lay, lx, ly
         return key, None, lx, ly
     return None, None, 0, 0
+
+
+def _nearest_layout(mx, my, context=None):
+    """The viewport (layout key) of this window whose region is closest to the mouse, or None."""
+    try:
+        wp = context.window.as_pointer() if context is not None and context.window is not None else None
+    except (AttributeError, ReferenceError):
+        wp = None
+    best, bd = None, None
+    for key, lay in _layout.items():
+        if wp is not None and lay.get("win") not in (None, wp):
+            continue
+        rx, ry, rw, rh = lay["region"]
+        dx = max(rx - mx, 0, mx - (rx + rw))
+        dy = max(ry - my, 0, my - (ry + rh))
+        d = dx * dx + dy * dy
+        if bd is None or d < bd:
+            best, bd = key, d
+    return best
 
 
 def _area_region(context, key):
@@ -4894,6 +5189,30 @@ def run_op(context, key, idname, props, label=""):
     except (RuntimeError, TypeError) as e:
         toast(f"{label or idname}: {str(e).splitlines()[-1].replace('Error: ', '')[:60]}")
         return {'CANCELLED'}
+
+
+def _hist_reason(context, o, a):
+    """Why modpro.hist would give up on this action (the panel has no status bar under the mouse: say it in a
+    toast instead of failing silently), or ""."""
+    if o is None or o.type != 'MESH':
+        return ""
+    h = o.modpro_hist
+    i = h.active
+    if a == 'UNLOCK':
+        from . import history
+        return "" if history.last_checkpoint(h) >= 0 else "Nothing is locked"
+    if a in ('DELETE', 'UP', 'DOWN', 'DUPLICATE', 'COPY_TO') and not 0 <= i < len(h.steps):
+        return "Pick a step in the list first"
+    if a in ('UP', 'DOWN'):
+        return _hist_blocked(h, i, a)
+    if a == 'DUPLICATE' and h.steps[i].op == 'CHECKPOINT':
+        return "A manual topology edit can't be repeated"
+    if a == 'COPY_TO':
+        if not _hist_others(context):
+            return "Select the other parts too (the one with the step last)"
+        if h.steps[i].op in {'CHECKPOINT', 'MOVE'}:
+            return "Manual edits belong to their part: they can't be copied"
+    return ""
 
 
 def do_action(context, key, act, event=None):
@@ -5053,6 +5372,12 @@ def do_action(context, key, act, event=None):
         toast("Panel tucked away · click the tab to bring it back")
     elif kind == "expand":
         _set_collapsed(context, key, False)
+        try:
+            _a, reg_ = _area_region(context, key)
+        except (AttributeError, ReferenceError):
+            reg_ = None
+        if _too_narrow(reg_):
+            toast("This view is too narrow for the panel · widen it to open it here")
     elif kind == "edge_dock_back":
         state["edge"].pop(act[1], None)
         _open_set(context, key).add(act[1])
@@ -5070,8 +5395,12 @@ def do_action(context, key, act, event=None):
             ft_ = max(ft_, min(fh_ + 8 * scale(), (lay["region"][3] if lay else 900) - 8 * scale()))
         except Exception:
             pass
+        if lay and lay["rect"][0] + lay["rect"][2] / 2 < lay["region"][2] / 2:
+            # the panel sits on the left: the window opens to its right, not over it
+            fx_ = lay["rect"][0] + lay["rect"][2] + 16 * scale() + n * 24 * scale()
         rg_ = lay["region"] if lay else (0, 0, 0, 0)
         state["float"][sec] = (fx_ + rg_[0], ft_ + rg_[1])     # kept in window coordinates
+        _float_own(sec, key)
         _open_discard_all(sec)
         _fold_discard_all(sec)
         save_section_layout()
@@ -5167,13 +5496,22 @@ def do_action(context, key, act, event=None):
         if o is not None and act[1] < len(o.modpro_hist.steps):
             st = o.modpro_hist.steps[act[1]]
             st.enabled = not st.enabled
+    elif kind == "hist_blocked":
+        toast(act[1])
     elif kind == "hist":
         o = _hist_obj(context)
-        if act[1] in ('DELETE', 'UP', 'DOWN', 'DUPLICATE') and o is not None and \
-                not 0 <= o.modpro_hist.active < len(o.modpro_hist.steps):
-            toast("Pick a step in the list first")
+        why = _hist_reason(context, o, act[1])
+        if why:
+            toast(why)
             return None
-        run_op(context, key, "modpro.hist", {"action": act[1]}, "History")
+        n_before = sum(len(x.modpro_hist.steps) for x in _hist_others(context)) if act[1] == 'COPY_TO' else 0
+        res = run_op(context, key, "modpro.hist", {"action": act[1]}, "History")
+        if act[1] == 'COPY_TO':
+            got = sum(len(x.modpro_hist.steps) for x in _hist_others(context)) - n_before
+            toast(f"Copied to {got} part{'s' if got != 1 else ''}" if got else
+                  "The step didn't fit on the other parts")
+        elif 'CANCELLED' in res:
+            toast(f"{dict(HIST_BTNS).get(act[1], 'History')}: nothing to do here")
     elif kind == "tutorial":
         try:
             bpy.ops.wm.url_open(url=act[1])
@@ -5407,6 +5745,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         self.edgedrag = None
         self.tabdrag = None
         self.floatdrag = None
+        state.pop("carrying", None)
         self.gapdrag = None
         self.timer = None       # no polling: a timer runs only while a section window is carried (edge dwell)
         context.window_manager.modal_handler_add(self)
@@ -5449,6 +5788,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                     if act in (("toggle", sec), ("tab", sec))), None)
         _tear(sec, src or (x, y + h - 60 * scale(), w, 40 * scale()))
         state["float"][sec] = (mx - 40 * scale(), my + 14 * scale())     # window coordinates
+        _float_own(sec, dkey)
         _open_discard_all(sec)
         _fold_discard_all(sec)
         state.pop("drag_sec", None)
@@ -5550,6 +5890,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                       _layout.get(dkey, {}).get("hits", []) if act == ("edge_head", sec) and hw < 80 * s), None)
         _tear(sec, head_ or (rlx - 18 * s, rly - 18 * s, 36 * s, 36 * s))
         state["float"][sec] = (rlx - 40 * s + reg[0], top + reg[1])     # window coordinates
+        _float_own(sec, dkey)
         self._undock_from = (side, rlx + reg[0], rly + reg[1])          # window coordinates
         self.floatdrag = (dkey, sec, 40 * s, rly - top, True)
         state["mouse"] = {}
@@ -5657,9 +5998,10 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             # (they schedule their own one-shot redraws of their viewport: _tip_kick, _toast_end).
             if getattr(self, "floatdrag", None) is not None and self.floatdrag[4]:
                 dkey, _sec, _ox, _oy, _mv = self.floatdrag
-                reg = _layout.get(dkey, {}).get("region", (0, 0, 0, 0))
                 lm = getattr(self, "_last_mouse", None)
-                if lm and (state.get("edge_hint") or (None,))[0] != "PANEL":
+                hk_ = (_find(lm[0], lm[1], context)[0] or _nearest_layout(lm[0], lm[1], context)) if lm else None
+                reg = _layout.get(hk_, {}).get("region", (0, 0, 0, 0))
+                if lm and hk_ is not None and (state.get("edge_hint") or (None,))[0] != "PANEL":
                     self._float_edge_hint(reg, lm[0] - reg[0], lm[1] - reg[1])   # resting by an edge: arm it
             return {'PASS_THROUGH'}
         mx, my = event.mouse_x, event.mouse_y
@@ -5699,7 +6041,9 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         key, lay, lx, ly = _find(mx, my, context)
         if getattr(self, "floatdrag", None) is not None:
             dkey, sec, ox, oy, moved = self.floatdrag
-            hkey = key if key is not None else dkey          # the viewport under the mouse now
+            # the viewport under the mouse now; over a header / border / past the window's edge: the nearest one
+            # (not the one it came from, which would read the mouse in its own coordinates)
+            hkey = key if key is not None else (_nearest_layout(mx, my, context) or dkey)
             reg = _layout.get(hkey, {}).get("region", (0, 0, 0, 0))
             rlx, rly = mx - reg[0], my - reg[1]
             if event.type == 'MOUSEMOVE':
@@ -5707,6 +6051,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         abs(my - oy - state["float"].get(sec, (0, 0))[1]) > 4:
                     moved = True
                     state["float"][sec] = (mx - ox, my - oy)        # window coordinates: crosses viewports
+                    _float_own(sec, hkey)
+                    state["carrying"] = sec
                     fr_ = state.get("float_rects", {}).get(sec)
                     prect = (_layout.get(hkey) or {}).get("rect")
                     if prect and prect[0] <= rlx <= prect[0] + prect[2] and prect[1] <= rly <= prect[1] + prect[3] \
@@ -5714,6 +6060,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         state["edge_hint"] = ("PANEL", prect, None)          # over the panel: it goes back in
                     elif fr_ is not None:
                         self._float_edge_hint(reg, rlx, rly)
+                    elif (state.get("edge_hint") or (None,))[0] == "PANEL":
+                        state.pop("edge_hint", None)    # off the panel again (before the window was first drawn)
                     state["mouse"] = {}
                     invalidate()
                     hud.tag_redraw()
@@ -5721,6 +6069,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 return {'RUNNING_MODAL'}
             if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
                 self.floatdrag = None
+                state.pop("carrying", None)
                 self._undock_from = None
                 self._edge_wait = None
                 if state.pop("lifted", None) is not None:

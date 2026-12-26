@@ -345,13 +345,51 @@ flat faces, mark sharp + bevel weight by angle, add a Bevel modifier and hardene
                 if was_edit:
                     bpy.ops.object.mode_set(mode='EDIT')
         width = self.width or max(max(obj.dimensions), 1e-4) * 0.01 / max(max(obj.scale), 1e-6)
+        state = self._health_gate(context, obj)
+        if state == 'BROKEN':
+            width = 0.0
         st = history.add_step(context, 'SMART_CLEAN', clean_dist=self.weld, dissolve_angle=self.flat_angle,
                               sc_sharp_angle=self.sharp_angle, sc_width=width, sc_segments=self.segments,
                               sc_limit=self.limit, sc_harden=self.harden)
         if st is None:
             self.report({'WARNING'}, "Clean + Bevel failed on this mesh")
             return {'CANCELLED'}
+        if state == 'BROKEN':
+            h = self.health
+            self.report({'WARNING'}, (
+                f"Clean + Bevel: the mesh is still broken after repair ({h['non_manifold']} non-manifold, "
+                f"{h['self_x']} self-intersecting faces), so the bevel was skipped. Fix the overlapping cuts "
+                f"(Check Mesh → Select) and raise Bevel Width in the History step"))
+        elif state == 'REPAIRED':
+            self.report({'INFO'}, "Clean + Bevel: the boolean result was repaired (welded, holes filled) before beveling")
         return {'FINISHED'}
+
+    def _health_gate(self, context, obj):
+        """Check the mesh the bevel will run on: 'OK', 'REPAIRED' (merge / delete loose / fill small holes / recalc
+        normals made it manifold and free of self-intersections) or 'BROKEN' (bevel would make garbage)."""
+        from . import validate as V
+        edit = obj.mode == 'EDIT'
+        if edit:
+            bm = bmesh.from_edit_mesh(obj.data)
+        else:
+            bm = bmesh.new()
+            bm.from_mesh(obj.data)
+        try:
+            self.health = h = V.health(bm)
+            if V.is_healthy(h):
+                return 'OK'
+            V.repair(bm, dist=max(self.weld, 1e-5))
+            h2 = V.health(bm)
+            if edit:
+                bmesh.update_edit_mesh(obj.data)
+            else:
+                bm.to_mesh(obj.data)
+                obj.data.update()
+            self.health = h2
+            return 'REPAIRED' if V.is_healthy(h2) else 'BROKEN'
+        finally:
+            if not edit:
+                bm.free()
 
 
 # ---------------------------------------------------------------------------

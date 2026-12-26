@@ -237,6 +237,77 @@ def default_size(target):
     return max(min(sorted(target.dimensions)[1:]) * 0.18, 1e-4)
 
 
+def face_extent(target, loc, normal, frame, max_angle=0.35):
+    """How far the surface around loc (world) stays flat enough to carry letters, along the frame's X and Y:
+    ((-x, +x), (-y, +y)) in world units, plus the largest normal deviation seen (radians). It walks outwards and
+    probes the surface with short rays along -normal; it stops at an edge, a hole or a bend over max_angle."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = target.evaluated_get(dg)
+    mw = target.matrix_world
+    inv = mw.inverted()
+    n = Vector(normal).normalized()
+    size = max(max(target.dimensions), 1e-6)
+    steps = 48
+    step = size / steps
+    bend = 0.0
+
+    def probe(p):
+        o = inv @ (p + n * step * 2)
+        d = (inv.to_3x3() @ -n).normalized()
+        ok, hl, hn, _i = ev.ray_cast(o, d, distance=step * 4 / max(inv.to_3x3().median_scale, 1e-9))
+        if not ok:
+            return None
+        hw = mw @ hl
+        hn = (inv.transposed().to_3x3() @ hn).normalized()
+        return hw, hn
+
+    out = []
+    for axis in (frame.col[0].xyz.normalized(), frame.col[1].xyz.normalized()):
+        pair = []
+        for sgn in (-1.0, 1.0):
+            def good(t):
+                h = probe(Vector(loc) + axis * sgn * t)
+                return h is not None and h[1].angle(n, 0.0) <= max_angle, (h[1].angle(n, 0.0) if h else 0.0)
+            reach = 0.0
+            for k in range(1, steps + 1):
+                ok, ang = good(step * k)
+                if not ok:
+                    break
+                bend = max(bend, ang)
+                reach = step * k
+            if reach < step * steps:            # refine the edge between the last good and the first bad sample
+                lo, hi = reach, reach + step
+                for _r in range(6):
+                    mid = (lo + hi) / 2
+                    if good(mid)[0]:
+                        lo = mid
+                    else:
+                        hi = mid
+                reach = lo
+            pair.append(reach)
+        out.append(tuple(pair))
+    return out[0], out[1], bend
+
+
+def fit_size(target, loc, normal, frame, text="TEXT", fill=0.7):
+    """(letter size, follow surface) so the text fits inside ~70% of the flat area around loc (its shorter side, and
+    the line of letters along X). Curved spots (normals turning) get Follow Surface on so letters hug the part."""
+    (x0, x1), (y0, y1), bend = face_extent(target, loc, normal, frame)
+    old = default_size(target)
+    if min(x0, x1, y0, y1) <= 0:
+        # the click is on a thin strip / an edge: fall back to the old size, capped by what was measured
+        ext = [e for e in (x0 + x1, y0 + y1) if e > 0]
+        return (min(old, min(ext) * fill) if ext else old * 0.5), bend > 0.05
+    # centred text: limited by the nearer side in each direction
+    wx = 2 * min(x0, x1)
+    wy = 2 * min(y0, y1)
+    chars = max(len(text or "") , 1)
+    by_height = wy * fill
+    by_width = wx * fill / (0.62 * chars)          # Blender's built-in font: ~0.62 × size per letter
+    size = max(min(by_height, by_width, old), 1e-4)
+    return size, bend > 0.05
+
+
 def _frame(loc, normal, up_hint=None):
     z = Vector(normal).normalized()
     ref = Vector(up_hint) if up_hint is not None else Vector((0, 0, 1))
@@ -251,7 +322,13 @@ def _frame(loc, normal, up_hint=None):
 
 def add_emboss(context, target, loc, normal, engrave=False, text="TEXT", logo=None, size=None, up=None):
     """Handle at `loc` (world) facing `normal`; returns the modifier."""
-    size = size or default_size(target)
+    follow = False
+    if not size:
+        try:
+            size, follow = fit_size(target, Vector(loc), Vector(normal), _frame(Vector(loc), Vector(normal), up),
+                                    text if logo is None else "LOGO")
+        except Exception:
+            size = default_size(target)
     h = bpy.data.objects.new(("Engrave" if engrave else "Emboss") + f" · {target.name}", None)
     h.empty_display_type = 'SINGLE_ARROW'
     h.empty_display_size = size * 0.8
@@ -272,6 +349,8 @@ def add_emboss(context, target, loc, normal, engrave=False, text="TEXT", logo=No
     set_input(m, "Height", size * 0.12)
     set_input(m, "Anchor", size * 0.05)
     set_input(m, "Reach", max(target.dimensions) * 1.0 / max(min(target.scale), 1e-6) + size)
+    if follow:
+        set_input(m, "Follow Surface", 1.0)
     if logo is not None:
         set_input(m, "Logo", logo)
         logo.hide_set(True)

@@ -10,6 +10,7 @@ Mirror (keep vertex IDs) copies one half onto the other through the topology, so
 """
 
 import json
+import time
 from collections import deque
 
 import bmesh
@@ -29,11 +30,154 @@ ISSUES = [
     ('LOOSE', "Loose geometry", "Vertices without edges and edges without faces"),
     ('SCALE', "Unapplied scale", "The object's scale isn't 1 (or is negative): apply it before rigging"),
     ('SYMMETRY', "Not symmetric (X)", "Vertices without a mirror partner across X (topology or position)"),
+    ('DOUBLES', "Doubled vertices", "Vertices at the same spot as another one (Merge by Distance would weld them)"),
+    ('SELF_X', "Self-intersections", "Faces that cut through other faces of the same mesh"),
 ]
+# pole statistics: shown as information, not as issues (a cube has eight 3-poles and is fine)
+POLE_INFO = [('POLES3', "3-poles"), ('POLES5', "5-poles"), ('POLES6', "6+ poles")]
 ISSUE_NAMES = {k: n for k, n, _d in ISSUES}
 # what the Select button selects for each issue
 ELEM = {'NGONS': 'FACE', 'TRIS': 'FACE', 'POLES': 'VERT', 'NON_MANIFOLD': 'EDGE', 'BORDERS': 'EDGE',
-        'LAMINA': 'FACE', 'ZERO_AREA': 'FACE', 'FLIPPED': 'FACE', 'LOOSE': 'VERT', 'SCALE': None, 'SYMMETRY': 'VERT'}
+        'LAMINA': 'FACE', 'ZERO_AREA': 'FACE', 'FLIPPED': 'FACE', 'LOOSE': 'VERT', 'SCALE': None, 'SYMMETRY': 'VERT',
+        'DOUBLES': 'VERT', 'SELF_X': 'FACE'}
+DOUBLE_DIST = 1e-4
+TIME_BOX = 2.0          # seconds for the self-intersection search before it gives a partial ("at least") count
+
+
+# ---------------------------------------------------------------------------
+# Mesh health helpers (shared by Check Mesh, Clean + Bevel and the boolean guards)
+# ---------------------------------------------------------------------------
+
+def doubled_verts(bm, dist=DOUBLE_DIST):
+    """Vertices that Merge by Distance would weld onto another one (the ones that would disappear)."""
+    if len(bm.verts) < 2:
+        return []
+    from mathutils.kdtree import KDTree
+    bm.verts.ensure_lookup_table()
+    kd = KDTree(len(bm.verts))
+    for i, v in enumerate(bm.verts):
+        kd.insert(v.co, i)
+    kd.balance()
+    out = []
+    for i, v in enumerate(bm.verts):
+        for _co, j, _d in kd.find_range(v.co, dist):
+            if j < i:
+                out.append(v)
+                break
+    return out
+
+
+def self_intersections(bm, time_box=TIME_BOX):
+    """(faces of bm that intersect a non-neighbouring face, complete?). Uses a BVH overlap test on a triangulated
+    copy; pairs that share a vertex are neighbours, not intersections. Stops after time_box seconds."""
+    from mathutils.bvhtree import BVHTree
+    if not len(bm.faces):
+        return [], True
+    t0 = time.perf_counter()
+    bm.faces.ensure_lookup_table()
+    verts = [v.co.copy() for v in bm.verts]
+    bm.verts.index_update()
+    tris, owner = [], []
+    for lt in bm.calc_loop_triangles():
+        tris.append((lt[0].vert.index, lt[1].vert.index, lt[2].vert.index))
+        owner.append(lt[0].face.index)
+    try:
+        tree = BVHTree.FromPolygons(verts, tris, all_triangles=True, epsilon=0.0)
+        pairs = tree.overlap(tree)
+    except Exception:
+        return [], False
+    hit = set()
+    complete = True
+    for n, (a, b) in enumerate(pairs):
+        if a >= b:
+            continue
+        fa, fb = owner[a], owner[b]
+        if fa == fb or (fa in hit and fb in hit):
+            continue
+        ta, tb = tris[a], tris[b]
+        if ta[0] in tb or ta[1] in tb or ta[2] in tb:
+            continue
+        hit.add(fa)
+        hit.add(fb)
+        if not n & 1023 and time.perf_counter() - t0 > time_box:
+            complete = False
+            break
+    return [bm.faces[i] for i in sorted(hit)], complete
+
+
+def pole_stats(bm):
+    """{'POLES3', 'POLES5', 'POLES6'}: interior vertices with 3, 5 and 6+ edges."""
+    c = {'POLES3': 0, 'POLES5': 0, 'POLES6': 0}
+    for v in bm.verts:
+        if not v.link_faces or v.is_boundary:
+            continue
+        n = len(v.link_edges)
+        if n == 3:
+            c['POLES3'] += 1
+        elif n == 5:
+            c['POLES5'] += 1
+        elif n > 5:
+            c['POLES6'] += 1
+    return c
+
+
+def health(bm, time_box=TIME_BOX):
+    """Solid-mesh health: {'non_manifold', 'boundary', 'wire', 'self_x', 'complete'}."""
+    nm = sum(1 for e in bm.edges if len(e.link_faces) > 2)
+    nm += sum(1 for v in bm.verts if v.link_faces and not v.is_manifold and not v.is_boundary
+              and all(len(e.link_faces) <= 2 for e in v.link_edges))
+    sx, complete = self_intersections(bm, time_box)
+    return {'non_manifold': nm, 'boundary': sum(1 for e in bm.edges if len(e.link_faces) == 1),
+            'wire': sum(1 for e in bm.edges if not e.link_faces), 'self_x': len(sx), 'complete': complete}
+
+
+def is_healthy(h, allow_boundary=True):
+    return not h['non_manifold'] and not h['self_x'] and (allow_boundary or not h['boundary'])
+
+
+def repair(bm, dist=1e-4, max_hole=12):
+    """Light repair after booleans: merge by distance, dissolve degenerate, delete loose, fill small holes (only
+    when the mesh is mostly closed), drop faces that are exact duplicates, recalc normals. Returns bm."""
+    if not len(bm.verts):
+        return bm
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=dist)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=dist)
+    zero = [f for f in bm.faces if f.calc_area() < 1e-12]
+    if zero:
+        bmesh.ops.delete(bm, geom=zero, context='FACES')
+    seen = {}
+    dup = []
+    for f in bm.faces:
+        k = frozenset(f.verts)
+        if k in seen:
+            dup.append(f)
+        else:
+            seen[k] = f
+    if dup:
+        bmesh.ops.delete(bm, geom=dup, context='FACES_ONLY')
+    loose_e = [e for e in bm.edges if not e.link_faces]
+    if loose_e and len(bm.faces):
+        bmesh.ops.delete(bm, geom=loose_e, context='EDGES')
+    loose_v = [v for v in bm.verts if not v.link_edges]
+    if loose_v:
+        bmesh.ops.delete(bm, geom=loose_v, context='VERTS')
+    border = [e for e in bm.edges if len(e.link_faces) == 1]
+    if border and len(border) < 0.05 * max(len(bm.edges), 1):
+        bmesh.ops.holes_fill(bm, edges=border, sides=max_hole)
+    if len(bm.faces):
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def evaluated_bm(obj):
+    """bmesh of obj with its modifiers applied (object space)."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    oe = obj.evaluated_get(dg)
+    me = oe.to_mesh()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    oe.to_mesh_clear()
+    return bm
 
 
 # ---------------------------------------------------------------------------
@@ -283,9 +427,18 @@ def _flipped_faces(bm):
     return out
 
 
-def analyze(obj, bm=None):
-    """{issue: list of elements (or True)} for the mesh of obj."""
+def analyze(obj, bm=None, evaluated=False, time_box=TIME_BOX):
+    """{issue: list of elements (or True)} for the mesh of obj. evaluated=True checks the modifier result (counts
+    only: the elements belong to a temporary mesh)."""
     own = bm is None
+    if own and evaluated and obj.modifiers:
+        if obj.mode == 'EDIT':
+            obj.update_from_editmode()
+        bm = evaluated_bm(obj)
+        res = analyze(obj, bm, time_box=time_box)
+        out = {k: len(v) for k, v in res.items()}
+        bm.free()
+        return out
     if own:
         if obj.mode == 'EDIT':
             bm = bmesh.from_edit_mesh(obj.data)
@@ -327,6 +480,8 @@ def analyze(obj, bm=None):
         res['SYMMETRY'] = unmatched + [v for v in off if v not in set(unmatched)]
     else:
         res['SYMMETRY'] = []
+    res['DOUBLES'] = doubled_verts(bm)
+    res['SELF_X'] = self_intersections(bm, time_box)[0]
     out = {k: v for k, v in res.items()}
     if own:
         counts = {k: len(v) for k, v in out.items()}
@@ -335,10 +490,28 @@ def analyze(obj, bm=None):
     return out
 
 
-def counts(obj):
-    if obj.mode == 'EDIT':
+def counts(obj, evaluated=False):
+    if obj.mode == 'EDIT' and not (evaluated and obj.modifiers):
         return {k: len(v) for k, v in analyze(obj).items()}
-    return analyze(obj)
+    return analyze(obj, evaluated=evaluated)
+
+
+def info(obj, evaluated=False):
+    """Pole statistics (3-, 5- and 6+-poles) of the base mesh or the modifier result."""
+    if evaluated and obj.modifiers:
+        if obj.mode == 'EDIT':
+            obj.update_from_editmode()
+        bm = evaluated_bm(obj)
+        own = True
+    elif obj.mode == 'EDIT':
+        bm, own = bmesh.from_edit_mesh(obj.data), False
+    else:
+        bm, own = bmesh.new(), True
+        bm.from_mesh(obj.data)
+    c = pole_stats(bm)
+    if own:
+        bm.free()
+    return c
 
 
 def select_issue(obj, issue):
@@ -385,16 +558,25 @@ loose geometry, unapplied scale and X symmetry, with a Select button for each is
     bl_label = "Check Mesh"
     bl_options = {'REGISTER'}
 
+    use_modifiers: bpy.props.BoolProperty(
+        name="Modifier Result", default=True,
+        description="Check what you see (the mesh with its modifiers: booleans, bevels...). Off = the base mesh")
+
     def execute(self, context):
         o = _mesh(context)
         if o is None:
             self.report({'WARNING'}, "Select a mesh")
             return {'CANCELLED'}
-        c = counts(o)
+        t0 = time.perf_counter()
+        ev = self.use_modifiers and bool(o.modifiers)
+        c = counts(o, evaluated=ev)
         o["modpro_check"] = json.dumps(c)
+        o["modpro_check_info"] = json.dumps(dict(info(o, evaluated=ev), evaluated=ev,
+                                                 seconds=round(time.perf_counter() - t0, 3)))
         bad = [f"{ISSUE_NAMES[k]} {n}" for k, n in c.items() if n]
+        src = " (modifier result)" if ev else ""
         self.report({'INFO'} if not bad else {'WARNING'},
-                    "Mesh is rig-ready ✓" if not bad else "Check Mesh: " + ", ".join(bad))
+                    f"Mesh is rig-ready{src} ✓" if not bad else f"Check Mesh{src}: " + ", ".join(bad))
         return {'FINISHED'}
 
     def invoke(self, context, event):
@@ -412,7 +594,13 @@ loose geometry, unapplied scale and X symmetry, with a Select button for each is
             c = json.loads(o.get("modpro_check", "{}"))
         except ValueError:
             c = {}
+        try:
+            inf = json.loads(o.get("modpro_check_info", "{}"))
+        except ValueError:
+            inf = {}
         lay.label(text=f"Check Mesh · {o.name}", icon='CHECKMARK')
+        lay.label(text="Modifier result" if inf.get("evaluated") else "Base mesh (no modifiers)",
+                  icon='MODIFIER' if inf.get("evaluated") else 'MESH_DATA')
         col = lay.column(align=True)
         for k, name, desc in ISSUES:
             n = c.get(k, 0)
@@ -426,6 +614,9 @@ loose geometry, unapplied scale and X symmetry, with a Select button for each is
                 row.operator("object.transform_apply", text="Apply").scale = True
             else:
                 row.label(text="")
+        if inf:
+            r = lay.row(align=True)
+            r.label(text="  ".join(f"{n}: {inf.get(k, 0)}" for k, n in POLE_INFO), icon='INFO')
         lay.separator()
         r = lay.row(align=True)
         r.operator("modpro.mirror_topology", text="Mirror +X → −X").direction = 'POS'

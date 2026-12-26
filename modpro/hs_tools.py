@@ -487,7 +487,57 @@ def refresh_solver(target, cutter):
                 m.solver = want
 
 
+_cut_warnings = []
+
+
+def _closed_mesh(me):
+    import numpy as np
+    if not len(me.polygons):
+        return False
+    loops = np.empty(len(me.loops), dtype=np.int32)
+    me.loops.foreach_get("edge_index", loops)
+    per_edge = np.bincount(loops, minlength=len(me.edges))
+    return bool((per_edge == 2).all())
+
+
+def cut_result_ok(target):
+    """(ok, message) for the evaluated result of a part's cuts: empty, or open / non-manifold while the base is
+    closed, means the boolean went wrong."""
+    try:
+        dg = bpy.context.evaluated_depsgraph_get()
+        dg.update()
+        oe = target.evaluated_get(dg)
+        me = oe.to_mesh()
+    except (RuntimeError, ReferenceError):
+        return True, ""
+    try:
+        if not len(me.polygons):
+            return False, f"the cut erased '{target.name}' completely"
+        if _is_closed(target) and not _closed_mesh(me):
+            return False, f"the cut left '{target.name}' open / non-manifold (cutter touching a face or an edge?)"
+        return True, ""
+    finally:
+        oe.to_mesh_clear()
+
+
+def flush_cut_warnings(op, target=None):
+    """Report what the boolean guards found, before (non-manifold part) and after (bad result). Returns the
+    messages."""
+    msgs = list(dict.fromkeys(_cut_warnings))
+    _cut_warnings.clear()
+    if target is not None and target.type == 'MESH':
+        ok, why = cut_result_ok(target)
+        if not ok:
+            msgs.append(why)
+    if msgs and op is not None:
+        op.report({'WARNING'}, "Boolean: " + "; ".join(msgs))
+    return msgs
+
+
 def _add_boolean(target, cutter, operation):
+    if target.type == 'MESH' and len(target.data.polygons) and not _is_closed(target):
+        _cut_warnings.append(f"'{target.name}' is not a closed solid (open or non-manifold edges): the cut may "
+                             f"fail or erase parts. Run Check Mesh first")
     if target.get("modpro_seam"):
         m = _seam_mod(target, cutter, operation)
         _place_cut(target, m)
@@ -572,6 +622,7 @@ def _duplicate_part(context, target, suffix):
 
 def apply_cut_mode(context, target, cutter, mode, gap=0.02):
     """Cut / Union / Intersect, or Slice (two parts) or Panel (hole + panel with a gap)."""
+    _cut_warnings.clear()
     if mode in {'DIFFERENCE', 'UNION', 'INTERSECT'}:
         _add_boolean(target, cutter, mode)
         return None
@@ -621,7 +672,7 @@ class MODPRO_OT_cutter_array(bpy.types.Operator):
             m.use_relative_offset = True
             m.relative_offset_displace = [self.spacing if i == AXIS_INDEX[self.axis] else 0 for i in range(3)]
             return {'FINISHED'}
-        return bpy.ops.modpro.radial_array(count=self.count, axis='Z', pivot='CURSOR')
+        return bpy.ops.modpro.radial_array(count=self.count, axis=self.axis, pivot='CURSOR')
 
 
 class MODPRO_OT_curve_cutter(bpy.types.Operator):
@@ -671,12 +722,69 @@ class MODPRO_OT_curve_cutter(bpy.types.Operator):
         _style_cutter(cutter, target)
         ui = context.window_manager.modpro_ui
         apply_cut_mode(context, target, cutter, ui.cut_operation, ui.cut_gap)
+        flush_cut_warnings(self, target)
         curve.hide_set(True)
         for o in context.selected_objects:
             o.select_set(False)
         cutter.select_set(True)
         context.view_layer.objects.active = cutter
         return {'FINISHED'}
+
+
+def _world_points(obj):
+    if obj is None or obj.type != 'MESH' or not len(obj.data.vertices):
+        return []
+    mw = obj.matrix_world
+    return [mw @ v.co for v in obj.data.vertices]
+
+
+def stagger_depth(target, cutter, rel=0.02):
+    """Two default cutters that overlap get the same depth, so their floors are coplanar and the Exact boolean leaves
+    non-manifold slivers there. Push the new cutter a little deeper (2% of its size, along its own -Z) until its
+    floor no longer lines up with the floor of any cutter it overlaps. Returns how far it moved."""
+    pts = _world_points(cutter)
+    if not pts:
+        return 0.0
+    mw = cutter.matrix_world
+    up = mw.col[2].xyz.normalized()
+    ax = [mw.col[0].xyz.normalized(), mw.col[1].xyz.normalized()]
+    lo = Vector([min(p[i] for p in pts) for i in range(3)])
+    hi = Vector([max(p[i] for p in pts) for i in range(3)])
+    size = max((hi - lo).length, 1e-6)
+    tol = size * 2e-3
+
+    def side_range(ps, a):
+        return min(p.dot(a) for p in ps), max(p.dot(a) for p in ps)
+    mine = [side_range(pts, a) for a in ax]
+    others = []
+    for c in cutters_of(target):
+        if c is cutter:
+            continue
+        cp = _world_points(c)
+        if not cp:
+            continue
+        clo = Vector([min(p[i] for p in cp) for i in range(3)])
+        chi = Vector([max(p[i] for p in cp) for i in range(3)])
+        if any(chi[i] < lo[i] - tol or clo[i] > hi[i] + tol for i in range(3)):
+            continue                                   # no overlap: nothing can be coplanar inside the part
+        theirs = [side_range(cp, a) for a in ax]
+        if any(abs(m[0] - t[0]) < tol or abs(m[1] - t[1]) < tol for m, t in zip(mine, theirs)):
+            continue       # a shared (or tangent) side wall: a step in the floor there would only add a sliver
+        others.append((min(p.dot(up) for p in cp), max(p.dot(up) for p in cp)))
+    if not others:
+        return 0.0
+    floor = min(p.dot(up) for p in pts)
+    step = size * rel
+    moved = 0.0
+    for _i in range(12):
+        if not any(abs(floor - moved - f) < tol for f, _t in others):
+            break
+        moved += step
+    if moved:
+        m = cutter.matrix_world.copy()
+        m.translation -= up * moved
+        cutter.matrix_world = m
+    return moved
 
 
 class MODPRO_OT_add_cutter(bpy.types.Operator):
@@ -721,9 +829,11 @@ class MODPRO_OT_add_cutter(bpy.types.Operator):
                 m.translation = center + up * dims.z / 2
             side = max(min(d for d in (dims.x, dims.y) if d > 1e-6) if any(d > 1e-6 for d in (dims.x, dims.y)) else 1.0, 1e-3)
             cutter = create_primitive(context, self.kind, m, side, side, self.fit, on_surface=False, name="Cutter")
+        stagger_depth(target, cutter)
         _style_cutter(cutter, target)
         ui = context.window_manager.modpro_ui
         apply_cut_mode(context, target, cutter, ui.cut_operation, ui.cut_gap)
+        flush_cut_warnings(self, target)
         for o in context.selected_objects:
             o.select_set(False)
         cutter.select_set(True)
@@ -748,6 +858,7 @@ class MODPRO_OT_selected_to_cutters(bpy.types.Operator):
             if o != target and o.type == 'MESH':
                 _style_cutter(o, target)
                 apply_cut_mode(context, target, o, ui.cut_operation, ui.cut_gap)
+        flush_cut_warnings(self, target)
         return {'FINISHED'}
 
 
@@ -963,13 +1074,13 @@ class MODPRO_OT_radial_array(bpy.types.Operator):
         if obj.modifiers.get(RADIAL_NAME):
             self.report({'WARNING'}, "This part already has a radial array: adjust the copies in the modifier")
             return {'CANCELLED'}
-        if self.pivot == 'CURSOR' and (obj.matrix_world.translation - context.scene.cursor.location).length > 1e-6:
-            obj.modpro.live = False  # a origem vai mudar de lugar
-            for o in context.selected_objects:
-                if o != obj:
-                    o.select_set(False)
-            obj.select_set(True)
-            bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+        # around the 3D cursor without moving the part's origin (that used to turn procedural mode off): the
+        # offset empty gets T(c) R T(-c), with drivers so the turn stays right when the count changes
+        c = Vector((0, 0, 0))
+        if self.pivot == 'CURSOR':
+            c = obj.matrix_world.inverted_safe() @ context.scene.cursor.location
+            if c.length < 1e-6:
+                c = Vector((0, 0, 0))
 
         empty = bpy.data.objects.new(f"Radial Center {obj.name}", None)
         empty.empty_display_type = 'SPHERE'
@@ -996,6 +1107,30 @@ class MODPRO_OT_radial_array(bpy.types.Operator):
         var.targets[0].id = obj
         var.targets[0].data_path = f'modifiers["{RADIAL_NAME}"].count'
         drv.expression = "2*pi/c"
+        k = AXIS_INDEX[self.axis]
+        i, j = (k + 1) % 3, (k + 2) % 3
+        ci, cj = round(c[i], 6), round(c[j], 6)
+        if ci or cj:
+            a = "(2*pi/c)"
+            for idx, expr in ((i, f"{ci} - (cos{a}*{ci} - sin{a}*{cj})"), (j, f"{cj} - (sin{a}*{ci} + cos{a}*{cj})")):
+                fl = empty.driver_add("location", idx).driver
+                fl.type = 'SCRIPTED'
+                v = fl.variables.new()
+                v.name = "c"
+                v.type = 'SINGLE_PROP'
+                v.targets[0].id_type = 'OBJECT'
+                v.targets[0].id = obj
+                v.targets[0].data_path = f'modifiers["{RADIAL_NAME}"].count'
+                fl.expression = expr
+            import math
+            ang = 2 * math.pi / m.count
+            loc = [0.0, 0.0, 0.0]
+            loc[i] = ci - (math.cos(ang) * ci - math.sin(ang) * cj)
+            loc[j] = cj - (math.sin(ang) * ci + math.cos(ang) * cj)
+            empty.location = loc
+            rot = [0.0, 0.0, 0.0]
+            rot[k] = ang
+            empty.rotation_euler = rot
         return {'FINISHED'}
 
 

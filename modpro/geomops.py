@@ -259,16 +259,14 @@ def extrude(bm, p):
 
 
 def inset(bm, p):
+    """Smart Inset by default (never folds: short edges merge, crowded vertices stop before crossing);
+    a step whose data says {"inset": "blender"} uses Blender's own Inset."""
     faces = sel_faces(bm)
     if not faces:
         return False
-    if p.inset_individual:
-        bmesh.ops.inset_individual(bm, faces=faces, thickness=p.thickness, depth=p.depth,
-                                   use_even_offset=True, use_relative_offset=False)
-    else:
-        bmesh.ops.inset_region(bm, faces=faces, thickness=p.thickness, depth=p.depth, use_boundary=True,
-                               use_even_offset=True, use_relative_offset=False, use_outset=p.outset)
-    select_only(bm, faces=[f for f in faces if f.is_valid])
+    from . import smart_inset
+    inner = smart_inset.step_inset(bm, faces, p)
+    select_only(bm, faces=[f for f in inner if f.is_valid])
     return True
 
 
@@ -980,6 +978,42 @@ def hard_edges(bm, angle):
     return out
 
 
+def _support_room(edges):
+    """How far (perpendicular to the edge) a support loop can go from the hard `edges` before it meets the next
+    vertex, or the loop coming from a hard edge on the other side (then half way). None: no limit found."""
+    hard = set(edges)
+    hv = {v for e in edges for v in e.verts}
+    best = None
+    for h in edges:
+        d = h.verts[1].co - h.verts[0].co
+        if d.length < 1e-12:
+            continue
+        d = d.normalized()
+        for v in h.verts:
+            for e in v.link_edges:
+                if e in hard or not any(f in h.link_faces for f in e.link_faces):
+                    continue
+                w = e.other_vert(v)
+                u = w.co - v.co
+                perp = (u - d * u.dot(d)).length
+                if perp < 1e-12:
+                    continue
+                if w in hv:
+                    perp *= 0.5
+                best = perp if best is None else min(best, perp)
+    # a face held by hard edges on several sides (a corner patch): its loops meet near its inner centre
+    for f in {f for e in edges for f in e.link_faces}:
+        fh = [e for e in f.edges if e in hard]
+        if not any(set(a.verts) & set(b.verts) for i, a in enumerate(fh) for b in fh[i + 1:]):
+            continue                      # hard edges only on opposite sides: the term above covers it
+        per = sum(e.calc_length() for e in f.edges)
+        if per > 1e-12:
+            r = 2.0 * f.calc_area() / per
+            if r > 1e-12:
+                best = r if best is None else min(best, r)
+    return best
+
+
 def support(bm, p):
     """Holding edges on both sides of the hard edges, so a subdivision keeps the corners crisp."""
     edges = hard_edges(bm, p.support_angle) if p.support_auto else sel_edges(bm)
@@ -989,6 +1023,11 @@ def support(bm, p):
     rel = getattr(p, "support_mode", 'ABSOLUTE') == 'RELATIVE'
     # relative: a fraction of the edges the loops slide along (bevel 'PERCENT'), the same look on any size
     offset, otype = (getattr(p, "support_frac", 0.1) * 100.0, 'PERCENT') if rel else (p.support_width, 'OFFSET')
+    # Bevel's clamp_overlap stops the loops exactly where they meet: on a narrow face between two hard edges (a
+    # chamfer from an earlier Bevel) that leaves zero-length edges and zero-area faces. Stop them short instead.
+    room = _support_room(edges)
+    if room is not None:
+        offset = min(offset, 45.0) if rel else min(offset, 0.9 * room)
     res = bmesh.ops.bevel(bm, geom=geom, offset=offset, offset_type=otype, profile_type='SUPERELLIPSE',
                           segments=2, profile=1.0, affect='EDGES', clamp_overlap=True, material=-1,
                           loop_slide=True, mark_seam=False, mark_sharp=False, harden_normals=False,

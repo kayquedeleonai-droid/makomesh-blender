@@ -146,13 +146,38 @@ def print_check(context, objs):
     return bad
 
 
+EXPORT_SUBFOLDER = "Mako Mesh Exports"
+
+
+def default_folder():
+    """Where exports go by default: <blend folder>/export when the file is saved; otherwise a "Mako Mesh Exports"
+    folder in the user's Documents (or Downloads, or the temp folder), never the bare home folder."""
+    blend = bpy.data.filepath
+    if blend:
+        return os.path.join(os.path.dirname(blend), "export")
+    home = os.path.expanduser("~")
+    cands = []
+    if os.name == 'nt':
+        up = os.environ.get("USERPROFILE", home)
+        cands += [os.path.join(up, "Documents"), os.path.join(up, "Downloads")]
+    xdg = os.environ.get("XDG_DOCUMENTS_DIR")
+    if xdg:
+        cands.append(os.path.expandvars(xdg))
+    cands += [os.path.join(home, "Documents"), os.path.join(home, "Downloads")]
+    for c in cands:
+        if c and os.path.isdir(c):
+            return os.path.join(c, EXPORT_SUBFOLDER)
+    import tempfile
+    return os.path.join(tempfile.gettempdir(), EXPORT_SUBFOLDER)
+
+
 def default_path(context, preset):
     blend = bpy.data.filepath
     base = os.path.splitext(os.path.basename(blend))[0] if blend else "model"
     act = context.active_object
     if act is not None and len(context.selected_objects) <= 1:
         base = act.name
-    folder = os.path.join(os.path.dirname(blend), "export") if blend else os.path.expanduser("~")
+    folder = default_folder()
     if preset in CAGE_PRESETS:
         base += "_cage"
     return os.path.join(folder, bpy.path.clean_name(base) + EXT[preset])
@@ -295,7 +320,8 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
             self.report({'ERROR'}, f"Export failed: {ex}")
             return {'CANCELLED'}
         size = os.path.getsize(path) / 1024 if os.path.exists(path) else 0
-        msg = f"Exported {len(objs)} part{'s' if len(objs) != 1 else ''} → {os.path.basename(path)} ({size:.0f} KB)"
+        where = os.path.basename(path) if self.filepath else path       # a default path is always shown in full
+        msg = f"Exported {len(objs)} part{'s' if len(objs) != 1 else ''} → {where} ({size:.0f} KB)"
         if self.preset == 'STL':
             bad = print_check(context, objs)
             if bad:

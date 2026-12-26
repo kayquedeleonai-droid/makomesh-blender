@@ -621,10 +621,46 @@ def resample(co, count, closed):
     return out
 
 
-def contour_points(context, a_w, b_w, view_dir, near_w, count, live=None, info=False):
+def align_ring(ring, prev, closed=True, key=Vector):
+    """ring re-ordered (rotated and/or reversed) so it lines up with prev point by point with the least twist
+    (smallest sum of squared distances). Same length needed; open curves are only reversed. key gives an
+    item's position (ring may hold vertices)."""
+    n = len(ring)
+    if not prev or len(prev) != n or n < 2:
+        return list(ring)
+    cands = []
+    if closed:
+        rev = [ring[0]] + list(reversed(ring[1:]))
+        for base in (list(ring), rev):
+            for k in range(n):
+                cands.append(base[k:] + base[:k])
+    else:
+        cands = [list(ring), list(reversed(ring))]
+    return min(cands, key=lambda r: sum((key(r[j]) - Vector(prev[j])).length_squared for j in range(n)))
+
+
+def _canonical_start(co, normal):
+    """A closed ring turned counter-clockwise around normal, starting at its point furthest along a fixed
+    reference direction in the plane (world +Z, or +Y when the plane is horizontal): parallel cuts start at the
+    same angle, so rings line up without a twist."""
+    cen = sum(co, Vector()) / len(co)
+    turn = sum(((co[i] - cen).cross(co[(i + 1) % len(co)] - cen) for i in range(len(co))), Vector())
+    if turn.dot(normal) < 0:
+        co = list(reversed(co))
+    ref = Vector((0, 0, 1))
+    if abs(ref.dot(normal)) > 0.9:
+        ref = Vector((0, 1, 0))
+    ref = (ref - normal * ref.dot(normal)).normalized()
+    k = max(range(len(co)), key=lambda i: (co[i] - cen).dot(ref))
+    return co[k:] + co[:k]
+
+
+def contour_points(context, a_w, b_w, view_dir, near_w, count, live=None, info=False, prev=None):
     """Where the plane through a stroke (a_w → b_w, along the view) cuts the Live surface: the ring around
     the limb nearest near_w, resampled to count evenly spaced points (world space), or None. On an open
     surface the cut may be an open curve: then its ends are kept (it is not closed into a ring).
+    Closed rings start at a fixed angle (see _canonical_start); with prev (the previous ring, world points)
+    the ring is also turned to line up with it point by point (minimal twist).
     info=True returns (points, closed)."""
     fail = (None, False) if info else None
     live = live or L.live_object(context)
@@ -689,9 +725,13 @@ def contour_points(context, a_w, b_w, view_dir, near_w, count, live=None, info=F
     tb.free()
     if len(co) < (3 if closed else 2):
         return fail
+    if closed:
+        co = _canonical_start(co, n)
     out = resample(co, count, closed)
     if out is None:
         return fail
+    if prev:
+        out = align_ring(out, prev, closed)
     return (out, closed) if info else out
 
 
@@ -1036,8 +1076,31 @@ def symmetry_on(obj):
 WORLD_EMPTY = "Quad Draw World Origin"
 
 
+def _rig_frame():
+    """Mako Sheet Rig: with a model sheet, World symmetry mirrors around the rig origin (its location + rotation)."""
+    try:
+        from . import sheet as _sheet
+        sc = bpy.context.scene
+        if _sheet.has_sheet(sc):
+            return _sheet.rig_frame(sc)
+    except Exception:
+        pass
+    return Matrix.Identity(4)
+
+
+def _rig_or_cursor(context):
+    """Plane mode's default depth: the model sheet's rig origin when there is a sheet, else the 3D cursor."""
+    try:
+        from . import sheet as _sheet
+        p = _sheet.rig_origin(context.scene)
+    except Exception:
+        p = None
+    return p if p is not None else context.scene.cursor.location
+
+
 def _world_origin_empty():
-    """An empty at the world origin: the mirror centre for World symmetry on a moved retopo object."""
+    """An empty at the world origin (the sheet rig origin with a model sheet): the mirror centre for World
+    symmetry on a moved retopo object."""
     e = bpy.data.objects.get(WORLD_EMPTY)
     if e is None:
         e = bpy.data.objects.new(WORLD_EMPTY, None)
@@ -1048,7 +1111,7 @@ def _world_origin_empty():
             bpy.context.scene.collection.objects.link(e)
         except (RuntimeError, AttributeError):
             pass
-    e.matrix_world = Matrix.Identity(4)
+    e.matrix_world = _rig_frame()
     return e
 
 
@@ -1057,7 +1120,7 @@ def sym_frame(obj, live=None, space=None):
     origin in World space."""
     space = space or SETTINGS["sym_space"]
     if space == 'WORLD':
-        return Matrix.Identity(4)
+        return _rig_frame()
     return (live.matrix_world if live is not None else obj.matrix_world).copy()
 
 
@@ -1082,7 +1145,8 @@ def set_symmetry(obj, on, live=None, axis=None, space=None):
             m.use_axis[i] = i == ai
             m.use_bisect_axis[i] = False
         if space == 'WORLD':
-            ident = all(abs(obj.matrix_world[r][c] - (1.0 if r == c else 0.0)) < 1e-9 for r in range(4) for c in range(4))
+            rf = _rig_frame()
+            ident = all(abs(obj.matrix_world[r][c] - rf[r][c]) < 1e-9 for r in range(4) for c in range(4))
             m.mirror_object = None if ident else _world_origin_empty()
         else:
             m.mirror_object = live
@@ -1311,7 +1375,7 @@ def menu_apply(self, context, act):
             set_symmetry(obj, True, L.live_object(context))
             msg = "Quad Draw symmetry"
         elif k == "depth_lock" and v and SETTINGS["depth_point"] is None:
-            SETTINGS["depth_point"] = context.scene.cursor.location.copy()
+            SETTINGS["depth_point"] = _rig_or_cursor(context).copy()
     elif kind == "sym":
         if act[1] is None:
             set_symmetry(obj, False)
@@ -1536,7 +1600,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         from mathutils.geometry import intersect_line_plane
         n = (self.rv3d.view_rotation @ Vector((0.0, 0.0, -1.0))).normalized()
         _view_dir[0] = n
-        c = context.scene.cursor.location
+        c = _rig_or_cursor(context)
         if SETTINGS["depth_lock"]:
             # Depth Lock: every new point at the locked depth (the 3D cursor or a vertex picked with Ctrl+D)
             dp = SETTINGS["depth_point"]
@@ -1856,12 +1920,12 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                     near = nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(self.obj, v.co), 1, 12)
                     hv = near[0] if near else None
                 SETTINGS["depth_point"] = _world(self.obj, hv.co) if hv is not None else \
-                    context.scene.cursor.location.copy()
+                    _rig_or_cursor(context).copy()
                 SETTINGS["depth_lock"] = True
             else:
                 SETTINGS["depth_lock"] = not SETTINGS["depth_lock"]
                 if SETTINGS["depth_lock"] and SETTINGS["depth_point"] is None:
-                    SETTINGS["depth_point"] = context.scene.cursor.location.copy()
+                    SETTINGS["depth_point"] = _rig_or_cursor(context).copy()
             self._status(context)
             self.region.tag_redraw()
             return {'RUNNING_MODAL'}
@@ -2024,20 +2088,9 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         newf = []
         pv = self._resolve(bm, prev) if prev else None
         if pv and len(pv) == len(ring) and bool(prev_closed) == bool(closed):
-            if closed:
-                # line the rings up (nearest start, same direction), then join them with quads
-                k = min(range(len(ring)), key=lambda j: (ring[j].co - pv[0].co).length)
-                ring_r = ring[k:] + ring[:k]
-                fwd = sum((ring_r[j].co - pv[j].co).length for j in range(len(pv)))
-                rev = [ring_r[0]] + list(reversed(ring_r[1:]))
-                bwd = sum((rev[j].co - pv[j].co).length for j in range(len(pv)))
-                rr = ring_r if fwd <= bwd else rev
-                spans = range(len(pv))
-            else:                                   # open: same direction end to end
-                fwd = sum((ring[j].co - pv[j].co).length for j in range(len(pv)))
-                bwd = sum((ring[-1 - j].co - pv[j].co).length for j in range(len(pv)))
-                rr = ring if fwd <= bwd else list(reversed(ring))
-                spans = range(len(pv) - 1)
+            # line the rings up with the least twist (every start and both directions), then join with quads
+            rr = align_ring(ring, [v.co for v in pv], closed, key=lambda v: v.co)
+            spans = range(len(pv)) if closed else range(len(pv) - 1)
             for j in spans:
                 a, b = pv[j], pv[(j + 1) % len(pv)]
                 c, d = rr[(j + 1) % len(rr)], rr[j]

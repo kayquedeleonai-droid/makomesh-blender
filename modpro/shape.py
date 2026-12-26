@@ -954,13 +954,98 @@ classes = (ModProShapePoint, ModProShape, MODPRO_OT_draw_shape, MODPRO_OT_shape_
            MODPRO_OT_edit_spline)
 
 
+# ---------------------------------------------------------------------------
+# Tube guard: watertight caps on open curves, no self-intersecting helix tubes
+# ---------------------------------------------------------------------------
+
+WELD_CAPS = "MK Weld Caps"
+ALLOW_OVERLAP = "mk_tube_allow_overlap"     # object custom property: the user wants the thick tube anyway
+
+
+def helix_pitch(obj):
+    sh = getattr(obj, "modpro_shape", None)
+    if sh is None or not sh.is_shape or sh.kind != 'HELIX' or sh.turns <= 0:
+        return None
+    return abs(sh.helix_height) / sh.turns
+
+
+def tube_guard(obj):
+    """Keep a curve tube clean. Open splines with filled caps get a Weld modifier (Blender's cap fans are not joined
+    to the tube, so the mesh had doubled verts and open borders). On a helix a tube radius over half the pitch makes
+    the coils cut through each other: clamp it (unless the object has the custom property mk_tube_allow_overlap)
+    and return a warning."""
+    if obj is None or obj.type != 'CURVE':
+        return ""
+    cu = obj.data
+    msg = ""
+    pitch = helix_pitch(obj)
+    if pitch is not None and cu.bevel_depth > pitch / 2 + 1e-9:
+        if obj.get(ALLOW_OVERLAP):
+            msg = (f"Tube radius {cu.bevel_depth:.3g} is over half the helix pitch ({pitch / 2:.3g}): "
+                   f"the coils intersect")
+        else:
+            lim = pitch / 2 * 0.98
+            msg = (f"Tube radius clamped to {lim:.3g} (half the helix pitch): a thicker tube makes the coils cut "
+                   f"through each other. Set the object property '{ALLOW_OVERLAP}' to allow it")
+            cu.bevel_depth = lim
+    want = cu.bevel_depth > 0 and cu.use_fill_caps and any(not sp.use_cyclic_u for sp in cu.splines)
+    m = obj.modifiers.get(WELD_CAPS)
+    if want:
+        if m is None:
+            m = obj.modifiers.new(WELD_CAPS, 'WELD')
+            m.show_expanded = False
+            if len(obj.modifiers) > 1:
+                obj.modifiers.move(len(obj.modifiers) - 1, 0)
+        thr = max(cu.bevel_depth * 1e-3, 1e-6)
+        if abs(m.merge_threshold - thr) > thr * 1e-3:
+            m.merge_threshold = thr
+    elif m is not None:
+        obj.modifiers.remove(m)
+    return msg
+
+
+_guard_busy = False
+
+
+@bpy.app.handlers.persistent
+def _tube_guard_handler(scene, depsgraph):
+    global _guard_busy
+    if _guard_busy:
+        return
+    _guard_busy = True
+    try:
+        for u in depsgraph.updates:
+            ob = u.id
+            if not isinstance(ob, bpy.types.Object) or ob.type != 'CURVE' or not u.is_updated_geometry:
+                continue
+            ob = ob.original
+            cu = ob.data
+            if cu.bevel_depth <= 0 and ob.modifiers.get(WELD_CAPS) is None:
+                continue
+            msg = tube_guard(ob)
+            if msg and ob.get("_mk_tube_msg") != msg:
+                ob["_mk_tube_msg"] = msg
+                print("Mako Mesh:", msg)
+                try:
+                    from .panel import toast
+                    toast(msg)
+                except Exception:
+                    pass
+    finally:
+        _guard_busy = False
+
+
 def register():
     for c in classes:
         bpy.utils.register_class(c)
     bpy.types.Object.modpro_shape = PointerProperty(type=ModProShape)
+    if _tube_guard_handler not in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.append(_tube_guard_handler)
 
 
 def unregister():
+    if _tube_guard_handler in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.remove(_tube_guard_handler)
     del bpy.types.Object.modpro_shape
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

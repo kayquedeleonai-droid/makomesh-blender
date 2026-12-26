@@ -60,7 +60,7 @@ def act_mode(comp):
     return run
 
 
-INVOKE_OPS = {"wm.call_menu", "modpro.multicut", "modpro.pipe_draw", "modpro.quad_draw"}
+INVOKE_OPS = {"wm.call_menu", "modpro.multicut", "modpro.pipe_draw", "modpro.quad_draw", "modpro.smart_inset"}
 
 
 def act_op(idname, **props):
@@ -117,7 +117,7 @@ def tools_menu(context, target):
         if vm[2]:  # face
             return {
                 'N': ("Extrude", C["editar"], act_op("modpro.extrude")),
-                'NE': ("Inset", C["editar"], act_op("modpro.inset")),
+                'NE': ("Inset", C["editar"], act_op("modpro.smart_inset")),
                 'E': ("Round Hole", C["editar"], act_op("modpro.hole")),
                 'SE': ("Circularize", C["editar"], act_op("modpro.circularize")),
                 'S': ("Cut Here", C["cortes"], act_op("modpro.add_cutter", kind='CYLINDER')),

@@ -876,10 +876,20 @@ def _draw_head(context, c, area, x, top, w, s):
     fs = S(FS_MD, s)
     wx = x0 + hb + S(4, s)
     bl_ = base(by, hb, fs)
-    wm = p.text(wx, bl_, "MAKO", fs, col("txt"), bold=True, spacing=S(1.5, s) or 1)
-    p.text(wx + int(math.ceil(wm)) + S(4, s), bl_, "Mod", fs, col("label"))
+    # a narrow panel (small view) keeps its five buttons whole: "Mod", then the wordmark, give way first
+    room = (x + w - S(M, s) - 5 * hb - 4 * S(4, s)) - S(6, s) - wx
+    sp_ = S(1.5, s) or 1
+    wm = sum(p.tw(ch, fs) for ch in "MAKO") + sp_ * 3
     wm_w = int(math.ceil(wm)) + S(4, s) + int(math.ceil(p.tw("Mod", fs)))
-    if c.over(wx, by, wm_w, hb):
+    if wm_w <= room:
+        p.text(wx, bl_, "MAKO", fs, col("txt"), bold=True, spacing=sp_)
+        p.text(wx + int(math.ceil(wm)) + S(4, s), bl_, "Mod", fs, col("label"))
+    elif wm <= room:
+        p.text(wx, bl_, "MAKO", fs, col("txt"), bold=True, spacing=sp_)
+        wm_w = int(math.ceil(wm))
+    else:
+        wm_w = 0
+    if wm_w and c.over(wx, by, wm_w, hb):
         _tip(f"Mako Mod {ver}", "Hard-surface and organic modelling for Blender", wx, by)
     upd_state = p._update_card_state()
     bw, gap = hb, S(4, s)
@@ -1076,13 +1086,21 @@ def _pivot_geom(x, top, w, s):
     r1y = top - pad - bh
     r2y = r1y - S(PV_ROWGAP, s) - bh
     bw, g, cg = S(PV_W, s), S(PV_GAP, s), S(PV_CLUSTER, s)
+    tw_ = S(PV_TOOL_W, s)
+    full = S(W - 2 * M - 2 * PV_PAD, s)
+    if iw < full:
+        # a narrower panel (small view): the gaps and the fixed buttons give way before the segmented groups
+        # are crushed, so no icon ever sits on top of another
+        f = iw / full
+        cg = max(S(4, s), int(round(cg * f)))
+        bw = max(S(22, s), int(round(bw * f)))
+        tw_ = max(S(26, s), int(round(tw_ * f)))
     aw = 2 * bw + g
     rest = iw - aw - 2 * cg
     m_w = rest // 2
     a_w = rest - m_w
     geo = {"origin": (ix, r1y, bw, bh), "cursor": (ix + bw + g, r1y, bw, bh),
            "mirror": (ix + aw + cg, r1y, m_w, bh), "apply": (ix + aw + cg + m_w + cg, r1y, a_w, bh)}
-    tw_ = S(PV_TOOL_W, s)
     sw = iw - 3 * tw_ - 3 * cg
     geo["shade"] = (ix, r2y, sw, bh)
     tx = ix + sw + cg
