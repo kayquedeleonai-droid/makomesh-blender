@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.72.3
+
+- Origin To Top / Base (and the 3D cursor's Top / Base) now follow the world's top and bottom, also on parts turned upside down (they used to swap on parts created with a rotated 3D cursor).
+
 ## 0.72.2
 
 - New parts are created upright at the 3D cursor (like Blender's Add with Align: World). A rotated 3D cursor no longer flips them — Suzanne used to come in upside down.

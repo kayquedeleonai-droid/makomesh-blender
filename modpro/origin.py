@@ -42,6 +42,19 @@ def bounds(pts):
     return lo, hi
 
 
+def world_anchor(obj, anchor):
+    """Base/Top mean the world's bottom/top: on a part turned upside down (local Z pointing down) the local MIN/MAX
+    on Z are swapped, so "Top" never lands on the bottom."""
+    ax, ay, az = anchor
+    try:
+        zw = (obj.matrix_world.to_3x3() @ Vector((0.0, 0.0, 1.0))).z
+    except (AttributeError, TypeError):
+        return anchor
+    if zw < 0 and az in {'MIN', 'MAX'}:
+        az = 'MAX' if az == 'MIN' else 'MIN'
+    return (ax, ay, az)
+
+
 def anchor_point(pts, ax, ay, az):
     lo, hi = bounds(pts)
     out = Vector()
@@ -213,9 +226,9 @@ class MODPRO_OT_origin(bpy.types.Operator):
             if self.mode == 'CENTER':
                 set_origin(o, anchor=('CENTER', 'CENTER', 'CENTER'), keep=ui.origin_keep)
             elif self.mode == 'BASE':
-                set_origin(o, anchor=('CENTER', 'CENTER', 'MIN'), keep=ui.origin_keep)
+                set_origin(o, anchor=world_anchor(o, ('CENTER', 'CENTER', 'MIN')), keep=ui.origin_keep)
             elif self.mode == 'TOP':
-                set_origin(o, anchor=('CENTER', 'CENTER', 'MAX'), keep=ui.origin_keep)
+                set_origin(o, anchor=world_anchor(o, ('CENTER', 'CENTER', 'MAX')), keep=ui.origin_keep)
             elif self.mode == 'POINT':
                 set_origin(o, anchor=(ui.origin_x, ui.origin_y, ui.origin_z), keep=ui.origin_keep)
             elif self.mode == 'CURSOR':
@@ -491,7 +504,7 @@ class MODPRO_OT_cursor(bpy.types.Operator):
                 pts = local_points(obj)
                 if not pts:
                     return {'CANCELLED'}
-                loc = obj.matrix_world @ anchor_point(pts, *anchor)
+                loc = obj.matrix_world @ anchor_point(pts, *world_anchor(obj, anchor))
         cur.location = loc
         if self.align and rot is not None:
             mode = cur.rotation_mode
