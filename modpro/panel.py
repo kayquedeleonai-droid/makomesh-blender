@@ -66,6 +66,7 @@ state = {"edge": {}, "open": set(), "active": "", "scroll": {}, "mouse": {}, "ho
 _layout = {}        # region pointer -> {"rect", "hits", "clip", "win"}
 _draw_handle = None
 _retired = False
+_token = None
 _running = False
 _start_pending = False
 
@@ -4492,10 +4493,40 @@ def prune_frames(force=False):
         except Exception:
             pass
         _frames.pop(k, None)
-    for d in (_layout, _resize, _dock_last, _dock_anim, state.get("mouse") or {}):
+    for d in (_layout, _resize, _dock_last, _dock_anim, state.get("mouse") or {}, state.get("scroll") or {}):
         for k in [k for k in d if isinstance(k, int) and k not in live]:
             d.pop(k, None)
+    areas = _live_areas()
+    if areas is not None:
+        prune_areas(areas)
     return len(gone)
+
+
+AREA_STATE = ("collapsed_areas", "place_areas", "fold_areas", "open_areas", "min_areas", "hidden_areas",
+              "a2_drawer", "a2_expand", "a2_more", "a2_more_last", "a2_cat_last")
+
+
+def _live_areas():
+    """Pointers of every 3D view area in every window, or None when there's no window to tell."""
+    try:
+        wins = list(bpy.context.window_manager.windows)
+        if not wins:
+            return None
+        return {a.as_pointer() for win in wins for a in win.screen.areas if a.type == 'VIEW_3D'}
+    except (AttributeError, ReferenceError):
+        return None
+
+
+def prune_areas(live):
+    """Forget the per-viewport panel state (hidden with N, minimised, tucked, place, open tabs, drawers…) of
+    viewports that were closed: Blender reuses freed memory, so a viewport split off later at the same address
+    would otherwise open with the old one's state."""
+    for name in AREA_STATE:
+        d = state.get(name)
+        if not d:
+            continue
+        for k in [k for k in d if isinstance(k, int) and k not in live]:
+            d.discard(k) if isinstance(d, set) else d.pop(k, None)
 
 
 def draw_cached(context, region, area, mouse):
@@ -5300,6 +5331,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         if _running:
             return {'CANCELLED'}
         _running = True
+        self._token = _token        # which registration started it (see modal)
         self.drag = None
         self.secdrag = None
         self.tooldrag = None
@@ -5522,8 +5554,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         return None
 
     def modal(self, context, event):
-        if _retired:                 # this version was unloaded (an update): leave the events to the new one
-            return {'CANCELLED'}
+        if _retired or getattr(self, "_token", _token) is not _token:
+            return {'CANCELLED'}     # this version was unloaded (an update / re-enabled): the new one has the events
         try:
             return self._modal(context, event)
         except ReferenceError:
@@ -5999,7 +6031,9 @@ def _palette_from_prefs():
 
 
 def register():
-    global _draw_handle
+    global _draw_handle, _retired, _token
+    _retired = False                        # enabled again without a reload (same module): events are ours again
+    _token = object()                       # ...but a modal left from before stops (no two panels handling clicks)
     bpy.app.timers.register(_palette_from_prefs, first_interval=0.3)
     bpy.app.timers.register(_check_updated_flag, first_interval=0.8)
     bpy.app.timers.register(load_section_layout, first_interval=0.8)   # after the settings backup is restored (0.5 s)

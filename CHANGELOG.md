@@ -2,6 +2,14 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.61.9: Fixes from the QA pass
+
+- Contours (C) now make rings when you drag; Esc goes back to Quad Draw instead of closing it.
+- Patch previews survive Ctrl+Z, can be filled again after being taken out, keep the dots when cancelled, and no longer error on the wheel.
+- Right click on the panel during Quad Draw opens the button's options instead of ending the tool.
+- Turning the add-on off and on again no longer leaves the panel deaf to clicks.
+- History and drawers stay inside the panel in short views; closed viewports' settings are forgotten; More never opens an empty grid; favorites added from search show at once.
+
 ## 0.61.8: Blender opens with the panel as it comes
 
 - Opening Blender no longer brings back sections left floating or on the edges last time (Retopo used to open in its window): the panel starts on Create, nothing pulled out.

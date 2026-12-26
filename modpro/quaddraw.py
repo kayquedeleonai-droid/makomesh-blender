@@ -405,6 +405,8 @@ def patch_fill(context, obj, chain_idx, span, offset=0):
     Returns the new inner vertex indices, or None if Blender can't grid-fill it (odd edge count)."""
     bm = bmesh.from_edit_mesh(obj.data)
     bm.verts.ensure_lookup_table()
+    if not chain_idx or not all(0 <= i < len(bm.verts) for i in chain_idx):
+        return None
     ring = [bm.verts[i] for i in chain_idx]
     edges = [bm.edges.get((ring[i], ring[(i + 1) % len(ring)])) for i in range(len(ring))]
     if any(e is None for e in edges):
@@ -421,10 +423,12 @@ def patch_fill(context, obj, chain_idx, span, offset=0):
         v.select = True
     bmesh.update_edit_mesh(obj.data)
     try:
-        bpy.ops.mesh.fill_grid(span=span, offset=offset, use_interp_simple=False)
+        r = bpy.ops.mesh.fill_grid(span=span, offset=offset, use_interp_simple=False)
     except RuntimeError:
         return None
     bm = bmesh.from_edit_mesh(obj.data)
+    if 'FINISHED' not in r or not any(f.select for f in bm.faces):
+        return None                             # cancelled (this span / turn doesn't fit the border): nothing made
     bm.verts.ensure_lookup_table()
     bm.verts.index_update()
     rs = set(chain_idx)
@@ -442,14 +446,60 @@ def patch_fill(context, obj, chain_idx, span, offset=0):
     return new
 
 
-def unfill(obj, new_idx):
-    """Takes a patch back out (its inner vertices and every face it made)."""
+def _verts_at(bm, cos):
+    """The vertices sitting at these positions, in order (indices move when Blender's fill reuses free slots;
+    positions don't), or []."""
+    if not cos or not len(bm.verts):
+        return []
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(bm.verts))
+    for i, v in enumerate(bm.verts):
+        kd.insert(v.co, i)
+    kd.balance()
+    bm.verts.ensure_lookup_table()
+    out = []
+    for c in cos:
+        _co, i, d = kd.find(c)
+        if i is None or d > 1e-6:
+            return []
+        out.append(bm.verts[i])
+    return out
+
+
+def _patch_mark(obj, pt):
+    """Remembers what the mesh looks like with this patch previewed (see _patch_intact)."""
+    bm = bmesh.from_edit_mesh(obj.data)
+    pt["nf"], pt["ns"] = len(bm.faces), sum(1 for f in bm.faces if f.select)
+
+
+def _patch_intact(obj, pt):
+    """The previewed patch is still in the mesh as it was made (Ctrl+Z or another tool didn't take it away):
+    only then may it be kept, re-made or taken out (taking out deletes the selected faces)."""
+    if "nf" not in pt:
+        return True
+    try:
+        bm = bmesh.from_edit_mesh(obj.data)
+    except (ReferenceError, AttributeError):
+        return False
+    return len(bm.faces) == pt["nf"] and sum(1 for f in bm.faces if f.select) == pt["ns"]
+
+
+def unfill(obj, new_idx, ring_co=None):
+    """Takes a patch back out (its inner vertices, its inner edges and every face it made). ring_co: where the
+    border's vertices are: they and the border edges between them stay (dots stay dots)."""
     bm = bmesh.from_edit_mesh(obj.data)
     bm.verts.ensure_lookup_table()
+    rv = _verts_at(bm, ring_co)
+    keep = set(rv)
+    ring_e = {bm.edges.get((rv[k], rv[(k + 1) % len(rv)])) for k in range(len(rv))} if len(rv) > 1 else set()
     faces = [f for f in bm.faces if f.select]   # the patch is what the fill left selected
+    fedges = {e for f in faces for e in f.edges}
     if faces:
         bmesh.ops.delete(bm, geom=faces, context='FACES_ONLY')
-    loose = [v for v in bm.verts if not v.link_faces and v.select]
+    for e in fedges:                            # edges the fill drew across the hole (span 1 adds no inner points)
+        if e.is_valid and not e.link_faces and e not in ring_e:
+            bm.edges.remove(e)
+    loose = [v for v in bm.verts if not v.link_faces and v.select and v not in keep]
     if loose:
         bmesh.ops.delete(bm, geom=loose, context='VERTS')     # its inner points and edges go too
     bmesh.update_edit_mesh(obj.data)
@@ -981,7 +1031,8 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                     except (ReferenceError, AttributeError):
                         pass
                 return {'PASS_THROUGH'}                 # outside the 3D view: other editors get their events
-            if event.type in {'LEFTMOUSE', 'MOUSEMOVE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and self._over_ui(event):
+            if event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'MOUSEMOVE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and \
+                    self._over_ui(event):                 # (right click there: a Pivot button's options)
                 self._ui_hover = True
                 self.region.tag_redraw()
                 return {'PASS_THROUGH'}                   # Mako's panel / windows handle it
@@ -989,6 +1040,13 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         self.mouse = (event.mouse_x - self.region.x, event.mouse_y - self.region.y)
         self.shift, self.ctrl, self.alt = event.shift, event.ctrl, event.alt
         self.pressure = getattr(event, "pressure", 1.0) or 1.0     # tablet pen: harder = stronger relax
+        if getattr(self, 'patch', None) and event.value == 'PRESS' and event.type in {
+                'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'NUMPAD_PLUS', 'NUMPAD_MINUS', 'LEFTMOUSE', 'F', 'RET',
+                'NUMPAD_ENTER', 'SPACE', 'ESC', 'RIGHTMOUSE'} and not _patch_intact(self.obj, self.patch):
+            self.patch = None                   # undone (Ctrl+Z) under the preview: nothing left to keep or take out
+            self._status(context)
+            if event.type in {'ESC', 'RIGHTMOUSE'}:
+                return {'RUNNING_MODAL'}
         if getattr(self, 'patch', None):
             if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'NUMPAD_PLUS', 'NUMPAD_MINUS'} and event.value == 'PRESS':
                 step = 1 if event.type in {'WHEELUPMOUSE', 'NUMPAD_PLUS'} else -1
@@ -1001,7 +1059,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 self._status(context)
                 return {'RUNNING_MODAL'}
             if event.value == 'PRESS' and event.type in {'ESC', 'RIGHTMOUSE'}:
-                unfill(self.obj, self.patch["new"])
+                unfill(self.obj, self.patch["new"], self.patch.get("ring_co"))
                 self.patch = None
                 self._update()
                 self._status(context)
@@ -1011,6 +1069,26 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             return {'PASS_THROUGH'}
         if _maya_nav():
             self.alt = False                         # and Alt never means delete then (Ctrl+Shift does)
+        if getattr(self, 'contour', None):      # contour mode first: its clicks, wheel and Esc are its own
+            ct = self.contour
+            if event.type == 'ESC' and event.value == 'PRESS':
+                self.contour = None
+                self._status(context)
+                return {'RUNNING_MODAL'}
+            if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
+                ct["start"] = tuple(self.mouse)
+                return {'RUNNING_MODAL'}
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE' and ct["start"] is not None:
+                self._make_contour(context, ct["start"], tuple(self.mouse))
+                ct["start"] = None
+                return {'RUNNING_MODAL'}
+            if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and event.value == 'PRESS' and ct["last"]:
+                ct["count"] = max(4, min(64, ct["count"] + (2 if event.type == 'WHEELUPMOUSE' else -2)))
+                self._remake_contour(context)
+                return {'RUNNING_MODAL'}
+            if event.type == 'MOUSEMOVE':
+                self.region.tag_redraw()
+                return {'RUNNING_MODAL'}
         if event.type == 'TAB':                     # Maya's Tab: held, a drag extends a border edge
             self.tab = event.value == 'PRESS' or (event.value != 'RELEASE' and self.tab)
             self.region.tag_redraw()
@@ -1058,26 +1136,6 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                     "Wheel points on the last ring  |  C or Esc back to Quad Draw")
             self.region.tag_redraw()
             return {'RUNNING_MODAL'}
-        if getattr(self, 'contour', None):
-            ct = self.contour
-            if event.type == 'ESC' and event.value == 'PRESS':
-                self.contour = None
-                self._status(context)
-                return {'RUNNING_MODAL'}
-            if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
-                ct["start"] = tuple(self.mouse)
-                return {'RUNNING_MODAL'}
-            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE' and ct["start"] is not None:
-                self._make_contour(context, ct["start"], tuple(self.mouse))
-                ct["start"] = None
-                return {'RUNNING_MODAL'}
-            if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and event.value == 'PRESS' and ct["last"]:
-                ct["count"] = max(4, min(64, ct["count"] + (2 if event.type == 'WHEELUPMOUSE' else -2)))
-                self._remake_contour(context)
-                return {'RUNNING_MODAL'}
-            if event.type == 'MOUSEMOVE':
-                self.region.tag_redraw()
-                return {'RUNNING_MODAL'}
         if event.value == 'PRESS' and event.type == 'F' and not event.ctrl and not event.alt:
             return self._start_patch(context)
         if event.value == 'PRESS' and event.type in {'R', 'L', 'X', 'LEFT_BRACKET', 'RIGHT_BRACKET'}:
@@ -1319,8 +1377,10 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         obj = self.obj
         es = nearest([e for e in bm.edges if e.is_boundary or e.is_wire], self.to2d, self.mouse,
                      lambda e: _world(obj, (e.verts[0].co + e.verts[1].co) / 2), 1, 200)
+        from_dots = False
         if not es:
             es = self._ring_from_dots(bm)       # loose dots around the mouse become the patch's border
+            from_dots = bool(es)
         if not es:
             self.report({'INFO'}, "Patch: put the mouse by a hole (a closed border), or drop an even ring of dots and press F inside it")
             return {'RUNNING_MODAL'}
@@ -1328,21 +1388,37 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         vs = loop_verts(chain)
         closed = len(chain) >= 4 and len(vs) == len(chain)      # loop_verts drops the repeated first vertex
         if not closed or len(chain) % 2:
+            if from_dots:                       # the dots stay dots: the trial border isn't left behind
+                self._unjoin_dots(chain)
             self.report({'WARNING'}, f"Patch needs a closed border with an even number of edges (this one has {len(chain)})")
             return {'RUNNING_MODAL'}
         bm.verts.index_update()
         idx = [v.index for v in vs]
+        ring_co = [v.co.copy() for v in vs]
         span = max(1, len(chain) // 4)
         new = patch_fill(context, obj, idx, span)
         if new is None:
+            if from_dots:
+                bm = self._bm()
+                bm.verts.ensure_lookup_table()
+                rs = [bm.verts[i] for i in idx if i < len(bm.verts)]
+                self._unjoin_dots([e for v in rs for e in v.link_edges if e.is_wire])
             self.report({'WARNING'}, "Patch: Blender couldn't grid-fill this border")
             return {'RUNNING_MODAL'}
-        self.patch = {"ring": idx, "span": span, "offset": 0, "new": new, "n": len(chain)}
+        self.patch = {"ring": idx, "span": span, "offset": 0, "new": new, "n": len(chain), "ring_co": ring_co}
+        _patch_mark(obj, self.patch)
         self._rev = getattr(self, "_rev", 0) + 1
         context.workspace.status_text_set(
             "Patch: Wheel turn the grid  |  Ctrl+Wheel change its shape  |  Click, F or Enter keep  |  Esc or right click remove")
         self.region.tag_redraw()
         return {'RUNNING_MODAL'}
+
+    def _unjoin_dots(self, edges):
+        """Takes out the wire edges a failed patch joined the dots with (the dots themselves stay)."""
+        bm = self._bm()
+        for e in {e for e in edges if e.is_valid and e.is_wire}:
+            bm.edges.remove(e)
+        self._update()
 
     def _ring_from_dots(self, bm):
         """Free dots near the mouse, joined in order around their middle: a border to fill."""
@@ -1374,12 +1450,19 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             span = max(1, min(pt["n"] // 2 - 1, span + step))
             if span == pt["span"]:
                 return
-        unfill(self.obj, pt["new"])
+        unfill(self.obj, pt["new"], pt.get("ring_co"))
+        if pt.get("ring_co"):                   # the border's indices again (the fill may have moved them)
+            bm = self._bm()
+            rv = _verts_at(bm, pt["ring_co"])
+            if rv:
+                bm.verts.index_update()
+                pt["ring"] = [v.index for v in rv]
         new = patch_fill(context, self.obj, pt["ring"], span, off)
         if new is None:
             span, off = pt["span"], pt["offset"]
             new = patch_fill(context, self.obj, pt["ring"], span, off) or []
         pt["span"], pt["offset"], pt["new"] = span, off, new
+        _patch_mark(self.obj, pt)
         self._rev = getattr(self, "_rev", 0) + 1
         self.region.tag_redraw()
 

@@ -167,11 +167,17 @@ def toggle_more(area):
     d = st.setdefault("a2_more", {})
     k = _akey(area)
     d[k] = not d.get(k)
+    away = lambda sec: sec in st["float"] or sec in st["edge"]       # floating / on an edge: not in the grid
     if d[k]:
         secs = more_sections()
         last = st.setdefault("a2_more_last", {}).get(k)
-        return last if last in secs else (secs[0] if secs else None)
-    return st.setdefault("a2_cat_last", {}).get(k, DEFAULT_SEC)
+        if last in secs and not away(last):
+            return last
+        return next((sec for sec in secs if not away(sec)), secs[0] if secs else None)
+    last = st.setdefault("a2_cat_last", {}).get(k, DEFAULT_SEC)
+    if away(last):
+        last = next((sec for _k, sec, _n in CATS if not away(sec)), last)
+    return last
 
 
 def picked(area, sec):
@@ -543,9 +549,13 @@ def _draw(context, region, area, c, box, key, s, tip):
     bl = blocks(context, area, s)
     total = sum(hh for _n, hh in bl) + GAP * s * (len(bl) - 1) + M * s
     over = max(0.0, total - h)              # the region is too short: the grid gives up its height and scrolls
+    # still too tall once the grid is gone (an open History card, a drawer, a tiny view): what is left is cut at
+    # the box's edge instead of spilling out under it
+    spill = over - sum(hh for n_, hh in bl if n_ == "grid") > 0.5
     x0, iw = x + M * s, w - 2 * M * s
     yy = top
     scroll_info = None
+    n_hits0 = len(c.hits)
     for i, (name, bh) in enumerate(bl):
         if i:
             yy -= GAP * s
@@ -554,6 +564,11 @@ def _draw(context, region, area, c, box, key, s, tip):
             scroll_info = _draw_grid_scrolled(context, c, area, region, key, x0, yy, iw, bh, view, s)
             yy -= view
             continue
+        if spill:
+            if yy <= y:                     # wholly below the box: not drawn, nothing to click
+                continue
+            gpu.state.scissor_test_set(True)
+            gpu.state.scissor_set(int(x), int(y), max(1, int(w)), max(1, int(h)))
         if name == "head":
             _draw_head(context, c, area, x, yy, w, s)
         elif name == "pivot":
@@ -572,7 +587,17 @@ def _draw(context, region, area, c, box, key, s, tip):
             p._draw_live(context, c, x0, yy, iw, s)
         elif name == "hist":
             _draw_hist(context, c, x0, yy, iw, s)
+        if spill:
+            gpu.state.scissor_test_set(False)
         yy -= bh
+    if spill:                               # click targets end at the box too
+        kept = []
+        for hx, hy, hw, hh_, act in c.hits[n_hits0:]:
+            x1, y1 = max(hx, x), max(hy, y)
+            x2, y2 = min(hx + hw, x + w), min(hy + hh_, y + h)
+            if x2 > x1 and y2 > y1:
+                kept.append((x1, y1, x2 - x1, y2 - y1, act))
+        c.hits[n_hits0:] = kept
     # toast, in the viewport where it happened
     msg = p._toast_for(p._drawing_area)
     if msg:

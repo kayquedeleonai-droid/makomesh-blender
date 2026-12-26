@@ -581,6 +581,12 @@ def _save_favs(context, keys):
         if e is not None:
             items.append(_item_of(e, by))
     p.favorites = json.dumps(items[:FAV_MAX])
+    try:                                    # the favourites row changed: the panel's cached image is redrawn
+        from . import panel as _P
+        _P.invalidate()
+        _P.hud.tag_redraw()
+    except Exception:
+        pass
 
 
 def add_favourite(context, idname, props, label, icon="", section="Mako", index=None):
