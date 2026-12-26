@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.64.3: Drawers close when you click away
+
+- A Pivot drawer (Origin, Cursor, Mirror…) closes with a click anywhere outside it — elsewhere in the panel or in the viewport — or with Esc; no need to press its close button.
+
 ## 0.64.2: History no longer says "no steps" when it has them
 
 - The History bar showed "no steps yet" when a part had steps but none was picked (after undo, copying or a rebuild); it now shows the steps.

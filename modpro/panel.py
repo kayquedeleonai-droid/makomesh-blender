@@ -6267,6 +6267,13 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             state["mouse"] = new_mouse
             hud.tag_redraw()
         if lay is None:
+            if A2.on() and event.value == 'PRESS' and event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'ESC'}:
+                area_, _r = _area_under(context, mx, my)
+                if area_ is not None and A2.close_drawer(area_):   # a click away from the panel shuts its drawer
+                    invalidate()
+                    hud.tag_redraw()
+                    if event.type == 'ESC':
+                        return {'RUNNING_MODAL'}
             if event.type in KEYS and event.value == 'PRESS' and _fav_key_here(context, event):
                 return {'RUNNING_MODAL'}        # favorites 1–8 from anywhere in the 3D view
             return {'PASS_THROUGH'}
@@ -6310,6 +6317,15 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                     v = state["scroll"].get(key, 0.0) + (d if event.type == 'WHEELDOWNMOUSE' else -d)
                 state["scroll"][key] = max(0.0, min(mx_scroll, v))
                 hud.tag_redraw()
+            return {'RUNNING_MODAL'}
+        dr_ = lay.get("drawer_rect") if A2.on() else None
+        if dr_ is not None and event.value == 'PRESS' and (event.type == 'ESC' or (
+                event.type == 'LEFTMOUSE' and not (dr_[0] <= lx <= dr_[0] + dr_[2] and dr_[1] <= ly <= dr_[1] + dr_[3])
+                and not any(act[0] == "a2_drawer" and hx <= lx <= hx + hw and hy <= ly <= hy + hh
+                            for hx, hy, hw, hh, act in lay["hits"]))):
+            A2.close_drawer(_key_area(context, key))      # a click outside the drawer (or Esc) closes it
+            invalidate()
+            hud.tag_redraw()
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE':
             if event.value in {'PRESS', 'DOUBLE_CLICK'}:

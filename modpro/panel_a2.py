@@ -235,6 +235,15 @@ def set_drawer(area, name):
     d[k] = None if d.get(k) == name else name
 
 
+def close_drawer(area):
+    """Shut this viewport's drawer (a click outside it, or Esc). True if one was open."""
+    d = P().state.setdefault("a2_drawer", {})
+    k = _akey(area)
+    was = d.get(k) is not None
+    d[k] = None
+    return was
+
+
 def expanded(area):
     return bool(P().state.setdefault("a2_expand", {}).get(_akey(area)))
 
@@ -818,6 +827,7 @@ def _draw(context, region, area, c, box, key, s, tip):
     floats = p._draw_detached(context, c, region, s, box)
     p._layout_store(key, region, box, c, scroll_info)
     p._layout[key]["floats"] = floats
+    p._layout[key]["drawer_rect"] = dr_rect      # a click outside it closes the drawer (panel.py modal)
     if tip:
         p._draw_tip(c, x, s)
         p._draw_ghost(s)
