@@ -251,6 +251,8 @@ def step_balloons(context):
         fields = tw.TWEAK_FIELDS.get(st.op)
         if fields is None:
             continue
+        if st.op == 'MOVE' and st.name == "Manual edit (marks)":
+            fields = []                               # only seams / sharp / creases: Influence moves nothing
         rows = [(st, p, l) for p, l in fields]
         out.append(dict(kind='STEP', index=i, step=st, title=f"{i + 1}. {st.name}", rows=rows,
                         anchor=step_anchor(obj, st), open=st.ui_open and bool(rows), active=i == h.active,

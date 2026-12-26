@@ -2,6 +2,16 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.63.2: A History you can trust
+
+- Hand edits are no longer lost on rebuild: a centered scale/rotate, and seams, sharp edges, creases, bevel weights and smooth shading set by hand (recorded as a "Manual edit (marks)" step).
+- Rebuilds are repeatable: the same History always gives the same mesh.
+- Shift+D copies and separated parts no longer share History data; linked duplicates (Alt+D) share one History, like Maya instances.
+- Variable Bevel / Clean + Bevel steps: Off hides their modifier, Delete removes it; duplicated steps get their own.
+- Steps can't be moved across a lock (checkpoint); no more empty "Manual edit" steps.
+- New: copy the active step to the other selected parts.
+- Dragging a value on the last step of a long History is about 10–30× faster.
+
 ## 0.63.1: Fixes from the modeling stress test
 
 - Check Mesh no longer freezes Blender on non-symmetric or non-manifold parts.

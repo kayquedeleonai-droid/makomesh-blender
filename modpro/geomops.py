@@ -79,6 +79,13 @@ def sel_verts(bm):
     return [v for v in bm.verts if v.select]
 
 
+def _vkey(v):
+    """A vertex's place, to pick 'the first' of a set the same way on every History rebuild (sets of bmesh
+    elements iterate in memory order, which changes from one rebuild to the next)."""
+    c = v.co
+    return (round(c.x, 5), round(c.y, 5), round(c.z, 5))
+
+
 def select_only(bm, faces=(), edges=(), verts=()):
     for seq in (bm.verts, bm.edges, bm.faces):
         for x in seq:
@@ -125,7 +132,7 @@ def _region_loops(bm):
         if any(d > 2 for d in deg.values()):
             continue
         ends = [v for v, d in deg.items() if d == 1]
-        start = ends[0] if ends else next(iter(verts))
+        start = min(ends or verts, key=_vkey)     # not set order: the same start on every rebuild
         order, prev, cur = [start], None, start
         while True:
             nxt = None
@@ -270,7 +277,7 @@ def _bevel(bm, offset, segments, profile, vertices):
         geom = sel_verts(bm)
     else:
         geom = sel_edges(bm)
-        geom = list({v for e in geom for v in e.verts}) + geom
+        geom = list(dict.fromkeys(v for e in geom for v in e.verts)) + geom
     if not geom:
         return []
     res = bmesh.ops.bevel(bm, geom=geom, offset=offset, offset_type='OFFSET', profile_type='SUPERELLIPSE',
@@ -525,7 +532,7 @@ def _chains(edges):
             return None
         ends = [v for v, d in deg.items() if d == 1]
         closed = not ends
-        start = ends[0] if ends else next(iter(verts))
+        start = min(ends or verts, key=_vkey)     # not set order: the same start on every rebuild
         order, prev = [start], None
         cur = start
         while True:
@@ -698,7 +705,7 @@ def spin(bm, p):
     if ax:
         bmesh.ops.remove_doubles(bm, verts=ax, dist=1e-6)
     new = [f for f in new if f.is_valid]
-    bmesh.ops.dissolve_degenerate(bm, dist=1e-7, edges=list({e for f in new for e in f.edges}))
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-7, edges=list(dict.fromkeys(e for f in new for e in f.edges)))
     new = [f for f in bm.faces if f not in before and f.is_valid]
     if new:
         bmesh.ops.recalc_face_normals(bm, faces=new)
@@ -892,7 +899,7 @@ def _boundary_loop(comp):
                 nxt[l.vert] = l.link_loop_next.vert
     if len(nxt) < 3:
         return None
-    start = next(iter(nxt))
+    start = min(nxt, key=_vkey)
     loop, v = [start], nxt[start]
     while v is not start:
         if v not in nxt or len(loop) > len(nxt):
@@ -978,7 +985,7 @@ def support(bm, p):
     edges = hard_edges(bm, p.support_angle) if p.support_auto else sel_edges(bm)
     if not edges:
         return False
-    geom = list({v for e in edges for v in e.verts}) + edges
+    geom = list(dict.fromkeys(v for e in edges for v in e.verts)) + edges
     rel = getattr(p, "support_mode", 'ABSOLUTE') == 'RELATIVE'
     # relative: a fraction of the edges the loops slide along (bevel 'PERCENT'), the same look on any size
     offset, otype = (getattr(p, "support_frac", 0.1) * 100.0, 'PERCENT') if rel else (p.support_width, 'OFFSET')

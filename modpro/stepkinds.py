@@ -159,6 +159,30 @@ def variable_bevel(bm, p):
 # Clean + Bevel (after booleans)
 # ---------------------------------------------------------------------------
 
+def _ekey(e):
+    a, b = sorted((tuple(round(c, 5) for c in v.co) for v in e.verts))
+    return a + b
+
+
+def planar_dissolve(bm, angle):
+    """Merge faces that meet flatter than angle, then drop the points left in the middle of a straight edge.
+    Same result as Blender's Limited Dissolve, but the same on every History rebuild (dissolve_limit breaks its
+    ties by memory address, so a rebuild could come out with other n-gons and the steps after it drift)."""
+    low = [e for e in bm.edges if e.is_manifold and e.calc_face_angle(0.0) < angle]
+    if low:
+        low.sort(key=_ekey)
+        bmesh.ops.dissolve_edges(bm, edges=low, use_verts=False, use_face_split=False)
+    mids = []
+    for v in bm.verts:
+        if len(v.link_edges) == 2 and v.link_faces:
+            a, b = (e.other_vert(v).co - v.co for e in v.link_edges)
+            if a.length > 1e-12 and b.length > 1e-12 and a.angle(-b) < angle:
+                mids.append(v)
+    if mids:
+        mids.sort(key=lambda v: tuple(round(c, 5) for c in v.co))
+        bmesh.ops.dissolve_verts(bm, verts=mids, use_face_split=False, use_boundary_tear=False)
+
+
 def smart_clean(bm, p):
     if not len(bm.verts):
         return False
@@ -168,8 +192,7 @@ def smart_clean(bm, p):
     if bad:
         bmesh.ops.delete(bm, geom=bad, context='FACES')
     if p.dissolve_angle > 0 and len(bm.faces):
-        bmesh.ops.dissolve_limit(bm, angle_limit=p.dissolve_angle, use_dissolve_boundaries=False,
-                                 verts=list(bm.verts), edges=list(bm.edges), delimit=set())
+        planar_dissolve(bm, p.dissolve_angle)
     loose_e = [e for e in bm.edges if not e.link_faces]
     if loose_e and len(bm.faces):
         bmesh.ops.delete(bm, geom=loose_e, context='EDGES')
