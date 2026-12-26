@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "modpro"
-version = "0.72.0"
+version = "0.72.1"
 name = "Mako Mesh"
 tagline = "Hard-surface modeling with procedural parts and editable history"
 maintainer = "Mako Mesh"

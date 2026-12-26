@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.72.1
+
+- Folding a floating panel with its arrow now sends the small tab to the nearest side of the view, instead of leaving it floating where the panel was.
+
 ## 0.72.0
 
 Release candidate for 1.0. **Requires Blender 4.5 LTS or newer** (tested on 4.5, 5.0, 5.1, 5.2 and 5.3). Blender 4.2–4.4 users can keep 0.71.

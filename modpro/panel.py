@@ -1096,6 +1096,20 @@ def _panel_box(context, region, area=None):
     x, y, w, h = full
     on_left = x + w / 2 < region.width / 2
     tx = x if on_left else min(x + w, region.width) - tw_
+    ar = area or context.area
+    if _dock_of(ar) not in {'LEFT', 'RIGHT'}:
+        # floating panel folded away: its tab goes to the nearest side of the view, not where the panel floated
+        lo = ro = 0.0
+        try:
+            if context.preferences.system.use_region_overlap and ar is not None:
+                for r in ar.regions:
+                    if r.type == 'UI' and r.width > 1:
+                        ro += r.width
+                    elif r.type == 'TOOLS' and r.width > 1:
+                        lo += r.width
+        except (AttributeError, ReferenceError):
+            pass
+        tx = lo if on_left else region.width - ro - tw_
     top = y + h - 70 * s
     th_ = max(24 * s, min(th_, region.height - 8 * s))     # a short view: a shorter tab, never off its edges
     ty = max(min(top - th_, region.height - 4 * s - th_), min(4 * s, max(0.0, region.height - th_)))
