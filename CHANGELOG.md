@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.64.2: History no longer says "no steps" when it has them
+
+- The History bar showed "no steps yet" when a part had steps but none was picked (after undo, copying or a rebuild); it now shows the steps.
+- The panel redraws as soon as a step is added, deleted or picked (its cached image could stay stale).
+
 ## 0.64.1: Favorite keys everywhere; a darker panel on demand
 
 - Keys 1–8 run your favorites anywhere over a 3D view, not only with the mouse over the panel. In Edit Mode, 1/2/3 stay vertex/edge/face (4–8 run favorites); an option lets favorites take 1/2/3 too. Empty slots keep Blender's meaning. Preferences › Favorite keys: 1–8 in the 3D view / Alt+1–8 / only over the panel.

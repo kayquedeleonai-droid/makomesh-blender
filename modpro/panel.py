@@ -4341,7 +4341,23 @@ def _signature(context, region, box, mouse, key):
             SUP.update.get("state"), len(_tex), tuple(sorted(state["float"].items())),
             tuple(sorted(state["edge"].items())), state.get("edge_hint"),
             frozenset(_fold_set(context, key)), state.get("drag_sec"), _view_state(context),
-            bool(state.get("drag_tool")), _anim_sig(), A2.sig(context.area))
+            bool(state.get("drag_tool")), _anim_sig(), A2.sig(context.area), _hist_sig(context))
+
+
+def _hist_sig(context):
+    """What the History bar/card shows: a new or deleted step redraws the panel at once (the cached panel
+    image used to keep saying "no steps yet" until something else changed)."""
+    o = _hist_obj(context)
+    if o is None:
+        return None
+    try:
+        if o.type == 'CURVE':
+            return ("C", len(_curve_rows(o)))
+        h = o.modpro_hist
+        steps = tuple((s.name, s.enabled if hasattr(s, "enabled") else True) for s in h.steps)
+        return (o.name, steps, h.active, tuple(m.name for m in _hist_mods(o)), getattr(_sel_mod(o), "name", ""))
+    except (AttributeError, ReferenceError):
+        return None
 
 
 # ---------------------------------------------------------------------------

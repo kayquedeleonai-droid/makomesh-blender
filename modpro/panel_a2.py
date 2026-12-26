@@ -1966,6 +1966,8 @@ def _hist_summary(context):
         label = selm.name
     elif 0 <= h.active < n:
         label = h.steps[h.active].name
+    elif n:                                  # steps but none picked (after undo, copy or a rebuild)
+        label = h.steps[n - 1].name if n == 1 else f"{n} steps · {h.steps[n - 1].name}"
     elif mods:
         label = mods[-1].name
     else:
