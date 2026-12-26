@@ -2,6 +2,18 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.68.0
+
+- **Panel polish.** Text contrast of at least 4.5:1 and stronger borders on Black, Graphite and Abyss; one state language (blue = selected, category colour on icons, amber/red only for warnings); 10 px minimum text.
+- Tiles are flat at rest and fill with their category colour on hover; the tip line shows the tool's name, what it does and its shortcut; short views scroll by whole rows.
+- Measure has a Real scale strip and a separate Sheet group; section-cut tools moved to Cuts. Retopo tips wrap, and greyed tools say why.
+- History card: drag a step to reorder, compact buttons, and a red Delete History that asks for a second click.
+- Header: Search opens the command palette; clicking the wordmark opens About (What's new, Shortcut sheet, Tour, Profiles, Check for updates, Report a bug). Every card closes on a click outside or Esc.
+- Hovering a History step shows a ghost of the part at that step.
+- New icons for NGon, Helix, Apply Blend, Edit Edge Flow and Mirror; sharper small icons.
+- Sheet editor and HUD restyled; Quad Draw menus and HUD use the panel style.
+- An older or unknown version is never offered as an update.
+
 ## 0.67.0
 
 - **Smart Inset: Spread mode (new default).** On dense rounded corners every outer vertex keeps its own inner vertex: no merges, no crossings, and the inner corner stays round in proportion to the outer one. Where nothing is squeezed the result is exactly Blender's inset. C in the modal cycles Spread / Collapse / Clamp.

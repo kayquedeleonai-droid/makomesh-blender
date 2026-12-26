@@ -195,7 +195,7 @@ def _draw_view_cb():
 
 
 # ---------------------------------------------------------------------------
-# Sheet HUD (top-left pill, one per viewport)
+# Sheet HUD (bottom-left pill, one per viewport)
 # ---------------------------------------------------------------------------
 
 BG = (0.085, 0.09, 0.10, 0.90)
@@ -247,51 +247,67 @@ def hud_layout(region_w, region_h, s, view_key, hidden, collapsed, sh, left=0.0,
 
 
 def _hud_layout(region_w, region_h, s, view_key, collapsed, sh, left, top_gap):
-    fs = 11 * s
-    h = 24 * s
-    pad = 4 * s
-    gap = 3 * s
-    top_gap = top_gap if top_gap is not None else 58 * s       # below the view name / Blender's text info
-    x0 = left + 10 * s
-    y = region_h - top_gap - h
+    """The HUD sits at the bottom-left corner (where the sheet's drawings never are), on the panel's parts.
+    Plain words: "Scale: Sheet + Model", "Set real scale…"."""
+    from . import panel_a2 as A2
+    S_ = lambda v: int(round(v * s))
+    fs = S_(A2.FS_MD)
+    h = S_(32)
+    pad = S_(4)
+    gap = S_(4)
+    x0 = int(left) + S_(12)
+    y = S_(12) if top_gap is None else max(S_(12), int(region_h - top_gap - h))
     items = []
     x = x0 + pad
     ih = h - 2 * pad
     iy = y + pad
     label = view_key.title() if view_key else "Sheet · ortho views"
-    cw = _tw(label, fs) + 26 * s
+    cw = S_(18) + S_(6) + int(_tw(label, fs)) + S_(10)
     items.append(("CHIP", x, iy, cw, ih, label))
     x += cw + gap
-    items.append(("EYE", x, iy, ih + 6 * s, ih, ""))
-    x += ih + 6 * s + gap
+    items.append(("EYE", x, iy, ih, ih, ""))
+    x += ih + gap
     if not collapsed:
-        ow = 74 * s
+        ow = S_(60)
         items.append(("OPACITY", x, iy, ow, ih, f"{round(sh.opacity * 100)}%"))
-        x += ow + gap * 2
+        x += ow + gap
         for m in ('BEHIND', 'DEPTH', 'OVER'):
-            w = _tw(DEPTH_SHORT[m], fs) + 14 * s
+            w = int(_tw(DEPTH_SHORT[m], fs)) + S_(14)
             items.append(("DEPTH_" + m, x, iy, w, ih, DEPTH_SHORT[m]))
             x += w
-        x += gap * 2
-        lab = "Sheet + Model" if sh.scale_mode == 'SHEET_MODEL' else "Sheet only"
-        w = _tw(lab, fs) + 16 * s
+        x += gap
+        lab = "Scale: Sheet + Model" if sh.scale_mode == 'SHEET_MODEL' else "Scale: Sheet only"
+        w = int(_tw(lab, fs)) + S_(18)
         items.append(("SCALE", x, iy, w, ih, lab))
         x += w + gap
-        w = _tw("Edit", fs) + 18 * s
+        w = int(_tw("Edit", fs)) + S_(20)
         items.append(("EDIT", x, iy, w, ih, "Edit"))
         x += w + gap
         if not sh.scaled:
-            w = _tw("Unscaled", fs) + 16 * s
-            items.append(("UNSCALED", x, iy, w, ih, "Unscaled"))
+            w = int(_tw("Set real scale…", fs)) + S_(18)
+            items.append(("UNSCALED", x, iy, w, ih, "Set real scale…"))
             x += w + gap
         if sh.residual > 0.5:
-            lab = f"{sh.residual:.1f} %"
-            w = _tw(lab, fs) + 16 * s
+            lab = f"Off by {sh.residual:.1f} %"
+            w = int(_tw(lab, fs)) + S_(18)
             items.append(("RESIDUAL", x, iy, w, ih, lab))
             x += w + gap
     x += pad - gap
     pill = ("PILL", x0, y, x - x0, h, "")
     return [pill] + items
+
+
+def _tok():
+    """The panel's design tokens (A2): colours of the current tone, the type scale, the brand."""
+    from . import panel_a2 as A2
+    try:
+        A2._tone()
+    except Exception:
+        pass
+    return A2
+
+
+VIEW_LETTER = {'FRONT': "F", 'BACK': "B", 'RIGHT': "R", 'LEFT': "L", 'TOP': "T", 'BOTTOM': "Bt", 'NONE': "–"}
 
 
 def hud_state(context, area, region, rv3d):
@@ -351,48 +367,67 @@ def _eye(cx, cy, w, col, shut, bg):
 
 def draw_hud_into(context, area, region, rv3d, hover=None):
     from .hud import rrect
+    A2 = _tok()
+    col, hx = A2.col, A2.hx
     sh, key, hidden, collapsed = hud_state(context, area, region, rv3d)
     s = ui_scale()
+    S_ = lambda v: int(round(v * s))
     items = hud_layout(region.width, region.height, s, key, hidden, collapsed, sh,
                        _left_inset(area, region) if area is not None else 0.0)
-    fs = 11 * s
+    fs = S_(A2.FS_MD)
     gpu.state.blend_set('ALPHA')
     _k, px, py, pw, ph, _l = items[0]
-    rrect(px, py, pw, ph, ph / 2, BG)
+    for i in range(6):                                   # the panel's soft shadow
+        k = i + 1
+        rrect(px - k * s, py - (2 + k) * s, pw + 2 * k * s, ph + k * s, S_(A2.R_XL) + k * s, (0, 0, 0, 0.06 * (1 - i / 6)))
+    rrect(px, py, pw, ph, S_(A2.R_XL), col("border"))
+    rrect(px + 1, py + 1, pw - 2, ph - 2, S_(A2.R_XL) - 1, col("pop", 0.97))
+    rrect(px + S_(A2.R_XL), py + ph - 2, pw - 2 * S_(A2.R_XL), 1, 0, (1, 1, 1, 0.06))
     depth_items = [it for it in items if it[0].startswith("DEPTH_")]
+    r = S_(A2.R_MD)
     if depth_items:
         d0, d1 = depth_items[0], depth_items[-1]
-        rrect(d0[1], d0[2], d1[1] + d1[3] - d0[1], d0[4], d0[4] / 2, SEG)
+        A2._card(d0[1], d0[2], d1[1] + d1[3] - d0[1], d0[4], r, col("btn"), col("border"))
     for kind, x, y, w, h, label in items[1:]:
         hov = hover == kind
         if kind == "CHIP":
-            col = S.VIEW_COLORS.get(key or 'NONE')
-            rrect(x, y, w, h, h / 2, (col[0] * 0.28, col[1] * 0.28, col[2] * 0.28, 1.0) if key else SEG)
-            _circle(x + 9 * s, y + h / 2, 3.2 * s, (*col, 1.0) if key else MUTED)
-            _text(x + 17 * s, y + h / 2, label, fs, TXT if key else MUTED)
+            if hov:
+                rrect(x, y, w, h, r, col("hover"))
+            lw = S_(18)
+            ly = y + (h - lw) // 2
+            A2._card(x + S_(2), ly, lw, lw, S_(A2.R_SM), col("btn"), col("border"))
+            _text(x + S_(2) + lw / 2, y + h / 2, VIEW_LETTER.get(key or 'NONE', "–") if key else "–", S_(A2.FS_SM),
+                  col("txt") if key else col("muted"), center=True)
+            _text(x + S_(2) + lw + S_(6), y + h / 2, label, fs, col("txt") if key else col("muted"))
         elif kind == "EYE":
             if hov:
-                rrect(x, y, w, h, h / 2, SEG_ON)
-            _eye(x + w / 2, y + h / 2, h * 0.78, TXT if not hidden else MUTED, hidden, BG if not hov else SEG_ON)
+                rrect(x, y, w, h, r, col("hover"))
+            _eye(x + w / 2, y + h / 2, h * 0.70, col("txt") if not hidden else col("muted"), hidden,
+                 col("hover") if hov else col("pop"))
         elif kind == "OPACITY":
-            rrect(x, y, w, h, h / 2, SEG)
-            fw = max(h, w * sh.opacity)
-            rrect(x, y, fw, h, h / 2, (0.36, 0.40, 0.46, 1.0) if not hov else (0.44, 0.48, 0.55, 1.0))
-            _text(x + w / 2, y + h / 2, label, fs, TXT, center=True)
+            A2._card(x, y, w, h, r, col("btn"), col("border"))
+            fw = max(S_(8), int((w - 2) * sh.opacity))
+            rrect(x + 1, y + 1, fw, h - 2, r - 1, A2.P()._mix(hx(A2.BRAND), col("btn"), 0.28 if not hov else 0.40))
+            _text(x + w / 2, y + h / 2, label, fs, col("txt"), center=True)
         elif kind.startswith("DEPTH_"):
             on = sh.depth_mode == kind[6:]
+            ins = S_(2)
             if on:
-                rrect(x + 1 * s, y + 1 * s, w - 2 * s, h - 2 * s, (h - 2 * s) / 2, SEG_ON)
+                A2._sel_card(x + ins, y + ins, w - 2 * ins, h - 2 * ins, S_(A2.R_SM))
             elif hov:
-                rrect(x + 1 * s, y + 1 * s, w - 2 * s, h - 2 * s, (h - 2 * s) / 2, (0.24, 0.25, 0.28, 1.0))
-            _text(x + w / 2, y + h / 2, label, fs, TXT if on else MUTED, center=True)
-        elif kind in {"SCALE", "EDIT"}:
-            rrect(x, y, w, h, h / 2, SEG_ON if hov else SEG)
-            _text(x + w / 2, y + h / 2, label, fs, TXT, center=True)
-        elif kind in {"UNSCALED", "RESIDUAL"}:
-            rrect(x, y, w, h, h / 2, (AMBER[0] * 0.30, AMBER[1] * 0.30, AMBER[2] * 0.22, 1.0) if not hov
-                  else (AMBER[0] * 0.42, AMBER[1] * 0.42, AMBER[2] * 0.30, 1.0))
-            _text(x + w / 2, y + h / 2, label, fs, AMBER, center=True)
+                rrect(x + ins, y + ins, w - 2 * ins, h - 2 * ins, S_(A2.R_SM), col("hover"))
+            _text(x + w / 2, y + h / 2, label, fs, col("txt") if on or hov else col("label"), center=True)
+        elif kind == "SCALE":
+            A2._card(x, y, w, h, r, col("hover") if hov else col("btn"), col("hover_line") if hov else col("border"))
+            _text(x + w / 2, y + h / 2, label, fs, col("txt"), center=True)
+        elif kind == "EDIT":                                  # the primary action: brand
+            f = hx(A2.BRAND) if not hov else A2.P()._mix(hx(A2.BRAND), (1, 1, 1, 1), 0.88)
+            rrect(x, y, w, h, r, f)
+            _text(x + w / 2, y + h / 2, label, fs, (1, 1, 1, 1), center=True)
+        elif kind in {"UNSCALED", "RESIDUAL"}:                # warnings only: amber
+            A2._card(x, y, w, h, r, A2.P()._mix(hx(A2.G["warn"]), col("pop"), 0.16 if hov else 0.10),
+                     hx(A2.G["warn"], 0.8))
+            _text(x + w / 2, y + h / 2, label, fs, hx(A2.G["warn"]), center=True)
     gpu.state.blend_set('NONE')
     return items
 
@@ -400,10 +435,9 @@ def draw_hud_into(context, area, region, rv3d, hover=None):
 def _text(x, y, s_, size, col, center=False):
     blf.size(0, size)
     w, _h = blf.dimensions(0, s_)
-    hh = blf.dimensions(0, "Hg")[1]
     if center:
         x -= w / 2
-    blf.position(0, round(x), round(y - hh * 0.32), 0)
+    blf.position(0, round(x), round(y - size * 0.36), 0)      # the panel's baseline rule (cap height centred)
     blf.color(0, *col)
     blf.draw(0, s_)
     gpu.state.blend_set('ALPHA')

@@ -1305,26 +1305,24 @@ MENU_HINT = "Esc or right click close  ·  Enter finish  ·  Y back into the las
 
 
 def menu_layout(rows, x, y, s=1.0, region_w=None, region_h=None):
-    """Box and chip rectangles of the menu with its top-left corner at (x, y) (kept inside the region).
+    """Box and chip rectangles of the menu with its top-left corner at (x, y) (kept inside the region), on whole
+    pixels and the panel's type scale (10 px chips and labels, 11 px title).
     Returns {"box": (x, y, w, h), "title": (x, y), "rows": [(label, lx, ly, [(rect, chip, action, active)])]}."""
-    fs = 10.5 * s
-    pad, rh, gap, lab_w = 12 * s, 24 * s, 4 * s, 0.0
-    for label, _chips in rows:
-        lab_w = max(lab_w, _text_w(label, fs))
-    lab_w += 14 * s
-    chip_ws = []
-    for _label, chips in rows:
-        chip_ws.append([_text_w(c, fs) + 16 * s for c, _a, _o in chips])
+    R = lambda v: int(round(v))
+    fs = R(10 * s)
+    pad, rh, gap = R(12 * s), R(26 * s), R(4 * s)
+    lab_w = max(_text_w(label, fs) for label, _c in rows) + 14 * s
+    lab_w = R(lab_w)
+    chip_ws = [[R(_text_w(c, fs) + 18 * s) for c, _a, _o in chips] for _label, chips in rows]
     chips_w = max(sum(ws) + gap * (len(ws) - 1) for ws in chip_ws)
-    w = pad * 2 + lab_w + chips_w
-    w = max(w, _text_w(MENU_HINT, 9.5 * s) + pad * 2)
-    head, foot = 30 * s, 24 * s
+    w = max(pad * 2 + lab_w + chips_w, R(_text_w(MENU_HINT, fs) + pad * 2))
+    head, foot = R(32 * s), R(26 * s)
     h = head + rh * len(rows) + foot
-    bx, top = x + 8 * s, y - 8 * s
+    bx, top = R(x + 8 * s), R(y - 8 * s)
     if region_w:
-        bx = max(4 * s, min(bx, region_w - w - 4 * s))
+        bx = max(R(4 * s), min(bx, R(region_w - w - 4 * s)))
     if region_h:
-        top = max(h + 4 * s, min(top, region_h - 4 * s))
+        top = max(h + R(4 * s), min(top, R(region_h - 4 * s)))
     by = top - h
     out = []
     ry = top - head
@@ -1332,11 +1330,50 @@ def menu_layout(rows, x, y, s=1.0, region_w=None, region_h=None):
         cx = bx + pad + lab_w
         cells = []
         for (c, act, act_on), cw in zip(chips, ws):
-            cells.append(((cx, ry - rh + 3 * s, cw, rh - 6 * s), c, act, act_on))
+            cells.append(((cx, ry - rh + R(3 * s), cw, rh - R(6 * s)), c, act, act_on))
             cx += cw + gap
-        out.append((label, bx + pad, ry - rh / 2 - 3.5 * s, cells))
+        out.append((label, bx + pad, R(ry - rh / 2 - 3.5 * s), cells))
         ry -= rh
-    return {"box": (bx, by, w, h), "title": (bx + pad, top - 20 * s), "hint": (bx + pad, by + 9 * s), "rows": out}
+    return {"box": (bx, by, w, h), "title": (bx + pad, top - R(21 * s)), "hint": (bx + pad, by + R(9 * s)),
+            "rows": out}
+
+
+def _qtok():
+    """The panel's tokens for the Quad Draw HUD and menu (A2: tone colours, brand, type scale, radii)."""
+    try:
+        from . import panel_a2 as A2
+        A2._tone()
+        return A2
+    except Exception:
+        return None
+
+
+BRAND_RGBA = (0x3d / 255, 0x7b / 255, 1.0, 1.0)       # Mako's brand blue, exactly #3d7bff
+
+
+def _qtext(x, y, txt, size, col):
+    hud.text(round(x), round(y), txt, size, col)
+
+
+def _hud_bar(x, y, items, s):
+    """One HUD line (stats or modes) on the panel's parts: [(label, value, colour or None)]."""
+    A2 = _qtok()
+    R = lambda v: int(round(v))
+    fs = R(10 * s)
+    w = R(sum(_text_w(k + " ", fs) + _text_w(v, fs) for k, v, _c in items) + 18 * s * (len(items) - 1) + 24 * s)
+    h = R(24 * s)
+    x, y = R(x), R(y)
+    if A2 is not None:
+        A2._card(x - R(10 * s), y - R(8 * s), w, h, R(10 * s), A2.col("pop", 0.92), A2.col("border"))
+        lab_c, txt_c = A2.col("muted"), A2.col("txt")
+    else:
+        hud.rrect(x - R(10 * s), y - R(8 * s), w, h, R(10 * s), (0.08, 0.085, 0.095, 0.82))
+        lab_c, txt_c = (0.62, 0.65, 0.7, 1), (0.93, 0.93, 0.94, 1)
+    for k, v, c in items:
+        hud.text(x, y, k, fs, lab_c)
+        x += R(_text_w(k + " ", fs))
+        hud.text(x, y, v, fs, c or txt_c)
+        x += R(_text_w(v, fs) + 18 * s)
 
 
 def menu_hit(lay, mx, my):
@@ -1447,40 +1484,47 @@ def open_menu(self, context):
 
 
 def draw_menu(self, s):
-    """The options menu in the add-on's panel style (rounded cards, accent on the active chip)."""
+    """The options menu on the panel's parts: the card, 10 / 11 px type, the one selected style (brand tint +
+    brand edge) on the chosen chip, whole pixels."""
     mn = getattr(self, "menu", None)
     if not mn:
         return
     s = mn.get("s") or s or 1.0                  # the same scale the clicks are measured with
-    try:
-        from . import panel_a2 as A2
-        A2._tone()
-        C_ = lambda k, a=1.0: A2.col(k, a)
-        bg, btn, line_c, txt, muted = C_("top", 0.97), C_("btn"), C_("btn_line"), C_("txt"), C_("muted")
-        hov = C_("btn_hi")
-    except Exception:
-        bg, btn, line_c = (0.09, 0.095, 0.105, 0.97), (0.16, 0.165, 0.18, 1), (0.25, 0.26, 0.28, 1)
-        txt, muted, hov = (0.93, 0.93, 0.94, 1), (0.62, 0.65, 0.7, 1), (0.22, 0.23, 0.25, 1)
-    acc = (0.24, 0.55, 0.99, 1.0)
+    A2 = _qtok()
+    R = lambda v: int(round(v))
     rows = menu_rows(self.obj, bpy.context)
     lay = menu_layout(rows, mn["x"], mn["y"], s, mn.get("rw"), mn.get("rh"))
     bx, by, bw, bh = lay["box"]
-    hud.rrect(bx - 1 * s, by - 1 * s, bw + 2 * s, bh + 2 * s, 11 * s, line_c)
-    hud.rrect(bx, by, bw, bh, 10 * s, bg)
-    hud.text(*lay["title"], MENU_TITLE, 11.5 * s, txt)
     mx, my = mn.get("mouse", (-1, -1))
+    fs, ft = R(10 * s), R(11 * s)
+    if A2 is None:                                # no panel module: plain colours
+        hud.rrect(bx, by, bw, bh, R(12 * s), (0.09, 0.095, 0.105, 0.97))
+        _qtext(*lay["title"], MENU_TITLE, ft, (0.93, 0.93, 0.94, 1))
+        for label, lx, ly, cells in lay["rows"]:
+            _qtext(lx, ly, label, fs, (0.62, 0.65, 0.7, 1))
+            for (x, y, w, h), c, _act, on_ in cells:
+                hud.rrect(x, y, w, h, R(6 * s), BRAND_RGBA if on_ else (0.16, 0.165, 0.18, 1))
+                _qtext(x + R(9 * s), y + h / 2 - 3.5 * s, c, fs, (1, 1, 1, 1))
+        return
+    col, P_ = A2.col, A2.P()
+    for i in range(6):
+        k = i + 1
+        hud.rrect(bx - k * s, by - (2 + k) * s, bw + 2 * k * s, bh + k * s, R(12 * s) + k * s, (0, 0, 0, 0.07 * (1 - i / 6)))
+    A2._card(bx, by, bw, bh, R(12 * s), col("pop", 0.98), col("hover_line"))
+    hud.rrect(bx + R(12 * s), by + bh - 2, bw - 2 * R(12 * s), 1, 0, (1, 1, 1, 0.06))
+    tx, ty = lay["title"]
+    P_.text(tx, ty, MENU_TITLE, ft, col("txt"), bold=True)
     for label, lx, ly, cells in lay["rows"]:
-        hud.text(lx, ly, label, 10.5 * s, muted)
+        P_.text(lx, ly, label, fs, col("muted"))
         for (x, y, w, h), c, _act, on_ in cells:
             over = x <= mx <= x + w and y <= my <= y + h
             if on_:
-                hud.rrect(x, y, w, h, 6 * s, acc)
-                hud.text(x + 8 * s, y + h / 2 - 3.5 * s, c, 10.5 * s, (1, 1, 1, 1))
+                A2._sel_card(x, y, w, h, R(6 * s), col("pop"))
             else:
-                hud.rrect(x - 0.5 * s, y - 0.5 * s, w + s, h + s, 6.5 * s, line_c)
-                hud.rrect(x, y, w, h, 6 * s, hov if over else btn)
-                hud.text(x + 8 * s, y + h / 2 - 3.5 * s, c, 10.5 * s, txt)
-    hud.text(*lay["hint"], MENU_HINT, 9.5 * s, muted)
+                A2._card(x, y, w, h, R(6 * s), col("hover") if over else col("btn"),
+                         col("hover_line") if over else col("border"))
+            P_.text(x + w // 2, y + R((h - 0.7 * fs) / 2), c, fs, col("txt") if (on_ or over) else col("label"), 'C')
+    P_.text(lay["hint"][0], lay["hint"][1], MENU_HINT, fs, col("muted"))
 
 
 def _contour_top(self, bm, skip_last=False):
@@ -1527,11 +1571,19 @@ def _contour_sync(self):
 
 
 def _hud_tag(x, y, txt, s, warn=False):
-    """A small label on a dark pill next to the cursor."""
-    fs = 10 * s
-    w = _text_w(txt, fs) + 14 * s
-    hud.rrect(x - 7 * s, y - 6 * s, w, 20 * s, 6 * s, (0.08, 0.085, 0.095, 0.86))
-    hud.text(x, y, txt, fs, (1.0, 0.8, 0.3, 1) if warn else (0.85, 0.92, 1.0, 1))
+    """A small label on the panel's popover card next to the cursor (amber only for a warning)."""
+    A2 = _qtok()
+    R = lambda v: int(round(v))
+    fs = R(10 * s)
+    w = R(_text_w(txt, fs) + 16 * s)
+    x, y = R(x), R(y)
+    if A2 is None:
+        hud.rrect(x - R(8 * s), y - R(6 * s), w, R(20 * s), R(6 * s), (0.08, 0.085, 0.095, 0.86))
+        hud.text(x, y, txt, fs, (1.0, 0.8, 0.3, 1) if warn else (0.85, 0.92, 1.0, 1))
+        return
+    A2._card(x - R(8 * s), y - R(6 * s), w, R(20 * s), R(6 * s), A2.col("pop", 0.95),
+             A2.hx(A2.G["warn"], 0.8) if warn else A2.col("border"))
+    A2.P().text(x, y, txt, fs, A2.hx(A2.G["warn"]) if warn else A2.col("txt"))
 
 
 class MODPRO_OT_quad_draw(bpy.types.Operator):
@@ -2565,20 +2617,13 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                     if c:
                         col = (0.97, 0.36, 0.36, 0.9) if k == 3 else (0.75, 0.45, 0.98, 0.9)
                         ring(c[0], c[1], 5 * s, 1.6 * s, col)
-        x, y = 16 * s, 16 * s
-        hud.rrect(x - 8 * s, y - 7 * s, 330 * s, 24 * s, 7 * s, (0.08, 0.085, 0.095, 0.82))
-        parts = [("Faces", st["faces"], (0.93, 0.93, 0.94, 1)),
-                 ("Tris", st["tris"], (0.97, 0.45, 0.45, 1) if st["tris"] else (0.62, 0.65, 0.7, 1)),
-                 ("N-gons", st["ngons"], (0.78, 0.55, 0.99, 1) if st["ngons"] else (0.62, 0.65, 0.7, 1)),
-                 ("Poles", len(st["poles"]), (0.98, 0.65, 0.3, 1) if st["poles"] else (0.62, 0.65, 0.7, 1))]
-        for name, val, c in parts:
-            hud.text(x, y, name, 10 * s, (0.62, 0.65, 0.7, 1))
-            import blf
-            blf.size(0, 10 * s)
-            x += blf.dimensions(0, name + " ")[0]
-            hud.text(x, y, str(val), 10 * s, c)
-            blf.size(0, 10 * s)
-            x += blf.dimensions(0, str(val) + "    ")[0]
+        A2 = _qtok()
+        warn = A2.hx(A2.G["warn"]) if A2 else (0.98, 0.65, 0.3, 1)
+        bad = A2.hx(A2.G["danger"]) if A2 else (0.97, 0.45, 0.45, 1)
+        _hud_bar(16 * s, 16 * s, [("Faces", str(st["faces"]), None),
+                                  ("Tris", str(st["tris"]), bad if st["tris"] else None),
+                                  ("N-gons", str(st["ngons"]), (0.78, 0.55, 0.99, 1) if st["ngons"] else None),
+                                  ("Poles", str(len(st["poles"])), warn if st["poles"] else None)], s)
 
     def _draw_modes(self, s):
         """A second HUD line: relax mode, symmetry, weld, surface / plane options (what the keys change)."""
@@ -2593,15 +2638,9 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             items.append(("Offset", "0" if not S["offset"] else f"{S['offset'] * 100:g}%", True))
             if S["backfaces"]:
                 items.append(("Back faces", "On", True))
-        x, y = 16 * s, 46 * s
-        fs = 10 * s
-        w = sum(_text_w(k + " " + v, fs) + 18 * s for k, v, _o in items) + 8 * s
-        hud.rrect(x - 8 * s, y - 7 * s, w, 24 * s, 7 * s, (0.08, 0.085, 0.095, 0.82))
-        for k, v, act in items:
-            hud.text(x, y, k, fs, (0.62, 0.65, 0.7, 1))
-            x += _text_w(k + " ", fs)
-            hud.text(x, y, v, fs, (0.55, 0.78, 1.0, 1) if act else (0.62, 0.65, 0.7, 1))
-            x += _text_w(v, fs) + 18 * s
+        A2 = _qtok()
+        on_c = A2.hx(A2.BRAND2) if A2 else (0.55, 0.78, 1.0, 1)
+        _hud_bar(16 * s, 48 * s, [(k, v, on_c if act else None) for k, v, act in items], s)
 
     def _draw(self):
         if bpy.context.region != self.region or getattr(self, "_ui_hover", False):
@@ -2617,10 +2656,10 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 if ct.get("start"):
                     line(*ct["start"], mx, my, 2.5 * s, (0.25, 0.85, 0.95, 0.95))
                 ring(mx, my, 6 * s, 1.8 * s, (0.25, 0.85, 0.95, 0.95))
-                hud.text(mx + 12 * s, my + 10 * s, f"Contours · {ct['count']} points", 10 * s, (0.8, 0.95, 1, 1))
+                _hud_tag(mx + 14 * s, my + 12 * s, f"Contours · {ct['count']} points", s)
                 draw_menu(self, s)
                 return
-            col = (0.24, 0.55, 0.99, 1)
+            col = BRAND_RGBA
             corner = self._corner(bm) if self.shift and not self.ctrl and not self.brushing else None
             if corner is not None:
                 pts = [self.to2d(_world(obj, v.co)) for v in corner] + [(mx, my)]
@@ -2655,7 +2694,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
                         line(*mid, mx, my, 1.5 * s, (1, 0.8, 0.2, 0.7))
             if self.shift and not self.ctrl:
-                ring(mx, my, self.radius, 1.2 * s, (0.24, 0.55, 0.99, 0.55 if not self.brushing else 0.9))
+                ring(mx, my, self.radius, 1.2 * s, (*BRAND_RGBA[:3], 0.55 if not self.brushing else 0.9))
             if symmetry_on(obj):
                 live = L.live_object(bpy.context)
                 mwl = sym_frame(obj, live)
@@ -2725,7 +2764,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 if not v.link_edges:
                     p = self.to2d(_world(obj, v.co))
                     if p:
-                        hud.rrect(p[0] - 4 * s, p[1] - 4 * s, 8 * s, 8 * s, 4 * s, (0.24, 0.55, 0.99, 0.95))
+                        hud.rrect(p[0] - 4 * s, p[1] - 4 * s, 8 * s, 8 * s, 4 * s, (*BRAND_RGBA[:3], 0.95))
             if _plane_mode[0] and SETTINGS["depth_lock"] and SETTINGS["depth_point"] is not None:
                 pdp = self.to2d(SETTINGS["depth_point"])         # where the locked depth was taken
                 if pdp:

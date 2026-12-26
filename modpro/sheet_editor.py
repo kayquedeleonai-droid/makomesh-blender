@@ -392,114 +392,163 @@ def _image_quad(tex, x0, y0, x1, y1, u0, v0, u1, v1, w, h, opacity=1.0, brightne
 def _text(x, y, s_, size, col, center=False, right=False):
     blf.size(0, size)
     w = blf.dimensions(0, s_)[0]
-    hh = blf.dimensions(0, "Hg")[1]
     if center:
         x -= w / 2
     elif right:
         x -= w
-    blf.position(0, round(x), round(y - hh * 0.32), 0)
+    blf.position(0, round(x), round(y - size * 0.36), 0)
     blf.color(0, *col)
     blf.draw(0, s_)
     gpu.state.blend_set('ALPHA')
     return w
 
 
+def gaps(st):
+    """Per Front / Back / Right / Left view: how far its Top and Bottom bars sit from the reference view's, in %
+    of the reference's height, and the scale the alignment gives it. {index: (top %, bottom %, scale)}; the
+    reference itself is (0, 0, 1). (The solver's residual is always 0 with two bars a view: two guides, two
+    unknowns per view - these numbers are what it corrects.)"""
+    zs = [i for i, b in enumerate(st.boxes) if b['view'] in S.Z_VIEWS and b['top'] - b['bottom'] > 1e-6]
+    if not zs:
+        return {}
+    ref = next((i for i in zs if st.boxes[i]['view'] == 'FRONT'), zs[0])
+    rb = st.boxes[ref]
+    H = max(rb['top'] - rb['bottom'], 1e-6)
+    out = {}
+    for i in zs:
+        b = st.boxes[i]
+        out[i] = ((b['top'] - rb['top']) / H * 100.0, (b['bottom'] - rb['bottom']) / H * 100.0,
+                  (b['top'] - b['bottom']) / H if i != ref else 1.0)
+    return out, ref
+
+
 def draw_editor(st):
+    """The split editor on the panel's parts (A2 tokens): neutral view chips with their letter, brand bars and
+    a brand Apply, per-view gaps by each Top / Bottom bar, a readable status line."""
     from .hud import rrect
     from . import sheet_draw as SD
+    A2 = SD._tok()
+    col, hx = A2.col, A2.hx
     s = st.s
+    S_ = lambda v: int(round(v * s))
     w, h = st.w, st.h
     gpu.state.blend_set('ALPHA')
     gpu.state.depth_test_set('NONE')
-    _rect(0, 0, w, h, (0.055, 0.058, 0.064, 0.985))
+    _rect(0, 0, w, h, (*col("panel")[:3], 0.985))
     tex = SD.texture(st.image)
     x0, y0 = st.to_screen(0, 0)
     x1, y1 = st.to_screen(st.iw, st.ih)
     if tex is not None:
-        _image_quad(tex, x0, y0, x1, y1, 0, 0, 1, 1, w, h, opacity=0.32, brightness=-0.15)
+        _image_quad(tex, x0, y0, x1, y1, 0, 0, 1, 1, w, h, opacity=0.30, brightness=-0.15)
         for b in st.boxes:
             c = b['crop']
             bx0, by0 = st.to_screen(c[0], c[1])
             bx1, by1 = st.to_screen(c[2], c[3])
             _image_quad(tex, bx0, by0, bx1, by1, c[0] / st.iw, c[1] / st.ih, c[2] / st.iw, c[3] / st.ih, w, h)
-    _line([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], (1, 1, 1, 0.10), 1.0)
-    # reference bars of the Front view, faint, across the whole sheet
-    ref = next((b for b in st.boxes if b['view'] == 'FRONT'), None)
-    if ref is not None:
+    _line([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], (*col("border")[:3], 1.0), 1.0)
+    brand, brand2 = hx(A2.BRAND), hx(A2.BRAND2)
+    fs, fm = S_(A2.FS_SM), S_(A2.FS_MD)
+    g = gaps(st)
+    gmap, ref_i = g if g else ({}, None)
+    ref = st.boxes[ref_i] if ref_i is not None else None
+    if ref is not None:                                   # the reference bars, faint, across the whole sheet
         for key in ('top', 'bottom'):
             _sx, sy = st.to_screen(0, ref[key])
-            _dashed(x0, sy, x1, sy, (*BAR_COL, 0.28), 1.0 * s, 5 * s, 5 * s)
+            _dashed(x0, sy, x1, sy, (*brand2[:3], 0.35), 1.0 * s, 5 * s, 5 * s)
     for i, b in enumerate(st.boxes):
-        col = S.VIEW_COLORS.get(b['view'], S.VIEW_COLORS['NONE'])
         c = b['crop']
         bx0, by0 = st.to_screen(c[0], c[1])
         bx1, by1 = st.to_screen(c[2], c[3])
         selected = i == st.sel
         hov = st.hover is not None and len(st.hover) > 1 and st.hover[1] == i
-        lw = (2.2 if selected else 1.5) * s
-        _line([(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1), (bx0, by0)], (*col, 1.0 if selected or hov else 0.8), lw)
-        hs = (4.5 if selected else 3.5) * s
+        oc = brand if selected else ((*col("txt")[:3], 0.9) if hov else (*col("label")[:3], 0.75))
+        _line([(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1), (bx0, by0)], oc, (2.0 if selected else 1.25) * s)
+        hs = S_(4 if selected else 3)
         for cx, cy in ((bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)):
             hot = st.hover is not None and st.hover[0] == "CORNER" and st.hover[1] == i
-            rrect(cx - hs, cy - hs, 2 * hs, 2 * hs, 1.5 * s, (*col, 1.0) if hot or selected else (0.92, 0.93, 0.95, 0.9))
+            rrect(round(cx) - hs, round(cy) - hs, 2 * hs, 2 * hs, S_(2), brand if hot or selected else col("txt"))
         if b['view'] in S.Z_VIEWS:
-            for key, lab in (('top', "Top"), ('bottom', "Bottom")):
+            gp = gmap.get(i)
+            for key, lab, k_ in (('top', "Top", 0), ('bottom', "Bottom", 1)):
                 _sx, sy = st.to_screen(0, b[key])
+                sy = round(sy)
                 hot = st.hover is not None and st.hover[0] == "BAR" and st.hover[1] == i and st.hover[2] == key
-                _line([(bx0 - 10 * s, sy), (bx1 + 10 * s, sy)], (*BAR_COL, 1.0 if hot else 0.85), (2.4 if hot else 1.6) * s)
-                tw = _tw(lab, 10 * s)
-                rrect(bx0 - 14 * s - tw - 12 * s, sy - 8 * s, tw + 12 * s, 16 * s, 8 * s, (0.10, 0.12, 0.06, 0.92))
-                _text(bx0 - 14 * s - tw - 6 * s, sy, lab, 10 * s, (*BAR_COL, 1.0))
+                _line([(bx0 - S_(10), sy), (bx1 + S_(10), sy)], (*brand2[:3], 1.0 if hot else 0.9),
+                      (2.4 if hot else 1.6) * s)
+                if gp is None or i == ref_i:
+                    txt = lab + (" · ref" if i == ref_i else "")
+                else:
+                    txt = f"{lab}  {gp[k_]:+.1f} %"      # how far from the reference's bar (the solve fixes it)
+                warn = False
+                tw = _tw(txt, fs)
+                pw, ph = int(tw) + S_(14), S_(18)
+                lx = round(bx0 - S_(14) - pw)
+                if lx < S_(4):                            # no room on the left: by the bar's right end
+                    lx = round(bx1 + S_(14))
+                A2._card(lx, sy - ph // 2, pw, ph, S_(A2.R_SM) + 2, col("pop", 0.96), col("hover_line") if hot else col("border"))
+                _text(lx + S_(7), sy, txt, fs, col("txt") if not warn else hx(A2.G["warn"]))
         if b['view'] != 'NONE':
             sx, _sy = st.to_screen(b['center'], 0)
             hot = st.hover is not None and st.hover[0] == "CENTER" and st.hover[1] == i
-            _dashed(sx, by0, sx, by1, (*CENTER_COL, 1.0 if hot else 0.7), (2.0 if hot else 1.2) * s, 6 * s, 4 * s)
+            _dashed(round(sx) + 0.5, by0, round(sx) + 0.5, by1, (*col("txt")[:3], 0.9 if hot else 0.45),
+                    (1.6 if hot else 1.0) * s, 6 * s, 4 * s)
         x, y, cw, ch, lab = st.chip_rect(i)
         hot = st.hover is not None and st.hover[0] == "CHIP" and st.hover[1] == i
-        k = 0.42 if hot else 0.30
-        rrect(x, y, cw, ch, ch / 2, (col[0] * k, col[1] * k, col[2] * k, 0.96))
-        from .sheet_draw import _circle
-        _circle(x + 10 * s, y + ch / 2, 3.2 * s, (*col, 1.0))
-        _text(x + 18 * s, y + ch / 2, lab, 11 * s, (0.95, 0.96, 0.97, 1.0))
+        x, y = round(x), round(y)
+        if selected:
+            A2._sel_card(x, y, cw, ch, S_(A2.R_MD), col("pop"))
+        else:
+            A2._card(x, y, cw, ch, S_(A2.R_MD), col("hover") if hot else col("pop", 0.96),
+                     col("hover_line") if hot else col("border"))
+        lw = ch - S_(6)
+        A2._card(x + S_(3), y + S_(3), lw, lw, S_(A2.R_SM), col("btn"), col("border"))
+        from .sheet_draw import VIEW_LETTER
+        _text(x + S_(3) + lw / 2, y + ch / 2, VIEW_LETTER.get(b['view'], "?"), fs, col("txt"), center=True)
+        _text(x + S_(3) + lw + S_(6), y + ch / 2, lab, fm, col("txt"))
     # toolbar
     tb = st.toolbar()
     _n, tx, ty, tw_, th, title = tb[0]
-    rrect(tx, ty, tw_, th, th / 2, (0.10, 0.105, 0.115, 0.96))
-    _text(tx + 14 * s, ty + th / 2, title, 12 * s, (0.95, 0.96, 0.97, 1.0))
+    tx, ty = round(tx), round(ty)
+    A2._card(tx, ty, round(tw_), round(th), S_(A2.R_LG), col("pop", 0.97), col("border"))
+    _text(tx + S_(14), ty + th / 2, title, fm, col("txt"))
     for n, bx, by, bw, bh, lab in tb[1:]:
         hot = st.hover == ("BUTTON", n)
-        if n == "APPLY":
-            colb = (0.40, 0.62, 0.22, 1.0) if not hot else (0.48, 0.72, 0.27, 1.0)
+        bx, by, bw, bh = round(bx), round(by), round(bw), round(bh)
+        if n == "APPLY":                                  # the primary: brand blue
+            f = brand if not hot else A2.P()._mix(brand, (1, 1, 1, 1), 0.88)
+            rrect(bx, by, bw, bh, S_(A2.R_MD), f)
+            _text(bx + bw / 2, by + bh / 2, lab, fm, (1, 1, 1, 1), center=True)
         else:
-            colb = (0.20, 0.21, 0.235, 1.0) if not hot else (0.29, 0.30, 0.34, 1.0)
-        rrect(bx, by, bw, bh, bh / 2, colb)
-        _text(bx + bw / 2, by + bh / 2, lab, 12 * s, (0.95, 0.96, 0.97, 1.0), center=True)
-    # footer
+            A2._card(bx, by, bw, bh, S_(A2.R_MD), col("hover") if hot else col("btn"),
+                     col("hover_line") if hot else col("border"))
+            _text(bx + bw / 2, by + bh / 2, lab, fm, col("txt") if hot else col("label"), center=True)
+    # status line
     n = len([b for b in st.boxes if b['view'] != 'NONE'])
     res = st.residual()
-    good = res < 0.5
     stat = f"{n} view{'s' if n != 1 else ''}"
-    rtxt = f"{res:.1f} %"
-    hint = "Drag corners · Tab view · F flip · X remove · drag empty = new box · Enter apply · Esc cancel"
-    fs = 11 * s
-    wstat = _tw(stat, fs)
-    wres = _tw(rtxt, fs)
+    if res < 0.5:
+        rtxt, rc = "Lined up exactly", hx("3ecf8e")
+    else:
+        rtxt, rc = f"Off by {res:.1f} %", hx(A2.G["warn"])
+    scl = [f"{SHORT[st.boxes[i]['view']]} {gp[2] * 100:.0f} %" for i, gp in gmap.items() if i != ref_i]
+    hint = "Drag corners · Tab view · F flip · X remove · drag on the sheet: new box · Enter apply · Esc cancel"
+    parts = [stat, rtxt] + (["scaled " + ", ".join(scl)] if scl else [])
+    wstat = sum(_tw(p_, fm) for p_ in parts) + S_(20) * len(parts)
     whint = _tw(hint, fs)
-    total = wstat + wres + whint + 72 * s
-    fx = (w - total) / 2
-    fy = 14 * s
-    fh = 28 * s
-    rrect(fx, fy, total, fh, fh / 2, (0.10, 0.105, 0.115, 0.96))
-    x = fx + 14 * s
-    _text(x, fy + fh / 2, stat, fs, (0.95, 0.96, 0.97, 1.0))
-    x += wstat + 12 * s
-    rc = (0.45, 0.85, 0.45) if good else (0.98, 0.70, 0.25)
-    rrect(x, fy + 5 * s, wres + 16 * s, fh - 10 * s, (fh - 10 * s) / 2, (rc[0] * 0.25, rc[1] * 0.25, rc[2] * 0.25, 1.0))
-    _text(x + 8 * s, fy + fh / 2, rtxt, fs, (*rc, 1.0))
-    x += wres + 16 * s + 14 * s
-    _text(x, fy + fh / 2, hint, fs, (0.62, 0.64, 0.68, 1.0))
+    total = int(wstat + whint + S_(28))
+    fh = S_(30)
+    fx, fy = round((w - total) / 2), S_(14)
+    A2._card(fx, fy, total, fh, S_(A2.R_LG), col("pop", 0.97), col("border"))
+    x = fx + S_(14)
+    for j, p_ in enumerate(parts):
+        if j == 1:
+            rrect(x, fy + fh // 2 - S_(3), S_(6), S_(6), S_(3), rc)
+            x += S_(10)
+        _text(x, fy + fh / 2, p_, fm, col("txt") if j != 1 else rc)
+        x += _tw(p_, fm) + S_(20) - (S_(10) if j == 1 else 0)
+    _text(x, fy + fh / 2, hint, fs, col("label"))
     if st.msg:
-        _text(w / 2, fy + fh + 14 * s, st.msg, fs, (0.75, 0.77, 0.80, 1.0), center=True)
+        _text(w / 2, fy + fh + S_(14), st.msg, fm, col("label"), center=True)
     gpu.state.blend_set('NONE')
 
 

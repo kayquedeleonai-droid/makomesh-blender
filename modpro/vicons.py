@@ -68,8 +68,15 @@ def cat_color(cat):
     return saturate(CATEGORIES[cat][0]) if cat in CATEGORIES else None
 
 
+# tools whose PNG key is shared with a different tool: their own glyph, by name
+TEXT_ICONS = {"Edit Edge Flow": "edge_flow", "Mirror (keep IDs)": "mirror_topology", "NGon": "shape_ngon"}
+
+
 def for_tile(png_key, text=""):
-    """The vector icon for a tool tile (by its PNG icon key, else by its exact name), or None."""
+    """The vector icon for a tool tile (by its exact name when it has its own glyph, else by its PNG icon key,
+    else by its name), or None."""
+    if text in TEXT_ICONS:
+        return TEXT_ICONS[text]
     if png_key and png_key in ALIASES:
         return ALIASES[png_key]
     if png_key and png_key in KEYS:
@@ -338,6 +345,35 @@ def _inside(name, px, P):
     return inside
 
 
+def _snap(segs, width):
+    """Pixel alignment at small sizes: the coordinate of every horizontal / vertical stroke moves (by at most half
+    a pixel) so the stroke covers whole pixels (an odd-ish width centred on a pixel's middle, an even one on a
+    pixel edge), and every point on that line moves with it. Curves keep their shape; straight edges stop
+    smearing over two half-lit pixel rows."""
+    if not segs:
+        return segs
+    centre = 0.5 if math.floor(width) % 2 == 1 else 0.0
+    xs, ys = set(), set()
+    for i in range(0, len(segs), 2):
+        (ax, ay), (bx, by) = segs[i], segs[i + 1]
+        if abs(ax - bx) < 1e-4 and abs(ay - by) > 0.5:
+            xs.add(round(ax, 4))
+        elif abs(ay - by) < 1e-4 and abs(ax - bx) > 0.5:
+            ys.add(round(ay, 4))
+    def plan(vals):
+        m = {v: math.floor(v - centre + 0.5) + centre for v in vals}
+        # lines packed closer than 2.5 px (a dense grid) keep their exact places: snapping would merge them
+        srt = sorted(vals)
+        if any(0.05 < b - a < 2.5 for a, b in zip(srt, srt[1:])):
+            return {}
+        return m
+    fx, fy = plan(xs), plan(ys)
+    out = []
+    for x, y in segs:
+        out.append((fx.get(round(x, 4), x), fy.get(round(y, 4), y)))
+    return out
+
+
 def raster(name, px, width, fill=False):
     """The icon as a px x px coverage map (numpy float32, row 0 = bottom): each pixel is the mean of SS x SS
     samples, each sample covered by the analytic distance to the nearest stroke (round caps and joins, one union:
@@ -346,6 +382,8 @@ def raster(name, px, width, fill=False):
     segs = _segments(name, float(px))
     if not segs:
         return None
+    if px <= 24 and not fill:
+        segs = _snap(segs, width)
     a = np.array(segs[0::2], dtype=np.float32)
     b = np.array(segs[1::2], dtype=np.float32)
     n = px * SS

@@ -270,6 +270,8 @@ def text(x, y, s, size, col, align='L', bold=False, spacing=0.0):
         x -= w / 2
     elif align == 'R':
         x -= w
+    if not spacing:
+        x, y = round(x), round(y)          # whole pixels: crisp glyphs (no half-pixel blur)
     blf.color(0, *col)
     if spacing:
         cx = x
@@ -3952,6 +3954,15 @@ def _why_not(context, idname):
     """A best guess at why a tool can't run, from its description and the current state."""
     d = _op_desc(idname).lower()
     o = context.active_object
+    if idname in ("modpro.retopo_relax", "modpro.stick_to_live", "modpro.edit_edge_flow"):
+        try:
+            from . import live as LV
+            if LV.live_object(context) is None:
+                return "needs a Live surface (Make Live first)"
+        except Exception:
+            pass
+        if o is None or o.type != 'MESH':
+            return "select the retopo part"
     if "edit mode" in d and context.mode != 'EDIT_MESH':
         return "go to Edit Mode (Tab)"
     if "object mode" in d and context.mode != 'OBJECT':
@@ -4404,6 +4415,7 @@ def _check_updated_flag():
         got = None
     if got:
         state["updated"] = got
+        state["a2_whatsnew_pending"] = True       # A2: the first panel drawn shows "what's new" once
         start_anim(4.5)
     _kick_panel()
     return None
@@ -5349,8 +5361,11 @@ def do_action(context, key, act, event=None):
         from . import support as SUP
         if SUP.busy():
             pass
-        elif SUP.update.get("state") == "available":
-            run_op(context, key, "modpro.update_install", {}, "Update")
+        elif SUP.update.get("state") == "available" and SUP.is_newer(SUP.update.get("version", "")):
+            if A2.on():
+                A2.set_card(_key_area(context, key), "update")     # the update card says what's in it first
+            else:
+                run_op(context, key, "modpro.update_install", {}, "Update")
         else:
             if not SUP.online_ok():
                 toast("Turn on Allow Online Access (Preferences → System → Network)")
@@ -5426,8 +5441,11 @@ def do_action(context, key, act, event=None):
         state["edge"].pop(sec, None)
         _open_set(context, key).add(sec)
         save_section_layout()
-    elif kind == "search":
-        run_op(context, key, "modpro.tool_search", {"mode": 'RUN'}, "Search")
+    elif kind == "search":                            # the command palette (the old popup: Ctrl Shift Space)
+        if hasattr(bpy.types, "MODPRO_OT_palette") or "palette" in dir(bpy.ops.modpro):
+            run_op(context, key, "modpro.palette", {}, "Search")
+        else:
+            run_op(context, key, "modpro.tool_search", {"mode": 'RUN'}, "Search")
     elif kind == "favadd":
         run_op(context, key, "modpro.tool_search", {"mode": 'FAV'}, "Favorite")
     elif kind == "fav_del":
@@ -5514,6 +5532,23 @@ def do_action(context, key, act, event=None):
             st.enabled = not st.enabled
     elif kind == "hist_blocked":
         toast(act[1])
+    elif kind == "a2_card":                           # A2: About / update / what's new cards
+        A2.set_card(_key_area(context, key), act[1])
+    elif kind == "a2_profiles":
+        A2.close_drawer(_key_area(context, key))
+        try:
+            bpy.ops.wm.call_menu(name="MODPRO_MT_profiles")
+        except RuntimeError as e:
+            toast(f"Profiles: {str(e).splitlines()[-1][:60]}")
+    elif kind == "a2_upd_install":
+        A2.close_drawer(_key_area(context, key))
+        run_op(context, key, "modpro.update_install", {}, "Update")
+    elif kind == "a2_hist_clear":                     # A2: Delete History asks once more (a second click within 3 s)
+        if time.time() - state.get("hist_confirm", 0.0) < A2.CONFIRM_S:
+            state["hist_confirm"] = 0.0
+            return do_action(context, key, ("hist", 'BAKE'), event)
+        state["hist_confirm"] = time.time()
+        _anim_redraw(A2.CONFIRM_S + 0.05)
     elif kind == "hist":
         o = _hist_obj(context)
         why = _hist_reason(context, o, act[1])
@@ -6271,6 +6306,28 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             if event.type in {'ESC', 'RIGHTMOUSE'}:
                 self.drag = None
                 return {'RUNNING_MODAL'}
+        if getattr(self, "histdrag", None) is not None:     # A2 History: a step dragged up or down
+            hkey, hidx, hy0, hmoved = self.histdrag
+            hreg = _layout.get(hkey, {}).get("region", (0, 0, 0, 0))
+            hly = my - hreg[1]
+            if event.type == 'MOUSEMOVE':
+                if not hmoved and abs(hly - hy0) > 6 * scale():
+                    hmoved = True
+                self.histdrag = (hkey, hidx, hy0, hmoved)
+                state["hist_drag"] = (hidx, hly, hmoved)
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
+            if (event.type == 'LEFTMOUSE' and event.value == 'RELEASE') or event.type in {'ESC', 'RIGHTMOUSE'}:
+                self.histdrag = None
+                state.pop("hist_drag", None)
+                if hmoved and event.type == 'LEFTMOUSE':
+                    _hist_drop(context, hkey, hidx, hly)
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
+        if event.type == 'MOUSEMOVE':                   # History: hovering a step previews the part at that step
+            _hist_preview_hover(context, lay, lx if lay is not None else 0, ly if lay is not None else 0)
         # hover
         new_mouse = {key: (lx, ly)} if lay is not None else {}
         if new_mouse != state["mouse"]:
@@ -6325,6 +6382,14 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                     v = state["scroll"].get(key, 0.0) - dy
                 else:
                     v = state["scroll"].get(key, 0.0) + (d if event.type == 'WHEELDOWNMOUSE' else -d)
+                    step = state.get("_scroll_step", {}).get(key) if A2.on() else None
+                    if step:                         # A2: the tools scroll by whole rows (the last stop: the end)
+                        cur = state["scroll"].get(key, 0.0)
+                        stops = sorted({min(k * step, mx_scroll) for k in range(int(mx_scroll // step) + 2)})
+                        if event.type == 'WHEELDOWNMOUSE':
+                            v = next((t for t in stops if t > cur + 0.5), mx_scroll)
+                        else:
+                            v = next((t for t in reversed(stops) if t < cur - 0.5), 0.0)
                 state["scroll"][key] = max(0.0, min(mx_scroll, v))
                 hud.tag_redraw()
             return {'RUNNING_MODAL'}
@@ -6379,6 +6444,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                             self.floatdrag = (key, act[1], mx - fx, my - ftop, False)
                             state["lifted"] = act[1]
                             break
+                        if act[0] == "hstep" and act[1] >= 0 and event.value == 'PRESS' and A2.on():
+                            self.histdrag = (key, act[1], ly, False)     # a click picks it, a drag reorders it
                         res = do_action(context, key, act, event)
                         if res == "drag":
                             self.drag = (key, act)
@@ -6425,6 +6492,61 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         if event.type == 'MIDDLEMOUSE' and event.value == 'PRESS':
             return {'RUNNING_MODAL'}
         return {'PASS_THROUGH'}
+
+
+def _hist_preview_hover(context, lay, lx, ly):
+    """Shows histpreview for the ("hstep", i) row under the mouse, hides it anywhere else (also off the panel)."""
+    try:
+        from . import histpreview as HPV
+    except Exception:
+        return
+    step = None
+    if lay is not None and not state.get("hist_drag"):
+        step = next((act[1] for hx, hy, hw, hh, act in reversed(lay["hits"])
+                     if act[0] == "hstep" and act[1] >= 0 and hx <= lx <= hx + hw and hy <= ly <= hy + hh), None)
+    try:
+        if step is not None:
+            o = _hist_obj(context)
+            if o is not None and o.type == 'MESH':
+                HPV.show(o, step)
+                return
+        if HPV.is_shown():
+            HPV.hide()
+    except Exception as e:
+        _log("hist preview", e)
+
+
+def _hist_drop(context, key, idx, ly):
+    """A History step dragged to the place under ly: moved there with Up / Down, one step at a time (each its own
+    undo step; it stops at a manual topology edit, which keeps its place)."""
+    o = _hist_obj(context)
+    rows = getattr(A2.P(), "_layout_hist_rows", None) or []
+    if o is None or o.type != 'MESH' or not rows:
+        return
+    h = o.modpro_hist
+    order = [i for i, _y, _h in rows]
+    tgt = None
+    for i, ry, rh in rows:              # rows top to bottom: the first whose middle is under the mouse
+        if ly >= ry + rh / 2:
+            tgt = i
+            break
+    if tgt is None:
+        tgt = order[-1] + 1
+    dest = tgt - 1 if tgt > idx else tgt
+    dest = max(0, min(len(h.steps) - 1, dest))
+    if dest == idx:
+        return
+    h.active = idx
+    a = 'UP' if dest < idx else 'DOWN'
+    for _k in range(abs(dest - idx)):
+        why = _hist_reason(context, o, a)
+        if why:
+            toast(why)
+            break
+        res = run_op(context, key, "modpro.hist", {"action": a}, "History")
+        if 'CANCELLED' in res:
+            break
+    toast(f"Step moved to {h.active + 1}")
 
 
 def ensure_running():

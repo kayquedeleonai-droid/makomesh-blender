@@ -51,6 +51,15 @@ def vtuple(v):
     return tuple(out + [0] * (3 - len(out)))
 
 
+def is_newer(v):
+    """True only when v is strictly newer than the running Mako. An unknown running version (no manifest read)
+    never makes an older release look like an update."""
+    cur = version_str()
+    if not v or not cur:
+        return False
+    return vtuple(v) > vtuple(cur)
+
+
 # ------------------------------------------------------------------ bug report
 def system_report(context):
     import gpu
@@ -164,7 +173,7 @@ def _fetch(url):
             return
         ver, archive, notes = got
         update["index_url"] = url
-        if vtuple(ver) > vtuple(version_str()):
+        if is_newer(ver):
             update.update(state="available", version=ver, url=_resolve(url, archive), notes=notes or "")
         else:
             update.update(state="latest", version=ver)

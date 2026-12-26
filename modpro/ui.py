@@ -1885,6 +1885,9 @@ class VIEW3D_PT_modpro_view(ModProPanel, bpy.types.Panel):
         g.operator("modpro.shortcuts", icon_value=icon("shortcuts"))
         g.operator("modpro.bug_report", icon_value=icon("bug_report"))
         g.operator("modpro.check_update", text="Updates", icon_value=icon("update"))
+        g.operator("modpro.shortcut_sheet", text="Shortcut Sheet", icon_value=icon("shortcuts"))
+        g.operator("modpro.tour", text="Tour", icon_value=icon("play"))
+        g.operator("wm.call_menu", text="Profiles", icon_value=icon("Settings")).name = "MODPRO_MT_profiles"
         from .marking import get_prefs
         prefs = get_prefs(context)
         if prefs is not None:
