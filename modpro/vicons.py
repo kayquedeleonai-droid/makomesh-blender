@@ -307,17 +307,134 @@ def _segments(name, size):
 
 
 _sh = None
+_img = None
+_tex = {}               # (name, px, stroke) -> GPU texture (white, coverage in alpha): drawn tinted, pixel for pixel
+SS = 4                  # supersampling of the icon rasterizer (per axis): 16 coverage samples per pixel
+TEX_OK = [True]         # False once the texture path failed on this GPU: the old line drawing takes over
+
+
+def stroke_px(px):
+    """Stroke width in pixels for an icon px wide: the design's 1.75/24, but never under 1.5 px (thinner strokes
+    lose contrast and look grey at 12-16 px)."""
+    return max(1.5, STROKE * px / GRID)
+
+
+def _inside(name, px, P):
+    """Even-odd inside test of the icon's closed sub-paths for sample points P (pixels, y up)."""
+    import numpy as np
+    k = px / GRID
+    inside = np.zeros(P.shape[0], dtype=bool)
+    for pts, closed in polylines(name):
+        if not closed or len(pts) < 3:
+            continue
+        q = np.array([(x * k, (GRID - y) * k) for x, y in pts], dtype=np.float32)
+        a, b = q, np.roll(q, -1, axis=0)
+        for (ax, ay), (bx, by) in zip(a, b):
+            if ay == by:
+                continue
+            m = ((ay > P[:, 1]) != (by > P[:, 1]))
+            xc = ax + (P[:, 1] - ay) * (bx - ax) / (by - ay)
+            inside ^= m & (P[:, 0] < xc)
+    return inside
+
+
+def raster(name, px, width, fill=False):
+    """The icon as a px x px coverage map (numpy float32, row 0 = bottom): each pixel is the mean of SS x SS
+    samples, each sample covered by the analytic distance to the nearest stroke (round caps and joins, one union:
+    no double-dark joints). None when the icon is unknown."""
+    import numpy as np
+    segs = _segments(name, float(px))
+    if not segs:
+        return None
+    a = np.array(segs[0::2], dtype=np.float32)
+    b = np.array(segs[1::2], dtype=np.float32)
+    n = px * SS
+    c = (np.arange(n, dtype=np.float32) + 0.5) / SS
+    gx, gy = np.meshgrid(c, c)                      # gy: row = y (bottom up)
+    P = np.stack([gx.ravel(), gy.ravel()], 1)
+    half = width / 2.0
+    best = np.full(P.shape[0], 1e9, dtype=np.float32)
+    ab = b - a
+    ll = np.maximum((ab * ab).sum(1), 1e-12)
+    for i in range(0, len(a), 48):
+        A, AB, L = a[i:i + 48], ab[i:i + 48], ll[i:i + 48]
+        lo = np.minimum(A, A + AB).min(0) - half - 1      # only samples near this chunk can change
+        hi = np.maximum(A, A + AB).max(0) + half + 1
+        m = (P[:, 0] >= lo[0]) & (P[:, 0] <= hi[0]) & (P[:, 1] >= lo[1]) & (P[:, 1] <= hi[1])
+        if not m.any():
+            continue
+        Q = P[m]
+        ap = Q[:, None, :] - A[None, :, :]
+        t = np.clip((ap * AB[None]).sum(2) / L[None], 0.0, 1.0)
+        d = ap - t[..., None] * AB[None]
+        dd = np.sqrt((d * d).sum(2)).min(1)
+        best[m] = np.minimum(best[m], dd)
+    cov = np.clip((half - best) * SS + 0.5, 0.0, 1.0)
+    if fill:                                    # closed sub-paths filled (the logo)
+        cov = np.maximum(cov, _inside(name, px, P).astype(np.float32))
+    cov = cov.reshape(n, n)
+    return cov.reshape(px, SS, px, SS).mean(axis=(1, 3))
+
+
+def texture(name, px, width=None, fill=False):
+    """The cached GPU texture of an icon at px pixels (built once per icon, size and stroke)."""
+    import gpu
+    import numpy as np
+    w = stroke_px(px) if width is None else width
+    key = (name, int(px), round(w * 4) / 4) + (("fill",) if fill else ())
+    t = _tex.get(key)
+    if t is None:
+        if len(_tex) > 1500:
+            _tex.clear()
+        cov = raster(name, int(px), w, fill)
+        if cov is None:
+            return None
+        rgba = np.ones((int(px), int(px), 4), dtype=np.float32)
+        rgba[..., 3] = cov
+        buf = gpu.types.Buffer('FLOAT', (rgba.size,), rgba.ravel())
+        t = _tex[key] = gpu.types.GPUTexture((int(px), int(px)), format='RGBA8', data=buf)
+    return t
 
 
 def draw(name, x, y, size, col, width=None):
-    """Draws icon name in a size × size box whose bottom-left is (x, y). False when there is no such icon."""
-    global _sh
+    """Draws icon name in a size x size box whose bottom-left is (x, y). False when there is no such icon.
+
+    The box is snapped to whole pixels and the icon is a pre-rasterised, supersampled texture of exactly that many
+    pixels, so every texel lands on one screen pixel: smooth edges, no stair-steps and no resampling blur."""
+    global _img
     import gpu
     from gpu_extras.batch import batch_for_shader
     if not has(name) or size <= 0:
         return False
+    if TEX_OK[0]:
+        try:
+            px = max(4, int(round(size)))
+            xi, yi = round(x + (size - px) / 2), round(y + (size - px) / 2)
+            t = texture(name, px, width)
+            if t is None:
+                return False
+            if _img is None:
+                _img = gpu.shader.from_builtin('IMAGE_COLOR')
+            gpu.state.blend_set('ALPHA')
+            b = batch_for_shader(_img, 'TRI_FAN', {"pos": [(xi, yi), (xi + px, yi), (xi + px, yi + px), (xi, yi + px)],
+                                                   "texCoord": [(0, 0), (1, 0), (1, 1), (0, 1)]})
+            _img.bind()
+            _img.uniform_sampler("image", t)
+            _img.uniform_float("color", col)
+            b.draw(_img)
+            return True
+        except Exception as e:          # an old GPU backend: the antialiased lines below
+            print("Mako icons: texture path unavailable,", e)
+            TEX_OK[0] = False
+    return _draw_lines(name, x, y, size, col, width)
+
+
+def _draw_lines(name, x, y, size, col, width=None):
+    global _sh
+    import gpu
+    from gpu_extras.batch import batch_for_shader
     if width is None:
-        width = max(1.2, STROKE * size / GRID)   # thin strokes read a touch heavier, like the design's
+        width = max(1.2, STROKE * size / GRID)
     key = (name, round(size, 1))
     b = _batches.get(key)
     if b is None:
@@ -340,3 +457,54 @@ def draw(name, x, y, size, col, width=None):
     b.draw(_sh)
     gpu.matrix.pop()
     return True
+
+
+_grad_sh = None
+
+
+def _gradient_shader():
+    import gpu
+    info = gpu.types.GPUShaderCreateInfo()
+    info.push_constant('MAT4', "ModelViewProjectionMatrix")
+    info.push_constant('VEC4', "col0")
+    info.push_constant('VEC4', "col1")
+    info.sampler(0, 'FLOAT_2D', "image")
+    iface = gpu.types.GPUStageInterfaceInfo("mako_vgrad_iface")
+    iface.smooth('VEC2', "uvInterp")
+    info.vertex_in(0, 'VEC2', "pos")
+    info.vertex_in(1, 'VEC2', "texCoord")
+    info.vertex_out(iface)
+    info.fragment_out(0, 'VEC4', "fragColor")
+    info.vertex_source("void main() { uvInterp = texCoord; gl_Position = ModelViewProjectionMatrix * vec4(pos, 0.0, 1.0); }")
+    info.fragment_source("void main() { float a = texture(image, uvInterp).a; vec4 c = mix(col0, col1, uvInterp.y);"
+                         " fragColor = vec4(c.rgb, c.a * a); }")
+    return gpu.shader.create_from_info(info)
+
+
+def draw_gradient(name, x, y, size, c_bottom, c_top, fill=False):
+    """An icon in a vertical gradient (the logo), pixel-snapped like draw(). False when it can't be drawn."""
+    global _grad_sh
+    import gpu
+    from gpu_extras.batch import batch_for_shader
+    if not has(name) or size <= 0 or not TEX_OK[0]:
+        return False
+    try:
+        px = max(4, int(round(size)))
+        xi, yi = round(x + (size - px) / 2), round(y + (size - px) / 2)
+        t = texture(name, px, None, fill)
+        if t is None:
+            return False
+        if _grad_sh is None:
+            _grad_sh = _gradient_shader()
+        gpu.state.blend_set('ALPHA')
+        b = batch_for_shader(_grad_sh, 'TRI_FAN', {"pos": [(xi, yi), (xi + px, yi), (xi + px, yi + px), (xi, yi + px)],
+                                                   "texCoord": [(0, 0), (1, 0), (1, 1), (0, 1)]})
+        _grad_sh.bind()
+        _grad_sh.uniform_sampler("image", t)
+        _grad_sh.uniform_float("col0", c_bottom)
+        _grad_sh.uniform_float("col1", c_top)
+        b.draw(_grad_sh)
+        return True
+    except Exception as e:
+        print("Mako icons: gradient icon unavailable,", e)
+        return False

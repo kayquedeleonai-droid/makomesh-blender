@@ -574,7 +574,7 @@ class VIEW3D_PT_modpro_curves(ModProPanel, bpy.types.Panel):
         subtitle(layout, "Cables", "cable_draw")
         g = big_grid(layout, 2, 1.4)
         op(g, "modpro.cable_draw", "Draw Cable", "cable_draw")
-        op(g, "modpro.cable_add", "From Selection", "cable_sel")
+        op(g, "modpro.cable_add", "Edge Cable", "cable_sel")
         from . import cable as CB
         cobj = CB.cable_of(obj)
         if cobj is not None:
@@ -608,7 +608,7 @@ class VIEW3D_PT_modpro_curves(ModProPanel, bpy.types.Panel):
         subtitle(layout, "Pipes", "pipe")
         g = big_grid(layout, 2, 1.4)
         op(g, "modpro.pipe_draw", "Draw Pipe", "pipe_draw")
-        op(g, "modpro.pipe", "From Selection", "pipe")
+        op(g, "modpro.pipe", "Edge Pipe", "pipe")
         if obj is not None and obj.type == 'MESH' and obj.modpro_pipe.is_pipe:
             pp = obj.modpro_pipe
             col = layout.box().column(align=True)
@@ -801,7 +801,7 @@ class VIEW3D_PT_modpro_edit(ModProPanel, bpy.types.Panel):
             row = layout.row()
             row.scale_y = 1.5
             row.operator("modpro.edit_mesh", icon_value=icon("edit_mode"))
-            op(layout, "modpro.split_loose", "Split Loose Parts", "split_loose")
+            op(layout, "modpro.split_loose", "Split Loose", "split_loose")
             return
 
         g = big_grid(layout, 2, 1.5)
@@ -828,10 +828,10 @@ class VIEW3D_PT_modpro_edit(ModProPanel, bpy.types.Panel):
         op(g, "modpro.smart_slide", "Smart Slide", "smart_slide")
         subtitle(layout, "Geometry", "surface_edges")
         g = big_grid(layout, 2, 1.35)
-        op(g, "modpro.surface_edges", "Surface from Edges", "surface_edges")
+        op(g, "modpro.surface_edges", "Edge Surface", "surface_edges")
         op(g, "modpro.copy_into", "Copy Into", "copy_into", move=False)
         op(g, "modpro.copy_into", "Move Into", "copy_into", move=True)
-        op(g, "modpro.split_loose", "Split Loose Parts", "split_loose")
+        op(g, "modpro.split_loose", "Split Loose", "split_loose")
         op(g, "modpro.step", "Planar Dissolve", "dissolve", op='DISSOLVE')
         op(g, "modpro.step", "Tris to Quads", "quads", op='QUADS')
         op(g, "modpro.bevel_weight", "Bevel Weight", "bevel_weight")
@@ -913,7 +913,7 @@ class VIEW3D_PT_modpro_cutters(ModProPanel, bpy.types.Panel):
             op(g, "modpro.add_cutter", text, CUTTER_ICONS[kind], kind=kind)
         col = layout.column(align=True)
         col.scale_y = 1.25
-        col.operator("modpro.selected_to_cutters", icon_value=icon("sel_to_cut"))
+        col.operator("modpro.selected_to_cutters", text="Make Cutters", icon_value=icon("sel_to_cut"))
         col.operator("modpro.edge_cutter", icon_value=icon("edge_cutter"))
         subtitle(layout, "Panel Lines (draw on the part's surface)", "panel_line")
         g = big_grid(layout, 3, 1.35)
@@ -936,7 +936,7 @@ class VIEW3D_PT_modpro_cutters(ModProPanel, bpy.types.Panel):
         target = obj.parent if obj.get(CUTTER_TAG) is not None and obj.parent else obj
         n = len(cutters_of(target))
         row = col.row(align=True)
-        row.operator("modpro.toggle_cutters", text=f"Show/hide ({n})", icon_value=icon("eye"))
+        row.operator("modpro.toggle_cutters", text=f"Cutters ({n})", icon_value=icon("eye"))
         row.operator("modpro.apply_cutters", text="Apply", icon_value=icon("apply"))
         if target is not None and target.type == 'MESH':
             on = bool(target.get("modpro_seam"))
@@ -1165,11 +1165,11 @@ class VIEW3D_PT_modpro_finish(ModProPanel, bpy.types.Panel):
         op(g, "modpro.auto_uv", "Smart UV", "auto_uv", method='SMART')
         op(g, "modpro.auto_uv", "Box UV", "auto_uv", method='BOX')
         op(g, "modpro.uv_checker", "UV Checker", "uv_checker")
-        op(g, "modpro.bake", "Bake High → Low", "bake")
+        op(g, "modpro.bake", "Bake to Low", "bake")
         op(g, "modpro.studio", "Studio Light", "studio")
         subtitle(layout, "Export Ready", "export_glb")
         g = big_grid(layout, 3, 1.35)
-        for k, text, ic in (('GLB', "GLB Godot/Web", "export_glb"), ('FBX_UNITY', "FBX Unity", "export_fbx"),
+        for k, text, ic in (('GLB', "GLB Web/Godot", "export_glb"), ('FBX_UNITY', "FBX Unity", "export_fbx"),
                             ('FBX_UNREAL', "FBX Unreal", "export_fbx"), ('STL', "STL 3D Print", "export_stl"),
                             ('OBJ', "OBJ", "export_obj")):
             op(g, "modpro.export", text, ic, preset=k)
@@ -1209,8 +1209,7 @@ class VIEW3D_PT_modpro_finish(ModProPanel, bpy.types.Panel):
                 b.level = 1
             row = layout.row(align=True)
             row.scale_y = 1.3
-            op(row, "modpro.step", "Smooth Subdivide", "sm_smooth", op='SMOOTH_SUB')
-            op(row, "modpro.support_loops", "Support Loops", "support_loops")
+            op(row, "modpro.support_loops", "Support Loops", "support_loops")   # Smooth Subdivide: Edit tab
             subtitle(layout, "Crease Sets (saved in the part)", "mark_crease")
             cs = obj.modpro_creases
             row = layout.row()
@@ -1754,8 +1753,8 @@ class VIEW3D_PT_modpro_measure(ModProPanel, bpy.types.Panel):
         op(g, "modpro.section", "Cut Z", "section", axis='Z', action='ADD')
         op(g, "modpro.section", "Flip Side", "section_flip", action='FLIP')
         op(g, "modpro.section", "Show / Hide", "eye", action='TOGGLE')
-        op(g, "modpro.section_outline", "Outline", "section_outline")
-        layout.operator("modpro.section", text="Remove Section", icon='X').action = 'REMOVE'
+        op(g, "modpro.section_outline", "Cut Outline", "section_outline")
+        layout.operator("modpro.section", text="Remove Cut", icon='X').action = 'REMOVE'
         obj = context.active_object
         cur = measure.real_unit(scene)
 
@@ -1785,7 +1784,7 @@ class VIEW3D_PT_modpro_measure(ModProPanel, bpy.types.Panel):
             col.label(text=f"W {measure.fmt(scene, d.x)}  ×  D {measure.fmt(scene, d.y)}  ×  H {measure.fmt(scene, d.z)}")
         row = layout.row(align=True)
         row.scale_y = 1.4
-        op(row, "modpro.set_real_size", "Set Real Size", "set_size")
+        op(row, "modpro.set_real_size", "Exact Size", "set_size")
         has_ref = any(o.get("modpro_reference") for o in scene.objects)
         b = row.operator("modpro.size_reference", text="1.75 m", icon_value=icon("human"), depress=has_ref)
 
@@ -1860,17 +1859,11 @@ class VIEW3D_PT_modpro_view(ModProPanel, bpy.types.Panel):
         box = layout.box()
         box.label(text="Mako Panel", icon='WINDOW')
         box.prop(ui, "panel_show", text="Show in the viewport", toggle=True)
-        box.row().prop(ui, "panel_style", expand=True)
-        tone = box.row()
-        tone.active = ui.panel_style == 'A2'
-        tone.prop(ui, "panel_tone", expand=True)
-        sub = box.column()
-        sub.active = ui.panel_style == 'CLASSIC'
-        sub.prop(ui, "tab_rail")
+        box.row().prop(ui, "panel_tone", expand=True)       # one panel style (A2); Classic stays in code only
         box.prop(ui, "pivot_bar")
         box.prop(ui, "use_classic_sidebar")
-        box.operator("modpro.reset_panel_layout", icon='LOOP_BACK')
-        box.operator("modpro.reset_section_order", icon='LOOP_BACK')
+        box.operator("modpro.reset_panel_layout", text="Reset Layout", icon='LOOP_BACK')
+        box.operator("modpro.reset_section_order", text="Reset Order", icon='LOOP_BACK')
         box.row().prop(ui, "panel_dock", expand=True)
         subtitle(layout, "Blender Theme (dark, monochrome)", "sec_visual")
         from . import themes as TH

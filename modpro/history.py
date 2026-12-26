@@ -26,6 +26,7 @@ from bpy.props import (BoolProperty, CollectionProperty, EnumProperty, FloatProp
 from mathutils import Vector, kdtree
 
 from . import geomops as G
+from . import stepkinds as _SK   # new step kinds (Variable Bevel, Clean + Bevel, Edge Flow): fills geomops
 
 _guard = False
 TMP_NAME = "Mako_tmp"
@@ -152,6 +153,7 @@ STEP_FIELDS = {
     "clean_dist": FloatProperty(name="Distance", default=1e-4, min=0.0, subtype='DISTANCE', precision=5,
                                 update=_step_upd),
 }
+STEP_FIELDS.update(_SK.STEP_FIELDS)
 
 ModProStep = type("ModProStep", (bpy.types.PropertyGroup,), {"__annotations__": dict(
     op=StringProperty(),

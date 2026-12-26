@@ -391,9 +391,9 @@ class _Sink:
         elif text and icon in {'INFO', 'ERROR'}:
             self.notes.append((text, icon == 'ERROR'))
 
-    def op(self, idname, text, icon_value, props, enabled):
+    def op(self, idname, text, icon_value, props, enabled, depress=False):
         self.groups[-1][2].append({"idname": idname, "text": text, "icon": icon_value[1:] if isinstance(icon_value, str) else None,
-                                   "props": props._d, "enabled": enabled})
+                                   "props": props._d, "enabled": enabled, "depress": bool(depress)})
 
 
 class _Rec:
@@ -422,7 +422,7 @@ class _Rec:
 
     def operator(self, idname, text=None, icon='NONE', icon_value=0, **kw):
         p = _Props()
-        self._sink.op(idname, text, icon_value, p, self._eff())
+        self._sink.op(idname, text, icon_value, p, self._eff(), kw.get("depress", False))
         return p
 
     def prop(self, *a, **kw):
@@ -522,9 +522,37 @@ def record(context, sec):
             groups.append((title, ic, keep))
         elif groups and title == "" and not tiles:
             pass
+    extra = _new_tools(sec, seen) if ready else []
+    if extra:
+        groups.append(("New tools", None, extra))
     if sec in FLAT_SECTIONS and len(groups) > 1:
         groups = _flatten(groups)
     return {"groups": groups, "notes": sink.notes, "settings": sink.nprop, "ready": ready}
+
+
+def _new_tools(sec, seen=()):
+    """Tiles from modpro/newtools.py (NEW_TOOLS = [(section_key, label, operator_idname, icon_key, tooltip)]),
+    when that module exists: appended to their section. Section keys may be the section ("criar") or the design
+    category ("create"). Anything malformed is skipped; a missing module is no error."""
+    try:
+        from . import newtools as NT
+    except Exception:
+        return []
+    cat2sec = {"create": "criar", "curves": "curvas", "deform": "deformar", "cuts": "cortes", "measure": "medida",
+               "retopo": "retopo"}
+    have = {k[0] for k in seen}
+    out = []
+    for e in getattr(NT, "NEW_TOOLS", ()) or ():
+        try:
+            sk, label, idn, ic, tip = e
+        except (TypeError, ValueError):
+            continue
+        if cat2sec.get(sk, sk) != sec or not isinstance(idn, str) or "." not in idn or idn in have:
+            continue
+        have.add(idn)
+        out.append({"idname": idn, "text": label or _op_label(idn), "icon": ic, "props": {}, "enabled": True,
+                    "depress": False, "desc": tip or ""})
+    return out
 
 
 FLAT_SECTIONS = {"criar"}      # one continuous grid, no group titles: no half-empty rows
@@ -1045,27 +1073,30 @@ def _panel_box_full(context, region, area=None):
 def _panel_box_a2(context, region, area, dock_, top_off, right_off, m, w, s):
     """A2: a card whose height hugs its content (never stretched to the bottom). Docked right / left it sits in
     that top corner; floating, where the user dropped it."""
-    head = top_off - m
-    gap = 16 * s
+    head = int(round(top_off - m))
+    gap = A2.S(16, s)
+    w = A2.panel_width(area, s, region)
+    if region.width - w < 2 * gap:                  # a narrow view: the margins shrink before the panel does
+        gap = max(A2.S(4, s), (region.width - w) // 2)
     hug = A2.min_height(context, area, s) if _minimised(area) else A2.content_height(context, area, s)
-    avail = region.height - head
-    h = max(min(hug, avail - 2 * gap), min(hug, 60 * s))
+    avail = int(region.height) - head
+    h = int(max(min(hug, avail - 2 * gap), min(hug, A2.S(60, s))))
     if dock_ == 'LEFT':
         left_off = 0.0
         if area is not None and context.preferences.system.use_region_overlap:
             for r in area.regions:
                 if r.type == 'TOOLS' and r.width > 1:
                     left_off += r.width
-        return (left_off + gap, region.height - head - gap - h, w, h)
+        return (int(round(left_off)) + gap, int(region.height) - head - gap - h, w, h)
     fx_ = _pl(area, "panel_fx")
     if dock_ != 'RIGHT' and fx_ >= 0:
-        x = max(0.0, min(fx_, region.width - w))
-        top = head + max(m, min(_pl(area, "panel_fy"), avail - h - m))
-        return (x, region.height - top - h, w, h)
-    x = region.width - (right_off - m) - w - gap
-    if x < 8 * s:
-        return None
-    return (x, region.height - head - gap - h, w, h)
+        x = int(round(max(0.0, min(fx_, region.width - w))))
+        top = head + int(round(max(m, min(_pl(area, "panel_fy"), avail - h - m))))
+        return (x, int(region.height) - top - h, w, h)
+    x = int(round(region.width - (right_off - m))) - w - gap
+    if x < A2.S(4, s):                              # no room beside the gizmo: over it, never off-screen
+        x = max(0, int(region.width) - w - gap)
+    return (x, int(region.height) - head - gap - h, w, h)
 
 
 # docked on the right edge, the panel takes the place of the navigation gizmo: it is hidden while docked
@@ -1146,7 +1177,7 @@ def _rail_on():
 
 def _panel_w(s):
     if A2.on():
-        return A2.W * s
+        return A2.S(A2.W, s)
     return (PW_RAIL if _rail_on() else PW) * s
 
 
@@ -1178,6 +1209,8 @@ class Ctx:
 
     def __init__(self, s, mouse, clip):
         self.s, self.mouse, self.clip, self.hits = s, mouse, clip, []
+        self.occ = None         # a rect laid over the panel (an open A2 drawer): what is under it doesn't light up
+        self.top = False        # drawing that overlay itself
 
     def hit(self, x, y, w, h, action, clipped=True):
         if clipped and self.clip is not None:
@@ -1198,6 +1231,10 @@ class Ctx:
             cx, cy, cw, ch = self.clip
             if not (cx <= m[0] <= cx + cw and cy <= m[1] <= cy + ch):
                 return False
+        occ = getattr(self, "occ", None)
+        if occ is not None and not getattr(self, "top", False) and occ[0] <= m[0] <= occ[0] + occ[2] \
+                and occ[1] <= m[1] <= occ[1] + occ[3]:
+            return False
         return x <= m[0] <= x + w and y <= m[1] <= y + h
 
 
@@ -2237,6 +2274,9 @@ def _tear(sec, src_rect):
 
 
 def _ease_back(t, k=1.9):
+    """Springs past 1 once (decorative animations on); otherwise a plain ease-out with no overshoot."""
+    if not pref("decor_anim"):
+        return 1 - (1 - t) ** 3
     t -= 1.0
     return 1 + (k + 1) * t * t * t + k * t * t
 
@@ -2723,10 +2763,11 @@ def _draw_tip(c, panel_x, s):
     if anim:
         _tip_kick(1 / 8)                         # the explainer plays at 8 frames a second: this viewport only
     desc = (desc or "").split("\n")[0]
-    lines = wrap(desc, 9 * s, 220 * s, 3) if desc else []
-    aw, ah = (220 * s, 220 * s / 1.6) if anim else (0, 0)
-    w = max([tw(title, 10.5 * s), aw] + [tw(l, 9 * s) for l in lines]) + 20 * s
-    h = 22 * s + 13 * s * len(lines) + (ah + 8 * s if anim else 0)
+    fs_t, fs_d = round(11 * s), round(10 * s)       # the type tokens: 11 title, 10 body
+    lines = wrap(desc, fs_d, 224 * s, 3) if desc else []
+    aw, ah = (224 * s, 140 * s) if anim else (0, 0)
+    w = round(max([tw(title, fs_t), aw] + [tw(l, fs_d) for l in lines]) + 24 * s)
+    h = round(24 * s + 14 * s * len(lines) + (ah + 8 * s if anim else 0))
     x = panel_x - w - 8 * s
     y = ty
     pr = state.get("panel_rect_now")
@@ -2752,10 +2793,11 @@ def _draw_tip(c, panel_x, s):
             x = pr[0] + pr[2] + 8 * s
         else:
             x, y = tx, ty - h - 6 * s
-    x = max(4 * s, min(x, rw_ - w - 4 * s))
+    x = round(max(4 * s, min(x, rw_ - w - 4 * s)))
     top_free = (reg_.height - state.get("_head_off", 0.0)) if reg_ else None     # below the view's header
-    y = max(4 * s, min(y, top_free - h - 4 * s) if reg_ else y)
-    card(x, y, w, h, 8 * s, hexc("0b0c0e", 0.98), LINE_HI)
+    y = round(max(4 * s, min(y, top_free - h - 4 * s) if reg_ else y))
+    rr(x - 1, y - 3 * s, w + 2, h + 2, 9 * s, (0, 0, 0, 0.25))                     # a soft drop shadow
+    card(x, y, w, h, round(8 * s), hexc("16181b", 0.98), hexc("3d4148"))
     if anim:
         t = tex(anim)
         n = max(int(round(t.width / (t.height * 1.6))), 1) if t is not None else 1
@@ -2766,9 +2808,9 @@ def _draw_tip(c, panel_x, s):
         top = ay - 6 * s
     else:
         top = y + h - 6 * s
-    text(x + 10 * s, top - 10 * s, title, 10.5 * s, TXT, bold=True)
+    text(round(x + 12 * s), round(top - 12 * s), title, fs_t, hexc("ececee"), bold=True)
     for i, l in enumerate(lines):
-        text(x + 10 * s, top - 24 * s - 13 * s * i, l, 9 * s, MUTED)
+        text(round(x + 12 * s), round(top - 27 * s - 14 * s * i), l, fs_d, hexc("a4aab3"))
 
 
 # ----- History (the active part's construction steps) -------------------------
@@ -3027,7 +3069,7 @@ def _hist_head(o, x, top, w, hh, s, sec, label):
     name gets what room the count leaves (cut with "…"), so the two never run into each other."""
     ix, iy = x + 10 * s, top - hh / 2 - 12 * s
     if A2.on():                   # the same clock icon and title as the one-line History bar
-        A2._icon("History", ix + 7 * s, top - hh / 2, 13 * s, hexc(A2.G["amber"]))
+        A2._icon("History", ix + 7 * s, top - hh / 2, 14 * s, hexc(A2.BRAND2))
         text(ix + 20 * s, top - hh / 2 - 4 * s, "History", 11 * s, TXT, bold=True)
         nx = ix + 20 * s + tw("History", 11 * s) + 8 * s
     else:
@@ -3070,7 +3112,7 @@ def _draw_history(context, c, x, top, w, s):
     hh = 40 * s
     body = _history_height(context, w, s)
     y = top - hh - body
-    hx = SEC_HEX["editar"]
+    hx = A2.BRAND if A2.on() else SEC_HEX["editar"]     # A2: the selected step is a selection: brand
     card(x, y, w, hh + body, 10 * s, CARD2, LINE)
     hov = c.hit(x, top - hh, w, hh, ("hist_toggle",))
     if hov:
@@ -3115,7 +3157,7 @@ def _draw_history(context, c, x, top, w, s):
             if idx[1] == mods[0].name and n + 1 > 0:        # a thin line where the steps end and the modifiers start
                 rr(rx + 6 * s, yy + HROW * s - 1.5 * s, rw - 12 * s, 1, 0, LINE)
             if sel:
-                card(rx, yy, rw, HROW * s - 2 * s, 6 * s, _mix(hexc("a78bfa"), CARD2, 0.14), hexc("a78bfa", 0.7))
+                card(rx, yy, rw, HROW * s - 2 * s, 6 * s, _mix(hexc(hx), CARD2, 0.14), hexc(hx, 0.7))
             elif hov:
                 rr(rx, yy, rw, HROW * s - 2 * s, 6 * s, hexc("ffffff", 0.04))
             a = 1.0 if enabled else 0.35
@@ -3140,7 +3182,7 @@ def _draw_history(context, c, x, top, w, s):
         a = 1.0 if enabled and not locked else 0.35
         if idx >= 0:
             text(rx + 8 * s, yy + 8 * s, f"{idx + 1}", 8.5 * s, DIM)
-        _row_icon(ic, name, rx + 24 * s, yy + 4 * s, 16 * s, a, A2.G["amber"])
+        _row_icon(ic, name, rx + 24 * s, yy + 4 * s, 16 * s, a, A2.BRAND2)
         col = TXT if sel else MUTED
         text(rx + 46 * s, yy + 8 * s, wrap(name, 9.5 * s, rw - 110 * s, 1)[0], 9.5 * s,
              col if a == 1.0 else DIM)
@@ -4503,7 +4545,7 @@ def prune_frames(force=False):
 
 
 AREA_STATE = ("collapsed_areas", "place_areas", "fold_areas", "open_areas", "min_areas", "hidden_areas",
-              "a2_drawer", "a2_expand", "a2_more", "a2_more_last", "a2_cat_last")
+              "a2_drawer", "a2_expand", "a2_more", "a2_more_last", "a2_cat_last", "a2_ul")
 
 
 def _live_areas():
@@ -4764,7 +4806,7 @@ def _log(where, e=None):
         pass
 
 
-TOAST_S = 3.5             # seconds a toast stays
+TOAST_S = 2.5             # seconds a toast stays (it rises in and fades over 160 ms at each end)
 _AUTO = object()
 _event_area = None        # pointer of the viewport the user last acted in (panel action / mouse event)
 
@@ -4805,6 +4847,12 @@ def toast(msg, area=_AUTO):
     _log("toast: " + str(msg))
     invalidate()
     _tag_area_ptr(k)
+    if not pref("reduce_motion"):
+        try:
+            _anim_redraw(0.2)                 # the rise / fade in
+            bpy.app.timers.register(lambda: _anim_redraw(0.2), first_interval=max(0.0, TOAST_S - 0.18))
+        except (AttributeError, ValueError):
+            pass
     try:                                   # it goes away by itself: one redraw when it expires, no polling
         if bpy.app.timers.is_registered(_toast_end):
             bpy.app.timers.unregister(_toast_end)
@@ -4905,6 +4953,10 @@ def do_action(context, key, act, event=None):
         area_ = _key_area(context, key)
         A2.set_expanded(area_, not A2.expanded(area_))
         state["scroll"][key] = 0.0
+    elif kind == "a2_nop":                            # A2: the drawer's own background (clicks stop there)
+        return None
+    elif kind == "a2_steps_off":                      # A2: hide the Retopo first-run steps
+        state["a2_steps_off"] = True
     elif kind == "a2_hist":                           # A2: the History bar opens into the steps and back
         state["a2_hist_open"] = not state.get("a2_hist_open", False)
     elif kind == "toggle":                            # a shown card's title: fold / unfold (this viewport only)
@@ -5248,6 +5300,21 @@ def live_drag(context, i, v0, dx, event):
 
 
 HIDDEN_SECTIONS = {"simetria"}      # Symmetry lives in the Pivot bar (Mirror X/Y/Z, Bisect, Flip, Around)
+EXTRA_SECTIONS = {"natureza", "sim", "rig", "sculpt"}   # "Extra modules" (Preferences, off by default)
+PREF_DEFAULTS = {"extra_modules": False, "decor_anim": False, "reduce_motion": False}
+
+
+def pref(name):
+    """An add-on preference (its default when the add-on's preferences aren't there, e.g. in tests: then
+    state['pref_<name>'] can set it)."""
+    try:
+        return getattr(bpy.context.preferences.addons[__package__].preferences, name)
+    except (KeyError, AttributeError):
+        return state.get("pref_" + name, PREF_DEFAULTS[name])
+
+
+def hidden_sections():
+    return HIDDEN_SECTIONS if pref("extra_modules") else HIDDEN_SECTIONS | EXTRA_SECTIONS
 
 
 def section_order():
@@ -5265,7 +5332,8 @@ def section_order():
             i = default.index(k)
             prev = next((d for d in reversed(default[:i]) if d in names), None)
             names.insert(names.index(prev) + 1 if prev else 0, k)
-    return [(k, SECTIONS[k]) for k in names if k not in HIDDEN_SECTIONS]
+    hide = hidden_sections()
+    return [(k, SECTIONS[k]) for k in names if k not in hide]
 
 
 def save_section_order(names):

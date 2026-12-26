@@ -14,8 +14,77 @@ PRESETS = [
     ('FBX_UNREAL', "FBX · Unreal", "FBX for Unreal: centimeters, X forward, Z up, smoothing groups"),
     ('STL', "STL · 3D Print", "STL in millimeters for slicers, with a printability check"),
     ('OBJ', "OBJ", "Wavefront OBJ with materials (.mtl), meters, Y up"),
+    ('USD_CAGE', "USD Cage (film)", "USD of the subdivision cage for a film pipeline: no modifiers applied (except the "
+                                    "ones you keep), Catmull-Clark scheme, edge and vertex creases preserved"),
+    ('ABC_CAGE', "Alembic Cage", "Alembic of the subdivision cage (OSubD schema): no modifiers applied (except the ones "
+                                 "you keep), creases preserved"),
 ]
-EXT = {'GLB': ".glb", 'FBX_UNITY': ".fbx", 'FBX_UNREAL': ".fbx", 'STL': ".stl", 'OBJ': ".obj"}
+EXT = {'GLB': ".glb", 'FBX_UNITY': ".fbx", 'FBX_UNREAL': ".fbx", 'STL': ".stl", 'OBJ': ".obj",
+       'USD_CAGE': ".usdc", 'ABC_CAGE': ".abc"}
+CAGE_PRESETS = {'USD_CAGE', 'ABC_CAGE'}
+KEEP_ITEMS = [('MIRROR', "Mirror", "Keep symmetry modifiers (the cage gets both halves)"),
+              ('BOOLEAN', "Cuts", "Keep boolean cuts and Mako seam cuts (applied into the cage)"),
+              ('ARRAY', "Arrays", "Keep array modifiers"),
+              ('SOLIDIFY', "Solidify", "Keep solidify (shell thickness)"),
+              ('OTHER', "Other", "Keep every other modifier except subdivision, bevel and weighted normals")]
+_ALWAYS_OFF = {'SUBSURF', 'MULTIRES', 'BEVEL', 'WEIGHTED_NORMAL', 'TRIANGULATE'}
+
+
+def _cage_keep(m, keep):
+    t = m.type
+    if t in _ALWAYS_OFF:
+        return False
+    if t == 'MIRROR':
+        return 'MIRROR' in keep
+    if t == 'BOOLEAN' or (t == 'NODES' and m.name.startswith(("Cut ", "Seam "))):
+        return 'BOOLEAN' in keep
+    if t == 'ARRAY':
+        return 'ARRAY' in keep
+    if t == 'SOLIDIFY':
+        return 'SOLIDIFY' in keep
+    return 'OTHER' in keep
+
+
+def cage_mods_off(objs, keep, preset):
+    """Switch off the modifiers the cage must not have; returns what to restore. For USD the last Subdivision stays
+    on (not applied: the exporter turns it into the Catmull-Clark scheme); for Alembic it is skipped by the
+    exporter (OSubD schema, not applied)."""
+    saved = []
+    for o in objs:
+        mods = list(getattr(o, "modifiers", []))
+        last_sub = next((m for m in reversed(mods) if m.type == 'SUBSURF'), None)
+        kept = [m for m in mods if _cage_keep(m, keep)]
+        # the subdivision is exported as a scheme only when it is the last modifier that runs: if a kept modifier
+        # comes after it, it goes off and a temporary one is added at the end (run_export)
+        if last_sub is not None and kept and mods.index(kept[-1]) > mods.index(last_sub):
+            last_sub = None
+        if last_sub is None and any(m.type == 'SUBSURF' for m in mods):
+            o["_mako_cage_needs_sub"] = True
+        for m in mods:
+            on = m in kept or m is last_sub
+            saved.append((o.name, m.name, m.show_viewport, m.show_render))
+            if not on:
+                m.show_viewport = False
+                m.show_render = False
+    return saved
+
+
+def cage_mods_restore(saved):
+    for oname, mname, v, r in saved:
+        o = bpy.data.objects.get(oname)
+        m = o.modifiers.get(mname) if o is not None else None
+        if m is not None:
+            m.show_viewport, m.show_render = v, r
+
+
+def _no_subsurf_needed(objs):
+    out = []
+    for o in objs:
+        if o.type != 'MESH':
+            continue
+        if o.pop("_mako_cage_needs_sub", None) or not any(m.type == 'SUBSURF' for m in o.modifiers):
+            out.append(o)
+    return out
 
 
 def _enable(module):
@@ -84,11 +153,22 @@ def default_path(context, preset):
     if act is not None and len(context.selected_objects) <= 1:
         base = act.name
     folder = os.path.join(os.path.dirname(blend), "export") if blend else os.path.expanduser("~")
+    if preset in CAGE_PRESETS:
+        base += "_cage"
     return os.path.join(folder, bpy.path.clean_name(base) + EXT[preset])
 
 
-def run_export(context, preset, filepath, objs, stl_units='MM'):
+def run_export(context, preset, filepath, objs, stl_units='MM', keep=frozenset({'MIRROR'}), cage_units='M'):
     os.makedirs(os.path.dirname(os.path.abspath(filepath)) or ".", exist_ok=True)
+    saved = cage_mods_off(objs, keep, preset) if preset in CAGE_PRESETS else []
+    if preset in CAGE_PRESETS:
+        # a part without a usable Subdivision still goes out as a Catmull-Clark cage: add one for the export only
+        temp = []
+        for o in _no_subsurf_needed(objs):
+            m = o.modifiers.new("Mako Cage Subdiv", 'SUBSURF')
+            m.levels = m.render_levels = 1
+            temp.append((o.name, m.name))
+        saved.append(("__temp__", temp))
     prev_sel = list(context.selected_objects)
     prev_act = context.view_layer.objects.active
     for o in prev_sel:
@@ -121,7 +201,29 @@ def run_export(context, preset, filepath, objs, stl_units='MM'):
         elif preset == 'OBJ':
             bpy.ops.wm.obj_export(filepath=filepath, export_selected_objects=True, apply_modifiers=True,
                                   export_materials=True, forward_axis='NEGATIVE_Z', up_axis='Y')
+        elif preset == 'USD_CAGE':
+            bpy.ops.wm.usd_export(filepath=filepath, selected_objects_only=True, export_subdivision='BEST_MATCH',
+                                  evaluation_mode='VIEWPORT', export_animation=False, export_materials=True,
+                                  export_uvmaps=True, export_normals=False, triangulate_meshes=False,
+                                  convert_scene_units='CENTIMETERS' if cage_units == 'CM' else 'METERS')
+        elif preset == 'ABC_CAGE':
+            f = context.scene.frame_current
+            bpy.ops.wm.alembic_export(filepath=filepath, selected=True, start=f, end=f, subdiv_schema=True,
+                                      apply_subdiv=False, evaluation_mode='VIEWPORT', uvs=True, normals=False,
+                                      triangulate=False, global_scale=100.0 if cage_units == 'CM' else 1.0,
+                                      as_background_job=False)
     finally:
+        temp = []
+        for item in list(saved):
+            if item[0] == "__temp__":
+                temp = item[1]
+                saved.remove(item)
+        cage_mods_restore(saved)
+        for oname, mname in temp:
+            o = bpy.data.objects.get(oname)
+            m = o.modifiers.get(mname) if o is not None else None
+            if m is not None:
+                o.modifiers.remove(m)
         for o in context.selected_objects:
             o.select_set(False)
         for o in prev_sel:
@@ -143,8 +245,13 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
                                 description="Only the selected parts (plus their welds, sweeps…). Off = everything visible")
     stl_units: EnumProperty(name="STL Units", items=[('MM', "Millimeters", "Slicers expect mm"),
                                                      ('M', "Meters", "")], default='MM')
+    keep_mods: EnumProperty(name="Keep", items=KEEP_ITEMS, options={'ENUM_FLAG'}, default={'MIRROR'},
+                            description="Cage export: modifiers applied into the cage (subdivision, bevel and "
+                                        "weighted normals never are)")
+    cage_units: EnumProperty(name="Units", items=[('CM', "Centimeters", "Film / Maya default (1 unit = 1 cm)"),
+                                                  ('M', "Meters", "Blender units (1 unit = 1 m)")], default='CM')
     check_ext: BoolProperty(default=True, options={'HIDDEN'})
-    filter_glob: StringProperty(default="*.glb;*.fbx;*.stl;*.obj", options={'HIDDEN'})
+    filter_glob: StringProperty(default="*.glb;*.fbx;*.stl;*.obj;*.usd;*.usdc;*.usda;*.abc", options={'HIDDEN'})
 
     @classmethod
     def description(cls, context, props):
@@ -166,10 +273,16 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
         col.prop(self, "selected_only")
         if self.preset == 'STL':
             col.prop(self, "stl_units")
+        if self.preset in CAGE_PRESETS:
+            col.prop(self, "cage_units")
+            col.label(text="Keep these modifiers:")
+            col.prop(self, "keep_mods")
 
     def execute(self, context):
         path = bpy.path.abspath(self.filepath or default_path(context, self.preset))
         ext = EXT[self.preset]
+        if self.preset == 'USD_CAGE' and path.lower().endswith((".usd", ".usda", ".usdc")):
+            ext = os.path.splitext(path)[1].lower()
         if not path.lower().endswith(ext):
             path = os.path.splitext(path)[0] + ext
         objs = export_objects(context, self.selected_only)
@@ -177,7 +290,7 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
             self.report({'WARNING'}, "Nothing to export (select parts, or turn off Selected Only)")
             return {'CANCELLED'}
         try:
-            run_export(context, self.preset, path, objs, self.stl_units)
+            run_export(context, self.preset, path, objs, self.stl_units, set(self.keep_mods), self.cage_units)
         except Exception as ex:          # exporter errors reach the user, not a traceback
             self.report({'ERROR'}, f"Export failed: {ex}")
             return {'CANCELLED'}
@@ -194,7 +307,34 @@ Cutters and other Mako helpers are left out and modifiers are applied in the fil
         return {'FINISHED'}
 
 
-classes = (MODPRO_OT_export,)
+class MODPRO_OT_export_usd_cage(bpy.types.Operator):
+    """USD Cage (film): the subdivision cage with Catmull-Clark scheme and edge / vertex creases, no modifiers
+applied except the ones you keep, centimeters by default"""
+    bl_idname = "modpro.export_usd_cage"
+    bl_label = "USD Cage (film)"
+    bl_options = {'REGISTER'}
+    preset = 'USD_CAGE'
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == 'OBJECT'
+
+    def invoke(self, context, event):
+        return bpy.ops.modpro.export('INVOKE_DEFAULT', preset=self.preset)
+
+    def execute(self, context):
+        return bpy.ops.modpro.export(preset=self.preset)
+
+
+class MODPRO_OT_export_abc_cage(MODPRO_OT_export_usd_cage):
+    """Alembic Cage: the subdivision cage in Alembic's subdivision schema with creases, no modifiers applied except
+the ones you keep, centimeters by default"""
+    bl_idname = "modpro.export_abc_cage"
+    bl_label = "Alembic Cage"
+    preset = 'ABC_CAGE'
+
+
+classes = (MODPRO_OT_export, MODPRO_OT_export_usd_cage, MODPRO_OT_export_abc_cage)
 
 
 def register():

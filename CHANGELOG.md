@@ -2,6 +2,21 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.63.0: The redesigned panel and 14 new tools
+
+Panel
+- Icons are rasterized with 4×4 supersampling and snapped to whole pixels: smooth edges, no jaggies, no blur.
+- One type scale (9/10/11/13), a 4 px spacing grid, whole-pixel boxes at every UI scale; fits at UI scale 1.5 and in small views.
+- One brand accent, Mako Electric blue, for the logo, selection, toasts, History and updates; category colors keep their saturation. New fin logo with the MAKO wordmark.
+- Pivot in groups: Origin, Cursor, Mirror X/Y/Z and Apply L/R/S as segmented controls with readable letters (axis colors), one View control for Wire/Solid/X-Ray, Flatten (with Local inside), Gizmo, Align. A corner wedge marks buttons with options; the caption says what each does and its shortcut.
+- Drawers open over the panel with text choices and never push the layout; History never moves.
+- Retopo tab shows the 3 steps (Select → Make Live, optional → Quad Draw); Measure units are one m/cm/mm control; clearer tool names.
+- Tiles are flat until hovered; favorites 28×28; toasts rise and fade 8 px under the panel.
+- Preferences: Extra modules (Sculpt, Simulation, Rig, Nature — off by default), Decorative animations (off), Reduce motion.
+
+New tools
+- Variable Bevel, Vertex Bevel, Clean + Bevel (smart bevel after booleans), Dynamic Duplicate, Place on Surface, Auto Symmetry, Look presets (Clay / Glossy / Curvature), Check Mesh (rig-ready report with Select buttons) and Mirror keeping vertex IDs, USD and Alembic cage export with creases, Target Weld, Edit Edge Flow, vertex creases, relative Support Loops, Maya Keys, Instant Cut.
+
 ## 0.62.0: Quad Draw at Maya parity
 
 - Ctrl+click inserts a loop where the cursor is along the edge (preview follows); Ctrl+middle-click inserts it centered.

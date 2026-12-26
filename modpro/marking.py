@@ -626,6 +626,16 @@ def _prefs_update(self, context):
     add_keymaps(self)
 
 
+def _panel_pref_update(self, context):
+    try:
+        from . import panel
+        panel._cache_clear() if hasattr(panel, "_cache_clear") else None
+        panel.invalidate()
+        panel.hud.tag_redraw()
+    except Exception:
+        pass
+
+
 class ModProPreferences(bpy.types.AddonPreferences):
     bl_idname = __package__
 
@@ -654,6 +664,15 @@ class ModProPreferences(bpy.types.AddonPreferences):
                                           "so reflections flow over the edge (Bevel Shape 0.65)"),
         ('CIRCULAR', "Circular (G1)", "A plain circular arc, Blender's default (Bevel Shape 0.5)")],
         description="Shape of the rounded corners Mako makes: bevels, fillets, Edge Cutter, Seam Bevel")
+    extra_modules: BoolProperty(name="Extra modules", default=False, update=_panel_pref_update,
+                                description="Show the Nature, Simulation (fire included), Rig and Sculpt sections in "
+                                            "the Mako panel. Off: they are hidden everywhere in the panel (the tools "
+                                            "stay installed)")
+    decor_anim: BoolProperty(name="Decorative animations", default=False, update=_panel_pref_update,
+                             description="The swimming fin while Mako updates and the springy pop of windows you "
+                                         "pull out of the panel. Off: plain, short transitions")
+    reduce_motion: BoolProperty(name="Reduce motion", default=False, update=_panel_pref_update,
+                                description="No gliding tab underline and no toast slide: everything changes at once")
     explainers: BoolProperty(name="Animated tooltips", default=True,
                              description="Show a short animation of the tool when you hover a tile in the Mako "
                                          "panel (the animations live in the add-on's 'explainers' folder)")
@@ -714,6 +733,11 @@ class ModProPreferences(bpy.types.AddonPreferences):
         col.operator("modpro.reset_panel_layout", icon='LOOP_BACK')
         col.operator("modpro.reset_section_order", icon='LOOP_BACK')
         col.prop(self, "explainers")
+        col.separator()
+        col.label(text="Mako panel")
+        col.prop(self, "extra_modules")
+        col.prop(self, "decor_anim")
+        col.prop(self, "reduce_motion")
         col.separator()
         col.prop(self, "rmb_menu")
         col.prop(self, "tools_modifier")

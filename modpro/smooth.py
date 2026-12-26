@@ -117,6 +117,11 @@ class MODPRO_OT_support_loops(bpy.types.Operator):
                          description="How close the holding edges are: closer = sharper corners")
     angle: FloatProperty(name="Angle", default=0.5235988, min=0.0175, max=3.1416, subtype='ANGLE',
                          description="Edges sharper than this get support loops (when nothing is selected)")
+    mode: bpy.props.EnumProperty(name="Width", default='RELATIVE', items=[
+        ('RELATIVE', "Relative", "A fraction of the edge length: the same look on big and small parts"),
+        ('ABSOLUTE', "Absolute", "The same distance everywhere (Distance)")])
+    fraction: FloatProperty(name="Fraction", default=0.1, min=0.001, max=0.5, subtype='FACTOR',
+                            description="How far the loops sit, as a fraction of the edges they slide along")
 
     @classmethod
     def poll(cls, context):
@@ -131,8 +136,11 @@ class MODPRO_OT_support_loops(bpy.types.Operator):
             import bmesh
             bm = bmesh.from_edit_mesh(o.data)
             auto = not any(e.select for e in bm.edges)
+        mode = self.mode
+        if self.properties.is_property_set("width") and not self.properties.is_property_set("mode"):
+            mode = 'ABSOLUTE'           # a distance typed in (scripts, redo panel) means an absolute width
         st = history.add_step(context, 'SUPPORT', support_width=self.width, support_auto=auto,
-                              support_angle=self.angle)
+                              support_angle=self.angle, support_mode=mode, support_frac=self.fraction)
         if st is None:
             self.report({'WARNING'}, "No hard edges found" if auto else "Select edges for the support loops")
             return {'CANCELLED'}

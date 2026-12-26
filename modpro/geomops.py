@@ -979,7 +979,10 @@ def support(bm, p):
     if not edges:
         return False
     geom = list({v for e in edges for v in e.verts}) + edges
-    res = bmesh.ops.bevel(bm, geom=geom, offset=p.support_width, offset_type='OFFSET', profile_type='SUPERELLIPSE',
+    rel = getattr(p, "support_mode", 'ABSOLUTE') == 'RELATIVE'
+    # relative: a fraction of the edges the loops slide along (bevel 'PERCENT'), the same look on any size
+    offset, otype = (getattr(p, "support_frac", 0.1) * 100.0, 'PERCENT') if rel else (p.support_width, 'OFFSET')
+    res = bmesh.ops.bevel(bm, geom=geom, offset=offset, offset_type=otype, profile_type='SUPERELLIPSE',
                           segments=2, profile=1.0, affect='EDGES', clamp_overlap=True, material=-1,
                           loop_slide=True, mark_seam=False, mark_sharp=False, harden_normals=False,
                           face_strength_mode='NONE', miter_outer='SHARP', miter_inner='SHARP', spread=0.1,
