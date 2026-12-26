@@ -1860,6 +1860,7 @@ class VIEW3D_PT_modpro_view(ModProPanel, bpy.types.Panel):
         box.label(text="Mako Panel", icon='WINDOW')
         box.prop(ui, "panel_show", text="Show in the viewport", toggle=True)
         box.row().prop(ui, "panel_tone", expand=True)       # one panel style (A2); Classic stays in code only
+        box.prop(ui, "panel_darkness", slider=True)
         box.prop(ui, "pivot_bar")
         box.prop(ui, "use_classic_sidebar")
         box.operator("modpro.reset_panel_layout", text="Reset Layout", icon='LOOP_BACK')

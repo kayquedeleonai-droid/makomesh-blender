@@ -5725,6 +5725,48 @@ def _modal_timer_sync(op, context):
 KEYS = {'ONE': 0, 'TWO': 1, 'THREE': 2, 'FOUR': 3, 'FIVE': 4, 'SIX': 5, 'SEVEN': 6, 'EIGHT': 7}
 
 
+def _fav_mode():
+    try:
+        return bpy.context.preferences.addons[__package__].preferences.fav_keys
+    except (KeyError, AttributeError):
+        return 'VIEWPORT'
+
+
+def _fav_key_here(context, event):
+    """Favorite keys away from the panel. 'VIEWPORT' (default): 1–8 anywhere over a 3D view in Object Mode;
+    in Edit Mode 1/2/3 stay Blender's vertex/edge/face keys and 4–8 run favorites (unless 'Favorites take 1/2/3'
+    is on). 'ALT': Alt+1–8 anywhere. 'PANEL': only with the mouse over the panel (handled before this)."""
+    mode = _fav_mode()
+    if mode == 'PANEL' or event.ctrl or event.shift or event.oskey:
+        return False
+    if (mode == 'ALT') != bool(event.alt):
+        return False
+    area, reg = _area_under(context, event.mouse_x, event.mouse_y)
+    if area is None or area.type != 'VIEW_3D' or reg is None or reg.type != 'WINDOW':
+        return False
+    i = KEYS[event.type]
+    if mode == 'VIEWPORT' and context.mode.startswith('EDIT') and i < 3:
+        try:
+            take = bpy.context.preferences.addons[__package__].preferences.fav_take_123
+        except (KeyError, AttributeError):
+            take = False
+        if not take:
+            return False                    # Blender's 1/2/3 select modes win in Edit Mode
+    from . import library as L
+    favs = L.favourites(context)
+    if i >= len(favs):
+        return False                        # empty slot: the key keeps its Blender meaning
+    e = favs[i]
+    mod, fn = e[4].split(".")
+    try:
+        with context.temp_override(area=area, region=reg):
+            getattr(getattr(bpy.ops, mod), fn)('INVOKE_DEFAULT', **e[5])
+    except (RuntimeError, TypeError, AttributeError) as ex:
+        toast(f"{e[1]}: {str(ex).splitlines()[-1].replace('Error: ', '')[:60]}", area=area)
+    hud.tag_redraw()
+    return True
+
+
 class MODPRO_OT_panel_modal(bpy.types.Operator):
     """Keeps the Mako panel clickable"""
     bl_idname = "modpro.panel_modal"
@@ -6209,10 +6251,22 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             state["mouse"] = new_mouse
             hud.tag_redraw()
         if lay is None:
+            if event.type in KEYS and event.value == 'PRESS' and _fav_key_here(context, event):
+                return {'RUNNING_MODAL'}        # favorites 1–8 from anywhere in the 3D view
             return {'PASS_THROUGH'}
         if event.type == 'MOUSEMOVE':
             return {'PASS_THROUGH'}
         invalidate()        # a click, wheel or key over the panel: it will look different
+        if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and event.ctrl and not (event.shift or event.alt):
+            try:                             # Ctrl+wheel over the panel: darker / lighter
+                ui_ = context.window_manager.modpro_ui
+                ui_.panel_darkness = max(0.0, min(1.0, ui_.panel_darkness + (0.1 if event.type == 'WHEELDOWNMOUSE' else -0.1)))
+                toast(f"Panel darkness {round(ui_.panel_darkness * 100)}%  ·  Ctrl+wheel", area=_key_area(context, key))
+            except (AttributeError, TypeError):
+                pass
+            invalidate()
+            hud.tag_redraw()
+            return {'RUNNING_MODAL'}
         if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'}:
             fb_ = next((act for hx, hy, hw, hh, act in reversed(lay["hits"])
                         if act[0] == "float_body" and hx <= lx <= hx + hw and hy <= ly <= hy + hh), None)

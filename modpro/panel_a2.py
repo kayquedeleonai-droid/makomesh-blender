@@ -124,19 +124,36 @@ def _aliases(d):
     return d
 
 
+ABYSS = dict(NEUTRAL, panel="07080a", panel_top="0a0b0d", inset="0b0c0e", btn="111215", border="23262b",
+             hover="1a1c20", hover_line="34373d", active="202328", pop="0d0e10", dot="34373d", more_line="34373d")
 BLACK = _aliases(NEUTRAL)
 GRAPHITE = _aliases(GRAPHITE)
+ABYSS = _aliases(ABYSS)
+_NEUTRAL_KEYS = ("panel", "panel_top", "inset", "btn", "border", "hover", "hover_line", "active", "pop", "dot",
+                 "more_line", "top", "bot", "btn_hi", "btn_line", "btn_line_hi", "chip")
 G = dict(BLACK)
 TOOL_HEX = "ececee"       # classic Pivot buttons drawn while A2 is on: neutral, never a category colour
 VIEW_HEX = BRAND
 
 
+def _darken(hex_, k):
+    """hex_ moved k (0..1) of the way to black: the Darkness slider (text and category colours are left alone)."""
+    r, g, b = (int(hex_[i:i + 2], 16) for i in (0, 2, 4))
+    return "%02x%02x%02x" % tuple(round(c * (1 - k)) for c in (r, g, b))
+
+
 def _tone():
+    """Points G at the tone picked in Display (Black, Graphite or Abyss), then the Darkness slider on top."""
     try:
-        t = bpy.context.window_manager.modpro_ui.panel_tone
+        ui = bpy.context.window_manager.modpro_ui
+        t, dk = ui.panel_tone, float(getattr(ui, "panel_darkness", 0.0))
     except Exception:
-        t = 'BLACK'
-    G.update(GRAPHITE if t == 'GRAPHITE' else BLACK)
+        t, dk = 'BLACK', 0.0
+    G.update({'GRAPHITE': GRAPHITE, 'ABYSS': ABYSS}.get(t, BLACK))
+    if dk > 0:
+        for k in _NEUTRAL_KEYS:
+            if k in G:
+                G[k] = _darken(G[k], dk * 0.85)
 
 
 def P():

@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.64.1: Favorite keys everywhere; a darker panel on demand
+
+- Keys 1–8 run your favorites anywhere over a 3D view, not only with the mouse over the panel. In Edit Mode, 1/2/3 stay vertex/edge/face (4–8 run favorites); an option lets favorites take 1/2/3 too. Empty slots keep Blender's meaning. Preferences › Favorite keys: 1–8 in the 3D view / Alt+1–8 / only over the panel.
+- Darker panel: a new Abyss tone and a Darkness slider (Display), or Ctrl+wheel over the panel. Text and category colors stay as they are.
+
 ## 0.64.0: Model Sheet Rig, Smart Inset, multi-viewport fixes
 
 Mako Sheet Rig (new)

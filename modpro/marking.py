@@ -652,6 +652,14 @@ class ModProPreferences(bpy.types.AddonPreferences):
                                 description="New cuts use Blender's Manifold solver when the meshes are closed: "
                                             "2-8x faster, but on curved parts it can leave thin sliver faces. "
                                             "Off: the Exact solver (reliable)")
+    fav_keys: EnumProperty(name="Favorite keys", default='VIEWPORT', items=[
+        ('VIEWPORT', "1–8 in the 3D view", "Keys 1–8 run your favorites anywhere over a 3D view (in Edit Mode, "
+                                           "1/2/3 stay vertex/edge/face unless the option below is on)"),
+        ('ALT', "Alt+1–8", "Alt+1–8 run your favorites anywhere; plain 1–8 keep Blender's meaning"),
+        ('PANEL', "Only over the panel", "1–8 run favorites only with the mouse over the Mako panel")],
+        description="Where the number keys run your favorites")
+    fav_take_123: BoolProperty(name="Favorites take 1/2/3 in Edit Mode", default=False,
+                               description="In Edit Mode, 1/2/3 run favorites instead of switching vertex/edge/face")
     keep_layout: BoolProperty(name="Keep floating windows between sessions", default=False,
                               description="Off: Blender opens with the Mako panel as it comes (Create tab, nothing "
                                           "floating or on the edges). On: sections you pulled out stay where you left them")
@@ -729,6 +737,10 @@ class ModProPreferences(bpy.types.AddonPreferences):
         col.prop(self, "corner_style")
         col.prop(self, "fast_panel")
         col.prop(self, "keep_layout")
+        col.prop(self, "fav_keys")
+        sub = col.row()
+        sub.active = self.fav_keys == 'VIEWPORT'
+        sub.prop(self, "fav_take_123")
         col.prop(self, "fast_booleans")
         col.operator("modpro.reset_panel_layout", icon='LOOP_BACK')
         col.operator("modpro.reset_section_order", icon='LOOP_BACK')

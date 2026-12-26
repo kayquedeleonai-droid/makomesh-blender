@@ -453,9 +453,13 @@ class ModProUI(bpy.types.PropertyGroup):
         description="How the Mako panel in the 3D view looks")
     panel_tone: EnumProperty(name="Panel Tone", default='BLACK', items=[
         ('BLACK', "Black", "Near-black panel, like the classic one"),
-        ('GRAPHITE', "Graphite", "Charcoal grey with a soft gradient")],
+        ('GRAPHITE', "Graphite", "Charcoal grey with a soft gradient"),
+        ('ABYSS', "Abyss", "Deepest black: for dark rooms and dark viewports")],
         update=lambda self, context: _panel_redraw(),
         description="The color of the A2 panel")
+    panel_darkness: FloatProperty(name="Darkness", default=0.0, min=0.0, max=1.0, subtype='FACTOR',
+                                  update=lambda self, context: _panel_redraw(),
+                                  description="Make the panel darker still (text and category colors stay the same)")
     pivot_bar: BoolProperty(name="Pivot Bar", default=True,
                             description="Origin, 3D cursor and mirror buttons always at the top of the Mako panel")
     use_classic_sidebar: BoolProperty(name="Classic Sidebar Menu", default=False,
