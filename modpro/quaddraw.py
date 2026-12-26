@@ -1,29 +1,40 @@
 """Quad Draw: retopology drawn on the live surface (like Maya's Quad Draw).
 
+Maya reference (Autodesk Maya 2023 help, "Quad Draw Tool" and the Quad Draw hotkey page):
+https://help.autodesk.com/cloudhelp/2023/ENU/Maya-Modeling/files/GUID-35D650EE-C840-4E4B-8E5C-DC5FFE4DA53A.htm
+https://help.autodesk.com/cloudhelp/2016/ENU/Maya/files/GUID-ED28E6BC-6141-491C-8C1B-2AE6FC813284.htm
+
 Click             : drop a dot on the live surface (or drag an existing vertex over it; let go on another
-                    vertex and they weld, the target lights up before you let go)
+                    vertex and they weld, the target lights up before you let go; the tolerance is in pixels)
 Shift + click     : fill a quad from the 4 nearest open points (3 makes a triangle); the quad is previewed.
                     By an open corner of a quad (and no free dot under the mouse) the quad is completed with
                     a new point where the mouse is
-Shift + drag      : relax brush, evens out the quads under the brush and sticks them to the surface
-Ctrl + hover/click: by an inner edge: preview and insert an edge loop through it (like Maya).
+Shift + drag      : relax brush (mode: Auto-Lock / Interior / Border / All, M cycles). Auto-Lock: a stroke that
+                    starts on a border vertex relaxes the border too, any other stroke only the interior
+Shift + MMB drag  : relax only the selected vertices (nothing selected: Blender's pan)
+Ctrl + hover/click: by an inner edge: preview and insert an edge loop where the cursor is along the edge
+                    (Maya). Ctrl + MMB click: the loop goes in the middle of the edges.
                     By a border edge: extend it toward the mouse; keep dragging to lay a whole strip
-Tab + drag        : extend the nearest border edge (Maya's Tab extend)
-Alt (or Ctrl+Shift): the face under the mouse turns red; click deletes it (or the loose dot)
+Tab + drag        : extend the nearest border edge (Maya's Tab extend) ·  Tab + MMB drag: the whole border
+Ctrl+Shift click  : delete the face under the mouse (on an edge: its loop) ·  Ctrl+Shift+MMB: slide a loop
+Alt + click       : left to Blender / Maya navigation (orbit); deleting with Alt is an option (menu)
 Over a vertex     : it lights up; press and drag to move it
-L                 : insert an edge loop through the edge under the mouse
-X                 : live symmetry on X (a mirror with clipping: draw one half, the other follows)
-R                 : relax everything ·  [ ] : brush size
+L                 : insert an edge loop through the edge under the mouse (middle)
+X / Shift+X / Ctrl+X: symmetry on/off · next axis (X, Y, Z) · Object / World space
+R R               : relax everything (press R twice within 1.5 s) ·  [ ] : brush size ·  M : relax mode
 P                 : draw on a plane instead of the Live surface (no Live part: always on the plane).
                     The plane faces the view and goes through the 3D cursor: poly-by-poly modelling over a
                     model sheet, laying out the edge flow without a sculpt underneath
-Right click / Esc / Enter: done
+D / Ctrl+D        : plane depth lock on/off · lock the depth at the vertex under the mouse (or the 3D cursor)
+Right click       : Quad Draw options at the cursor (auto-weld, weld tolerance, relax mode, symmetry, surface
+                    offset, snap to back faces, plane / surface …)
+Esc / Enter       : done ·  Y (Edit Mode, with Maya navigation on): back into the last tool
 """
 
 import bmesh
 import bpy
 from bpy_extras.view3d_utils import location_3d_to_region_2d
-from mathutils import Vector
+from mathutils import Matrix, Vector
 try:
     import numpy as np
 except ImportError:          # pragma: no cover
@@ -35,6 +46,35 @@ from .marking import line, ring
 
 OFFSET = 1e-3   # fica um tiquinho acima da superficie para nao piscar
 _plane_mode = [False]     # drawing on the view plane through the 3D cursor (no Live surface)
+
+# Tool settings (kept between runs, like Maya's tool options). The in-tool menu (right click) edits them.
+SETTINGS = {
+    "auto_weld": True,        # let go of a vertex near another: they become one
+    "weld_px": 15,            # ... closer than this on screen (pixels)
+    "relax_mode": 'AUTO',     # AUTO (Auto-Lock), INTERIOR, BORDER, ALL
+    "sym_axis": 'X',          # mirror axis
+    "sym_space": 'OBJECT',    # OBJECT (the Live part's / the retopo's own axes) or WORLD
+    "offset": OFFSET,         # surface offset, a fraction of the Live part's size
+    "backfaces": False,       # snap to back faces (off: the far side of the surface is skipped and hidden)
+    "depth_lock": False,      # plane mode: new points use the locked depth
+    "depth_point": None,      # ... this world point (3D cursor or a vertex)
+    "alt_delete": False,      # Alt + click deletes (off: Alt is left to navigation, Maya habit)
+}
+RELAX_MODES = ('AUTO', 'INTERIOR', 'BORDER', 'ALL')
+RELAX_NAMES = {'AUTO': "Auto-Lock", 'INTERIOR': "Interior", 'BORDER': "Border", 'ALL': "All"}
+WELD_PRESETS = (8, 15, 25, 40)
+OFFSET_PRESETS = (0.0, 5e-4, 1e-3, 2.5e-3, 5e-3)
+R_CONFIRM_S = 1.5         # R relaxes everything only when pressed again within this time
+_last_tool = [None]       # Y re-enters it
+
+
+def _lift(obj=None):
+    """How far points sit above the Live surface (world units)."""
+    return SETTINGS["offset"] * _scale(obj)
+
+
+def _weld_px():
+    return float(SETTINGS.get("weld_px") or WELD_PX * 1.5)
 
 
 def _closest(context, p):
@@ -69,7 +109,7 @@ def nearest(items, to2d, mouse, key, n=4, maxdist=1e9):
 
 
 def add_dot(obj, bm, hit_w, normal_w):
-    v = bm.verts.new(_local(obj, hit_w + normal_w * OFFSET * _scale(obj)))
+    v = bm.verts.new(_local(obj, hit_w + normal_w * _lift(obj)))
     for x in bm.verts:
         x.select = False
     v.select = True
@@ -82,6 +122,17 @@ def _scale(_obj=None):
     if _plane_mode[0] or live is None:
         return 0.0
     return max(max(live.dimensions), 1e-3)
+
+
+def _size_hint(obj=None):
+    """A length for tolerances: the Live part's size, else the retopo's own, else 1."""
+    sc = _scale(obj)
+    if sc > 0:
+        return sc
+    try:
+        return max(max(obj.dimensions), 1e-3) if obj is not None and max(obj.dimensions) > 0 else 1.0
+    except (AttributeError, ReferenceError, TypeError):
+        return 1.0
 
 
 _view_dir = [None]        # while drawing on the plane: the view's direction, faces turn toward it
@@ -139,7 +190,7 @@ def extend(context, obj, bm, edge, target_w):
         p = _world(obj, v.co) + d
         hit = _closest(context, p)
         if hit is not None:
-            p = hit[0] + hit[1] * OFFSET * _scale(obj)
+            p = hit[0] + hit[1] * _lift(obj)
         new.append(bm.verts.new(_local(obj, p)))
     try:
         f = bm.faces.new((a, b, new[1], new[0]))
@@ -189,16 +240,58 @@ def delete_at(bm, to2d, mouse, obj):
     return False
 
 
-def relax(context, obj, bm, iterations=3):
-    """Even out the retopo and stick it back onto the surface."""
-    inner = [v for v in bm.verts if v.link_faces and not any(e.is_boundary for e in v.link_edges)]
+def relax_flags(mode, start_on_border=False):
+    """(interior, border): which vertices a relax moves in this mode. Auto-Lock: the border only when the
+    stroke starts on it (Maya's Relax "Auto Lock")."""
+    mode = mode or 'INTERIOR'
+    if mode == 'AUTO':
+        return True, bool(start_on_border)
+    return mode in {'INTERIOR', 'ALL'}, mode in {'BORDER', 'ALL'}
+
+
+def _border_corner(v, nbs):
+    """A border vertex where the border turns sharply (the corner of a patch): it stays put."""
+    if len(nbs) != 2:
+        return True
+    a, b = (nbs[0].co - v.co), (nbs[1].co - v.co)
+    if a.length < 1e-12 or b.length < 1e-12:
+        return True
+    return a.normalized().dot(b.normalized()) > -0.5       # turns more than 60 degrees
+
+
+def _relax_target(v):
+    """Where Laplacian smoothing pulls v: the middle of its neighbours (along the border for a border vertex),
+    or None when it must stay (a loose dot, a border corner)."""
+    if not v.link_faces:
+        return None
+    if v.is_boundary:
+        nbs = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+        if _border_corner(v, nbs):
+            return None
+    else:
+        nbs = [e.other_vert(v) for e in v.link_edges]
+    if not nbs:
+        return None
+    return sum((o.co for o in nbs), Vector()) / len(nbs)
+
+
+def relax(context, obj, bm, iterations=3, mode='INTERIOR'):
+    """Even out the retopo and stick it back onto the surface (borders move only in Border / All mode)."""
+    do_in, do_b = relax_flags('INTERIOR' if mode == 'AUTO' else mode)
+    inner = [v for v in bm.verts if v.link_faces and not any(e.is_boundary for e in v.link_edges)] if do_in else []
+    border = [v for v in bm.verts if v.link_faces and v.is_boundary] if do_b else []
     for _ in range(iterations):
         if inner:
             bmesh.ops.smooth_vert(bm, verts=inner, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        if border:
+            tg = [(v, _relax_target(v)) for v in border]
+            for v, t in tg:
+                if t is not None:
+                    v.co = v.co.lerp(t, 0.5)
         for v in bm.verts:
             hit = _closest(context, _world(obj, v.co))
             if hit is not None:
-                v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj))
+                v.co = _local(obj, hit[0] + hit[1] * _lift(obj))
     bm.normal_update()
 
 
@@ -437,7 +530,7 @@ def patch_fill(context, obj, chain_idx, span, offset=0):
         v = bm.verts[i]
         hit = _closest(context, _world(obj, v.co))
         if hit is not None:
-            v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj))
+            v.co = _local(obj, hit[0] + hit[1] * _lift(obj))
     for f in bm.faces:
         if f.select:
             _orient(context, obj, f)
@@ -505,15 +598,41 @@ def unfill(obj, new_idx, ring_co=None):
     bmesh.update_edit_mesh(obj.data)
 
 
-def contour_points(context, a_w, b_w, view_dir, near_w, count, live=None):
+def resample(co, count, closed):
+    """count evenly spaced points along a polyline (closed: around the ring; open: from end to end, both ends
+    kept)."""
+    n = len(co)
+    if n < 2 or count < 2:
+        return None
+    segs = n if closed else n - 1
+    seg = [(co[(i + 1) % n] - co[i]).length for i in range(segs)]
+    total = sum(seg)
+    if total <= 0:
+        return None
+    step = total / (count if closed else count - 1)
+    out, acc, i = [], 0.0, 0
+    for k in range(count):
+        target = k * step
+        while i < segs - 1 and acc + seg[i] < target:
+            acc += seg[i]
+            i += 1
+        t = (target - acc) / seg[i] if seg[i] else 0.0
+        out.append(co[i].lerp(co[(i + 1) % n], max(0.0, min(1.0, t))))
+    return out
+
+
+def contour_points(context, a_w, b_w, view_dir, near_w, count, live=None, info=False):
     """Where the plane through a stroke (a_w → b_w, along the view) cuts the Live surface: the ring around
-    the limb nearest near_w, resampled to count evenly spaced points (world space), or None."""
+    the limb nearest near_w, resampled to count evenly spaced points (world space), or None. On an open
+    surface the cut may be an open curve: then its ends are kept (it is not closed into a ring).
+    info=True returns (points, closed)."""
+    fail = (None, False) if info else None
     live = live or L.live_object(context)
     if live is None:
-        return None
+        return fail
     n = (b_w - a_w).cross(view_dir)
     if n.length < 1e-9:
-        return None
+        return fail
     n.normalize()
     dg = context.evaluated_depsgraph_get()
     me = live.evaluated_get(dg).to_mesh()
@@ -528,7 +647,7 @@ def contour_points(context, a_w, b_w, view_dir, near_w, count, live=None):
     cut = [g for g in res["geom_cut"] if isinstance(g, bmesh.types.BMEdge)]
     if not cut:
         tb.free()
-        return None
+        return fail
     cset = set(cut)
     comps, seen = [], set()
     for e in cut:                                   # connected rings of the cut
@@ -546,12 +665,19 @@ def contour_points(context, a_w, b_w, view_dir, near_w, count, live=None):
                         stack.append(y)
         comps.append(comp)
     best = min(comps, key=lambda c: min((v.co - near_w).length for e in c for v in e.verts))
-    pts = [best[0].verts[0]]
-    prev = None
+    bset = set(best)
+    deg = {}
+    for e in best:
+        for v in e.verts:
+            deg[v] = deg.get(v, 0) + 1
+    ends = [v for v, k in deg.items() if k == 1]
+    closed = not ends
+    start = ends[0] if ends else best[0].verts[0]
+    pts = [start]
     used = set()
-    for _ in range(len(best) + 1):                  # walk the ring in order
+    for _ in range(len(best) + 1):                  # walk the ring (or the open curve from one end) in order
         v = pts[-1]
-        nxt = [e for e in v.link_edges if e in best and e not in used]
+        nxt = [e for e in v.link_edges if e in bset and e not in used]
         if not nxt:
             break
         used.add(nxt[0])
@@ -561,32 +687,101 @@ def contour_points(context, a_w, b_w, view_dir, near_w, count, live=None):
         pts.append(w)
     co = [v.co.copy() for v in pts]
     tb.free()
-    if len(co) < 3:
-        return None
-    seg = [(co[(i + 1) % len(co)] - co[i]).length for i in range(len(co))]
-    total = sum(seg)
-    if total <= 0:
-        return None
-    out, step, acc, i = [], total / count, 0.0, 0
-    for k in range(count):
-        target = k * step
-        while acc + seg[i] < target and i < len(co) - 1:
-            acc += seg[i]
-            i += 1
-        t = (target - acc) / seg[i] if seg[i] else 0.0
-        out.append(co[i].lerp(co[(i + 1) % len(co)], t))
-    return out
+    if len(co) < (3 if closed else 2):
+        return fail
+    out = resample(co, count, closed)
+    if out is None:
+        return fail
+    return (out, closed) if info else out
 
 
-def insert_loop(context, obj, bm, edge):
-    """An edge loop across the quads through edge, laid back onto the surface."""
-    ring = edge_ring(edge)
-    res = bmesh.ops.subdivide_edges(bm, edges=ring, cuts=1, use_grid_fill=True)
+def ring_oriented(e, a=None):
+    """The edge ring through e in order across the strip, each edge with its 'side A' vertex (the one on the
+    same side as a, default e.verts[0]): [(edge, a_vert), ...], closed. Lets a loop go in off-centre and stay
+    parallel (Maya's Ctrl+click puts it where the cursor is)."""
+    a = a if a is not None and a in e.verts else e.verts[0]
+    seen = {e}
+
+    def walk(lp, edge, av):
+        out = []
+        while True:
+            f = lp.face
+            if len(f.verts) != 4:
+                break
+            opp = lp.link_loop_next.link_loop_next
+            nxt = opp.edge
+            na = None
+            for l in f.loops:
+                if l.vert is av:
+                    for c in (l.link_loop_next.vert, l.link_loop_prev.vert):
+                        if c not in edge.verts:
+                            na = c
+            if na is None:
+                break
+            if nxt is e:
+                return out, True
+            if nxt in seen:
+                break
+            seen.add(nxt)
+            out.append((nxt, na))
+            twin = opp.link_loop_radial_next
+            if twin is opp:
+                break
+            lp, edge, av = twin, nxt, na
+        return out, False
+
+    loops = list(e.link_loops)
+    if not loops:
+        return [(e, a)], False
+    fwd, closed = walk(loops[0], e, a)
+    if closed:
+        return [(e, a)] + fwd, True
+    back = walk(loops[1], e, a)[0] if len(loops) > 1 else []
+    return list(reversed(back)) + [(e, a)] + fwd, False
+
+
+def loop_t(edge, to2d, mouse, obj, snap=0.04):
+    """Where the cursor sits along the edge on screen, 0 at edge.verts[0] .. 1 at edge.verts[1] (kept off the
+    ends; snaps to the middle when close to it)."""
+    pa, pb = to2d(_world(obj, edge.verts[0].co)), to2d(_world(obj, edge.verts[1].co))
+    if pa is None or pb is None:
+        return 0.5
+    pa, pb = Vector(pa), Vector(pb)
+    ab = pb - pa
+    if ab.length_squared < 1e-9:
+        return 0.5
+    t = (Vector(mouse) - pa).dot(ab) / ab.length_squared
+    t = max(0.05, min(0.95, t))
+    return 0.5 if abs(t - 0.5) < snap else t
+
+
+def insert_loop(context, obj, bm, edge, t=0.5, a=None):
+    """An edge loop across the quads through edge, laid back onto the surface. t: where along the edge
+    (from a, default edge.verts[0]) it goes; 0.5 = centred. Every edge of the ring is cut at the same t from
+    its own side-A end, so the new loop runs parallel to the old ones."""
+    ring, _closed = ring_oriented(edge, a)
+    edges = [e for e, _a in ring]
+    want = []
+    for e, av in ring:
+        bv = e.other_vert(av)
+        want.append(((av.co + bv.co) / 2, av.co.lerp(bv.co, t)))
+    res = bmesh.ops.subdivide_edges(bm, edges=edges, cuts=1, use_grid_fill=True)
     new = [g for g in res.get("geom_inner", []) + res.get("geom_split", []) if isinstance(g, bmesh.types.BMVert)]
+    if abs(t - 0.5) > 1e-6 and want:
+        from mathutils.kdtree import KDTree
+        kd = KDTree(len(want))
+        for i, (mid, _p) in enumerate(want):
+            kd.insert(mid, i)
+        kd.balance()
+        tol = 1e-5 * max(1.0, max((m.length for m, _p in want), default=1.0))
+        for v in new:
+            _co, i, d = kd.find(v.co)
+            if i is not None and d <= tol:
+                v.co = want[i][1].copy()
     for v in new:
         hit = _closest(context, _world(obj, v.co))
         if hit is not None:
-            v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj))
+            v.co = _local(obj, hit[0] + hit[1] * _lift(obj))
     bm.normal_update()
     return len(ring)
 
@@ -624,7 +819,7 @@ class ScreenCache:
 
     def get(self, bm, obj, region, rv3d, rev):
         n = len(bm.verts)
-        key = (rev, n, len(bm.edges), tuple(tuple(r) for r in rv3d.perspective_matrix),
+        key = (rev, n, len(bm.edges), bool(self.cull), tuple(tuple(r) for r in rv3d.perspective_matrix),
                tuple(tuple(r) for r in obj.matrix_world), region.width, region.height)
         if key == self.key:
             return self.xy
@@ -690,8 +885,10 @@ def _maya_nav():
         return False
 
 
-def weld(bm, v, to2d, obj, px=WELD_PX * 1.5, exclude=()):
-    """Merges v into the nearest other vertex closer than px on screen. Returns the vertex kept or None."""
+def weld(bm, v, to2d, obj, px=None, exclude=()):
+    """Merges v into the nearest other vertex closer than px on screen (default: the weld tolerance setting).
+    Returns the vertex kept or None."""
+    px = _weld_px() if px is None else px
     if not v.is_valid:
         return None
     pv = to2d(_world(obj, v.co))
@@ -747,7 +944,7 @@ def open_corner(bm, to2d, mouse, obj, maxdist=140):
 def complete_corner(context, obj, bm, corner, hit_w, normal_w):
     """Quad from an open corner (a, v, b) and a new point on the surface at the mouse."""
     a, v, b = corner
-    n = bm.verts.new(_local(obj, hit_w + normal_w * OFFSET * _scale(obj)))
+    n = bm.verts.new(_local(obj, hit_w + normal_w * _lift(obj)))
     try:
         f = bm.faces.new((a, v, b, n))
     except ValueError:
@@ -760,28 +957,22 @@ def complete_corner(context, obj, bm, corner, hit_w, normal_w):
     return f
 
 
-def loop_preview(obj, edge, to2d):
-    """Screen polyline through the middles of the edge ring an inserted loop would cut."""
+def loop_preview(obj, edge, to2d, t=0.5, a=None):
+    """Screen polyline where an inserted loop would run (through each ring edge at t, in strip order)."""
+    ring, closed = ring_oriented(edge, a)
     pts = []
-    for e in edge_ring(edge):
-        p = to2d(_world(obj, (e.verts[0].co + e.verts[1].co) / 2))
+    for e, av in ring:
+        p = to2d(_world(obj, av.co.lerp(e.other_vert(av).co, t)))
         if p is not None:
             pts.append(p)
-    if len(pts) < 2:
-        return pts
-    # order the middles along the strip (nearest-neighbour walk from one end)
-    rest = pts[1:]
-    out = [pts[0]]
-    while rest:
-        last = Vector(out[-1])
-        i = min(range(len(rest)), key=lambda k: (Vector(rest[k]) - last).length)
-        out.append(rest.pop(i))
-    return out
+    if closed and len(pts) > 2:
+        pts.append(pts[0])
+    return pts
 
 
 def weld_target(bm, v, to2d, obj, px=None):
-    """The vertex v would weld to if let go now (or None)."""
-    px = px or WELD_PX * 1.5
+    """The vertex v would weld to if let go now (or None): same tolerance as weld()."""
+    px = px or _weld_px()
     if v is None or not v.is_valid:
         return None
     pv = to2d(_world(obj, v.co))
@@ -801,12 +992,20 @@ def weld_target(bm, v, to2d, obj, px=None):
     return best
 
 
-def relax_brush(context, obj, bm, to2d, mouse, radius_px, strength=0.5):
-    """Relaxes the vertices under a screen-space brush (falloff to the rim) and sticks them to the surface."""
+def relax_brush(context, obj, bm, to2d, mouse, radius_px, strength=0.5, mode=None, start_on_border=False,
+                only=None):
+    """Relaxes the vertices under a screen-space brush (falloff to the rim) and sticks them to the surface.
+    mode: see relax_flags (None = interior only); only: a set of vertices it may move (the selection)."""
+    do_in, do_b = relax_flags(mode, start_on_border)
     m = Vector(mouse)
     hits = []
     for v in bm.verts:
-        if not v.link_faces or any(e.is_boundary for e in v.link_edges):
+        if not v.link_faces:
+            continue
+        if only is not None and v not in only:
+            continue
+        b = any(e.is_boundary for e in v.link_edges)
+        if (b and not do_b) or (not b and not do_in):
             continue
         p = to2d(_world(obj, v.co))
         if p is None:
@@ -818,12 +1017,12 @@ def relax_brush(context, obj, bm, to2d, mouse, radius_px, strength=0.5):
         return 0
     targets = []
     for v, w in hits:
-        ring = [e.other_vert(v).co for e in v.link_edges]
-        avg = sum(ring, Vector()) / len(ring)
-        targets.append((v, v.co.lerp(avg, strength * w)))
+        avg = _relax_target(v)
+        if avg is not None:
+            targets.append((v, v.co.lerp(avg, strength * w)))
     for v, co in targets:
         hit = _closest(context, _world(obj, co))
-        v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj)) if hit is not None else co
+        v.co = _local(obj, hit[0] + hit[1] * _lift(obj)) if hit is not None else co
     return len(targets)
 
 
@@ -834,46 +1033,445 @@ def symmetry_on(obj):
     return obj.modifiers.get(MIRROR) is not None
 
 
-def set_symmetry(obj, on, live=None):
-    """Live symmetry on X: a Mirror with clipping and merge, around the live part when there is one."""
+WORLD_EMPTY = "Quad Draw World Origin"
+
+
+def _world_origin_empty():
+    """An empty at the world origin: the mirror centre for World symmetry on a moved retopo object."""
+    e = bpy.data.objects.get(WORLD_EMPTY)
+    if e is None:
+        e = bpy.data.objects.new(WORLD_EMPTY, None)
+        e.empty_display_size = 0.1
+        e.hide_viewport = True
+        e.hide_render = True
+        try:
+            bpy.context.scene.collection.objects.link(e)
+        except (RuntimeError, AttributeError):
+            pass
+    e.matrix_world = Matrix.Identity(4)
+    return e
+
+
+def sym_frame(obj, live=None, space=None):
+    """World matrix of the mirror's frame: the Live part (or the retopo itself) in Object space, the world
+    origin in World space."""
+    space = space or SETTINGS["sym_space"]
+    if space == 'WORLD':
+        return Matrix.Identity(4)
+    return (live.matrix_world if live is not None else obj.matrix_world).copy()
+
+
+def set_symmetry(obj, on, live=None, axis=None, space=None):
+    """Live symmetry: a Mirror with clipping and merge on the chosen axis, in Object space (around the Live
+    part when there is one) or World space. The mirrored half keeps the original vertex order (the Mirror
+    modifier appends it in order), so applying it later gives a matching, symmetric mesh."""
+    axis = axis or SETTINGS["sym_axis"]
+    space = space or SETTINGS["sym_space"]
     m = obj.modifiers.get(MIRROR)
-    if on and m is None:
-        m = obj.modifiers.new(MIRROR, 'MIRROR')
+    if on:
+        new = m is None
+        if new:
+            m = obj.modifiers.new(MIRROR, 'MIRROR')
         m.use_clip = True
         m.use_mirror_merge = True
-        m.merge_threshold = 1e-3 * max(1.0, _scale(obj))
+        m.merge_threshold = 1e-3 * max(1.0, _size_hint(obj))
         m.show_on_cage = True
         m.show_in_editmode = True
-        if live is not None:
+        ai = 'XYZ'.index(axis)
+        for i in range(3):
+            m.use_axis[i] = i == ai
+            m.use_bisect_axis[i] = False
+        if space == 'WORLD':
+            ident = all(abs(obj.matrix_world[r][c] - (1.0 if r == c else 0.0)) < 1e-9 for r in range(4) for c in range(4))
+            m.mirror_object = None if ident else _world_origin_empty()
+        else:
             m.mirror_object = live
-        # keep the mirror before the shrinkwrap so both halves stick to the surface
-        try:
-            obj.modifiers.move(len(obj.modifiers) - 1, 0)
-        except (AttributeError, RuntimeError):
-            pass
-    elif not on and m is not None:
+        if new:
+            # keep the mirror before the shrinkwrap so both halves stick to the surface
+            try:
+                obj.modifiers.move(len(obj.modifiers) - 1, 0)
+            except (AttributeError, RuntimeError):
+                pass
+    elif m is not None:
         obj.modifiers.remove(m)
     return on
 
 
+def sym_axis_of(obj):
+    """The axis the existing mirror works on ('X', 'Y', 'Z') or None."""
+    m = obj.modifiers.get(MIRROR)
+    if m is None:
+        return None
+    for i in range(3):
+        if m.use_axis[i]:
+            return 'XYZ'[i]
+    return None
+
+
 def snap_center(context, obj, bm, live=None):
-    """With symmetry on, points that land near the middle go exactly onto it (so the halves join)."""
+    """With symmetry on, points that land near the mirror plane go exactly onto it (so the halves join and
+    merge on apply)."""
     if not symmetry_on(obj):
         return
     live = live or L.live_object(context)
-    mw_l = live.matrix_world if live is not None else obj.matrix_world
-    tol = 0.015 * _scale(obj)
-    to_l = mw_l.inverted() @ obj.matrix_world
+    ai = 'XYZ'.index(sym_axis_of(obj) or SETTINGS["sym_axis"])
+    mw_l = sym_frame(obj, live)
+    tol = 0.015 * _size_hint(obj)
+    try:
+        to_l = mw_l.inverted() @ obj.matrix_world
+    except ValueError:
+        return
     back = to_l.inverted()
     for v in bm.verts:
         p = to_l @ v.co
-        if abs(p.x) < tol and p.x != 0.0:
-            p.x = 0.0
+        if abs(p[ai]) < tol and p[ai] != 0.0:
+            p[ai] = 0.0
             v.co = back @ p
 
 
+def plane_depth_center(cands, view_n, gap_px=30.0):
+    """Plane mode: the point new points take their depth from, from the vertices near the mouse.
+    cands: [(world point, screen distance to the mouse, screen xy)], nearest first. Points far apart in depth
+    (in a side view the far cheek sits right behind the near one; in a front view the nose tip in front of
+    the cheek) are split into depth layers; the layer with the most screen-weight wins (the nearer one on a
+    tie), and only its points are averaged, weighted by screen distance. None without candidates."""
+    if not cands:
+        return None
+    if len(cands) == 1:
+        return cands[0][0].copy()
+    n = Vector(view_n).normalized()
+    z = [p.dot(n) for p, _d, _xy in cands]
+    w = [1.0 / (d + 8.0) for _p, d, _xy in cands]
+    # world size of a screen pixel at these points (in-plane distance over screen distance)
+    p0, _d0, s0 = cands[0]
+    ratios = []
+    for p, _d, xy in cands[1:]:
+        sd = (Vector(xy) - Vector(s0)).length
+        if sd >= 4.0:
+            lat = (p - p0) - n * (p - p0).dot(n)
+            ratios.append(lat.length / sd)
+    if ratios:
+        ratios.sort()
+        tol = ratios[len(ratios) // 2] * gap_px
+    else:
+        tol = 0.25 * (max(z) - min(z))
+    tol = max(tol, 1e-9)
+    order = sorted(range(len(cands)), key=lambda i: z[i])
+    layers, cur = [], [order[0]]
+    for i in order[1:]:
+        if z[i] - z[cur[-1]] > tol:
+            layers.append(cur)
+            cur = [i]
+        else:
+            cur.append(i)
+    layers.append(cur)
+    score = [sum(w[i] for i in lay) for lay in layers]
+    best = max(range(len(layers)), key=lambda k: score[k])
+    for k in range(len(layers)):          # nearly as strong and nearer the eye: the visible side wins
+        if k < best and score[k] >= 0.8 * score[best]:
+            best = k
+            break
+    lay = layers[best]
+    tw = sum(w[i] for i in lay)
+    return sum((cands[i][0] * (w[i] / tw) for i in lay), Vector())
+
+
+def _start_on_border(self, bm):
+    """The relax stroke starts on a border vertex (Auto-Lock then relaxes the border too)."""
+    try:
+        hv = self._vert_hover(bm)
+    except Exception:
+        near = nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(self.obj, v.co), 1, 12)
+        hv = near[0] if near else None
+    return bool(hv is not None and hv.link_faces and hv.is_boundary)
+
+
+def _relax_mode_now():
+    return SETTINGS.get("relax_mode") or 'AUTO'
+
+
+# ------------------------------------------------------------------ in-tool options menu (right click)
+
+def menu_rows(obj, context=None):
+    """The rows of the Quad Draw options menu: (label, [(chip, action, active)])."""
+    S = SETTINGS
+    on = symmetry_on(obj) if obj is not None else False
+    ax = (sym_axis_of(obj) or S["sym_axis"]) if on else None
+    try:
+        wire = getattr(context.scene, "modpro_live_wire", 'AUTO') if context is not None else 'AUTO'
+    except (AttributeError, ReferenceError):
+        wire = 'AUTO'
+    rows = [
+        ("Auto-weld", [("On", ("set", "auto_weld", True), S["auto_weld"]),
+                       ("Off", ("set", "auto_weld", False), not S["auto_weld"])]),
+        ("Weld tolerance", [(f"{p}px", ("set", "weld_px", p), int(S["weld_px"]) == p) for p in WELD_PRESETS]),
+        ("Relax", [(RELAX_NAMES[m], ("set", "relax_mode", m), S["relax_mode"] == m) for m in RELAX_MODES]),
+        ("Symmetry", [("Off", ("sym", None), not on)] +
+                     [(a, ("sym", a), ax == a) for a in "XYZ"]),
+        ("Sym space", [("Object", ("set", "sym_space", 'OBJECT'), S["sym_space"] == 'OBJECT'),
+                       ("World", ("set", "sym_space", 'WORLD'), S["sym_space"] == 'WORLD')]),
+        ("Surface offset", [(("0" if o == 0 else f"{o * 100:g}%"), ("set", "offset", o), abs(S["offset"] - o) < 1e-9)
+                            for o in OFFSET_PRESETS]),
+        ("Snap to back faces", [("Off", ("set", "backfaces", False), not S["backfaces"]),
+                                ("On", ("set", "backfaces", True), S["backfaces"])]),
+        ("Draw on", [("Surface", ("plane", False), not _plane_mode[0]), ("Plane", ("plane", True), _plane_mode[0])]),
+        ("Depth lock", [("Off", ("set", "depth_lock", False), not S["depth_lock"]),
+                        ("On", ("set", "depth_lock", True), S["depth_lock"])]),
+        ("Alt + click deletes", [("Off", ("set", "alt_delete", False), not S["alt_delete"]),
+                                 ("On", ("set", "alt_delete", True), S["alt_delete"])]),
+        ("Live wireframe", [(t, ("wire", k), wire == k) for k, t in (('AUTO', "Auto"), ('ON', "On"), ('OFF', "Off"))]),
+    ]
+    return rows
+
+
+def _text_w(txt, size):
+    try:
+        import blf
+        blf.size(0, size)
+        w = blf.dimensions(0, txt)[0]
+        if w > 0:
+            return w
+    except Exception:
+        pass
+    return len(txt) * size * 0.58
+
+
+MENU_TITLE = "Quad Draw options"
+MENU_HINT = "Esc or right click close  ·  Enter finish  ·  Y back into the last tool"
+
+
+def menu_layout(rows, x, y, s=1.0, region_w=None, region_h=None):
+    """Box and chip rectangles of the menu with its top-left corner at (x, y) (kept inside the region).
+    Returns {"box": (x, y, w, h), "title": (x, y), "rows": [(label, lx, ly, [(rect, chip, action, active)])]}."""
+    fs = 10.5 * s
+    pad, rh, gap, lab_w = 12 * s, 24 * s, 4 * s, 0.0
+    for label, _chips in rows:
+        lab_w = max(lab_w, _text_w(label, fs))
+    lab_w += 14 * s
+    chip_ws = []
+    for _label, chips in rows:
+        chip_ws.append([_text_w(c, fs) + 16 * s for c, _a, _o in chips])
+    chips_w = max(sum(ws) + gap * (len(ws) - 1) for ws in chip_ws)
+    w = pad * 2 + lab_w + chips_w
+    w = max(w, _text_w(MENU_HINT, 9.5 * s) + pad * 2)
+    head, foot = 30 * s, 24 * s
+    h = head + rh * len(rows) + foot
+    bx, top = x + 8 * s, y - 8 * s
+    if region_w:
+        bx = max(4 * s, min(bx, region_w - w - 4 * s))
+    if region_h:
+        top = max(h + 4 * s, min(top, region_h - 4 * s))
+    by = top - h
+    out = []
+    ry = top - head
+    for (label, chips), ws in zip(rows, chip_ws):
+        cx = bx + pad + lab_w
+        cells = []
+        for (c, act, act_on), cw in zip(chips, ws):
+            cells.append(((cx, ry - rh + 3 * s, cw, rh - 6 * s), c, act, act_on))
+            cx += cw + gap
+        out.append((label, bx + pad, ry - rh / 2 - 3.5 * s, cells))
+        ry -= rh
+    return {"box": (bx, by, w, h), "title": (bx + pad, top - 20 * s), "hint": (bx + pad, by + 9 * s), "rows": out}
+
+
+def menu_hit(lay, mx, my):
+    """The chip under (mx, my): (action, chip) or None; 'inside' when on the box but not on a chip."""
+    if not lay:
+        return None
+    for _label, _lx, _ly, cells in lay["rows"]:
+        for (x, y, w, h), c, act, _on in cells:
+            if x <= mx <= x + w and y <= my <= y + h:
+                return act, c
+    bx, by, bw, bh = lay["box"]
+    return "inside" if bx <= mx <= bx + bw and by <= my <= by + bh else None
+
+
+def _sync_shrinkwrap(obj):
+    """The retopo's Stick to Live modifier keeps the same surface offset as new points get."""
+    try:
+        sw = obj.modifiers.get("Stick to Live")
+        if sw is not None and sw.type == 'SHRINKWRAP':
+            sw.offset = _lift(obj)
+    except (AttributeError, ReferenceError):
+        pass
+
+
+def menu_apply(self, context, act):
+    """Carries out a chip of the options menu. Returns a message for the status / undo or None."""
+    kind = act[0]
+    obj = self.obj
+    msg = None
+    if kind == "set":
+        k, v = act[1], act[2]
+        SETTINGS[k] = v
+        if k == "offset":
+            _sync_shrinkwrap(obj)
+        elif k == "sym_space" and symmetry_on(obj):
+            set_symmetry(obj, True, L.live_object(context))
+            msg = "Quad Draw symmetry"
+        elif k == "depth_lock" and v and SETTINGS["depth_point"] is None:
+            SETTINGS["depth_point"] = context.scene.cursor.location.copy()
+    elif kind == "sym":
+        if act[1] is None:
+            set_symmetry(obj, False)
+        else:
+            SETTINGS["sym_axis"] = act[1]
+            set_symmetry(obj, True, L.live_object(context))
+            snap_center(context, obj, self._bm())
+        msg = "Quad Draw symmetry"
+    elif kind == "plane":
+        if not act[1] and L.live_object(context) is None:
+            self.report({'INFO'}, "No Live part: drawing on the plane through the 3D cursor")
+        else:
+            _plane_mode[0] = bool(act[1])
+    elif kind == "wire":
+        L.set_wire_mode(context, act[1])
+    self._rev = getattr(self, "_rev", 0) + 1
+    return msg
+
+
+def menu_event(self, context, event):
+    """Events while the options menu is open (it takes them all). Returns the modal result."""
+    mn = self.menu
+    if event.type == 'MOUSEMOVE':
+        mn["mouse"] = tuple(self.mouse)
+        self.region.tag_redraw()
+        return {'RUNNING_MODAL'}
+    if event.value != 'PRESS':
+        return {'RUNNING_MODAL'}
+    if event.type in {'RET', 'NUMPAD_ENTER'}:
+        self.menu = None
+        self._finish(context)
+        return {'FINISHED'}
+    if event.type in {'ESC', 'RIGHTMOUSE'}:
+        self.menu = None
+        self.region.tag_redraw()
+        return {'RUNNING_MODAL'}
+    if event.type == 'LEFTMOUSE':
+        rows = menu_rows(self.obj, context)
+        lay = menu_layout(rows, mn["x"], mn["y"], mn.get("s", 1.0), mn.get("rw"), mn.get("rh"))
+        hit = menu_hit(lay, *self.mouse)
+        if hit is None:
+            self.menu = None                     # a click away closes it (and does nothing else)
+        elif hit != "inside":
+            msg = menu_apply(self, context, hit[0])
+            if msg:
+                self._update()
+                bpy.ops.ed.undo_push(message=msg)
+            try:
+                self._status(context)
+            except Exception:
+                pass
+        self.region.tag_redraw()
+        return {'RUNNING_MODAL'}
+    return {'RUNNING_MODAL'}
+
+
+def open_menu(self, context):
+    s = 1.0
+    try:
+        s = context.preferences.system.ui_scale or 1.0
+    except AttributeError:
+        pass
+    self.menu = {"x": self.mouse[0], "y": self.mouse[1], "s": s, "mouse": tuple(self.mouse),
+                 "rw": getattr(self.region, "width", None), "rh": getattr(self.region, "height", None)}
+    try:
+        self.region.tag_redraw()
+    except (ReferenceError, AttributeError):
+        pass
+
+
+def draw_menu(self, s):
+    """The options menu in the add-on's panel style (rounded cards, accent on the active chip)."""
+    mn = getattr(self, "menu", None)
+    if not mn:
+        return
+    s = mn.get("s") or s or 1.0                  # the same scale the clicks are measured with
+    try:
+        from . import panel_a2 as A2
+        A2._tone()
+        C_ = lambda k, a=1.0: A2.col(k, a)
+        bg, btn, line_c, txt, muted = C_("top", 0.97), C_("btn"), C_("btn_line"), C_("txt"), C_("muted")
+        hov = C_("btn_hi")
+    except Exception:
+        bg, btn, line_c = (0.09, 0.095, 0.105, 0.97), (0.16, 0.165, 0.18, 1), (0.25, 0.26, 0.28, 1)
+        txt, muted, hov = (0.93, 0.93, 0.94, 1), (0.62, 0.65, 0.7, 1), (0.22, 0.23, 0.25, 1)
+    acc = (0.24, 0.55, 0.99, 1.0)
+    rows = menu_rows(self.obj, bpy.context)
+    lay = menu_layout(rows, mn["x"], mn["y"], s, mn.get("rw"), mn.get("rh"))
+    bx, by, bw, bh = lay["box"]
+    hud.rrect(bx - 1 * s, by - 1 * s, bw + 2 * s, bh + 2 * s, 11 * s, line_c)
+    hud.rrect(bx, by, bw, bh, 10 * s, bg)
+    hud.text(*lay["title"], MENU_TITLE, 11.5 * s, txt)
+    mx, my = mn.get("mouse", (-1, -1))
+    for label, lx, ly, cells in lay["rows"]:
+        hud.text(lx, ly, label, 10.5 * s, muted)
+        for (x, y, w, h), c, _act, on_ in cells:
+            over = x <= mx <= x + w and y <= my <= y + h
+            if on_:
+                hud.rrect(x, y, w, h, 6 * s, acc)
+                hud.text(x + 8 * s, y + h / 2 - 3.5 * s, c, 10.5 * s, (1, 1, 1, 1))
+            else:
+                hud.rrect(x - 0.5 * s, y - 0.5 * s, w + s, h + s, 6.5 * s, line_c)
+                hud.rrect(x, y, w, h, 6 * s, hov if over else btn)
+                hud.text(x + 8 * s, y + h / 2 - 3.5 * s, c, 10.5 * s, txt)
+    hud.text(*lay["hint"], MENU_HINT, 9.5 * s, muted)
+
+
+def _contour_top(self, bm, skip_last=False):
+    """The newest contour ring that is still in the mesh, as its history entry (made current again when an
+    older version of it is what Ctrl+Z brought back). Entries whose rings are all gone are dropped.
+    skip_last: the one before the newest."""
+    ct = self.contour
+    hist = ct.setdefault("hist", [])
+    seen_top = False
+    k = len(hist) - 1
+    while k >= 0:
+        e = hist[k]
+        found = None
+        for ring in [e["ring"]] + list(reversed(e.get("was", []))):
+            if self._resolve(bm, ring):
+                found = ring
+                break
+        if found is None:
+            if not skip_last:
+                hist.pop(k)
+            k -= 1
+            continue
+        if found is not e["ring"]:
+            e["was"] = [r for r in e.get("was", []) if r is not found]
+            e["ring"] = found
+            e["count"] = len(found)
+        if skip_last and not seen_top:
+            seen_top = True
+            k -= 1
+            continue
+        return e
+    return None
+
+
+def _contour_sync(self):
+    """Before the wheel changes the ring: find the ring that is really there now (Ctrl+Z may have changed
+    it) and count from its own number of points."""
+    ct = self.contour
+    top = _contour_top(self, self._bm())
+    ct["last"] = top
+    if top is not None:
+        ct["count"] = len(top["ring"])
+    return top
+
+
+def _hud_tag(x, y, txt, s, warn=False):
+    """A small label on a dark pill next to the cursor."""
+    fs = 10 * s
+    w = _text_w(txt, fs) + 14 * s
+    hud.rrect(x - 7 * s, y - 6 * s, w, 20 * s, 6 * s, (0.08, 0.085, 0.095, 0.86))
+    hud.text(x, y, txt, fs, (1.0, 0.8, 0.3, 1) if warn else (0.85, 0.92, 1.0, 1))
+
+
 class MODPRO_OT_quad_draw(bpy.types.Operator):
-    """Draw a clean mesh over the Live surface, like Maya's Quad Draw. Click: dot (drag a vertex onto another: they weld) · Shift: quad from the nearest points, by an open corner it completes the quad · Ctrl by an inner edge: edge loop, by the border: extend · Tab+drag: strip · Shift+drag: relax · X: symmetry"""
+    """Draw a clean mesh over the Live surface, like Maya's Quad Draw. Click: dot (drag a vertex onto another: they weld) · Shift: quad from the nearest points, by an open corner it completes the quad · Ctrl by an inner edge: edge loop at the cursor (Ctrl+MMB: centred), by the border: extend · Tab+drag: strip · Shift+drag: relax · X: symmetry · Right click: options"""
     bl_idname = "modpro.quad_draw"
     bl_label = "Quad Draw"
     bl_options = {'REGISTER', 'UNDO'}
@@ -900,19 +1498,28 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         self.brushing = False       # Shift+drag: relax brush
         self.strip = None           # Ctrl+drag: the border edge the strip grows from
         self.radius = 40.0
+        self.menu = None            # right click: the options menu at the cursor
+        self.mmb_relax = None       # Shift+MMB drag: relax the selection
+        self._r_arm = 0.0           # R pressed once: a second R within R_CONFIRM_S relaxes everything
+        _last_tool[0] = self.bl_idname
+        _sync_shrinkwrap(self.obj)
         self._handle = bpy.types.SpaceView3D.draw_handler_add(self._draw, (), 'WINDOW', 'POST_PIXEL')
         context.window_manager.modal_handler_add(self)
         self._status(context)
         return {'RUNNING_MODAL'}
 
     def _status(self, context):
-        sym = "on" if symmetry_on(self.obj) else "off"
+        on = symmetry_on(self.obj)
+        sym = f"{sym_axis_of(self.obj) or SETTINGS['sym_axis']} {SETTINGS['sym_space'].title()}" if on else "off"
         where = "on the plane (3D cursor)" if _plane_mode[0] else "on the Live surface"
+        lock = " · D depth lock on" if _plane_mode[0] and SETTINGS["depth_lock"] else ""
         context.workspace.status_text_set(
-            f"Quad Draw {where} · P switch:  Click dot / drag vertex (weld)  |  Shift+Click quad (by a corner: completes it)  |  "
-            f"Shift+Drag relax  |  Ctrl by an edge: loop · by the border: extend  |  Tab+Drag strip  |  "
-            f"X symmetry ({sym})  |  Ctrl+Shift+Click delete face · on an edge: its loop  |  Ctrl+Shift+MMB slide loop  |  "
-            f"Tab+MMB extend border  |  F by a hole: patch  |  C contours  |  [ ] brush  |  R relax all  |  Right click / Esc done")
+            f"Quad Draw {where} · P switch{lock}:  Click dot / drag vertex (weld {int(_weld_px())}px)  |  "
+            f"Shift+Click quad  |  Shift+Drag relax ({RELAX_NAMES[_relax_mode_now()]}, M mode) · Shift+MMB selection  |  "
+            f"Ctrl+Click loop at cursor · Ctrl+MMB centred · by the border: extend  |  Tab+Drag strip  |  "
+            f"X symmetry ({sym}) · Shift+X axis · Ctrl+X space  |  Ctrl+Shift+Click delete  |  Ctrl+Shift+MMB slide  |  "
+            f"Tab+MMB extend border  |  F patch  |  C contours  |  [ ] brush  |  R R relax all  |  "
+            f"Right click options  |  Esc / Enter done")
 
     def to2d(self, p):
         r = location_3d_to_region_2d(self.region, self.rv3d, p)
@@ -922,7 +1529,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         o, d = L.mouse_ray(context, self.region, self.rv3d, *self.mouse)
         if _plane_mode[0]:
             return self._plane_hit(context, o, d)
-        return L.ray_live(context, o, d)
+        return L.ray_live(context, o, d, backfaces=SETTINGS["backfaces"])
 
     def _plane_hit(self, context, o, d):
         """Where the mouse ray meets the drawing plane: facing the view, through the 3D cursor."""
@@ -930,15 +1537,28 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         n = (self.rv3d.view_rotation @ Vector((0.0, 0.0, -1.0))).normalized()
         _view_dir[0] = n
         c = context.scene.cursor.location
-        # new points sit at the depth of the points already drawn near the mouse (so a quad completed from a
-        # corner stays flat with it), the 3D cursor only for the first ones
-        try:
-            bm = self._bm()
-            near = nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(self.obj, v.co), 3, 250)
-            if near:
-                c = sum((_world(self.obj, v.co) for v in near), Vector()) / len(near)
-        except (AttributeError, ReferenceError):
-            pass
+        if SETTINGS["depth_lock"]:
+            # Depth Lock: every new point at the locked depth (the 3D cursor or a vertex picked with Ctrl+D)
+            dp = SETTINGS["depth_point"]
+            c = dp if dp is not None else c
+        else:
+            # new points sit at the depth of the points already drawn near the mouse (so a quad completed from
+            # a corner stays flat with it), the 3D cursor only for the first ones. Only one depth layer counts:
+            # in a side view the far side of a head sits right behind the near one (see plane_depth_center)
+            try:
+                bm = self._bm()
+                m = Vector(self.mouse)
+                cands = []
+                for v in nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(self.obj, v.co), 6, 250):
+                    w = _world(self.obj, v.co)
+                    xy = self.to2d(w)
+                    if xy is not None:
+                        cands.append((w, (Vector(xy) - m).length, xy))
+                pc = plane_depth_center(cands, n)
+                if pc is not None:
+                    c = pc
+            except (AttributeError, ReferenceError):
+                pass
         p = intersect_line_plane(o, o + d, c, n)
         if p is None:
             return None
@@ -1022,7 +1642,9 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             except (ReferenceError, AttributeError):
                 pass
             return {'CANCELLED'}
-        if self.drag is None and self.edrag is None and self.press is None and not getattr(self, 'slide', None) and not getattr(self, 'bext', None):     # mid-drag stay in the view it began in
+        if self.drag is None and self.edrag is None and self.press is None and not getattr(self, 'slide', None) and \
+                not getattr(self, 'bext', None) and not getattr(self, 'mmb_relax', None) and \
+                not getattr(self, 'menu', None):     # mid-drag (or with the menu open) stay in the view it began in
             if self._follow_view(context, event) is False and event.type != 'ESC':
                 if not getattr(self, "_ui_hover", False):
                     self._ui_hover = True               # no cursor ring left behind in the view
@@ -1064,11 +1686,14 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 self._update()
                 self._status(context)
                 return {'RUNNING_MODAL'}
-        if event.alt and _maya_nav() and event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE'}:
-            self.alt = False                         # Maya navigation: Alt + mouse orbits / pans / zooms
-            return {'PASS_THROUGH'}
-        if _maya_nav():
-            self.alt = False                         # and Alt never means delete then (Ctrl+Shift does)
+        alt_del = SETTINGS["alt_delete"] and not _maya_nav()
+        if event.alt and not alt_del and event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE'}:
+            self.alt = False                         # Maya navigation / Blender's emulated 3-button mouse:
+            return {'PASS_THROUGH'}                  # Alt + mouse orbits / pans / zooms, it never deletes
+        if not alt_del:
+            self.alt = False                         # Alt doesn't mean delete (Ctrl+Shift does)
+        if getattr(self, 'menu', None):              # the options menu takes every event while it is open
+            return menu_event(self, context, event)
         if getattr(self, 'contour', None):      # contour mode first: its clicks, wheel and Esc are its own
             ct = self.contour
             if event.type == 'ESC' and event.value == 'PRESS':
@@ -1083,6 +1708,9 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 ct["start"] = None
                 return {'RUNNING_MODAL'}
             if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and event.value == 'PRESS' and ct["last"]:
+                if _contour_sync(self) is None:          # the ring was undone: nothing to change
+                    self.region.tag_redraw()
+                    return {'RUNNING_MODAL'}
                 ct["count"] = max(4, min(64, ct["count"] + (2 if event.type == 'WHEELUPMOUSE' else -2)))
                 self._remake_contour(context)
                 return {'RUNNING_MODAL'}
@@ -1093,7 +1721,10 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             self.tab = event.value == 'PRESS' or (event.value != 'RELEASE' and self.tab)
             self.region.tag_redraw()
             return {'RUNNING_MODAL'}
-        if event.type in {'RIGHTMOUSE', 'ESC', 'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS':
+        if event.type == 'RIGHTMOUSE' and event.value == 'PRESS' and not event.alt:
+            open_menu(self, context)                 # Quad Draw options at the cursor
+            return {'RUNNING_MODAL'}
+        if event.type in {'ESC', 'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS':
             self._finish(context)
             return {'FINISHED'}
         if event.type in {'LEFT_ALT', 'RIGHT_ALT', 'LEFT_CTRL', 'RIGHT_CTRL', 'LEFT_SHIFT', 'RIGHT_SHIFT'}:
@@ -1106,9 +1737,39 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             elif self.tab:
                 if self._start_border(context):
                     return {'RUNNING_MODAL'}
+            elif event.ctrl:                         # Ctrl+MMB click: the loop goes in the middle
+                bm = self._bm()
+                tgt = self._ctrl_target(bm)
+                if tgt is not None and tgt[0] == "loop":
+                    insert_loop(context, self.obj, bm, tgt[1], 0.5)
+                    self._update()
+                    bpy.ops.ed.undo_push(message="Quad Draw loop")
+                    return {'RUNNING_MODAL'}         # (away from an inner edge: Blender's Ctrl+MMB zoom)
+            elif event.shift:                        # Shift+MMB drag: relax only the selected vertices
+                bm = self._bm()
+                if any(v.select and v.link_faces for v in bm.verts):
+                    self.mmb_relax = {"border": _start_on_border(self, bm), "moved": False}
+                    return {'RUNNING_MODAL'}         # (nothing selected: Blender's Shift+MMB pan)
+        if event.type == 'MIDDLEMOUSE' and event.value == 'RELEASE' and getattr(self, 'mmb_relax', None):
+            moved = self.mmb_relax.get("moved")
+            self.mmb_relax = None
+            if moved:
+                self._update()
+                bpy.ops.ed.undo_push(message="Quad Draw relax")
+            return {'RUNNING_MODAL'}
         if event.type == 'MIDDLEMOUSE' and event.value == 'RELEASE' and (getattr(self, 'slide', None) or getattr(self, 'bext', None)):
             return self._end_mmb(context)
         if event.type == 'MOUSEMOVE':
+            if getattr(self, 'mmb_relax', None):
+                bm = self._bm()
+                sel = {v for v in bm.verts if v.select}
+                if sel and relax_brush(context, self.obj, bm, self.to2d, self.mouse, self.radius,
+                                       strength=0.5 * max(0.15, min(1.0, getattr(self, "pressure", 1.0))),
+                                       mode=_relax_mode_now(), start_on_border=self.mmb_relax["border"], only=sel):
+                    self.mmb_relax["moved"] = True
+                    self._update()
+                self.region.tag_redraw()
+                return {'RUNNING_MODAL'}
             if getattr(self, 'slide', None) or getattr(self, 'bext', None):
                 self._move_mmb(context)
                 self.region.tag_redraw()
@@ -1138,7 +1799,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         if event.value == 'PRESS' and event.type == 'F' and not event.ctrl and not event.alt:
             return self._start_patch(context)
-        if event.value == 'PRESS' and event.type in {'R', 'L', 'X', 'LEFT_BRACKET', 'RIGHT_BRACKET'}:
+        if event.value == 'PRESS' and event.type in {'R', 'L', 'X', 'M', 'D', 'LEFT_BRACKET', 'RIGHT_BRACKET'}:
             return self._key(context, event.type)
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
             return self._press(context, event)
@@ -1147,9 +1808,17 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
 
     # ------------------------------------------------------------ keys
     def _key(self, context, k):
+        import time
         bm = self._bm()
+        shift, ctrl = getattr(self, "shift", False), getattr(self, "ctrl", False)
         if k == 'R':
-            relax(context, self.obj, bm)
+            now = time.monotonic()
+            if now - getattr(self, "_r_arm", 0.0) > R_CONFIRM_S:
+                self._r_arm = now                    # first R: only arms it (the HUD asks for a second R)
+                self.region.tag_redraw()
+                return {'RUNNING_MODAL'}
+            self._r_arm = 0.0
+            relax(context, self.obj, bm, mode=_relax_mode_now())
             msg = "Quad Draw relax"
         elif k == 'L':
             e = edges_near(bm, self.to2d, self.mouse, self.obj)
@@ -1158,10 +1827,44 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             insert_loop(context, self.obj, bm, e)
             msg = "Quad Draw loop"
         elif k == 'X':
-            set_symmetry(self.obj, not symmetry_on(self.obj), L.live_object(context))
+            on = symmetry_on(self.obj)
+            if shift:                                # Shift+X: next axis (and on)
+                cur = (sym_axis_of(self.obj) or SETTINGS["sym_axis"]) if on else SETTINGS["sym_axis"]
+                SETTINGS["sym_axis"] = "XYZ"[("XYZ".index(cur) + 1) % 3] if on else cur
+                set_symmetry(self.obj, True, L.live_object(context))
+            elif ctrl:                               # Ctrl+X: Object / World space
+                SETTINGS["sym_space"] = 'WORLD' if SETTINGS["sym_space"] == 'OBJECT' else 'OBJECT'
+                if on:
+                    set_symmetry(self.obj, True, L.live_object(context))
+            else:
+                set_symmetry(self.obj, not on, L.live_object(context))
             snap_center(context, self.obj, bm)
             self._status(context)
             msg = "Quad Draw symmetry"
+        elif k == 'M':                               # relax mode: Auto-Lock → Interior → Border → All
+            m = _relax_mode_now()
+            SETTINGS["relax_mode"] = RELAX_MODES[(RELAX_MODES.index(m) + 1) % len(RELAX_MODES)]
+            self._status(context)
+            self.region.tag_redraw()
+            return {'RUNNING_MODAL'}
+        elif k == 'D':                               # plane depth lock
+            if ctrl:                                 # Ctrl+D: lock at the vertex under the mouse (or the 3D cursor)
+                hv = None
+                try:
+                    hv = self._vert_hover(bm)
+                except Exception:
+                    near = nearest(list(bm.verts), self.to2d, self.mouse, lambda v: _world(self.obj, v.co), 1, 12)
+                    hv = near[0] if near else None
+                SETTINGS["depth_point"] = _world(self.obj, hv.co) if hv is not None else \
+                    context.scene.cursor.location.copy()
+                SETTINGS["depth_lock"] = True
+            else:
+                SETTINGS["depth_lock"] = not SETTINGS["depth_lock"]
+                if SETTINGS["depth_lock"] and SETTINGS["depth_point"] is None:
+                    SETTINGS["depth_point"] = context.scene.cursor.location.copy()
+            self._status(context)
+            self.region.tag_redraw()
+            return {'RUNNING_MODAL'}
         else:
             self.radius = max(10.0, min(300.0, self.radius * (1.2 if k == 'RIGHT_BRACKET' else 1 / 1.2)))
             self.region.tag_redraw()
@@ -1175,7 +1878,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         bm = self._bm()
         obj = self.obj
         self.press = (self.mouse[0], self.mouse[1], event.shift, event.ctrl)
-        if (event.ctrl and event.shift) or (event.alt and not _maya_nav()):
+        if (event.ctrl and event.shift) or (event.alt and SETTINGS["alt_delete"] and not _maya_nav()):
             le = self._loop_edge(bm)
             if le is not None:
                 delete_loop(bm, le)
@@ -1185,11 +1888,12 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             self._update()
             bpy.ops.ed.undo_push(message="Quad Draw")
         elif event.shift:
-            pass                                   # quad on release, relax brush if it drags
+            self._relax_border = _start_on_border(self, bm)   # quad on release, relax brush if it drags
         elif event.ctrl or self.tab:
             tgt = ("extend", None) if self.tab and not event.ctrl else self._ctrl_target(bm)
             if tgt is not None and tgt[0] == "loop":
-                insert_loop(context, obj, bm, tgt[1])
+                e = tgt[1]                         # Maya: the loop goes where the cursor is along the edge
+                insert_loop(context, obj, bm, e, loop_t(e, self.to2d, self.mouse, obj), e.verts[0])
                 self.press = None
                 self._update()
                 bpy.ops.ed.undo_push(message="Quad Draw loop")
@@ -1240,7 +1944,8 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             return None
         if not hasattr(self, "_sc"):
             self._sc, self._rev = ScreenCache(), 0
-        self._sc.cull = not _plane_mode[0]          # on a Live surface the back side is hidden; on the plane it's flat
+        # on a Live surface the back side is hidden (unless Snap to back faces is on); on the plane it's flat
+        self._sc.cull = not _plane_mode[0] and not SETTINGS["backfaces"]
         try:
             return self._sc.get(bm, self.obj, self.region, self.rv3d, self._rev)
         except Exception:
@@ -1282,8 +1987,10 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         return o, d
 
     def _make_contour(self, context, a_xy, b_xy, redo=False):
-        """A ring where the stroke cuts the Live surface; bridged to the previous ring (a tube)."""
+        """A ring where the stroke cuts the Live surface; bridged to the previous ring (a tube). On an open
+        surface the cut is an open curve: its ends stay ends, and it bridges into an open strip."""
         ct = self.contour
+        hist = ct.setdefault("hist", [])
         if (Vector(a_xy) - Vector(b_xy)).length < 8:
             return
         oa, da = self._ray_point(context, a_xy)
@@ -1294,32 +2001,44 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         near = hit[0] if hit is not None else om + dm * 5
         depth = (near - om).dot(dm)
         a_w, b_w = oa + da * depth, ob + db * depth
-        pts = contour_points(context, a_w, b_w, dm, near, ct["count"])
+        pts, closed = contour_points(context, a_w, b_w, dm, near, ct["count"], info=True)
         if pts is None:
             self.report({'INFO'}, "Contours: the stroke must cross the Live part")
             return
         obj = self.obj
         bm = self._bm()
+        if redo:
+            prev, prev_closed = ct.get("prev"), ct.get("prev_closed", True)
+        else:                                       # bridge to the newest ring still in the mesh (Ctrl+Z safe)
+            top = _contour_top(self, bm)
+            prev, prev_closed = (top["ring"], top.get("closed", True)) if top else (None, True)
         ring = []
         cen = sum(pts, Vector()) / len(pts)
         for w in pts:
-            out = (w - cen).normalized() * OFFSET * _scale(obj)
-            ring.append(bm.verts.new(_local(obj, w + out)))
-        for i in range(len(ring)):
+            cl = L.closest_live(context, w)
+            nrm = cl[1] if cl is not None else (w - cen).normalized()
+            ring.append(bm.verts.new(_local(obj, w + nrm * _lift(obj))))
+        for i in range(len(ring) if closed else len(ring) - 1):
             bm.edges.new((ring[i], ring[(i + 1) % len(ring)]))
         bm.verts.index_update()
-        prev = ct.get("prev")
         newf = []
         pv = self._resolve(bm, prev) if prev else None
-        if pv and len(pv) == len(ring):
-            # line the rings up (nearest start, same direction), then join them with quads
-            k = min(range(len(ring)), key=lambda j: (ring[j].co - pv[0].co).length)
-            ring_r = ring[k:] + ring[:k]
-            fwd = sum((ring_r[j].co - pv[j].co).length for j in range(len(pv)))
-            rev = [ring_r[0]] + list(reversed(ring_r[1:]))
-            bwd = sum((rev[j].co - pv[j].co).length for j in range(len(pv)))
-            rr = ring_r if fwd <= bwd else rev
-            for j in range(len(pv)):
+        if pv and len(pv) == len(ring) and bool(prev_closed) == bool(closed):
+            if closed:
+                # line the rings up (nearest start, same direction), then join them with quads
+                k = min(range(len(ring)), key=lambda j: (ring[j].co - pv[0].co).length)
+                ring_r = ring[k:] + ring[:k]
+                fwd = sum((ring_r[j].co - pv[j].co).length for j in range(len(pv)))
+                rev = [ring_r[0]] + list(reversed(ring_r[1:]))
+                bwd = sum((rev[j].co - pv[j].co).length for j in range(len(pv)))
+                rr = ring_r if fwd <= bwd else rev
+                spans = range(len(pv))
+            else:                                   # open: same direction end to end
+                fwd = sum((ring[j].co - pv[j].co).length for j in range(len(pv)))
+                bwd = sum((ring[-1 - j].co - pv[j].co).length for j in range(len(pv)))
+                rr = ring if fwd <= bwd else list(reversed(ring))
+                spans = range(len(pv) - 1)
+            for j in spans:
                 a, b = pv[j], pv[(j + 1) % len(pv)]
                 c, d = rr[(j + 1) % len(rr)], rr[j]
                 try:
@@ -1329,10 +2048,17 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 except ValueError:
                     pass
         bm.verts.index_update()
-        ct["last"] = {"a": a_xy, "b": b_xy, "ring": [v.co.copy() for v in ring], "faces": len(newf)}
+        entry = {"a": a_xy, "b": b_xy, "ring": [v.co.copy() for v in ring], "faces": len(newf), "closed": closed,
+                 "count": len(ring), "was": []}
+        if redo and hist:
+            old = hist[-1]
+            entry["was"] = old.get("was", []) + [old["ring"]]      # Ctrl+Z may bring an older version back
+            hist[-1] = entry
+        else:
+            hist.append(entry)
+        ct["last"] = entry
         ct["prev"] = [v.co.copy() for v in ring]
-        if not redo:
-            ct["prev_before"] = prev
+        ct["prev_closed"] = closed
         self._update()
         bpy.ops.ed.undo_push(message="Quad Draw contour")
 
@@ -1342,11 +2068,11 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         if not cos:
             return None
         from mathutils.kdtree import KDTree
-        kd = KDTree(len(bm.verts))
-        for v in bm.verts:
-            kd.insert(v.co, v.index)
-        kd.balance()
         bm.verts.ensure_lookup_table()
+        kd = KDTree(len(bm.verts))
+        for i, v in enumerate(bm.verts):         # by position in the table (indices may be stale after undo)
+            kd.insert(v.co, i)
+        kd.balance()
         out = []
         for c in cos:
             co, i, d = kd.find(c)
@@ -1356,20 +2082,25 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         return out
 
     def _remake_contour(self, context):
-        """The wheel changes the points on the last ring: it is taken out and made again."""
+        """The wheel changes the points on the last ring: it is taken out and made again. The last ring is the
+        newest one still in the mesh (after Ctrl+Z it may be an older version, or an earlier ring): that one
+        is replaced, so no ring is ever left doubled."""
         ct = self.contour
-        last = ct["last"]
         bm = self._bm()
         bm.verts.ensure_lookup_table()
-        vs = self._resolve(bm, last["ring"]) or []
+        top = _contour_top(self, bm)
+        if top is None:
+            ct["last"] = None
+            return
+        prev = _contour_top(self, bm, skip_last=True)          # (looked up while the old ring is still there)
+        vs = self._resolve(bm, top["ring"]) or []
         if vs:
             bmesh.ops.delete(bm, geom=vs, context='VERTS')
         self._update()
-        prev = ct.get("prev_before")
-        if prev and len(prev) != ct["count"]:
-            prev = None                                  # a tube needs the same count on both rings
-        ct["prev"] = prev
-        self._make_contour(context, last["a"], last["b"], redo=True)
+        ok = prev is not None and len(prev["ring"]) == ct["count"] and prev.get("closed", True) == top.get("closed", True)
+        ct["prev"] = prev["ring"] if ok else None              # a tube needs the same count on both rings
+        ct["prev_closed"] = prev.get("closed", True) if ok else True
+        self._make_contour(context, top["a"], top["b"], redo=True)
 
     def _start_patch(self, context):
         """F by a hole (a closed border): fill it with a quad grid; the wheel changes the density."""
@@ -1506,6 +2237,10 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             return False
         chain = border_chain(es[0])
         old = loop_verts(chain)
+        mid = sum((_world(obj, v.co) for v in old), Vector()) / max(1, len(old))
+        start = self._edge_plane_point(context, mid)
+        if start is None:
+            return False                    # checked before extruding: nothing is left behind
         res = bmesh.ops.extrude_edge_only(bm, edges=chain)
         newv = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
         pair = {}
@@ -1515,10 +2250,6 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 if o in old:
                     pair[o] = nv
         bm.verts.index_update()
-        mid = sum((_world(obj, v.co) for v in old), Vector()) / max(1, len(old))
-        start = self._edge_plane_point(context, mid)
-        if start is None:
-            return False
         self.bext = {"new": [pair[o].index for o in old if o in pair],
                      "orig": [_world(obj, o.co) for o in old if o in pair], "mid": mid, "start": start}
         for x in bm.verts:
@@ -1530,7 +2261,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
 
     def _place(self, context, w):
         c = _closest(context, w)
-        return c[0] + c[1] * OFFSET * _scale(self.obj) if c is not None else w
+        return c[0] + c[1] * _lift(self.obj) if c is not None else w
 
     def _move_mmb(self, context):
         obj = self.obj
@@ -1646,7 +2377,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 w = w + dlt
                 c = _closest(context, w)
                 if c is not None:                       # on a Live surface: stay on it
-                    w = c[0] + c[1] * OFFSET * _scale(obj) if isinstance(c, tuple) else c
+                    w = c[0] + c[1] * _lift(obj) if isinstance(c, tuple) else c
                 bm.verts[idx].co = _local(obj, w)
             self._update()
             return
@@ -1668,7 +2399,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             bm.verts.ensure_lookup_table()
             v = bm.verts[self.drag] if 0 <= self.drag < len(bm.verts) else None
             if hit is not None and v is not None and v.is_valid:
-                v.co = _local(obj, hit[0] + hit[1] * OFFSET * _scale(obj))
+                v.co = _local(obj, hit[0] + hit[1] * _lift(obj))
                 self._update()
             return
         if self.press is None:
@@ -1678,7 +2409,8 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         if sh and not ct and moved:
             self.brushing = True
             relax_brush(context, obj, self._bm(), self.to2d, self.mouse, self.radius,
-                        strength=0.5 * max(0.15, min(1.0, getattr(self, "pressure", 1.0))))
+                        strength=0.5 * max(0.15, min(1.0, getattr(self, "pressure", 1.0))),
+                        mode=_relax_mode_now(), start_on_border=getattr(self, "_relax_border", False))
             self._update()
         elif (ct or self.tab) and not sh and self.strip is not None:
             bm = self._bm()
@@ -1707,7 +2439,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             bm = self._bm()
             bm.verts.ensure_lookup_table()
             vs = [bm.verts[idx] for idx in self.edrag[:2] if 0 <= idx < len(bm.verts)]
-            for v in vs:                            # never onto the edge's own other end or its neighbours
+            for v in (vs if SETTINGS["auto_weld"] else ()):  # never onto the edge's own other end or its neighbours
                 if v.is_valid:
                     near = {o for x in vs if x.is_valid for e in x.link_edges for o in e.verts}
                     weld(bm, v, self.to2d, obj, exclude=near)
@@ -1720,7 +2452,8 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             bm.verts.ensure_lookup_table()
             v = bm.verts[self.drag] if self.drag < len(bm.verts) else None
             near = {o for e in v.link_edges for o in e.verts} if v is not None else set()
-            if v is not None and weld(bm, v, self.to2d, obj, exclude=near) is not None:   # not onto its own neighbours
+            if v is not None and SETTINGS["auto_weld"] and \
+                    weld(bm, v, self.to2d, obj, exclude=near) is not None:   # not onto its own neighbours
                 bm.normal_update()
             snap_center(context, obj, bm)
             self.drag = None
@@ -1785,6 +2518,29 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             blf.size(0, 10 * s)
             x += blf.dimensions(0, str(val) + "    ")[0]
 
+    def _draw_modes(self, s):
+        """A second HUD line: relax mode, symmetry, weld, surface / plane options (what the keys change)."""
+        S = SETTINGS
+        on = symmetry_on(self.obj)
+        items = [("Relax", RELAX_NAMES[_relax_mode_now()], True),
+                 ("Sym", f"{sym_axis_of(self.obj) or S['sym_axis']} · {S['sym_space'].title()}" if on else "Off", on),
+                 ("Weld", f"{int(_weld_px())} px" if S["auto_weld"] else "Off", S["auto_weld"])]
+        if _plane_mode[0]:
+            items.append(("Depth", "Locked" if S["depth_lock"] else "Auto", S["depth_lock"]))
+        else:
+            items.append(("Offset", "0" if not S["offset"] else f"{S['offset'] * 100:g}%", True))
+            if S["backfaces"]:
+                items.append(("Back faces", "On", True))
+        x, y = 16 * s, 46 * s
+        fs = 10 * s
+        w = sum(_text_w(k + " " + v, fs) + 18 * s for k, v, _o in items) + 8 * s
+        hud.rrect(x - 8 * s, y - 7 * s, w, 24 * s, 7 * s, (0.08, 0.085, 0.095, 0.82))
+        for k, v, act in items:
+            hud.text(x, y, k, fs, (0.62, 0.65, 0.7, 1))
+            x += _text_w(k + " ", fs)
+            hud.text(x, y, v, fs, (0.55, 0.78, 1.0, 1) if act else (0.62, 0.65, 0.7, 1))
+            x += _text_w(v, fs) + 18 * s
+
     def _draw(self):
         if bpy.context.region != self.region or getattr(self, "_ui_hover", False):
             return
@@ -1800,6 +2556,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                     line(*ct["start"], mx, my, 2.5 * s, (0.25, 0.85, 0.95, 0.95))
                 ring(mx, my, 6 * s, 1.8 * s, (0.25, 0.85, 0.95, 0.95))
                 hud.text(mx + 12 * s, my + 10 * s, f"Contours · {ct['count']} points", 10 * s, (0.8, 0.95, 1, 1))
+                draw_menu(self, s)
                 return
             col = (0.24, 0.55, 0.99, 1)
             corner = self._corner(bm) if self.shift and not self.ctrl and not self.brushing else None
@@ -1821,7 +2578,8 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                         line(*pts[i], *pts[(i + 1) % len(pts)], 2.5 * s, (1, 0.8, 0.2, 0.95))
             tgt = self._ctrl_target(bm) if self.ctrl and not self.shift else None
             if tgt is not None and tgt[0] == "loop":
-                pl = loop_preview(obj, tgt[1], self.to2d)
+                e_ = tgt[1]                              # the loop follows the cursor along the edge
+                pl = loop_preview(obj, e_, self.to2d, loop_t(e_, self.to2d, self.mouse, obj), e_.verts[0])
                 for i in range(len(pl) - 1):
                     line(*pl[i], *pl[i + 1], 2.5 * s, (1, 0.8, 0.2, 0.95))
             elif (self.ctrl or self.tab) and not self.shift:
@@ -1837,13 +2595,18 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             if self.shift and not self.ctrl:
                 ring(mx, my, self.radius, 1.2 * s, (0.24, 0.55, 0.99, 0.55 if not self.brushing else 0.9))
             if symmetry_on(obj):
-                from .marking import line as _ln
                 live = L.live_object(bpy.context)
-                mwl = live.matrix_world if live is not None else obj.matrix_world
-                a = self.to2d(mwl @ Vector((0, 0, -1)))
-                b = self.to2d(mwl @ Vector((0, 0, 1)))
-                if a and b:
-                    _ln(*a, *b, 1.2 * s, (0.65, 0.55, 0.99, 0.5))      # the mirror plane, edge-on hint
+                mwl = sym_frame(obj, live)
+                ai = 'XYZ'.index(sym_axis_of(obj) or SETTINGS["sym_axis"])
+                r_ = 0.6 * _size_hint(obj)
+                for k in range(3):                       # the mirror plane: its two in-plane axes, faint
+                    if k == ai:
+                        continue
+                    d_ = Vector((0.0, 0.0, 0.0))
+                    d_[k] = r_
+                    a, b = self.to2d(mwl @ -d_), self.to2d(mwl @ d_)
+                    if a and b:
+                        line(*a, *b, 1.2 * s, (0.65, 0.55, 0.99, 0.5))
             le = self._loop_edge(bm) if (self.alt or (self.ctrl and self.shift)) and not getattr(self, 'slide', None) else None
             if le is not None:                          # delete: on an edge, its whole loop goes red
                 for e in edge_loop(le):
@@ -1884,17 +2647,32 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             if self.drag is not None:                 # auto-weld: the vertex it will join lights up
                 bm.verts.ensure_lookup_table()
                 dv = bm.verts[self.drag] if 0 <= self.drag < len(bm.verts) else None
-                t = weld_target(bm, dv, self.to2d, obj)
+                t = weld_target(bm, dv, self.to2d, obj) if SETTINGS["auto_weld"] else None
                 if t is not None:
                     pt = self.to2d(_world(obj, t.co))
                     if pt:
                         ring(pt[0], pt[1], 9 * s, 2.2 * s, (0.3, 0.95, 0.6, 0.95))
+                pd = self.to2d(_world(obj, dv.co)) if dv is not None else None
+                if pd and SETTINGS["auto_weld"]:          # the weld tolerance, around the vertex being moved
+                    ring(pd[0], pd[1], _weld_px(), 1.0 * s, (0.3, 0.95, 0.6, 0.35))
+            if self.drag is not None or self.edrag is not None:
+                lbl = f"Weld {int(_weld_px())} px" if SETTINGS["auto_weld"] else "Auto-weld off"
+                _hud_tag(mx + 14 * s, my - 22 * s, lbl, s)
             ring(mx, my, 7 * s, 1.8 * s, col)
             for v in bm.verts:
                 if not v.link_edges:
                     p = self.to2d(_world(obj, v.co))
                     if p:
                         hud.rrect(p[0] - 4 * s, p[1] - 4 * s, 8 * s, 8 * s, 4 * s, (0.24, 0.55, 0.99, 0.95))
+            if _plane_mode[0] and SETTINGS["depth_lock"] and SETTINGS["depth_point"] is not None:
+                pdp = self.to2d(SETTINGS["depth_point"])         # where the locked depth was taken
+                if pdp:
+                    ring(pdp[0], pdp[1], 6 * s, 1.6 * s, (0.98, 0.75, 0.25, 0.9))
+            import time
+            if time.monotonic() - getattr(self, "_r_arm", 0.0) <= R_CONFIRM_S:
+                _hud_tag(mx + 14 * s, my + 14 * s, "Press R again to relax everything", s, warn=True)
+            self._draw_modes(s)
+            draw_menu(self, s)
         except Exception as e:
             print("Mako quad draw:", e)
 
@@ -1918,14 +2696,49 @@ class MODPRO_OT_retopo_relax(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (MODPRO_OT_quad_draw, MODPRO_OT_retopo_relax)
+class MODPRO_OT_reenter_tool(bpy.types.Operator):
+    """Back into the last Mako drawing tool (Maya's Y: re-enter the last tool). Active with Maya navigation on"""
+    bl_idname = "modpro.reenter_tool"
+    bl_label = "Re-enter Last Tool"
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        # off: the key falls through to Blender's own Y (Split in Edit Mode)
+        return (_last_tool[0] is not None and _maya_nav() and context.area is not None
+                and context.area.type == 'VIEW_3D')
+
+    def invoke(self, context, event):
+        mod, name = _last_tool[0].split(".", 1)
+        try:
+            return getattr(getattr(bpy.ops, mod), name)('INVOKE_DEFAULT')
+        except (AttributeError, RuntimeError):
+            return {'CANCELLED'}
+
+
+classes = (MODPRO_OT_quad_draw, MODPRO_OT_retopo_relax, MODPRO_OT_reenter_tool)
+_keymaps = []
 
 
 def register():
     for c in classes:
         bpy.utils.register_class(c)
+    try:
+        kc = bpy.context.window_manager.keyconfigs.addon
+    except AttributeError:
+        kc = None
+    if kc:
+        for name in ("Mesh", "Object Mode"):
+            km = kc.keymaps.new(name=name, space_type='EMPTY')
+            _keymaps.append((km, km.keymap_items.new(MODPRO_OT_reenter_tool.bl_idname, 'Y', 'PRESS')))
 
 
 def unregister():
+    for km, kmi in _keymaps:
+        try:
+            km.keymap_items.remove(kmi)
+        except Exception:
+            pass
+    _keymaps.clear()
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

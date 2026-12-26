@@ -34,8 +34,10 @@ def live_object(context=None):
 # Surface queries (only on the live object)
 # ---------------------------------------------------------------------------
 
-def ray_live(context, origin_w, dir_w, live=None):
-    """Ray against the live object only. Returns (location, normal) in world space or None."""
+def ray_live(context, origin_w, dir_w, live=None, backfaces=True):
+    """Ray against the live object only. Returns (location, normal) in world space or None.
+    backfaces=False: faces turned away from the ray are passed through (the inside of an open part, the far
+    wall seen through a hole), like Maya's Quad Draw with "snap to back faces" off."""
     live = live or live_object(context)
     if live is None:
         return None
@@ -45,11 +47,16 @@ def ray_live(context, origin_w, dir_w, live=None):
     mwi = mw.inverted()
     o_l = mwi @ origin_w
     d_l = (mwi.to_3x3() @ dir_w).normalized()
-    ok, loc, nor, _i = ev.ray_cast(o_l, d_l)
-    if not ok:
-        return None
-    n_w = (mwi.to_3x3().transposed() @ nor).normalized()
-    return mw @ loc, n_w
+    eps = 1e-5 * max(max(live.dimensions), 1e-3)
+    for _ in range(16):
+        ok, loc, nor, _i = ev.ray_cast(o_l, d_l)
+        if not ok:
+            return None
+        if backfaces or nor.dot(d_l) <= 0.0:
+            n_w = (mwi.to_3x3().transposed() @ nor).normalized()
+            return mw @ loc, n_w
+        o_l = loc + d_l * eps                    # a back face: look further along the ray
+    return None
 
 
 def closest_live(context, point_w, live=None):
@@ -99,12 +106,64 @@ def _restore_snap(scene):
     del scene["modpro_snap_backup"]
 
 
+WIRE_FACE_LIMIT = 150_000       # Auto: a denser part (a sculpt) doesn't get the wireframe, only the tint
+LIVE_TINT = (0.62, 0.86, 1.0, 1.0)  # a light blue tint (seen in Object colour shading)
+WIRE_MODES = [('AUTO', "Auto", "Wireframe on light parts only (not on dense sculpts)"),
+              ('ON', "On", "Always show the wireframe on the live part"),
+              ('OFF', "Off", "Never show the wireframe, only the tint")]
+
+
+def wire_wanted(obj, mode='AUTO'):
+    """Should the live part show its wireframe? Auto: only when it is light enough to stay readable/fast."""
+    if mode == 'ON':
+        return True
+    if mode == 'OFF':
+        return False
+    try:
+        return len(obj.data.polygons) <= WIRE_FACE_LIMIT
+    except AttributeError:
+        return False
+
+
+def _live_look(obj, scene, on):
+    """Turns the live look on (tint, wireframe as wanted) or gives the part its own look back."""
+    if on:
+        if "modpro_live_look" not in obj:
+            obj["modpro_live_look"] = json.dumps({"wire": bool(obj.show_wire), "color": list(obj.color)})
+        obj.show_wire = wire_wanted(obj, getattr(scene, "modpro_live_wire", 'AUTO'))
+        obj.color = LIVE_TINT
+        return
+    raw = obj.get("modpro_live_look")
+    if raw:
+        try:
+            d = json.loads(raw)
+            obj.show_wire = bool(d.get("wire", False))
+            obj.color = d.get("color", (1, 1, 1, 1))
+        except (ValueError, TypeError):
+            obj.show_wire = False
+        del obj["modpro_live_look"]
+    else:
+        obj.show_wire = False
+
+
+def set_wire_mode(context, mode):
+    """Live wireframe Auto / On / Off; the live part follows at once."""
+    scene = context.scene
+    try:
+        scene.modpro_live_wire = mode
+    except (AttributeError, TypeError):
+        return
+    live = live_object(context)
+    if live is not None:
+        live.show_wire = wire_wanted(live, mode)
+
+
 def set_live(context, obj):
     scene = context.scene
     old = live_object(context)
     if old is not None:
         old.hide_select = False
-        old.show_wire = False
+        _live_look(old, scene, False)
         old.show_in_front = False
     if obj is None:
         scene.modpro_live = None
@@ -114,7 +173,7 @@ def set_live(context, obj):
         _backup_snap(scene)
     scene.modpro_live = obj
     obj.hide_select = True          # nao seleciona sem querer, mas continua recebendo snap
-    obj.show_wire = True
+    _live_look(obj, scene, True)    # light tint; the wireframe only where it helps (not on a huge sculpt)
     obj.select_set(False)
     ts = scene.tool_settings
     ts.use_snap = True
@@ -146,6 +205,23 @@ class MODPRO_OT_make_live(bpy.types.Operator):
             bpy.ops.object.mode_set(mode='OBJECT')
         set_live(context, obj)
         self.report({'INFO'}, f"{obj.name} is live: moved parts and vertices now stick to it")
+        return {'FINISHED'}
+
+
+class MODPRO_OT_live_wire(bpy.types.Operator):
+    """Live part wireframe: Auto (not on dense sculpts) → On → Off"""
+    bl_idname = "modpro.live_wire"
+    bl_label = "Live Wireframe"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    mode: EnumProperty(name="Wireframe", items=WIRE_MODES + [('CYCLE', "Next", "")], default='CYCLE')
+
+    def execute(self, context):
+        cur = getattr(context.scene, "modpro_live_wire", 'AUTO')
+        order = [m[0] for m in WIRE_MODES]
+        mode = order[(order.index(cur) + 1) % len(order)] if self.mode == 'CYCLE' else self.mode
+        set_wire_mode(context, mode)
+        self.report({'INFO'}, f"Live wireframe: {mode.title()}")
         return {'FINISHED'}
 
 
@@ -269,16 +345,27 @@ class MODPRO_OT_place_on_live(bpy.types.Operator):
         return {'PASS_THROUGH'}
 
 
-classes = (MODPRO_OT_make_live, MODPRO_OT_live_off, MODPRO_OT_stick_to_live, MODPRO_OT_place_on_live)
+classes = (MODPRO_OT_make_live, MODPRO_OT_live_off, MODPRO_OT_live_wire, MODPRO_OT_stick_to_live,
+           MODPRO_OT_place_on_live)
+
+
+def _wire_update(self, context):
+    live = live_object(context)
+    if live is not None:
+        live.show_wire = wire_wanted(live, self.modpro_live_wire)
 
 
 def register():
     for c in classes:
         bpy.utils.register_class(c)
     bpy.types.Scene.modpro_live = PointerProperty(type=bpy.types.Object)
+    bpy.types.Scene.modpro_live_wire = EnumProperty(name="Live Wireframe", items=WIRE_MODES, default='AUTO',
+                                                    update=_wire_update,
+                                                    description="Wireframe on the live part (Auto: not on dense sculpts)")
 
 
 def unregister():
+    del bpy.types.Scene.modpro_live_wire
     del bpy.types.Scene.modpro_live
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

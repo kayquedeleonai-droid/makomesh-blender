@@ -2,6 +2,18 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.62.0: Quad Draw at Maya parity
+
+- Ctrl+click inserts a loop where the cursor is along the edge (preview follows); Ctrl+middle-click inserts it centered.
+- Relax modes (M): Auto-Lock, Interior, Border, All. Shift+middle-drag relaxes only the selection. R needs a second press to relax everything.
+- Symmetry on X, Y or Z (Shift+X), in Object or World space (Ctrl+X); points near the plane snap onto it and the mirrored half keeps its vertex order.
+- Plane mode: D locks the depth at the 3D cursor, Ctrl+D at the hovered vertex; unlocked, near and far points are no longer averaged (no more nose-from-cheek depth).
+- Right click opens a Quad Draw options menu (auto-weld, weld tolerance, relax mode, symmetry, surface offset, snap to back faces, plane/surface, depth lock). Enter ends the tool; Y re-enters it (with Maya navigation on).
+- Weld tolerance in pixels, shown as a ring while dragging; auto-weld can be turned off. Surface offset adjustable; snap to back faces toggle.
+- Make Live adds a light tint instead of forcing a wireframe on heavy sculpts (wireframe only up to 150k faces, or on demand).
+- With Maya navigation off, Alt+click no longer deletes faces (Ctrl+Shift does; Alt-delete is an option).
+- Contours on open meshes keep their ends; ring count changes after undo no longer duplicate a ring.
+
 ## 0.61.10: Clearer icons
 
 - 26 icons redrawn so none look alike at panel size: Vent, Spring, Mirror X/Y/Z (one shared glyph), Apply Location/Rotation/Scale, Flatten vs Push, Smooth vs Wave, Inset, Hole, Retopo, Deform, Lattice, Grid, Make Live, Local, Torus, Ellipse, Wire, Solid, Sphere.
