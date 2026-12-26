@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.67.0
+
+- **Smart Inset: Spread mode (new default).** On dense rounded corners every outer vertex keeps its own inner vertex: no merges, no crossings, and the inner corner stays round in proportion to the outer one. Where nothing is squeezed the result is exactly Blender's inset. C in the modal cycles Spread / Collapse / Clamp.
+- **Auto Quads**: one-click quad retopology (face target, hard-edge angle, symmetry, guide strokes, adaptive density), 100k–2M triangle sources in seconds.
+- **Patch Patterns**: fill a border with grid or 1/2/3-pole layouts; mouse wheel cycles them (Shift+wheel inside Quad Draw).
+- **Bake from Live**: normal/AO maps from the high mesh onto the retopo, with UVs made if missing and a preview material.
+- **Auto Seams + UV**: seams from patches, sharp edges and angle; even texel density, packed 0–1 or UDIM; checker preview.
+- **Autosave**: recovery copies every 3 minutes, without touching the open file; Ctrl+S is safe inside tools.
+
 ## 0.66.0
 
 - **Quad Cage**: turns a boolean result into an all-quad, manifold cage ready for subdivision. Hard edges are found by angle or by sharp / bevel weight / crease marks; holes get evenly spaced loops; support loops (or creases) keep edges hard after SubD. The design is kept hidden, and Cage → Design goes back.

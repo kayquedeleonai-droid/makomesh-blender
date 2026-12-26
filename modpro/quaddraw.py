@@ -1569,6 +1569,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         _sync_shrinkwrap(self.obj)
         self._handle = bpy.types.SpaceView3D.draw_handler_add(self._draw, (), 'WINDOW', 'POST_PIXEL')
         context.window_manager.modal_handler_add(self)
+        from . import autosave; autosave.session_begin("quad_draw")
         self._status(context)
         return {'RUNNING_MODAL'}
 
@@ -1636,6 +1637,7 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
         bmesh.update_edit_mesh(self.obj.data, loop_triangles=True, destructive=True)
 
     def _finish(self, context):
+        from . import autosave; autosave.session_end("quad_draw")
         _plane_mode[0] = False
         if self._handle is not None:
             bpy.types.SpaceView3D.draw_handler_remove(self._handle, 'WINDOW')
@@ -1723,6 +1725,9 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
                 self.region.tag_redraw()
                 return {'PASS_THROUGH'}                   # Mako's panel / windows handle it
         self._ui_hover = False
+        from . import autosave
+        if autosave.handle_save_key(self, context, event):
+            return {'RUNNING_MODAL'}
         self.mouse = (event.mouse_x - self.region.x, event.mouse_y - self.region.y)
         self.shift, self.ctrl, self.alt = event.shift, event.ctrl, event.alt
         self.pressure = getattr(event, "pressure", 1.0) or 1.0     # tablet pen: harder = stronger relax
@@ -1734,6 +1739,10 @@ class MODPRO_OT_quad_draw(bpy.types.Operator):
             if event.type in {'ESC', 'RIGHTMOUSE'}:
                 return {'RUNNING_MODAL'}
         if getattr(self, 'patch', None):
+            if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and event.value == 'PRESS' and event.shift:
+                from . import patterns as PP
+                PP.qd_cycle(self, context, 1 if event.type == 'WHEELUPMOUSE' else -1)
+                return {'RUNNING_MODAL'}
             if event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'NUMPAD_PLUS', 'NUMPAD_MINUS'} and event.value == 'PRESS':
                 step = 1 if event.type in {'WHEELUPMOUSE', 'NUMPAD_PLUS'} else -1
                 self._patch_span(context, step, turn=not event.ctrl)   # wheel turns the grid, Ctrl+wheel its shape

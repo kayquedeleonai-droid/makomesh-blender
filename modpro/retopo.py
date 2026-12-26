@@ -234,7 +234,8 @@ def report(bm, src_bm, src_bvh):
     }
 
 
-def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', relax=6, seed=0, _mode='SYM'):
+def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', relax=6, seed=0, _mode='SYM',
+                 voxel_div=5.0):
     """Build '<name> Retopo' from the design. Returns (object, report) or (None, error message).
     With symmetry, three ways are tried until the result is clean (manifold, closed, no self-intersections):
     SYM = QuadriFlow's symmetric mode, then made exactly symmetric (symmetrize); HALF = quads on the +half with the
@@ -264,7 +265,7 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
     # the next, so a few slightly different grids are tried.
     base = me.copy()
     big = max(work.dimensions) or 1.0
-    voxel0 = max(edge_length / 5.0, big / 380.0)
+    voxel0 = max(edge_length / voxel_div, big / 380.0)     # voxel_div: voxels per quad edge (Auto Quads: fewer)
     area = sum(f.calc_area() for f in src_bm.faces)
     target = max(24, int(area / (edge_length * edge_length)))
     ok = False
@@ -355,7 +356,8 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
                 bpy.data.meshes.remove(data)
             src.select_set(True)
             context.view_layer.objects.active = src
-            return smart_retopo(context, src, edge_length, keep_sharp, symmetry, relax, seed, _mode=nxt)
+            return smart_retopo(context, src, edge_length, keep_sharp, symmetry, relax, seed, _mode=nxt,
+                                voxel_div=voxel_div)
     mark_sharp(bm)
     rep = report(bm, src_bm, src_bvh)
     bm.to_mesh(me)

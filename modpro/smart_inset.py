@@ -17,11 +17,20 @@ only steps in where they are not:
 
 Collapse mode does 1 + 2 (even thickness, short edges merge); Clamp mode never changes the topology: vertices stop
 where they would collide (like Bevel's Clamp Overlap). With nothing to fix the result is exactly Blender's Inset.
+
+Spread mode (the default) starts from the Collapse result and then gives every outer vertex its own inner vertex
+again (a clean 1:1 quad strip, nothing welded). Where a rounded corner (a run of vertices that each turn a little)
+would be squeezed - its inner radius R - t falling under SPREAD_K x R, or its vertices merged - the inner corner
+becomes a fillet of radius SPREAD_K x R tangent to the two even-offset lines next to it, and the run's vertices are
+laid on it by a mix of their turning angle and their arc length (for a circular corner: matched angles, so the rungs
+of the strip are rays of the homothety between both arcs and can't cross). Straight neighbours inside the fillet's
+reach join the run; sharp corners stay sharp. Every run is checked like the rest; one that can't be made clean with
+a smaller radius keeps the Collapse result. With no squeezed corner the result is exactly Blender's Inset.
 """
 
 import heapq
 import json
-from math import sqrt
+from math import atan2, cos, radians, sin, sqrt, tan
 
 import bmesh
 import bpy
@@ -30,6 +39,9 @@ from mathutils import Vector
 
 END_SNAP = 1.02               # edges that would end shorter than 2 % of their length are collapsed too
 ENGINE_KEY = "inset"          # key in a History step's `data` JSON: "smart" (default) or "blender"
+SPREAD_K = 0.35               # Spread: an inner corner keeps at least 35 % of its outer radius
+CURVE_TURN = radians(40.0)    # Spread: vertices turning less than this are samples of a curve (a rounded corner)
+MODES = ('SPREAD', 'COLLAPSE', 'CLAMP')
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -37,7 +49,8 @@ ENGINE_KEY = "inset"          # key in a History step's `data` JSON: "smart" (de
 # ---------------------------------------------------------------------------------------------------------------
 
 def step_options(p):
-    """Options of an INSET History step: engine ('smart' | 'blender'), even (bool), mode ('COLLAPSE' | 'CLAMP')."""
+    """Options of an INSET History step: engine ('smart' | 'blender'), even (bool), mode ('SPREAD' | 'COLLAPSE' |
+    'CLAMP'). A step without options ("" - every step made before Spread existed) keeps Collapse."""
     raw = getattr(p, "data", "") or ""
     opts = {}
     if raw.startswith("{"):
@@ -49,9 +62,9 @@ def step_options(p):
             "mode": opts.get("mode", "COLLAPSE")}
 
 
-def pack_options(engine="smart", even=True, mode="COLLAPSE"):
+def pack_options(engine="smart", even=True, mode="SPREAD"):
     if engine == "smart" and even and mode == "COLLAPSE":
-        return ""                                    # the default: nothing stored
+        return ""                                    # the old default: nothing stored (old steps read the same)
     return json.dumps({ENGINE_KEY: engine, "even": bool(even), "mode": mode})
 
 
@@ -436,13 +449,485 @@ class _Check:
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# Spread: 1:1 inner loop, squeezed rounded corners become proportional fillets
+# ---------------------------------------------------------------------------------------------------------------
+
+def _inner_loops(bm, mset, src):
+    """Ordered inner loops: cycles of moved vertices linked through their rim quads (src a, src b, b, a).
+    Loops that aren't simple cycles (a boundary vertex used twice...) are left out."""
+    adj = {}
+    for f in bm.faces:
+        if len(f.verts) != 4:
+            continue
+        idx = [v.index for v in f.verts]
+        mv = [i for i in idx if i in mset]
+        if len(mv) != 2:
+            continue
+        a, b = mv
+        sa, sb = src.get(a), src.get(b)
+        if sa is None or sb is None or {i for i in idx if i not in mset} != {sa, sb}:
+            continue
+        adj.setdefault(a, set()).add(b)
+        adj.setdefault(b, set()).add(a)
+    loops, seen = [], set()
+    for i in adj:
+        if i in seen or len(adj[i]) != 2:
+            continue
+        loop, prev, cur, ok = [i], None, i, True
+        seen.add(i)
+        while True:
+            if len(adj.get(cur, ())) != 2:
+                ok = False
+                break
+            nx = sorted(x for x in adj[cur] if x != prev)
+            n = nx[0]
+            if n == i:
+                break
+            if n in seen:
+                ok = False
+                break
+            loop.append(n)
+            seen.add(n)
+            prev, cur = cur, n
+        if ok and len(loop) >= 3:
+            loops.append(loop)
+    return loops
+
+
+def _rot(v, a):
+    c, s = cos(a), sin(a)
+    return (v[0] * c - v[1] * s, v[0] * s + v[1] * c)
+
+
+def _spread_runs(loop, P0, Q, B, vnorm, link, k):
+    """Runs of one loop to lay on fillets, and the new points of their vertices.
+    loop: ordered moved vertices; P0: their start points (the outer loop); Q: their inner points so far;
+    B: Blender's move vectors (they tell the inside); link[i]: edge i (vertex i -> i+1) folded or merged, so it
+    must lie inside a run; k: inner radius / outer radius. Returns ([(members, {vertex: Vector})], failed runs)."""
+    n = len(loop)
+    p = [P0[m] for m in loop]
+    q = [Q[m] for m in loop]
+    N = []
+    for i, m in enumerate(loop):
+        # the surface normal from the loop's own tangent and Blender's (in-surface) move: walls of a depth inset
+        # don't tilt it, and the inside is always on the left
+        nn = (p[(i + 1) % n] - p[i - 1]).cross(B[m])
+        vn = vnorm.get(m, Vector((0, 0, 1)))
+        if nn.length < 1e-9 * max(B[m].length * (p[(i + 1) % n] - p[i - 1]).length, 1e-30):
+            nn = vn
+        N.append(nn.normalized() if nn.length > 0 else Vector((0, 0, 1)))
+    sg = 0.0                     # + when the inside (where the vertices move) is on the left of the loop
+    for i in range(n):
+        sg += N[i].dot((p[(i + 1) % n] - p[i - 1]).cross(B[loop[i]]))
+    sg = 1.0 if sg >= 0 else -1.0
+    el = [(p[(i + 1) % n] - p[i]).length for i in range(n)]         # edge i: vertex i -> i+1
+    tl = [(q[i] - p[i]).length for i in range(n)]
+    alpha, rad = [0.0] * n, [float("inf")] * n
+    for i in range(n):
+        e1, e2 = p[i] - p[i - 1], p[(i + 1) % n] - p[i]
+        e1 = e1 - N[i] * e1.dot(N[i])
+        e2 = e2 - N[i] * e2.dot(N[i])
+        if e1.length < 1e-15 or e2.length < 1e-15:
+            continue
+        a = sg * atan2(N[i].dot(e1.cross(e2)), e1.dot(e2))
+        alpha[i] = a
+        if a > 1e-9:
+            rad[i] = min(e1.length, e2.length) / (2.0 * tan(0.5 * a))
+    teff = sorted(tl)[n // 2]
+    flag = [link[i - 1] or link[i] or
+            (0.0 < alpha[i] <= CURVE_TURN and rad[i] * (1.0 - k) < max(tl[i], 0.5 * teff)) for i in range(n)]
+    if not any(flag):
+        return [], 0
+
+    def linked(i):
+        j = (i + 1) % n
+        if not (flag[i] and flag[j]):
+            return False
+        if link[i]:
+            return True
+        return el[i] <= 3.0 * max(min(el[i - 1], el[j]), 1e-12)     # a long edge between two corners: apart
+
+    lk = [linked(i) for i in range(n)]
+    if all(lk):
+        return [], (1 if any(link) else 0)     # the whole loop is one squeezed curve: nothing to anchor to
+    start = next(i for i in range(n) if not lk[i - 1])
+    runs, cur = [], []
+    for idx in [(start + t) % n for t in range(n)]:
+        if not flag[idx] or (cur and not lk[cur[-1]]):
+            if len(cur) >= 2:
+                runs.append(cur)
+            cur = [idx] if flag[idx] else []
+            continue
+        cur.append(idx)
+    if len(cur) >= 2:
+        runs.append(cur)
+    failed = 0
+    for i in range(n):          # a folded/merged edge no run can hold: this loop can't be made 1:1 here
+        if link[i] and not any(i in r and (i + 1) % n in r for r in runs):
+            failed += 1
+    owner = {}
+    for ri, r in enumerate(runs):
+        for idx in r:
+            owner[idx] = ri
+    geo = {}
+    for ri, r in enumerate(runs):
+        g = _run_geo(ri, r, n, p, q, N, el, alpha, sg, k, owner)
+        if g is None:
+            failed += 1
+            for idx in r:
+                if owner.get(idx) == ri:
+                    owner[idx] = -1          # blocks its neighbours like a sharp corner
+            continue
+        geo[ri] = g
+    out = []
+    for ri, g in geo.items():
+        tau = g["r"] * tan(0.5 * g["th"])
+        for side in ("a", "b"):
+            nb = g[side]
+            o = owner.get(nb)
+            if o is not None and o != ri and o in geo:
+                tau = min(tau, 0.48 * (g["X3"] - geo[o]["X3"]).length)       # two fillets share this edge
+            elif o is not None or abs(alpha[nb]) > CURVE_TURN:
+                tau = min(tau, g["lam_" + side] - g["gap"])                  # a sharp corner stays put
+        if tau <= 0:
+            failed += 1
+            continue
+        g["tau"] = tau
+        g["r"] = tau / tan(0.5 * g["th"])
+        pos = _lay_run(g, p, q, el, alpha, sg, loop)
+        if pos is None:
+            failed += 1
+            continue
+        out.append(([loop[i] for i in g["run"]], pos))
+    return out, failed
+
+
+def _run_geo(ri, seed, n, p, q, N, el, alpha, sg, k, owner):
+    """Frame, offset lines, corner point and fillet radius of a run; free straight neighbours inside the
+    fillet's reach join it (the radius comes from the curved seed only)."""
+    run = list(seed)
+    S = sum(el[run[t]] for t in range(len(run) - 1))
+    turn = sum(alpha[i] for i in run) - 0.5 * (alpha[run[0]] + alpha[run[-1]])
+    Rc = S / turn if turn > 1e-6 else S / max(sum(alpha[i] for i in run), 1e-6)
+    r = k * Rc
+    Nn = Vector((0.0, 0.0, 0.0))
+    for i in run:
+        Nn += N[i]
+    if Nn.length < 1e-12:
+        return None
+    Nn.normalize()
+    ex, ey = _basis(Nn)
+    O = sum((q[i] for i in run), Vector()) / len(run)
+
+    def to2(v):
+        d = v - O
+        return (d.dot(ex), d.dot(ey))
+
+    def perp(d):
+        return (-sg * d[1], sg * d[0])
+
+    for _grow in range(n):
+        a, b = (run[0] - 1) % n, (run[-1] + 1) % n
+        if a == b or a in run or b in run or len(run) >= n - 1:
+            return None
+        pa, pi, pj, pb = to2(p[a]), to2(p[run[0]]), to2(p[run[-1]]), to2(p[b])
+        qa, qb = to2(q[a]), to2(q[b])
+        din = (pi[0] - pa[0], pi[1] - pa[1])
+        dout = (pb[0] - pj[0], pb[1] - pj[1])
+        li, lo = sqrt(din[0] ** 2 + din[1] ** 2), sqrt(dout[0] ** 2 + dout[1] ** 2)
+        if li < 1e-15 or lo < 1e-15:
+            return None
+        din, dout = (din[0] / li, din[1] / li), (dout[0] / lo, dout[1] / lo)
+        nin, nout = perp(din), perp(dout)
+        # offset lines through the neighbours' own inner points (their real distance: caps, uneven...)
+        dist_in = (qa[0] - pa[0]) * nin[0] + (qa[1] - pa[1]) * nin[1]
+        dist_out = (qb[0] - pb[0]) * nout[0] + (qb[1] - pb[1]) * nout[1]
+        A = (pa[0] + dist_in * nin[0], pa[1] + dist_in * nin[1])
+        Bp = (pb[0] + dist_out * nout[0], pb[1] + dist_out * nout[1])
+        cr = din[0] * dout[1] - din[1] * dout[0]
+        th = sg * atan2(cr, din[0] * dout[0] + din[1] * dout[1])
+        if th < 0.05 or th > radians(160.0):
+            return None
+        s_ = ((Bp[0] - A[0]) * dout[1] - (Bp[1] - A[1]) * dout[0]) / cr
+        X = (A[0] + s_ * din[0], A[1] + s_ * din[1])
+        tau = r * tan(0.5 * th)
+        lam_a = -((qa[0] - X[0]) * din[0] + (qa[1] - X[1]) * din[1])      # > 0: before the corner
+        lam_b = (qb[0] - X[0]) * dout[0] + (qb[1] - X[1]) * dout[1]       # > 0: after it
+        gap = 0.25 * (r * th) / (len(run) + 1)
+        grew = False
+        for side, lam in (("a", lam_a), ("b", lam_b)):
+            if lam >= tau + gap:
+                continue
+            nb = a if side == "a" else b
+            if owner.get(nb) is None and abs(alpha[nb]) <= CURVE_TURN:
+                if side == "a":
+                    run.insert(0, a)
+                else:
+                    run.append(b)
+                owner[nb] = ri
+                grew = True
+                break
+        if not grew:
+            break
+    else:
+        return None
+    return dict(run=run, a=a, b=b, O=O, Nn=Nn, ex=ex, ey=ey, din=din, dout=dout, X=X, th=th, r=r,
+                lam_a=lam_a, lam_b=lam_b, gap=gap, X3=O + ex * X[0] + ey * X[1])
+
+
+def _lay_run(g, p, q, el, alpha, sg, loop):
+    """Points of a run's vertices on its fillet: half their turning angle, half their arc length."""
+    run, th, r, tau = g["run"], g["th"], g["r"], g["tau"]
+    if r <= 0:
+        return None
+    m = len(run)
+    tot = sum(max(alpha[i], 0.0) for i in run)
+    cum, ua = 0.0, []
+    for i in run:
+        ai = max(alpha[i], 0.0)
+        ua.append((cum + 0.5 * ai) / tot if tot > 1e-12 else 0.5)
+        cum += ai
+    lens = [0.0]
+    for t in range(m - 1):
+        lens.append(lens[-1] + el[run[t]])
+    Sall = lens[-1]
+    h = 0.5 * Sall / max(m - 1, 1)
+    ul = [(c + h) / (Sall + 2 * h) if Sall > 1e-15 else (t + 1) / (m + 1) for t, c in enumerate(lens)]
+    u = [0.5 * (x + y) for x, y in zip(ua, ul)]
+    gu = 0.35 / (m + 1)                     # inner spacing never under 35 % of an even split
+    for t in range(m):
+        lo = (gu * 0.5) if t == 0 else u[t - 1] + gu
+        u[t] = max(u[t], lo)
+    hi = 1.0 - 0.5 * gu
+    if u[-1] > hi:                          # pushed past the end: squeeze back into [u0, hi]
+        u0, u1 = u[0], u[-1]
+        if u0 >= hi:
+            return None
+        u = [u0 + (x - u0) * (hi - u0) / (u1 - u0) if u1 > u0 else u0 for x in u]
+    X, din = g["X"], g["din"]
+    T1 = (X[0] - tau * din[0], X[1] - tau * din[1])
+    nc = (-sg * din[1], sg * din[0])
+    C = (T1[0] + r * nc[0], T1[1] + r * nc[1])
+    v0 = (T1[0] - C[0], T1[1] - C[1])
+    O, Nn, ex, ey = g["O"], g["Nn"], g["ex"], g["ey"]
+    ha = (q[g["a"]] - O).dot(Nn)
+    hb = (q[g["b"]] - O).dot(Nn)
+    pos = {}
+    for t, i in enumerate(run):
+        w = _rot(v0, sg * u[t] * th)
+        pos[loop[i]] = O + ex * (C[0] + w[0]) + ey * (C[1] + w[1]) + Nn * (ha + (hb - ha) * u[t])
+    return pos
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # public: inset on a bmesh
 # ---------------------------------------------------------------------------------------------------------------
 
+def _micro_spread(lp, Qc, P0, root, f):
+    """Last resort before welding: each merge group of the Collapse loop is spread along the two Collapse edges at
+    its point, over a fraction f of their lengths (never more than the group's own outer length)."""
+    n = len(lp)
+    roots = [root[i] for i in lp]
+    if len(set(roots)) < 3:
+        return None
+    start = next(t for t in range(n) if roots[t] != roots[t - 1])
+    order = [(start + t) % n for t in range(n)]
+    groups, cur = [], [order[0]]
+    for t in order[1:]:
+        if roots[t] == roots[cur[-1]]:
+            cur.append(t)
+        else:
+            groups.append(cur)
+            cur = [t]
+    groups.append(cur)
+    pos = {}
+    for gi, g in enumerate(groups):
+        if len(g) < 2:
+            continue
+        X = Qc[lp[g[0]]]
+        qa = Qc[lp[groups[gi - 1][-1]]]
+        qb = Qc[lp[groups[(gi + 1) % len(groups)][0]]]
+        da, db = (X - qa).length, (qb - X).length
+        if da < 1e-12 or db < 1e-12:
+            return None
+        S = sum((P0[lp[g[t + 1]]] - P0[lp[g[t]]]).length for t in range(len(g) - 1))
+        tau = min(f * da, f * db, 0.5 * S) if S > 0 else min(f * da, f * db)
+        A = X + (qa - X) * (tau / da)
+        Bq = X + (qb - X) * (tau / db)
+        m = len(g)
+        for t, idx in enumerate(g):
+            u = (t + 1) / (m + 1) * 2.0          # 0..2 along A -> X -> B
+            pos[lp[idx]] = A.lerp(X, u) if u <= 1.0 else X.lerp(Bq, u - 1.0)
+    return pos or None
+
+
+def _uv_fits(bm, faces):
+    """Per selected face and UV map: the affine map (face plane -> UV) that fits its corners, if it fits well
+    (a planar face unwrapped without distortion). Spread moves inner vertices a long way: their UVs follow it."""
+    fits = {}
+    layers = list(bm.loops.layers.uv.values())
+    if not layers:
+        return fits
+    for f in faces:
+        if len(f.verts) < 3:
+            continue
+        n = f.normal if f.normal.length > 0.5 else _newell([v.co for v in f.verts]).normalized()
+        ex, ey = _basis(n)
+        o = f.calc_center_median()
+        xy = [((l.vert.co - o).dot(ex), (l.vert.co - o).dot(ey)) for l in f.loops]
+        sxx = sum(x * x for x, y in xy)
+        sxy = sum(x * y for x, y in xy)
+        syy = sum(y * y for x, y in xy)
+        det = sxx * syy - sxy * sxy
+        if abs(det) < 1e-24:
+            continue
+        mx = sum(x for x, y in xy) / len(xy)
+        my = sum(y for x, y in xy) / len(xy)
+        per = []
+        for lay in layers:
+            uv = [l[lay].uv.copy() for l in f.loops]
+            mu = sum((u for u in uv), Vector((0.0, 0.0))) / len(uv)
+            coef = []
+            for c in range(2):
+                bx = sum(x * (u[c] - mu[c]) for (x, y), u in zip(xy, uv))
+                by = sum(y * (u[c] - mu[c]) for (x, y), u in zip(xy, uv))
+                coef.append(((bx * syy - by * sxy) / det, (by * sxx - bx * sxy) / det))
+            err = max(abs(mu[c] + coef[c][0] * (x - mx) + coef[c][1] * (y - my) - u[c])
+                      for (x, y), u in zip(xy, uv) for c in range(2))
+            span = max(max(u[c] for u in uv) - min(u[c] for u in uv) for c in range(2))
+            per.append((lay, mu, coef) if err <= 1e-3 * max(span, 1e-9) else None)
+        fits[f] = (o, ex, ey, mx, my, per)
+    return fits
+
+
+def _uv_apply(bm, v, fits):
+    """New UVs of a moved inner vertex from the affine map of the inner face it belongs to."""
+    if not fits:
+        return
+    own = [f for f in v.link_faces if f in fits]
+    if not own:
+        return
+    for l in v.link_loops:
+        f = l.face if l.face in fits else own[0]
+        o, ex, ey, mx, my, per = fits[f]
+        x, y = (v.co - o).dot(ex) - mx, (v.co - o).dot(ey) - my
+        for item in per:
+            if item is None:
+                continue
+            lay, mu, coef = item
+            l[lay].uv = (mu[0] + coef[0][0] * x + coef[0][1] * y, mu[1] + coef[1][0] * x + coef[1][1] * y)
+
+
+def _flat_check(check, faces, Pt0, P0, lift):
+    """A depth inset checked from above: every vertex's depth offset (its start point minus where it was before
+    the inset) is taken out, so the strip is checked flat (the walls of a clean flat strip can't cross), with face
+    planes from the flattened barely-inset copy."""
+    def flat(i, co):
+        d = lift.get(i)
+        return co - d if d is not None else co
+    fn = []
+    for fi, idx in enumerate(faces):
+        nn = _newell([flat(i, Pt0[i]) for i in idx])
+        fn.append(nn.normalized() if nn.length > 0 else check.fnorm[fi])
+    return _Check(faces, fn, check.size), flat
+
+
+def _spread(bm, moving, mset, src, comp, skip, caps, front, F, P0, B, vnorm, check, vkey, st, flat=None,
+            levels=None):
+    """New inner points {vertex: Vector} (no merges) for the loops that could be spread cleanly.
+    Each loop is tried from its even offset (Blender's points, squeezed corners on fillets) with a shrinking
+    fillet radius, then from the Collapse points; a loop where nothing is clean keeps Collapse.
+    front=None: the pass before any wavefront (F holds Blender's points, nothing is merged)."""
+    loops = _inner_loops(bm, mset, src)
+    root = {i: front.find(i) for i in moving} if front is not None else {i: i for i in moving}
+    members = front.members if front is not None else {}
+    Qc = {i: F[root[i]] for i in moving if comp[i] not in skip}
+    Qb = {i: P0[i] + B[i] * min(caps.get(comp[i], 1.0), 1.0) for i in moving if comp[i] not in skip}
+    mk = {vkey(i) for i in moving if comp[i] not in skip}
+    todo = [lp for lp in loops if all(i in Qc for i in lp)]
+    spread, nruns, failed = {}, 0, 0
+    if levels is None:
+        levels = [("even", SPREAD_K), ("even", SPREAD_K * 0.55), ("even", SPREAD_K * 0.3),
+                  ("collapse", SPREAD_K), ("collapse", SPREAD_K * 0.4),
+                  ("micro", 0.3), ("micro", 0.1), ("micro", 0.03)]
+    for lv, (src_kind, k) in enumerate(levels):
+        if not todo:
+            break
+        cand = []                                  # (loop, {vertex: point}, runs)
+        for lp in todo:
+            n = len(lp)
+            if src_kind == "micro":
+                pos = _micro_spread(lp, Qc, P0, root, k)
+                cand.append((lp, pos, 0))
+                continue
+            if src_kind == "even":
+                Q = Qb
+                link = [(Q[lp[(i + 1) % n]] - Q[lp[i]]).dot(P0[lp[(i + 1) % n]] - P0[lp[i]]) <=
+                        0.02 * (P0[lp[(i + 1) % n]] - P0[lp[i]]).length_squared for i in range(n)]
+            else:
+                Q = Qc
+                link = [root[lp[i]] == root[lp[(i + 1) % n]] for i in range(n)]
+            runs, fl = _spread_runs(lp, P0, Q, B, vnorm, link, k)
+            if fl or not runs:
+                if not any(link) and not runs:
+                    continue                       # nothing squeezed: the loop keeps its points
+                cand.append((lp, None, 0))
+                continue
+            pos = {i: Q[i] for i in lp} if src_kind == "even" else {}
+            for mem, pp in runs:
+                pos.update(pp)
+            if src_kind == "collapse":             # only whole merge groups may be split
+                ms = set(pos)
+                if not all(set(members.get(root[i], [i])) <= ms for i in ms):
+                    cand.append((lp, None, 0))
+                    continue
+            cand.append((lp, pos, len(runs)))
+        trial = dict(spread)
+        for _lp, pos, _n in cand:
+            if pos:
+                trial.update(pos)
+
+        def key(v, _t=trial):
+            return v if v in _t else vkey(v)
+
+        F2 = dict(F)
+        F2.update(trial)
+        if flat is not None:
+            F2 = {i: flat(i, co) for i, co in F2.items()}
+        bad = check.bad(key, F2, mk | set(trial)) if trial else set()
+        nxt = []
+        for lp, pos, nr in cand:
+            if pos and not any(i in bad for i in pos):
+                spread.update(pos)
+                nruns += nr
+            else:
+                nxt.append(lp)
+        todo = nxt
+    failed = len(todo)
+    st.update(spread_runs=st.get("spread_runs", 0) + nruns, spread_failed=failed)
+    return spread
+
+
+class _NoFront:
+    """Stands in for the wavefront when Spread laid every loop straight from the even offset."""
+    merges = freezes = 0
+
+    def __init__(self):
+        self.members = {}
+
+    def find(self, i):
+        return i
+
+    def key(self, i):
+        return i
+
+
 def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, even=True, relative=False,
-             boundary=True, mode='COLLAPSE', stats=None):
+             boundary=True, mode='SPREAD', stats=None):
     """Inset `faces` of `bm` without self-intersections. Returns the inner faces (the original faces, now inset).
-    `stats` (a dict) gets: merges, freezes, clamped (vertices pulled back), scale (global fallback factor)."""
+    mode: 'SPREAD' (default, 1:1 strip, rounded corners kept proportional), 'COLLAPSE' or 'CLAMP'.
+    `stats` (a dict) gets: merges (wavefront merges), welded (vertices really welded in the result), freezes,
+    clamped (vertices pulled back), scale (global fallback factor), spread_runs / spread_failed (Spread)."""
     faces = [f for f in faces if f.is_valid]
     if not faces:
         return []
@@ -460,6 +945,7 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
         f[lay] = 1 if f.index in fsel else 0
     for i, v in enumerate(bm.verts):
         v[vlay] = i + 1                      # new vertices copy their source's id: used to match copies
+    orig_co = {i + 1: v.co.copy() for i, v in enumerate(bm.verts)} if mode == 'SPREAD' and depth else {}
     target = bm
 
     def _inner(work=None):
@@ -510,6 +996,7 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     bm.faces.ensure_lookup_table()
     _run_blender(bm, [bm.faces[i] for i in fidx], T, depth, individual, outset, even, relative, boundary)
     # the same inset on the caller's bmesh (keeps every layer: UVs, shape keys...); matched to `bm` at the end
+    uvfit = _uv_fits(target, faces) if mode == 'SPREAD' else {}
     _run_blender(target, faces, T, depth, individual, outset, even, relative, boundary)
     bm.verts.index_update()
     bm.faces.index_update()
@@ -605,15 +1092,37 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
 
     check = _Check(faces_l, fnorm, size)
     st = stats if stats is not None else {}
+    chk, flat = check, None
+    if mode == 'SPREAD' and abs(depth) > 1e-12:
+        vl_f = bm.verts.layers.int.get("_si_vid")
+        lift = {}
+        for i in range(len(P0)):
+            o = orig_co.get(bm.verts[i][vl_f])
+            if o is not None and (P0[i] - o).length > size * 1e-7:
+                lift[i] = P0[i] - o
+        chk, flat = _flat_check(check, faces_l, Pt0, P0, lift)
+    B = [P1[i] - P0[i] for i in range(len(P1))]
+    pre = None
+    if mode == 'SPREAD':
+        # first straight from the even offset (Blender's points + fillets): no wavefront needed when it's clean
+        Fb = {i: (P1[i] if i in mset else P0[i]) for i in range(len(P0))}
+        stp = {}
+        sp = _spread(bm, moving, mset, src, comp, set(), {}, None, Fb, P0, B, vnorm, chk, lambda v: v, stp, flat,
+                     levels=[("even", SPREAD_K), ("even", SPREAD_K * 0.55), ("even", SPREAD_K * 0.3)])
+        if not stp.get("spread_failed"):
+            Fb.update(sp)
+            Fc = {i: flat(i, co) for i, co in Fb.items()} if flat is not None else Fb
+            if not chk.bad(lambda v: v, Fc, mset):
+                pre = (sp, Fb, stp.get("spread_runs", 0))
     caps = {}
     F = None
     front = None
-    B = [P1[i] - P0[i] for i in range(len(P1))]
     clamped = set()
     clean = False
     skip = set()
-    for _attempt in range(24):
-        front = _Front(moving, P0, B, nbrs, faces_l, faces_of, dict(vnorm), mode, comp, caps)
+    for _attempt in range(0 if pre else 24):
+        front = _Front(moving, P0, B, nbrs, faces_l, faces_of, dict(vnorm),
+                       'COLLAPSE' if mode == 'SPREAD' else mode, comp, caps)
         front.eps_len = size * 1e-6
         front.run()
         if front.blocked:
@@ -668,9 +1177,25 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
             caps[c] = caps.get(c, 1.0) * 0.7
             if caps[c] * T < gmin and c in skippable:
                 caps[c] = 0.0
+    if pre:
+        front, clean = _NoFront(), True
+        F = pre[1]
     scale = min(caps.values()) if caps else 1.0
     st.update(merges=front.merges, freezes=front.freezes, clamped=len(clamped), scale=scale,
               clean=bool(clean), skipped=len(skip))
+
+    # Spread: every vertex its own inner point again; squeezed rounded corners become proportional fillets
+    spread = {}
+    if pre:
+        spread = pre[0]
+        st.update(spread_runs=pre[2], spread_failed=0)
+    elif mode == 'SPREAD' and clean:
+        spread = _spread(bm, moving, mset, src, comp, skip, caps, front, F, P0, B, vnorm, chk, vkey, st, flat)
+    welded = 0
+    for g, mem in front.members.items():
+        if len(mem) > 1 and front.find(g) == g and comp[g] not in skip and g not in spread:
+            welded += len(mem) - 1
+    st["welded"] = welded
 
     # match the caller's vertices to the worked copy (same inset: same points and ids, maybe another order)
     from mathutils.kdtree import KDTree
@@ -714,9 +1239,17 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
         if comp[i] in skip:
             targetmap[tmap[i]] = tmap[src[i]]
         else:
-            tmap[i].co = F[front.find(i)]
+            if i in spread:
+                tv = tmap[i]
+                d = spread[i] - tv.co
+                for sl in target.verts.layers.shape.values():     # shape keys move along with the base
+                    tv[sl] = tv[sl] + d
+                tv.co = spread[i]
+                _uv_apply(target, tv, uvfit)
+            else:
+                tmap[i].co = F[front.find(i)]
     for g, mem in front.members.items():
-        if len(mem) > 1 and front.find(g) == g and comp[g] not in skip:
+        if len(mem) > 1 and front.find(g) == g and comp[g] not in skip and g not in spread:
             tv = tmap[g]
             for m in mem:
                 if m != g:
@@ -778,9 +1311,9 @@ def _sel_center_2d(context, obj, bm):
 
 
 class MODPRO_OT_smart_inset(bpy.types.Operator):
-    """Inset that never folds: short edges merge, crowded vertices stop before they cross.
+    """Inset that never folds: every vertex keeps its own inner vertex, rounded corners stay rounded in proportion.
     Mouse = thickness, Ctrl = depth, wheel/B/I = individual or region, Alt = outset, E = even thickness,
-    C = collapse or clamp, Shift = precise, click/Enter = done, Esc = cancel"""
+    C = spread / collapse / clamp, Shift = precise, click/Enter = done, Esc = cancel"""
     bl_idname = "modpro.smart_inset"
     bl_label = "Smart Inset"
     bl_options = {'REGISTER', 'UNDO'}
@@ -792,7 +1325,9 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
     outset: BoolProperty(name="Outset", default=False, description="Grow the region outwards instead")
     even: BoolProperty(name="Even Thickness", default=True,
                        description="Keep the rim the same width at corners (Blender's Offset Even)")
-    mode: EnumProperty(name="Overlap", default='COLLAPSE', items=[
+    mode: EnumProperty(name="Overlap", default='SPREAD', items=[
+        ('SPREAD', "Spread", "Every vertex keeps its own inner vertex (clean quad strip); squeezed rounded corners "
+                             "stay rounded in proportion instead of merging"),
         ('COLLAPSE', "Collapse", "Short edges merge and the inset goes on with an even rim (straight skeleton)"),
         ('CLAMP', "Clamp", "Nothing merges: vertices stop where they would cross (like Bevel's Clamp Overlap)")])
     engine: EnumProperty(name="Engine", default='SMART', items=[
@@ -847,7 +1382,7 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
         if self._use_history(context):
             from . import history
             st = history.add_step(context, 'INSET', thickness=max(self.thickness, 1e-4), depth=self.depth,
-                                  inset_individual=self.individual, outset=self.outset)
+                                  inset_individual=self.individual, outset=self.outset, data=self._data())
             if st is not None:
                 self._set_step(st)
                 return {'FINISHED'}
@@ -894,7 +1429,7 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
         if self._use_history(context):
             from . import history
             st = history.add_step(context, 'INSET', thickness=1e-4, depth=0.0,
-                                  inset_individual=self.individual, outset=self.outset)
+                                  inset_individual=self.individual, outset=self.outset, data=self._data())
             if st is not None:
                 self.step_index = list(obj.modpro_hist.steps).index(st)
                 self._set_step(st)
@@ -964,7 +1499,7 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
                 self._refresh(context)
                 return {'RUNNING_MODAL'}
             if event.type == 'C':
-                self.mode = 'CLAMP' if self.mode == 'COLLAPSE' else 'COLLAPSE'
+                self.mode = MODES[(MODES.index(self.mode) + 1) % len(MODES)]
                 self._refresh(context)
                 return {'RUNNING_MODAL'}
             if event.type in {'LEFTMOUSE', 'RET', 'NUMPAD_ENTER', 'SPACE'}:

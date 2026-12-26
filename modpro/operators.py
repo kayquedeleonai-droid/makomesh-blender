@@ -505,7 +505,8 @@ class MODPRO_OT_inset(ModProEditOp, bpy.types.Operator):
     individual: BoolProperty(name="Individual Faces", default=False)
     outset: BoolProperty(name="Outset", default=False)
     engine: EnumProperty(name="Engine", default='SMART', items=[
-        ('SMART', "Smart Inset", "Never folds: short edges merge, crowded vertices stop before they cross"),
+        ('SMART', "Smart Inset", "Never folds: every vertex keeps its own inner vertex, rounded corners stay "
+                                 "rounded in proportion"),
         ('BLENDER', "Blender Inset", "Blender's own Inset (can overlap on dense or concave faces)")])
 
     def execute(self, context):
@@ -513,13 +514,11 @@ class MODPRO_OT_inset(ModProEditOp, bpy.types.Operator):
             self.report({'WARNING'}, "Select faces to inset")
             return {'CANCELLED'}
         from . import tweak
+        from . import smart_inset
+        # the step stores its engine/mode: Spread for Smart (a step without data keeps Collapse), or Blender's
         st = tweak.start(context, 'INSET', thickness=self.thickness, depth=self.depth,
-                    inset_individual=self.individual, outset=self.outset)
-        if st is not None and self.engine == 'BLENDER':
-            from . import smart_inset
-            from . import history
-            st.data = smart_inset.pack_options("blender")
-            history.replay(context.active_object, check_manual=False)     # rebuild with Blender's Inset
+                         inset_individual=self.individual, outset=self.outset,
+                         data=smart_inset.pack_options("blender" if self.engine == 'BLENDER' else "smart"))
         if st is None:
             self.report({'WARNING'}, "The current selection doesn't work for this action")
             return {'CANCELLED'}

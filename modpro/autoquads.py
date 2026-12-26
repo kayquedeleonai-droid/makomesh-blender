@@ -1,0 +1,725 @@
+"""Auto Quads: one click from a dense sculpt / scan / AI mesh to clean, even quads.
+
+  1. proxy      the source is decimated in C to a light copy (millions of triangles -> a few hundred thousand)
+  2. quads      Smart Retopo on the proxy: watertight voxel copy, QuadriFlow at the target face count (hard edges
+                kept by QuadriFlow, symmetry X with a welded seam)
+  3. back       every quad vertex is put back on the ORIGINAL surface (not the proxy), the quads are evened out
+                along it, and pulled onto the original's hard edges (found by angle) and corners
+  4. guides     Quad Draw strokes / an existing retopo's open edges, sharp or seam edges become edge paths of the
+                result (the closest edge path is snapped onto each stroke)
+  5. adaptive   more quads where the surface bends: the vertices slide toward curved areas (density follows
+                curvature, the topology stays all quads)
+The source stays as the hidden reference (Back to Design / Redo / Compare work as for Smart Retopo); the time of
+every step is reported."""
+import heapq
+import math
+import time
+
+import bpy
+import bmesh
+import numpy as np
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
+
+from . import retopo as R
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# source data in numpy (fast on millions of triangles)
+# ---------------------------------------------------------------------------------------------------------------
+
+def mesh_arrays(me):
+    nv, ne, nl, npoly = len(me.vertices), len(me.edges), len(me.loops), len(me.polygons)
+    co = np.empty(nv * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    ev = np.empty(ne * 2, np.int32)
+    me.edges.foreach_get("vertices", ev)
+    le = np.empty(nl, np.int32)
+    me.loops.foreach_get("edge_index", le)
+    ls = np.empty(npoly, np.int32)
+    me.polygons.foreach_get("loop_start", ls)
+    lt = np.empty(npoly, np.int32)
+    me.polygons.foreach_get("loop_total", lt)
+    pn = np.empty(npoly * 3, np.float32)
+    me.polygons.foreach_get("normal", pn)
+    return co.reshape(-1, 3), ev.reshape(-1, 2), le, ls, lt, pn.reshape(-1, 3)
+
+
+def tri_count(me):
+    lt = np.empty(len(me.polygons), np.int32)
+    me.polygons.foreach_get("loop_total", lt)
+    return int((lt - 2).sum())
+
+
+def hard_features(me, angle, scale=(1.0, 1.0, 1.0), cap=200000):
+    """Hard edges of a mesh (face angle > angle) as segments (in the scaled frame) and corner points (3+ hard
+    edges meet). All numpy."""
+    co, ev, le, ls, lt, pn = mesh_arrays(me)
+    if not len(le):
+        return [], []
+    face_of_loop = np.repeat(np.arange(len(ls)), lt)
+    order = np.argsort(le, kind='stable')
+    f_sorted = face_of_loop[order]
+    counts = np.bincount(le, minlength=len(ev))
+    starts = np.concatenate(([0], np.cumsum(counts)[:-1]))
+    two = np.nonzero(counts == 2)[0]
+    fa = f_sorted[starts[two]]
+    fb = f_sorted[starts[two] + 1]
+    cosang = np.einsum('ij,ij->i', pn[fa], pn[fb])
+    hard = two[cosang < math.cos(angle)]
+    if len(hard) > cap:                                   # a noisy scan: the strongest ones only
+        hard = hard[np.argsort(cosang[np.searchsorted(two, hard)])[:cap]]
+    s = np.array(scale, np.float32)
+    a = co[ev[hard, 0]] * s
+    b = co[ev[hard, 1]] * s
+    segs = [(Vector(p), Vector(q)) for p, q in zip(a.tolist(), b.tolist())]
+    vc = np.bincount(ev[hard].ravel(), minlength=len(co))
+    corners = [Vector(p) for p in (co[vc >= 3] * s).tolist()]
+    return segs, corners
+
+
+class FrameBVH:
+    """Nearest point on the original surface for points given in the retopo's scaled frame."""
+
+    def __init__(self, bvh, scale):
+        self.bvh = bvh
+        self.s = Vector(scale)
+        self.si = Vector([1.0 / x if x else 1.0 for x in scale])
+
+    def find_nearest(self, co):
+        p = Vector((co.x * self.si.x, co.y * self.si.y, co.z * self.si.z))
+        hit = self.bvh.find_nearest(p)
+        if hit[0] is None:
+            return hit
+        q = Vector((hit[0].x * self.s.x, hit[0].y * self.s.y, hit[0].z * self.s.z))
+        n = Vector((hit[1].x * self.si.x, hit[1].y * self.si.y, hit[1].z * self.si.z)).normalized()
+        return q, n, hit[2], (q - co).length
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# guides
+# ---------------------------------------------------------------------------------------------------------------
+
+def guide_object(context, src, name=""):
+    """The mesh whose strokes guide the quads: by name, else a Quad Draw / retopo mesh stuck to this source."""
+    if name:
+        o = bpy.data.objects.get(name)
+        return o if o is not None and o.type == 'MESH' and o is not src else None
+    for o in context.scene.objects:
+        if o is src or o.type != 'MESH':
+            continue
+        for m in o.modifiers:
+            if m.type == 'SHRINKWRAP' and m.target is src:
+                return o
+        if o.get("modpro_retopo_guide_of") == src.name:
+            return o
+    return None
+
+
+def guide_polylines(obj, to_frame):
+    """Stroke chains of the guide mesh (wire edges, open borders, edges marked sharp or seam) as point lists in
+    the retopo frame. Chains break where more than two stroke edges meet."""
+    me = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    edges = [e for e in bm.edges if e.is_wire or e.is_boundary or e.seam or not e.smooth]
+    adj = {}
+    for e in edges:
+        for v in e.verts:
+            adj.setdefault(v, []).append(e)
+    used = set()
+    lines = []
+    mw = obj.matrix_world
+
+    def walk(v, e):
+        pts = [v]
+        while True:
+            used.add(e)
+            w = e.other_vert(v)
+            pts.append(w)
+            nxt = [x for x in adj[w] if x not in used]
+            if len(adj[w]) != 2 or not nxt:
+                return pts
+            v, e = w, nxt[0]
+
+    for v in adj:                                   # chains from ends / junctions first, then closed loops
+        if len(adj[v]) != 2:
+            for e in adj[v]:
+                if e not in used:
+                    lines.append(walk(v, e))
+    for e in edges:
+        if e not in used:
+            lines.append(walk(e.verts[0], e))
+    out = [[to_frame @ (mw @ v.co) for v in pts] for pts in lines if len(pts) >= 2]
+    bm.free()
+    return out
+
+
+def _poly_kd(lines, step):
+    samples = []
+    for li, pts in enumerate(lines):
+        for i in range(len(pts) - 1):
+            a, b = pts[i], pts[i + 1]
+            n = max(1, int((b - a).length / step))
+            for k in range(n + 1):
+                samples.append((a.lerp(b, k / n), li, i))
+    kd = KDTree(max(1, len(samples)))
+    for j, (p, _li, _i) in enumerate(samples):
+        kd.insert(p, j)
+    kd.balance()
+    return kd, samples
+
+
+def snap_guides(bm, lines, edge_length):
+    """Each stroke becomes an edge path: the cheapest path (length, plus distance from the stroke) between the
+    vertices nearest its ends, its vertices put onto the stroke. Returns the set of locked vertices."""
+    from mathutils.geometry import intersect_point_line
+    locked = set()
+    if not lines or not len(bm.verts):
+        return locked
+    bm.verts.ensure_lookup_table()
+    vkd = KDTree(len(bm.verts))
+    for v in bm.verts:
+        vkd.insert(v.co, v.index)
+    vkd.balance()
+    for pts in lines:
+        kd, samples = _poly_kd([pts], edge_length * 0.25)
+
+        def dist(p):
+            _c, j, d = kd.find(p)
+            return d if d is not None else 1e9
+        # waypoints every ~3 edges along the stroke: the path goes through each
+        L = sum((pts[i + 1] - pts[i]).length for i in range(len(pts) - 1))
+        n = max(1, int(L / (edge_length * 3)))
+        way = []
+        i = 0
+        targets = [L * k / n for k in range(n + 1)]
+        seg_start = 0.0
+        for tgt in targets:
+            while i < len(pts) - 2 and seg_start + (pts[i + 1] - pts[i]).length < tgt:
+                seg_start += (pts[i + 1] - pts[i]).length
+                i += 1
+            sl = (pts[i + 1] - pts[i]).length or 1.0
+            way.append(pts[i].lerp(pts[i + 1], max(0.0, min(1.0, (tgt - seg_start) / sl))))
+        wv = []
+        for p in way:
+            _c, idx, _d = vkd.find(p)
+            if idx is not None and (not wv or wv[-1] is not bm.verts[idx]):
+                wv.append(bm.verts[idx])
+        path = [wv[0]] if wv else []
+        for a, b in zip(wv, wv[1:]):
+            seg = _dijkstra(a, b, dist, edge_length)
+            path += seg[1:]
+        for v in path:
+            _c, j, _d = kd.find(v.co)
+            if j is None:
+                continue
+            p0, _li, si = samples[j]
+            a, b = pts[si], pts[min(si + 1, len(pts) - 1)]
+            q, t = intersect_point_line(v.co, a, b)
+            t = max(0.0, min(1.0, t))
+            v.co = a.lerp(b, t)
+            locked.add(v)
+    return locked
+
+
+def _dijkstra(a, b, dist, L):
+    best = {a: 0.0}
+    prev = {}
+    pq = [(0.0, id(a), a)]
+    while pq:
+        d, _i, v = heapq.heappop(pq)
+        if v is b:
+            break
+        if d > best.get(v, 1e30):
+            continue
+        for e in v.link_edges:
+            w = e.other_vert(v)
+            mid = (v.co + w.co) / 2
+            c = e.calc_length() * (1.0 + 6.0 * dist(mid) / L)
+            nd = d + c
+            if nd < best.get(w, 1e30):
+                best[w] = nd
+                prev[w] = v
+                heapq.heappush(pq, (nd, id(w), w))
+    if b not in best:
+        return [a]
+    out = [b]
+    while out[-1] is not a:
+        out.append(prev[out[-1]])
+    return list(reversed(out))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# adaptive density (r-adaptivity: the same quads, slid toward curved areas)
+# ---------------------------------------------------------------------------------------------------------------
+
+def curvature(bm):
+    """Per vertex: how fast the normal turns (radians per unit length), lightly smoothed."""
+    bm.normal_update()
+    k = {}
+    for v in bm.verts:
+        acc, n = 0.0, 0
+        for e in v.link_edges:
+            w = e.other_vert(v)
+            L = e.calc_length()
+            if L > 1e-12:
+                acc += v.normal.angle(w.normal, 0.0) / L
+                n += 1
+        k[v] = acc / n if n else 0.0
+    for _ in range(2):
+        k = {v: (k[v] + sum(k[e.other_vert(v)] for e in v.link_edges)) / (1 + len(v.link_edges)) for v in bm.verts}
+    return k
+
+
+def adapt_density(bm, surf, strength=0.5, iterations=16, locked=()):
+    """Weighted even-out: edges in curved areas pull harder (become shorter), flat areas get bigger quads."""
+    if strength <= 0:
+        return
+    locked = set(locked)
+    k = curvature(bm)
+    vals = sorted(k.values())
+    med = vals[len(vals) // 2] or 1e-9
+    w = {v: (1.0 + 2.0 * strength * min(4.0, k[v] / med)) ** 2 for v in bm.verts}
+    free = [v for v in bm.verts if v not in locked and not v.is_boundary]
+    for _ in range(iterations):
+        bm.normal_update()
+        new = {}
+        for v in free:
+            tot, acc = 0.0, Vector()
+            for e in v.link_edges:
+                u = e.other_vert(v)
+                we = (w[v] + w[u]) / 2
+                acc += u.co * we
+                tot += we
+            if tot <= 0:
+                continue
+            d = acc / tot - v.co
+            d -= v.normal * d.dot(v.normal)
+            new[v] = v.co + d * 0.5
+        for v, co in new.items():
+            hit = surf.find_nearest(co)
+            v.co = hit[0] if hit[0] is not None else co
+
+
+def _bad_faces(bm, surf, min_angle=0.35):
+    """Faces folded against the source surface, or with a corner sharper than min_angle (slivers)."""
+    flipped, sliver = [], []
+    bm.normal_update()
+    for f in bm.faces:
+        hit = surf.find_nearest(f.calc_center_median())
+        if hit[1] is not None and f.normal.dot(hit[1]) < 0:
+            flipped.append(f)
+            continue
+        vs = [v.co for v in f.verts]
+        for i in range(len(vs)):
+            a, b = vs[i - 1] - vs[i], vs[(i + 1) % len(vs)] - vs[i]
+            if a.length > 1e-12 and b.length > 1e-12 and a.angle(b) < min_angle:
+                sliver.append(f)
+                break
+    return flipped, sliver
+
+
+def untangle(bm, surf, locked=(), features=(), iterations=8):
+    """Smooth out folded and sliver quads where they are (their points slide to the middle of their neighbours,
+    back on the surface). Feature points move only to unfold a face. Returns (flipped, slivers) left."""
+    locked, features = set(locked), set(features)
+    for _ in range(iterations):
+        flipped, sliver = _bad_faces(bm, surf)
+        if not flipped and not sliver:
+            return 0, 0
+        move = set()
+        for f in flipped:
+            move.update(v for v in f.verts if v not in locked)
+        for f in sliver:
+            move.update(v for v in f.verts if v not in locked and v not in features)
+        ring = set()
+        for v in move:                              # and their neighbours, a little
+            ring.update(e.other_vert(v) for e in v.link_edges)
+        ring = {v for v in ring - move if v not in locked and v not in features and not v.is_boundary}
+        for group, k in ((move, 0.7), (ring, 0.3)):
+            new = {}
+            for v in group:
+                if v.is_boundary or not v.link_edges:
+                    continue
+                avg = sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges)
+                new[v] = v.co.lerp(avg, k)
+            for v, co in new.items():
+                hit = surf.find_nearest(co)
+                v.co = hit[0] if hit[0] is not None else co
+    flipped, sliver = _bad_faces(bm, surf)
+    return len(flipped), len(sliver)
+
+
+def enforce_symmetry(bm, axis='X', tol=None):
+    """Exact mirror: every vertex on the - side takes the mirrored place of its + partner, seam on the plane."""
+    a = 'XYZ'.index(axis)
+    pos = [v for v in bm.verts if v.co[a] > 0]
+    if not pos:
+        return 0
+    kd = KDTree(len(pos))
+    for i, v in enumerate(pos):
+        kd.insert(v.co, i)
+    kd.balance()
+    if tol is None:
+        L = sum(e.calc_length() for e in bm.edges) / max(1, len(bm.edges))
+        tol = L * 0.6
+    n = 0
+    for v in bm.verts:
+        if v.co[a] < 0:
+            m = v.co.copy()
+            m[a] = -m[a]
+            co, i, d = kd.find(m)
+            if co is not None and d < tol:
+                p = pos[i].co.copy()
+                p[a] = -p[a]
+                v.co = p
+                n += 1
+    return n
+
+
+def _pairs(bm, axis):
+    """Mirror partners of a symmetric result: every vertex on the - side with its + side twin, and the seam verts."""
+    a = 'XYZ'.index(axis)
+    pos = [v for v in bm.verts if v.co[a] > 0]
+    if not pos:
+        return [], []
+    kd = KDTree(len(pos))
+    for i, v in enumerate(pos):
+        kd.insert(v.co, i)
+    kd.balance()
+    L = sum(e.calc_length() for e in bm.edges) / max(1, len(bm.edges))
+    pairs, seam = [], []
+    for v in bm.verts:
+        if abs(v.co[a]) < L * 1e-3:
+            seam.append(v)
+        elif v.co[a] < 0:
+            m = v.co.copy()
+            m[a] = -m[a]
+            co, i, d = kd.find(m)
+            if co is not None and d < L * 0.3:
+                pairs.append((pos[i], v))
+    return pairs, seam
+
+
+def _mirror_apply(pairs, seam, axis):
+    a = 'XYZ'.index(axis)
+    for p, q in pairs:
+        c = p.co.copy()
+        c[a] = -c[a]
+        q.co = c
+    for v in seam:
+        v.co[a] = 0.0
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the pipeline
+# ---------------------------------------------------------------------------------------------------------------
+
+def auto_quads(context, src, target_faces=4000, keep_sharp=True, sharp_angle=math.radians(35), symmetry='NONE',
+               guide=None, adaptive=0.0, relax=6, proxy_cap=None, seed=0, voxel_div=3.0):
+    """Returns (object, report) or (None, message)."""
+    T = {}
+    t0 = time.time()
+    scale_m, place_m = R._frames(src)
+    scale = scale_m.to_scale()
+    dg = context.evaluated_depsgraph_get()
+    ev = src.evaluated_get(dg)
+    hm = bpy.data.meshes.new_from_object(ev, depsgraph=dg)
+    tris = tri_count(hm)
+    if tris < 4:
+        bpy.data.meshes.remove(hm)
+        return None, "The mesh has no faces"
+    # 1. proxy
+    t = time.time()
+    cap = proxy_cap or int(max(60000, min(300000, target_faces * 24)))
+    proxy = bpy.data.objects.new(f"{src.name} AQ proxy", hm.copy())
+    proxy.matrix_world = src.matrix_world.copy()
+    (src.users_collection[0] if src.users_collection else context.collection).objects.link(proxy)
+    if tris > cap:                                  # vertex clustering in numpy: seconds, not minutes
+        L0 = math.sqrt(_area(hm, scale) / max(16, target_faces))
+        cluster_proxy(hm, proxy.data, scale, L0 / voxel_div / 1.4)
+    T["proxy"] = time.time() - t
+    T["proxy_tris"] = tri_count(proxy.data)
+    # hard edges of the original (numpy), in the retopo frame
+    t = time.time()
+    segs, corners = hard_features(hm, sharp_angle, scale) if keep_sharp else ([], [])
+    T["features"] = time.time() - t
+    # 2. quads on the proxy
+    t = time.time()
+    area = _area(hm, scale)
+    L = math.sqrt(area / max(16, target_faces))
+    work, rep = R.smart_retopo(context, proxy, L, keep_sharp, symmetry, relax, seed, voxel_div=voxel_div)
+    T["quadriflow"] = time.time() - t
+    pdata = proxy.data
+    bpy.data.objects.remove(proxy)
+    if pdata.users == 0:
+        bpy.data.meshes.remove(pdata)
+    if work is None:
+        bpy.data.meshes.remove(hm)
+        return None, rep
+    # 3. back onto the original surface
+    t = time.time()
+    bvh = BVHTree.FromObject(src, dg)
+    surf = FrameBVH(bvh, scale)
+    bm = bmesh.new()
+    bm.from_mesh(work.data)
+    bm.verts.ensure_lookup_table()
+    pairs, seam = _pairs(bm, symmetry) if symmetry in {'X', 'Y', 'Z'} else ([], [])
+    for v in bm.verts:
+        hit = surf.find_nearest(v.co)
+        if hit[0] is not None:
+            v.co = hit[0]
+    R.relax_project(bm, surf, iterations=max(2, relax // 2), sharp_angle=sharp_angle)
+    if segs:
+        R.snap_features(bm, segs, corners, L)
+    if pairs or seam:
+        _mirror_apply(pairs, seam, symmetry)
+    T["project"] = time.time() - t
+    # 4. guides
+    t = time.time()
+    locked = set()
+    nguides = 0
+    if guide is not None:
+        to_frame = place_m.inverted()                           # world -> the retopo frame
+        lines = guide_polylines(guide, to_frame)
+        if symmetry in {'X', 'Y', 'Z'}:
+            a = 'XYZ'.index(symmetry)
+            mir = []
+            for pts in lines:
+                if all(p[a] >= -L * 0.1 for p in pts):
+                    m = [p.copy() for p in pts]
+                    for p in m:
+                        p[a] = -p[a]
+                    mir.append(m)
+            lines = lines + mir
+        locked = snap_guides(bm, lines, L)
+        nguides = len(lines)
+        if pairs or seam:
+            _mirror_apply(pairs, seam, symmetry)
+    T["guides"] = time.time() - t
+    # 5. adaptive density
+    t = time.time()
+    if adaptive > 0:
+        sharp_v = {v for e in bm.edges if e.is_manifold and e.calc_face_angle(0.0) > sharp_angle for v in e.verts}
+        adapt_density(bm, surf, adaptive, locked=locked | sharp_v | set(seam))
+        if pairs or seam:
+            _mirror_apply(pairs, seam, symmetry)
+    T["adaptive"] = time.time() - t
+    # 6. untangle what the projection / snapping folded
+    t = time.time()
+    feat = {v for e in bm.edges if e.is_manifold and e.calc_face_angle(0.0) > sharp_angle for v in e.verts}
+    left = untangle(bm, surf, locked=locked | set(seam), features=feat)
+    if pairs or seam:
+        _mirror_apply(pairs, seam, symmetry)
+    T["untangle"] = time.time() - t
+    R.mark_sharp(bm, sharp_angle)
+    bm.normal_update()
+    # report against the original
+    t = time.time()
+    res_bvh = BVHTree.FromBMesh(bm)
+    co = np.empty(len(hm.vertices) * 3, np.float32)
+    hm.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)[:: max(1, len(hm.vertices) // 4000)] * np.array(scale, np.float32)
+    dev = [res_bvh.find_nearest(Vector(p))[3] or 0.0 for p in co.tolist()]
+    big = float((co.max(0) - co.min(0)).max()) if len(co) else 1.0
+    kept = _sharp_kept(bm, segs, L) if segs else None
+    T["report"] = time.time() - t
+    faces = len(bm.faces)
+    quads = sum(1 for f in bm.faces if len(f.verts) == 4)
+    bm.to_mesh(work.data)
+    bm.free()
+    work.data.update()
+    bpy.data.meshes.remove(hm)
+    # the result belongs to the original
+    work.name = f"{src.name} Retopo"
+    work.data.name = work.name
+    work[R.SRC_KEY] = src.name
+    src.hide_set(True)
+    src.hide_render = True
+    src["modpro_retopo_hidden"] = True
+    out = {
+        "faces": faces, "quads": quads / faces * 100 if faces else 0.0, "poles": rep.get("poles", 0),
+        "dev_max": max(dev) if dev else 0.0, "dev_pct": (max(dev) / big * 100) if dev and big else 0.0,
+        "dev_mean": sum(dev) / len(dev) if dev else 0.0,
+        "source_tris": tris, "sharp_kept": kept, "folded": left[0], "slivers": left[1], "guides": nguides, "seconds": time.time() - t0, "steps": T,
+        "edge": L,
+    }
+    for k in ("faces", "quads", "dev_pct", "seconds"):
+        work[f"modpro_retopo_{k}"] = out[k]
+    return work, out
+
+
+def triangles(me):
+    """(n, 3) vertex indices: every polygon fanned into triangles."""
+    vi = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", vi)
+    ls = np.empty(len(me.polygons), np.int32)
+    me.polygons.foreach_get("loop_start", ls)
+    lt = np.empty(len(me.polygons), np.int32)
+    me.polygons.foreach_get("loop_total", lt)
+    out = []
+    for k in range(3, int(lt.max()) + 1 if len(lt) else 3):
+        sel = ls[lt == k]
+        for j in range(1, k - 1):
+            out.append(np.stack([vi[sel], vi[sel + j], vi[sel + j + 1]], -1))
+    return np.concatenate(out) if out else np.zeros((0, 3), np.int32)
+
+
+def cluster_proxy(src_me, dst_me, scale, cell):
+    """dst_me = src_me simplified by vertex clustering (cells of `cell` in the scaled frame): the triangles whose
+    corners fall in 3 different cells, once each. A light stand-in for the voxel copy (made watertight there)."""
+    co = np.empty(len(src_me.vertices) * 3, np.float64)
+    src_me.vertices.foreach_get("co", co)
+    s = np.array(scale, np.float64)
+    P = co.reshape(-1, 3) * s
+    key = np.floor(P / cell).astype(np.int64)
+    key -= key.min(0)
+    dims = key.max(0) + 1
+    flat = (key[:, 0] * dims[1] + key[:, 1]) * dims[2] + key[:, 2]
+    uniq, inv = np.unique(flat, return_inverse=True)
+    cnt = np.bincount(inv)
+    rep = np.stack([np.bincount(inv, P[:, k]) for k in range(3)], -1) / cnt[:, None]
+    T = inv[triangles(src_me)]
+    ok = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])
+    T = T[ok]
+    srt = np.sort(T, 1)
+    _u, first = np.unique(srt, axis=0, return_index=True)
+    T = T[np.sort(first)]
+    dst_me.clear_geometry()
+    dst_me.vertices.add(len(rep))
+    dst_me.vertices.foreach_set("co", (rep / s).astype(np.float32).ravel())
+    dst_me.loops.add(len(T) * 3)
+    dst_me.loops.foreach_set("vertex_index", T.astype(np.int32).ravel())
+    dst_me.polygons.add(len(T))
+    dst_me.polygons.foreach_set("loop_start", np.arange(0, len(T) * 3, 3, dtype=np.int32))
+    dst_me.update(calc_edges=True)
+    return len(T)
+
+
+def _area(me, scale):
+    co, ev, le, ls, lt, pn = mesh_arrays(me)
+    # fan triangles of every polygon
+    vi = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", vi)
+    s = np.array(scale, np.float32)
+    P = co * s
+    first = np.repeat(ls, lt - 2)
+    off = np.concatenate([np.arange(1, t - 1) for t in lt]) if len(lt) < 50000 else None
+    if off is None:                                         # big meshes are triangles almost always
+        tri = lt == 3
+        a = P[vi[ls[tri]]]
+        b = P[vi[ls[tri] + 1]]
+        c = P[vi[ls[tri] + 2]]
+        area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1).sum()
+        rest = np.nonzero(~tri)[0]
+        for p in rest.tolist():
+            pts = P[vi[ls[p]:ls[p] + lt[p]]]
+            for k in range(1, len(pts) - 1):
+                area += 0.5 * np.linalg.norm(np.cross(pts[k] - pts[0], pts[k + 1] - pts[0]))
+        return float(area)
+    a = P[vi[first]]
+    b = P[vi[first + off]]
+    c = P[vi[first + off + 1]]
+    return float(0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1).sum())
+
+
+def _sharp_kept(bm, segs, L, samples=3000):
+    """Share of the original's hard-edge length that has a result edge on it (within 15% of an edge)."""
+    pts = []
+    step = max(1, len(segs) // samples)
+    for a, b in segs[::step]:
+        pts.append((a + b) / 2)
+    if not pts:
+        return None
+    edges = [e for e in bm.edges]
+    kd = KDTree(len(edges) * 3)
+    for i, e in enumerate(edges):
+        a, b = e.verts[0].co, e.verts[1].co
+        for k, t in enumerate((0.25, 0.5, 0.75)):
+            kd.insert(a.lerp(b, t), i * 3 + k)
+    kd.balance()
+    from mathutils.geometry import intersect_point_line
+    ok = 0
+    for p in pts:
+        best = 1e9
+        for _co, j, _d in kd.find_n(p, 6):
+            e = edges[j // 3]
+            q, t = intersect_point_line(p, e.verts[0].co, e.verts[1].co)
+            t = max(0.0, min(1.0, t))
+            best = min(best, (e.verts[0].co.lerp(e.verts[1].co, t) - p).length)
+        ok += best < L * 0.15
+    return ok / len(pts) * 100
+
+
+class MODPRO_OT_auto_quads(bpy.types.Operator):
+    """One click from a dense sculpt, scan or AI mesh to clean quads: target face count, hard edges kept,
+symmetry, your Quad Draw strokes as guides, more quads where it bends. Works on millions of triangles"""
+    bl_idname = "modpro.auto_quads"
+    bl_label = "Auto Quads"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    target_faces: IntProperty(name="Faces", default=4000, min=50, soft_max=50000, max=500000,
+                              description="About how many quads the result has")
+    keep_sharp: BoolProperty(name="Keep Hard Edges", default=True)
+    sharp_angle: FloatProperty(name="Hard Angle", default=math.radians(35), min=math.radians(5),
+                               max=math.radians(120), subtype='ANGLE',
+                               description="Edges bent more than this are hard edges: quads line up on them")
+    symmetry: EnumProperty(name="Symmetry", default='NONE', items=[
+        ('NONE', "None", ""), ('X', "X", "Same quads on both sides of the part's X"),
+        ('Y', "Y", ""), ('Z', "Z", "")])
+    use_guides: BoolProperty(name="Use Strokes as Guides", default=True,
+                             description="Quad Draw strokes / a retopo mesh stuck to this part: its open edges and "
+                                         "sharp/seam edges become edge paths of the result")
+    guide: StringProperty(name="Guide Mesh", default="", description="Empty: found by itself")
+    adaptive: FloatProperty(name="Adaptive", default=0.0, min=0.0, max=1.0, subtype='FACTOR',
+                            description="More quads where the surface bends, fewer on flat areas")
+    relax: IntProperty(name="Relax", default=6, min=0, max=30)
+    seed: IntProperty(name="Variation", default=0, min=0)
+
+    @classmethod
+    def poll(cls, context):
+        o = context.active_object
+        return o is not None and o.type == 'MESH' and context.mode == 'OBJECT'
+
+    def execute(self, context):
+        o = context.active_object
+        src = R.source_of(o)
+        if src is not None:                         # redo from the design
+            data = o.data
+            bpy.data.objects.remove(o)
+            if data.users == 0:
+                bpy.data.meshes.remove(data)
+            src.hide_set(False)
+        else:
+            src = o
+        g = guide_object(context, src, self.guide) if self.use_guides else None
+        work, rep = auto_quads(context, src, self.target_faces, self.keep_sharp, self.sharp_angle, self.symmetry,
+                               g, self.adaptive, self.relax, seed=self.seed)
+        if work is None:
+            self.report({'WARNING'}, rep)
+            return {'CANCELLED'}
+        for x in context.selected_objects:
+            x.select_set(False)
+        work.select_set(True)
+        context.view_layer.objects.active = work
+        sk = f" · hard edges {rep['sharp_kept']:.0f}%" if rep.get("sharp_kept") is not None else ""
+        gd = f" · {rep['guides']} guide strokes" if rep["guides"] else ""
+        self.report({'INFO'}, f"{rep['source_tris']:,} tris → {rep['faces']:,} faces ({rep['quads']:.0f}% quads)"
+                              f"{sk}{gd} in {rep['seconds']:.1f} s")
+        return {'FINISHED'}
+
+
+classes = (MODPRO_OT_auto_quads,)
+
+
+def register():
+    for c in classes:
+        bpy.utils.register_class(c)
+
+
+def unregister():
+    for c in reversed(classes):
+        bpy.utils.unregister_class(c)

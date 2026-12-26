@@ -117,3 +117,17 @@ NEW_TOOLS += [
     ("retopo", "Cage → Design", "modpro.quad_cage_back", "eye",
      "Delete the Quad Cage and show the design it was built from"),
 ]
+NEW_TOOLS += [   # retopo + texturing pipeline (autoquads.py, patterns.py, uvtools.py, bake.py)
+    ("retopo", "Auto Quads", "modpro.auto_quads", "quads",
+     "One click from a dense sculpt / scan / AI mesh (millions of triangles) to clean quads: face count, hard "
+     "edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"),
+    ("retopo", "Patch Patterns", "modpro.patch_pattern_modal", "gridfill",
+     "Mouse by a hole (or select its border): fill it with quads and wheel through the layouts — grid, 1, 2 or 3 "
+     "poles. Click/Enter keeps, Esc takes it out"),
+    ("acabamento", "Auto Seams + UV", "modpro.auto_seams_uv", "mark_seam",
+     "Seams on patch borders, hard edges and by angle (balls and tubes opened by themselves), unwrap, the same "
+     "texel density everywhere, pack in 0-1 or UDIM tiles"),
+    ("acabamento", "Bake from Live", "modpro.bake_from_live", "bake",
+     "One click: normal map (tangent) + AO from the Live / sculpt mesh onto this retopo. UVs if none, measured "
+     "cage, images saved next to the .blend, preview material"),
+]
