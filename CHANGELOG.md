@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.64.4: Fixes from the QA review
+
+- Sheet Rig: opening the split editor on a sheet made of several images (or converted from old Front/Side photos) and pressing Enter no longer deletes the views of the other images.
+- Bake Sheet Scale no longer scales a linked duplicate that isn't built on the sheet, nor shrinks non-mesh objects.
+- Favorite keys: digits typed into a 3D text stay digits; 1/2/3 stay smooth preview when Maya keys use them (and Alt+1/2/3 when favorites are on Alt); holding a key runs the favorite once.
+
 ## 0.64.3: Drawers close when you click away
 
 - A Pivot drawer (Origin, Cursor, Mirror…) closes with a click anywhere outside it — elsewhere in the panel or in the viewport — or with Esc; no need to press its close button.

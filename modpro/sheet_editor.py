@@ -40,11 +40,19 @@ class EditorState:
         self.hover = None
         self.drag = None
         self.msg = ""
-        if len(sheet.views) and all(S.view_image(sheet, it) is self.image for it in sheet.views):
-            for it in sheet.views:
+        if self.image is None and len(sheet.views):
+            self.image = S.view_image(sheet, sheet.views[0])
+        # several images (separate photos, converted references): edit the views of this image, keep the others
+        mine = [it for it in sheet.views if S.view_image(sheet, it) is self.image]
+        self.others = [dict(view=it.view, image=it.image, crop=list(it.crop), flip=it.flip, top=it.bar_top,
+                            bottom=it.bar_bottom, center=it.center, depth=it.depth, scale=it.scale,
+                            pivot=list(it.pivot), offset=list(it.offset), show=it.show)
+                       for it in sheet.views if S.view_image(sheet, it) is not self.image]
+        if mine:
+            for it in mine:
                 self.boxes.append(dict(crop=list(it.crop), view=it.view, flip=it.flip, top=it.bar_top,
                                        bottom=it.bar_bottom, center=it.center))
-        else:
+        elif not self.others:
             self.auto()
         self.fit()
 
@@ -302,8 +310,15 @@ class EditorState:
         sh = self.sheet
         old = {it.view: (it.depth,) for it in sh.views}
         sh.views.clear()
+        for o in getattr(self, "others", []):           # views from other images: back exactly as they were
+            it = sh.views.add()
+            it.view, it.image, it.crop, it.flip = o['view'], o['image'], o['crop'], o['flip']
+            it.bar_top, it.bar_bottom, it.center, it.depth = o['top'], o['bottom'], o['center'], o['depth']
+            it.scale, it.pivot, it.offset, it.show = o['scale'], o['pivot'], o['offset'], o['show']
         for b in self.boxes:
             it = sh.views.add()
+            if self.image is not None and self.image is not sh.image:
+                it.image = self.image
             it.view = b['view']
             it.crop = b['crop']
             it.flip = b['flip']

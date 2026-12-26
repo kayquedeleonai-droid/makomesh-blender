@@ -5753,10 +5753,20 @@ def _fav_key_here(context, event):
     in Edit Mode 1/2/3 stay Blender's vertex/edge/face keys and 4–8 run favorites (unless 'Favorites take 1/2/3'
     is on). 'ALT': Alt+1–8 anywhere. 'PANEL': only with the mouse over the panel (handled before this)."""
     mode = _fav_mode()
-    if mode == 'PANEL' or event.ctrl or event.shift or event.oskey:
-        return False
+    if mode == 'PANEL' or event.ctrl or event.shift or event.oskey or getattr(event, "is_repeat", False):
+        return False                        # held key: run once (Blender's keymaps ignore auto-repeat too)
     if (mode == 'ALT') != bool(event.alt):
         return False
+    if context.mode == "EDIT_TEXT" or getattr(getattr(context, "space_data", None), "type", "") == "TEXT_EDITOR":
+        return False                        # typing digits into a 3D text
+    try:
+        from .marking import get_prefs
+        smooth = getattr(get_prefs(), "smooth_keys", 'ALT')
+    except Exception:
+        smooth = 'ALT'
+    if KEYS[event.type] < 3 and ((smooth == 'MAYA' and not event.alt and not context.mode.startswith('EDIT'))
+                                 or (smooth == 'ALT' and event.alt)):
+        return False                        # 1/2/3 belong to the smooth-preview keys the user picked
     area, reg = _area_under(context, event.mouse_x, event.mouse_y)
     if area is None or area.type != 'VIEW_3D' or reg is None or reg.type != 'WINDOW':
         return False

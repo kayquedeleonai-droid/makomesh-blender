@@ -433,7 +433,14 @@ def bake_scale(context):
     context.view_layer.update()
     S = Matrix.Scale(k, 4)
     done = set()
+    kid_names = {o.name for o in kids}
     for o in kids:
+        if o.type != 'MESH':
+            o.matrix_world = world[o.name]          # only meshes can take the scale into their data
+            continue
+        users = [u for u in bpy.data.objects if u.data is o.data]
+        if any(u.name not in kid_names for u in users):
+            o.data = o.data.copy()                  # a linked duplicate off the sheet keeps its own size
         _bake_object(o, k, S, done)
         o.matrix_world = world[o.name] @ Matrix.Scale(1.0 / k, 4)
         # keep the parenting relation: re-derive the parent inverse for the new world matrix
