@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.66.0
+
+- **Quad Cage**: turns a boolean result into an all-quad, manifold cage ready for subdivision. Hard edges are found by angle or by sharp / bevel weight / crease marks; holes get evenly spaced loops; support loops (or creases) keep edges hard after SubD. The design is kept hidden, and Cage → Design goes back.
+- **Clean to Quads**: a light in-place cleanup, with an optional all-quads split.
+- **Topology Guide**: grades the mesh A–F and marks problems in the viewport with short tips (poles on curves or hard edges, tris and n-gons on curves, unheld hard edges, thin faces, uneven spacing, dents and pinches on the SubD result). The report has Select buttons.
+
 ## 0.65.1
 
 - **Command palette** (Alt+Space): fuzzy search for every tool, recent tools first, Ctrl+1–8 sets a favorite.

@@ -95,3 +95,25 @@ NEW_TOOLS += [   # Maya parity (live.py, softsel.py, qc_profiles.py, bridge.py, 
      "Click a face: a decal that hugs it (panel line, vent grille, warning stripe, or your image). Wheel = size, "
      "Ctrl+wheel = spin"),
 ]
+NEW_TOOLS += [   # Quad Cage + Topology Guide (quadcage.py, topoguide.py)
+    ("cortes", "Quad Cage", "modpro.quad_cage", "quads",
+     "After the cuts: rebuild the part as an all-quad cage that keeps its hard edges under Subdivision (support "
+     "loops or creases). The design stays hidden as reference; run again on the cage to redo"),
+    ("retopo", "Quad Cage", "modpro.quad_cage", "quads",
+     "Boolean result -> all quads, ready for Subdivision: loops follow the hard edges, a support loop on each side, "
+     "poles kept off the edges. Density, Detail on Curvature, Support Loops / Creases"),
+    ("retopo", "Clean to Quads", "modpro.clean_to_quads", "cleanup",
+     "Light clean-up of the mesh itself: weld, dissolve flat leftovers, pair triangles into quads (All Quads "
+     "splits every face once)"),
+    ("retopo", "Topology Guide", "modpro.topo_guide", "support_loops",
+     "Score the mesh for Subdivision (A-F) and mark what to fix right in the viewport: poles on curves or hard "
+     "edges, triangles on curves, hard edges without support loops, dents and pinches after SubD"),
+    ("retopo", "Topology Report", "modpro.topo_guide_report", "scale_check",
+     "What a good Subdivision mesh is, and what this one needs: each problem explained, with Select buttons"),
+    ("acabamento", "Topology Guide", "modpro.topo_guide", "support_loops",
+     "Check the part before the SubD: poles, triangles, missing support loops, dents and pinches, with tips"),
+]
+NEW_TOOLS += [
+    ("retopo", "Cage → Design", "modpro.quad_cage_back", "eye",
+     "Delete the Quad Cage and show the design it was built from"),
+]
