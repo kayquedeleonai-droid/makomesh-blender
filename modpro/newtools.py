@@ -131,3 +131,29 @@ NEW_TOOLS += [   # retopo + texturing pipeline (autoquads.py, patterns.py, uvtoo
      "One click: normal map (tangent) + AO from the Live / sculpt mesh onto this retopo. UVs if none, measured "
      "cage, images saved next to the .blend, preview material"),
 ]
+NEW_TOOLS += [   # hard-surface (drawcut.py, sharpen.py, chamfer.py, boolclean.py)
+    ("cortes", "Draw Cutter", "modpro.draw_cutter", "Rect",
+     "Draw a box, circle, polygon or lasso right on the face under the mouse, pull the depth, click: live cut. "
+     "Shift square · Ctrl grid · M Cut/Slice/Union/Inset · T through · wheel bevel · X/Y/Z mirror · A array · "
+     "type sizes"),
+    ("cortes", "Adjust Draw Cutter", "modpro.draw_cutter_adjust", "Settings",
+     "Select a Draw Cutter: change its depth, through, bevel, inset, mirror and array afterwards"),
+    ("cortes", "Boolean Cleanup", "modpro.boolean_cleanup", "cleanup",
+     "After the cuts: weld doubles and seam points, collapse tiny edges, fix slivers, dissolve coplanar splits, "
+     "optional quads on flat caps, fix normals — and report what was fixed. Editable in the History"),
+    ("acabamento", "Sharpen", "modpro.sharpen", "bevel",
+     "HardOps Sharpen: sharp + bevel weight by angle, Bevel + Auto Smooth + Weighted Normal after the cuts. "
+     "Soft / Medium / Hard, booleans kept live / applied / applied + cleaned. Editable in the History"),
+    ("acabamento", "Sharpen Step", "modpro.sharpen_step", "bevel",
+     "Apply everything up to the Sharpen bevel and Sharpen again with a smaller bevel (a second bevel pass)"),
+    ("acabamento", "Clear Sharp", "modpro.sharpen_clear", "cleanup",
+     "Clear sharp edges and bevel weights (crease / seams optional) and take the Sharpen modifiers off"),
+    ("acabamento", "To Fillet", "modpro.to_fillet", "bevel",
+     "Select a chamfer strip (or one face / edge of it): it becomes a round fillet. Wheel = segments, mouse = "
+     "profile. Editable in the History"),
+    ("acabamento", "To Chamfer", "modpro.to_chamfer", "bevel",
+     "Select a fillet / round bevel strip: it becomes one flat chamfer face across"),
+    ("acabamento", "Unchamfer", "modpro.unchamfer", "bevel",
+     "Remove the selected chamfer / fillet strip: the two sides meet again in a sharp corner, the faces around "
+     "keep their topology"),
+]

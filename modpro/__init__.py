@@ -13,6 +13,7 @@ from . import softsel, qc_profiles, bridge, subdpreview, topoguard, decals  # Ma
 from . import palette, shortcuts_overlay, tour, profiles, histpreview  # onboarding & discoverability
 from . import quadcage, topoguide  # Quad Cage + Topology Guide
 from . import autoquads, patterns, bake, uvtools, autosave  # retopo + texturing pipeline
+from . import hsteps, drawcut, sharpen, chamfer, boolclean  # hard-surface: Draw Cutter, Sharpen, Chamfer/Fillet, Boolean Cleanup
 
 modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods, interactive, smooth, multicut, pipe, shape, loft, retopo, topology, origin, sculpt, hud, handles, live, snapalign, arrange, quaddraw, sim, sim_rigid, sim_fire, measure, refs, rig, nature, landscape, emboss, cable, edgetools, sweep, sdf, weld, section, vfillet, export, extras, support, uvbake, sorttools, blenddetail, panellines, library, themes, ui, panel, pie, marking,
            bevels, duplicate, place, validate, looks, keymap_maya, weldtools, autosym, instantcut, smart_inset,
@@ -20,7 +21,8 @@ modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods,
            softsel, qc_profiles, bridge, subdpreview, topoguard, decals,
            palette, shortcuts_overlay, tour, profiles, histpreview,
            quadcage, topoguide,
-           autoquads, patterns, bake, uvtools, autosave)
+           autoquads, patterns, bake, uvtools, autosave,
+           hsteps, drawcut, sharpen, chamfer, boolclean)
 
 
 def _safe_register_class(cls, _orig=[None]):

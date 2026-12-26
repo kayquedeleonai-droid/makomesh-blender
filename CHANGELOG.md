@@ -2,6 +2,13 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.69.0
+
+- **Draw Cutter**: draw a box, circle, polygon or lasso cutter right on the surface under the mouse; snap to its grid, pull the depth (T = through all), modes Cut / Slice / Union / Inset, bevel, mirror and array on the cutter, typed sizes, live result. The cutter stays live and Adjust Draw Cutter changes it later.
+- **Sharpen / Step / Clear Sharp**: one click marks sharp edges and bevel weights and sets up Bevel, Weld, Auto Smooth and Weighted Normal, with Soft / Medium / Hard presets. An editable History step.
+- **To Fillet / To Chamfer / Unchamfer**: turn a chamfer strip into a round fillet, a fillet back into a chamfer, or remove it back to a sharp corner, keeping the surrounding topology.
+- **Boolean Cleanup**: welds seams, removes slivers and zero-area faces, dissolves coplanar splits and fixes normals, with a report.
+
 ## 0.68.0
 
 - **Panel polish.** Text contrast of at least 4.5:1 and stronger borders on Black, Graphite and Abyss; one state language (blue = selected, category colour on icons, amber/red only for warnings); 10 px minimum text.
