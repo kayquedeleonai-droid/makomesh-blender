@@ -38,7 +38,46 @@ CARDS = (
 )
 
 # used when the changelog file isn't shipped next to the add-on
-WHATS_NEW = {
+WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.70.0": ("Every overlay closes like it should", [
+        "N key: Blender's sidebar again; turn the panel on N back on in Preferences.",
+        "One layer at a time: a drawer, card or menu closes on a click anywhere outside it, in any view, or Esc.",
+        "Keys: 1–8 follow one rule over the panel and the view; Edit Mode 1/2/3 stay vertex / edge / face.",
+        "Small views: the panel folds its chrome so the tools always keep a row; overlays fit at 2x.",
+        "Sheet editor: Ctrl+Z inside, right click cancels only the drag, Auto keeps your boxes.",
+        "Settings kept: tone, darkness, place and Pivot bar survive File › New and a restart.",
+    ]),
+    "0.69.0": ("Hard-surface pack", [
+        "Draw Cutter: draw box, circle, polygon or lasso cutters on the surface, with a live result.",
+        "Sharpen: one click sets sharp edges, bevel weights, Bevel, Weld and Weighted Normal.",
+        "To Fillet / To Chamfer / Unchamfer: convert bevel strips or remove them back to a sharp corner.",
+        "Boolean Cleanup: welds seams, removes slivers, dissolves coplanar splits and fixes normals.",
+    ]),
+    "0.68.0": ("Panel polish", [
+        "Contrast: text at least 4.5:1 on Black, Graphite and Abyss; 10 px minimum.",
+        "Tip line: hover a tool for its name, what it does and its key.",
+        "History: drag a step to reorder it; Delete History asks twice.",
+        "About: the wordmark opens What's new, Shortcut sheet, Tour, Profiles and updates.",
+        "Ghost preview: hover a History step to see the part at that step.",
+    ]),
+    "0.67.0": ("Retopo in one click", [
+        "Smart Inset Spread: dense round corners inset with no merges or crossings.",
+        "Auto Quads: one-click quad retopology with guides, symmetry and density.",
+        "Patch Patterns: grid or 1/2/3-pole fills; the wheel cycles them.",
+        "Bake from Live: normal and AO maps onto the retopo, UVs made if missing.",
+        "Autosave: recovery copies every 3 minutes without touching your file.",
+    ]),
+    "0.66.0": ("From boolean to SubD cage", [
+        "Quad Cage: a boolean result becomes an all-quad, manifold SubD cage.",
+        "Clean to Quads: a light in-place cleanup, optional all-quads split.",
+        "Topology Guide: grades the mesh A–F and marks problems with short tips.",
+    ]),
+    "0.65.1": ("Find anything, learn everything", [
+        "Command palette: Alt+Space searches every tool; Ctrl+1–8 makes a favorite.",
+        "Shortcut sheet: hold ? or F1 for the keys of your mode; tap to pin.",
+        "Profiles: Hard-surface, Retopo and Sheet layouts; share yours as JSON.",
+        "Tour and What's new: four short cards, and this card after each update.",
+    ]),
     "0.65.0": ("Find anything, learn everything", [
         "Command palette: Alt+Space over the 3D view searches every tool; Ctrl+1–8 makes the highlighted one a "
         "favorite.",
@@ -154,6 +193,11 @@ def whats_new(version=None, n=5):
             pass
     if version in WHATS_NEW:
         t, lines = WHATS_NEW[version]
+        return t, lines[:n]
+    older = [v for v in WHATS_NEW if U.vtuple(v) <= U.vtuple(version)       # a fix release (0.69.1): the notes
+             and U.vtuple(v)[:2] == U.vtuple(version)[:2]]                    # of its line (0.69.0)
+    if older:
+        t, lines = WHATS_NEW[max(older, key=U.vtuple)]
         return t, lines[:n]
     return ("Mako was updated", ["Your settings, favorites and kits were kept."])
 
@@ -280,7 +324,8 @@ def _draw():
         print("Mako tour draw:", e)
 
 
-def _content(region, s):
+def _content(region, s, lean=False):
+    """lean: a view too short even at the smallest scale: no key row, no illustration."""
     st = _st
     pad = U.S(24, s)
     tf, bf = U.S(U.FS_LG, s), U.S(U.FS_MD, s)
@@ -296,6 +341,8 @@ def _content(region, s):
         kicker, title, keys, ill = "What's new · " + U.version(), ttl, (), "new"
         blines = []
     illu_h = U.S(ILLU_H if tour else 96, s)
+    if lean:
+        keys, illu_h = (), U.S(4, s)
     lh = U.S(18, s)
     item_lines = [U.wrap(it, bf, w0 - 2 * pad - U.S(14, s), 2) for it in items]
     h = (pad // 2 + illu_h + U.S(20, s) + U.S(18, s) + U.S(24, s) + len(blines) * lh
@@ -307,13 +354,20 @@ def _content(region, s):
 def fit_scale(region, s):
     """The card's scale: the UI scale, or smaller (down to 60 %) so the whole card fits the view."""
     s0 = s
+    if region.width - U.S(32, s0) < U.S(CARD_W, s):      # a narrow view: the card's scale, not its layout, gives
+        s = max(min(1.0, s0), s0 * 0.6, (region.width - U.S(32, s0)) / CARD_W)
     for _ in range(6):
         h, _d = _content(region, s)
         avail = region.height - U.S(32, s0)
-        if h <= avail or s <= s0 * 0.6:
+        lo = min(s, max(min(1.0, s0), s0 * 0.6))
+        if h <= avail or s <= lo + 1e-6:
             break
-        s = max(s0 * 0.6, s * max(0.8, avail / h))
+        s = max(lo, s * max(0.8, avail / h))
     return s
+
+
+def _fits(region, s, lean):
+    return _content(region, s, lean)[0] <= region.height - U.S(16, s)
 
 
 def draw_card(region, s):
@@ -321,14 +375,16 @@ def draw_card(region, s):
     U.tone()
     hits = st["hits"] = {}
     s = fit_scale(region, s)
-    h, (pad, tf, bf, tour, kicker, title, keys, ill, blines, illu_h, lh, item_lines) = _content(region, s)
+    lean = not _fits(region, s, False)
+    h, (pad, tf, bf, tour, kicker, title, keys, ill, blines, illu_h, lh, item_lines) = _content(region, s, lean)
     h = min(h, region.height - U.S(16, s))
     x, y, w, h = card_rect(region, s, h)
     hits["card"] = (x, y, w, h)
     U.scrim(region, 0.45)
     U.panel_card(x, y, w, h, s)
     top = y + h - pad // 2
-    _illustration(ill, x + pad // 2, top - illu_h, w - pad, illu_h, s)
+    if not lean:                               # (a very short view: the words, no picture)
+        _illustration(ill, x + pad // 2, top - illu_h, w - pad, illu_h, s)
     cy = top - illu_h - U.S(20, s)
     kf = U.S(U.FS_SM, s)
     U.text(x + pad, cy - U.S(4, s), kicker.upper(), kf, U.hx(U.BRAND2))
@@ -385,6 +441,11 @@ def draw_card(region, s):
 
 
 def show(context, region, mode='TOUR'):
+    try:                                     # one layer at a time: the panel's drawers / cards close
+        from . import panel as _P
+        _P.close_overlays()
+    except Exception:
+        pass
     _st.update(on=True, region=region.as_pointer(), mode=mode, i=0, hover=None, t0=time.time())
     if _handle[0] is None:
         _handle[0] = bpy.types.SpaceView3D.draw_handler_add(_draw, (), 'WINDOW', 'POST_PIXEL')
@@ -481,8 +542,12 @@ class MODPRO_OT_tour(bpy.types.Operator):
         if v != 'PRESS':
             return {'RUNNING_MODAL'} if t not in {'TIMER', 'INBETWEEN_MOUSEMOVE'} else {'PASS_THROUGH'}
         what = None
-        if t == 'LEFTMOUSE':
-            what = next((k for k, r in st["hits"].items() if k != "card" and U.inside(r, mx, my)), None)
+        if t in {'LEFTMOUSE', 'RIGHTMOUSE'}:
+            card_ = (st.get("hits") or {}).get("card")
+            if card_ and not U.inside(card_, mx, my):
+                what = "skip"                   # a click away from the card closes it (Esc does the same)
+            elif t == 'LEFTMOUSE':
+                what = next((k for k, r in st["hits"].items() if k != "card" and U.inside(r, mx, my)), None)
             if what is None:
                 return {'RUNNING_MODAL'}
         elif t in {'RET', 'NUMPAD_ENTER', 'RIGHT_ARROW', 'SPACE'}:

@@ -22,6 +22,7 @@ from contextlib import contextmanager
 
 import bpy
 import gpu
+from gpu_extras.batch import batch_for_shader
 
 from . import hud
 from . import vicons as VI
@@ -240,10 +241,47 @@ def drawer(area):
 
 
 def set_drawer(area, name):
+    """Opens (or, the same again, closes) this viewport's drawer. One layer at a time in the whole window: a
+    drawer or card open in another viewport closes."""
     name = DRAWER_ALIAS.get(name, name)
-    d = P().state.setdefault("a2_drawer", {})
+    st = P().state
+    d = st.setdefault("a2_drawer", {})
     k = _akey(area)
     d[k] = None if d.get(k) == name else name
+    if d[k]:
+        st.setdefault("a2_card", {})[k] = None
+        _close_others(k)
+
+
+def _close_others(k):
+    """Every drawer / card that is not viewport k's closes (only one layer is ever open)."""
+    st = P().state
+    for store in (st.setdefault("a2_drawer", {}), st.setdefault("a2_card", {})):
+        for k2 in list(store):
+            if k2 != k:
+                store[k2] = None
+
+
+def open_key():
+    """The viewport (area pointer) whose drawer or card is open, else None."""
+    st = P().state
+    for store in (st.get("a2_drawer") or {}, st.get("a2_card") or {}):
+        for k2, v in store.items():
+            if v:
+                return k2
+    return None
+
+
+def close_all():
+    """Shut every drawer and card in every viewport. True if one was open."""
+    st = P().state
+    was = False
+    for store in (st.setdefault("a2_drawer", {}), st.setdefault("a2_card", {})):
+        for k2, v in store.items():
+            if v:
+                was = True
+            store[k2] = None
+    return was
 
 
 def close_drawer(area):
@@ -273,6 +311,7 @@ def set_card(area, kind):
     cards[k] = None if cards.get(k) == kind else kind
     if cards[k]:
         st.setdefault("a2_drawer", {})[k] = None          # one layer at a time
+        _close_others(k)
 
 
 WHATS_NEW = (("Hover any tool", "the tip line says what it does + its key"),
@@ -286,7 +325,7 @@ def _whats_new(ver):
     try:
         from . import tour as T
         title, lines = T.whats_new()
-        out = [str(ln).strip().lstrip("-*• ").strip() for ln in lines if str(ln).strip()][:len(WHATS_NEW)]
+        out = [str(ln).strip().lstrip("-*• ").strip() for ln in lines if str(ln).strip()][:5]
         if out:
             return title or f"What's new in {ver}", out
     except Exception:
@@ -307,7 +346,7 @@ def _card_h(kind, s):
         return S(192, s)
     if kind == "update":
         return S(150, s)
-    return S(100, s) + len(_whats_new("")[1]) * S(30, s)
+    return S(104, s) + len(_whats_new("")[1]) * S(32, s)
 
 
 def _card_rect(context, area, bl, x0, top, iw, s):
@@ -316,7 +355,7 @@ def _card_rect(context, area, bl, x0, top, iw, s):
         return None
     yy = top - bl[0][1]                     # under the header
     h = _card_h(kind, s)
-    return (x0, yy - S(4, s) - h, iw, h, kind)
+    return (x0, max(yy - S(4, s) - h, S(8, s)), iw, h, kind)
 
 
 def _card_need(context, area, bl, s):
@@ -373,7 +412,7 @@ def _draw_card(context, c, area, rect, s):
         tx = x + pad + lg + S(10, s)
         sp_ = S(2, s) or 1
         p.text(tx, top - S(16, s), "MAKO", fl, col("txt"), bold=True, spacing=sp_)
-        mw = sum(p.tw(ch, fl) for ch in "MAKO") + sp_ * 3
+        mw = sum(p.tw(ch, fl, bold=True) for ch in "MAKO") + sp_ * 3
         p.text(tx + int(math.ceil(mw)) + S(5, s), top - S(16, s), "Mod", fl, col("label"))
         p.text(tx, top - S(32, s), f"{ver} · for Blender {bpy.app.version_string.split()[0]}", fs, col("muted"))
         yy = top - lg - S(14, s)
@@ -419,14 +458,36 @@ def _draw_card(context, c, area, rect, s):
     else:
         title, items = _whats_new(ver)
         p.text(x + pad, top - S(12, s), f"What's new in {ver}", fm, col("txt"), bold=True)
-        p.text(x + pad, top - S(27, s), _cut(title, fs, w - 2 * pad), fs, col("muted"))
-        yy = top - S(44, s)
-        for line in items:
+        p.text(x + pad, top - S(28, s), _cut(title, fs, w - 2 * pad), fs, col("muted"))
+        yy = top - S(48, s)
+        tx_ = x + pad + S(12, s)
+        room = w - 2 * pad - S(12, s)
+        for line in items:                       # "Headline: the line": the headline set in bold
+            head, sep, rest = line.partition(": ")
+            if not sep or p.tw(head, fs, bold=True) > room * 0.6:
+                head, rest = "", line
             p.rr(x + pad, yy - S(1, s), S(6, s), S(6, s), S(3, s), hx(BRAND2))
-            for k_, ln in enumerate(p.wrap(line, fs, w - 2 * pad - S(12, s), 2)):
-                p.text(x + pad + S(12, s), yy - S(2, s) - k_ * S(14, s), ln, fs, col("txt") if k_ == 0 else col("label"))
-            yy -= S(30, s)
+            hw_ = 0
+            if head:
+                p.text(tx_, yy - S(2, s), head + ":", fs, col("txt"), bold=True)
+                hw_ = int(math.ceil(p.tw(head + ": ", fs, bold=True)))
+            # the rest: first line after the headline, the second under it (cut with … if longer)
+            first = p.wrap(rest, fs, room - hw_, 1)[0] if rest else ""
+            if first.endswith("…"):
+                words, got = rest.split(), ""
+                for wd in words:
+                    if p.tw((got + " " + wd).strip(), fs) > room - hw_:
+                        break
+                    got = (got + " " + wd).strip()
+                first = got
+            p.text(tx_ + hw_, yy - S(2, s), first, fs, col("label"))
+            tail = rest[len(first):].strip()
+            if tail:
+                p.text(tx_, yy - S(16, s), _cut(tail, fs, room), fs, col("label"))
+            yy -= S(32, s)
         bh = S(26, s)
+        _card_btn(c, x + pad, y + pad, S(84, s), bh, "See all", ("op", "modpro.tour", {"mode": 'WHATS_NEW'}, True,
+                  "What's New", "play", "visual"), s, hint="The whole release on one card")
         _card_btn(c, x + w - pad - S(84, s), y + pad, S(84, s), bh, "Got it", ("a2_card", kind), s, primary=True)
 
 
@@ -540,7 +601,11 @@ def _reduced_motion():
 # geometry
 # ---------------------------------------------------------------------------
 
-def _pivot_h(context, area, s):
+def _pivot_h(context, area, s, nocaps=None):
+    if nocaps is None:
+        nocaps = "nocaps" in flags(area)
+    if nocaps:                               # a short view: the buttons only (their names stay in the tooltips)
+        return 2 * S(PV_PAD, s) + 2 * S(PV_BTN, s) + S(PV_ROWGAP, s)
     return (S(PV_PAD, s) + 2 * S(PV_BTN, s) + 2 * (S(2, s) + S(CAPTION_H, s)) + S(PV_ROWGAP, s) + S(2, s))
 
 
@@ -586,6 +651,10 @@ def _items(tiles):
         out.append(("tile", sec, t, title, 1))
         i += 1
     return out
+
+
+def _items_tools(item):
+    return list(item[2]) if item[0] == "units" else [item[2]]
 
 
 def _tools_in(item):
@@ -699,27 +768,81 @@ def _chips(context, area, iw, s):
     return out, cy + S(CHIP_H, s)
 
 
+_avail = {}             # area -> the height the panel may take in its view (panel.py sets it before measuring)
+_flags = {}             # area -> what the panel folds to give the tools a row: nofavs, nocaps, tabs, nohist
+_CUR = set()            # the flags of the viewport being drawn
+TAB_H_COMPACT = 30      # the tab row without its labels (a short view)
+SQUEEZE = ("nofavs_empty", "nocaps", "tabs", "nohist", "nofavs", "nopivot")   # (favorites also run on 1–8;
+#                                                         the last resort, a very short view: the Pivot card gives way)
+
+
+def set_avail(area, h):
+    _avail[_akey(area)] = h
+
+
+def flags(area):
+    return _flags.get(_akey(area), set())
+
+
+def _tab_h(s):
+    return S(TAB_H_COMPACT if "tabs" in _CUR else TAB_H, s)
+
+
 def blocks(context, area, s, avail=None):
-    """The panel's blocks top to bottom: [(name, height)], whole pixels."""
+    """The panel's blocks top to bottom: [(name, height)], whole pixels. In a view too short for them all, the
+    chrome folds (an empty favorites row goes, the Pivot captions, the tab labels, the History bar) until the
+    tools get at least one row: the grid is what the panel is for."""
+    p = P()
+    av = avail if avail is not None else _avail.get(_akey(area))
+    fl = set()
+    out = _blocks(context, area, s, fl)
+    if av and not p._minimised(area) and any(n == "grid" for n, _h in out):
+        from . import library as L
+        try:
+            no_favs = not L.favourites(context)
+        except Exception:
+            no_favs = False
+        row = S(TILE_H + 8, s)
+
+        def need(bl):
+            g = sum(h for n, h in bl if n != "grid")
+            gh = next(h for n, h in bl if n == "grid")
+            return g + min(gh, row) + S(GAP, s) * (len(bl) - 1) + S(M, s)
+        for step in SQUEEZE:
+            if need(out) <= av:
+                break
+            if step == "nofavs_empty":
+                if not no_favs:
+                    continue
+                step = "nofavs"
+            fl.add(step)
+            out = _blocks(context, area, s, fl)
+    _flags[_akey(area)] = fl
+    return out
+
+
+def _blocks(context, area, s, fl):
     p = P()
     ui = context.window_manager.modpro_ui
     iw = panel_width(area, s) - 2 * S(M, s)
     out = [("head", S(HEAD_TOP + HEAD, s) + (S(STATUS_H, s) if status_line() else 0))]
-    if ui.pivot_bar:
-        out.append(("pivot", _pivot_h(context, area, s)))
+    if ui.pivot_bar and "nopivot" not in fl:
+        out.append(("pivot", _pivot_h(context, area, s, "nocaps" in fl)))
     if p._minimised(area):
         return out
     if context.active_object is not None and not ui.hud_enabled:
         out.append(("hud_off", S(28, s)))
-    out.append(("favs", S(FAV, s)))
-    out.append(("tabs", S(TAB_H, s)))
+    if "nofavs" not in fl:
+        out.append(("favs", S(FAV, s)))
+    out.append(("tabs", S(TAB_H_COMPACT if "tabs" in fl else TAB_H, s)))
     _c, ch = _chips(context, area, iw, s)
     if ch:
         out.append(("chips", ch))
     out.append(("grid", _grid_model(context, area, s)["height"]))
     if p.live_settings(context.active_object) is not None:
         out.append(("live", int(math.ceil(p._live_height(context, s)))))
-    out.append(("hist", _hist_h(context, iw, s)))
+    if "nohist" not in fl:
+        out.append(("hist", _hist_h(context, iw, s)))
     return out
 
 
@@ -761,12 +884,7 @@ def _hist_h(context, iw, s):
     if not hist_open() or o is None:
         return S(HIST_H, s)
     if o.type == 'CURVE':
-        keep = p.state.get("hist_open", True)
-        p.state["hist_open"] = True
-        try:
-            return S(40, s) + int(math.ceil(p._history_height(context, iw, s)))
-        finally:
-            p.state["hist_open"] = keep
+        return _curve_card_h(context, o, s)
     return _hist_card_h(context, o, s)
 
 
@@ -873,8 +991,11 @@ def _rr_grad(x, y, w, h, r, c_top, c_bot):
     gpu.matrix.pop()
 
 
-def _dashed(x, y, w, h, r, c, s):
-    pts = hud._g2_outline(x, y, w, h, r)
+_dash_batches = {}
+
+
+def _dash_segs(w, h, r, s):
+    pts = hud._g2_outline(0.0, 0.0, w, h, r)
     pts = pts + [pts[0]]
     dash, gap_ = 3 * s, 3 * s
     segs, on_, left = [], True, dash
@@ -885,15 +1006,35 @@ def _dashed(x, y, w, h, r, c, s):
         while L > 1e-6 and t < L:
             step = min(left, L - t)
             if on_:
-                segs.append([(ax + (bx - ax) * t / L, ay + (by - ay) * t / L),
-                             (ax + (bx - ax) * (t + step) / L, ay + (by - ay) * (t + step) / L)])
+                segs += [(ax + (bx - ax) * t / L, ay + (by - ay) * t / L),
+                         (ax + (bx - ax) * (t + step) / L, ay + (by - ay) * (t + step) / L)]
             t += step
             left -= step
             if left <= 1e-6:
                 on_ = not on_
                 left = dash if on_ else gap_
-    for seg in segs:
-        P()._aa_line(seg, c, 1.0, closed=False)
+    return segs
+
+
+def _dashed(x, y, w, h, r, c, s):
+    """A dashed rounded outline (an empty favorite slot): every dash in one batch, built once per size and moved
+    into place (it was one batch per dash, ~300 a frame)."""
+    k = (round(w, 1), round(h, 1), round(r, 1), round(s, 3))
+    b = _dash_batches.get(k)
+    sh = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
+    if b is None:
+        if len(_dash_batches) > 256:
+            _dash_batches.clear()
+        b = _dash_batches[k] = batch_for_shader(sh, 'LINES', {"pos": _dash_segs(k[0], k[1], k[2], s)})
+    vp = gpu.state.viewport_get()
+    gpu.state.blend_set('ALPHA')
+    with gpu.matrix.push_pop():
+        gpu.matrix.translate((x, y))
+        sh.bind()
+        sh.uniform_float("viewportSize", (vp[2], vp[3]))
+        sh.uniform_float("lineWidth", 1.0)
+        sh.uniform_float("color", c)
+        b.draw(sh)
 
 
 def _card(x, y, w, h, r, fill, line=None):
@@ -937,16 +1078,43 @@ def _tip(title, desc, x, y, extra=None):
     st["tip_fast"] = True
 
 
-def _cut(txt, size, room):
+_cut_cache = {}
+
+
+def _cut(txt, size, room, bold=False):
+    """txt, or as much of it as fits room followed by "…" (cached: labels are cut every frame)."""
+    k = (txt, size, int(room), bold)
+    got = _cut_cache.get(k)
+    if got is not None:
+        return got
     p = P()
-    if p.tw(txt, size) <= room:
-        return txt
-    while txt and p.tw(txt.rstrip() + "…", size) > room:
-        txt = txt[:-1]
-    return txt.rstrip() + "…"
+    out = txt
+    if p.tw(txt, size, bold=bold) > room:
+        while out and p.tw(out.rstrip() + "…", size, bold=bold) > room:
+            out = out[:-1]
+        out = out.rstrip() + "…"
+    if len(_cut_cache) > 4096:
+        _cut_cache.clear()
+    _cut_cache[k] = out
+    return out
+
+
+_lines_cache = {}
 
 
 def _label_lines(txt, room, s, hard=None):
+    """Cached _label_lines_ (the names are measured once per text, room and scale, not every frame)."""
+    k = (txt, room, s, hard)
+    got = _lines_cache.get(k)
+    if got is None:
+        got = _label_lines_(txt, room, s, hard)
+        if len(_lines_cache) > 4096:
+            _lines_cache.clear()
+        _lines_cache[k] = got
+    return got
+
+
+def _label_lines_(txt, room, s, hard=None):
     """A tile's name: 10 px, at most two lines (the most even break that fits, also after a hyphen or a slash).
     A line wider than room is set a touch tighter (see _fit_spacing) up to hard, then cut with "…".
     Returns ([(line, tracking)], size)."""
@@ -1097,6 +1265,8 @@ def _draw(context, region, area, c, box, key, s, tip):
 
     p.state["a2_hov_tool"] = None          # set by whatever is hovered while drawing (read by the tip line)
     bl = blocks(context, area, s)
+    _CUR.clear()
+    _CUR.update(flags(area))
     total = sum(hh for _n, hh in bl) + S(GAP, s) * (len(bl) - 1) + S(M, s)
     over = max(0, total - h)
     spill = over - sum(hh for n_, hh in bl if n_ == "grid") > 0
@@ -1143,6 +1313,7 @@ def _draw(context, region, area, c, box, key, s, tip):
             gpu.state.scissor_test_set(False)
         yy -= bh
     c.occ = None
+    n_layer = len(c.hits)                    # hits from here on belong to the popover (drawer / card) layer
     if dr_rect is not None:
         # a scrim over what lies under the drawer, so it reads as one layer above the panel
         pv_bottom = dr_rect[1] + dr_rect[3] + S(4, s)
@@ -1154,7 +1325,7 @@ def _draw(context, region, area, c, box, key, s, tip):
         set_card(area, "whatsnew")
     cd_rect = _card_rect(context, area, bl, x0, top, iw, s)
     if cd_rect is not None:
-        n_c = len(c.hits)
+        n_c = n_layer = len(c.hits)
         p.rr(x + 1, y + 1, w - 2, cd_rect[1] + cd_rect[3] - y, S(R_XL, s) - 1, col("panel", 0.6))
         c.hits[n_hits0:n_c] = [hh_ for hh_ in c.hits[n_hits0:n_c] if hh_[1] + hh_[3] > cd_rect[1] + cd_rect[3] + S(4, s)]
         c.top = True
@@ -1163,12 +1334,12 @@ def _draw(context, region, area, c, box, key, s, tip):
         dr_rect = cd_rect[:4] + (cd_rect[4], [])
     if spill or (dr_rect is not None and dr_rect[1] < y):
         kept = []
-        for hx_, hy, hw, hh_, act in c.hits[n_hits0:]:
+        for hx_, hy, hw, hh_, act in c.hits[n_hits0:n_layer]:     # the panel's own: inside its edge
             x1, y1 = max(hx_, x), max(hy, y)
             x2, y2 = min(hx_ + hw, x + w), min(hy + hh_, y + h)
             if x2 > x1 and y2 > y1:
                 kept.append((x1, y1, x2 - x1, y2 - y1, act))
-        c.hits[n_hits0:] = kept
+        c.hits[n_hits0:n_layer] = kept     # a drawer / card hanging past the panel's edge keeps all of its clicks
     _draw_toast(c, region, x, y, w, h, s)
     floats = p._draw_detached(context, c, region, s, box)
     p._layout_store(key, region, box, c, scroll_info)
@@ -1252,7 +1423,7 @@ def _draw_head(context, c, area, x, top, w, s):
     # a narrow panel (small view) keeps its five buttons whole: "Mod", then the wordmark, give way first
     room = (x + w - S(M, s) - 5 * hb - 4 * S(4, s)) - S(6, s) - wx
     sp_ = S(1.5, s) or 1
-    wm = sum(p.tw(ch, fs) for ch in "MAKO") + sp_ * 3
+    wm = sum(p.tw(ch, fs, bold=True) for ch in "MAKO") + sp_ * 3
     wm_w = int(math.ceil(wm)) + S(4, s) + int(math.ceil(p.tw("Mod", fs)))
     if wm_w <= room:
         p.text(wx, bl_, "MAKO", fs, col("txt"), bold=True, spacing=sp_)
@@ -1461,16 +1632,17 @@ def _pivot_specs(context, area):
     return row1, row2
 
 
-def _pivot_geom(x, top, w, s):
+def _pivot_geom(x, top, w, s, nocaps=False):
     """Whole-pixel rects of the Pivot clusters and of the caption line under each row."""
     pad = S(PV_PAD, s)
     ix, iw = x + pad, w - 2 * pad
     bh = S(PV_BTN, s)
-    ch = S(CAPTION_H, s)
+    ch = 0 if nocaps else S(CAPTION_H, s)
+    cg_ = 0 if nocaps else S(2, s)
     r1y = top - pad - bh
-    c1y = r1y - S(2, s) - ch
+    c1y = r1y - cg_ - ch
     r2y = c1y - S(PV_ROWGAP, s) - bh
-    c2y = r2y - S(2, s) - ch
+    c2y = r2y - cg_ - ch
     bw, g, cg = S(PV_W, s), S(PV_GAP, s), S(PV_CLUSTER, s)
     tw_ = S(PV_TOOL_W, s)
     full = S(W - 2 * M - 2 * PV_PAD, s)
@@ -1509,7 +1681,8 @@ def _draw_pivot(context, c, area, x, top, w, s):
     p = P()
     h = _pivot_h(context, area, s)
     _inset_card(x, top - h, w, h, S(R_LG, s))
-    geo = _pivot_geom(x, top, w, s)
+    nocaps = "nocaps" in flags(area)
+    geo = _pivot_geom(x, top, w, s, nocaps)
     row1, row2 = _pivot_specs(context, area)
     spec = {b[0]: b for b in row1 + row2}
     hovered = []
@@ -1548,7 +1721,7 @@ def _draw_pivot(context, c, area, x, top, w, s):
         hover(r_)
     # the captions: the cluster names under each row; the hovered row's line says what the control does
     b = hovered[-1] if hovered else None
-    for caps, gk_line, row_names in ((ROW1_CAPS, "caption1", ROW1_NAMES), (ROW2_CAPS, "caption", None)):
+    for caps, gk_line, row_names in (() if nocaps else ((ROW1_CAPS, "caption1", ROW1_NAMES), (ROW2_CAPS, "caption", None))):
         cx0, cy0, cw, chh = geo[gk_line]
         fs = S(FS_SM, s)
         bl_ = base(cy0, chh, fs)
@@ -1558,7 +1731,7 @@ def _draw_pivot(context, c, area, x, top, w, s):
             if b[0] == "Flatten" and not b[5]:
                 job = "Edit Mode only (Tab)"
             t_ = b[6].rstrip("…")
-            tw_ = int(math.ceil(p.tw(t_, fs)))
+            tw_ = int(math.ceil(p.tw(t_, fs, bold=True)))
             p.text(cx0, bl_, t_, fs, col("txt"), bold=True)
             rest = cw - tw_ - S(8, s)
             tail = job + (f" · {key}" if key else "")
@@ -1768,7 +1941,7 @@ def _drawer_rect(context, area, bl, x0, top, iw, s):
         if n == "pivot":
             break
     h = _drawer_h(rows, s)
-    dy = yy - S(4, s) - h
+    dy = max(yy - S(4, s) - h, S(8, s))     # a short view: it rises (over the Pivot card) rather than leave the view
     return (x0, dy, iw, h, d, rows)
 
 
@@ -1934,6 +2107,18 @@ def _draw_favs(context, c, x, top, w, s):
         p._drop_glow(x, fy, w, fh, s)
     row_hov = c.over(x, fy, w, fh + S(GAP, s))
     r = S(R_MD, s)
+    if not favs and not dragging:                 # empty: one quiet slot, not eight loud ones
+        hov = c.hit(x, fy, w, fh, ("favadd", 0), clipped=False)
+        _dashed(x + 0.5, fy + 0.5, w - 1, fh - 1, r, col("label") if hov else col("more_line"), s)
+        fs = S(FS_SM, s)
+        msg = "+  Add favorites · they run on keys 1–8"
+        p.text(x + w // 2, base(fy, fh, fs), _cut(msg, fs, w - S(16, s)), fs, col("txt") if hov else col("muted"), 'C')
+        if hov:
+            _tip("Add a favorite", "Click: pick a tool · or drag any tool here · it runs on its key (1–8)", x, fy)
+            _hover_tool("Favorites", "click or drag a tool here · keys 1–8")
+        if row_hov:
+            p._fav_file_buttons(c, x + w, top + S(2, s), s, size=S(FS_XS, s), pill=True)
+        return
     for i, (fx, t) in enumerate(split(x, w, 8, S(4, s))):
         if i < len(favs):
             e = favs[i]
@@ -1985,7 +2170,7 @@ def _draw_tabs(context, c, area, x, top, w, s):
     p = P()
     shown = shown_sections(context, area)
     more = more_sections()
-    th = S(TAB_H, s)
+    th = _tab_h(s)
     ty = top - th
     cells = _tab_cells(x, w)
     p.rr(x, ty, w, 1, 0, col("border"))
@@ -2001,7 +2186,7 @@ def _draw_tabs(context, c, area, x, top, w, s):
     cc = hx(sec_hex(act_sec)) if any_more else (col("txt") if hov or more_open(area) else col("muted"))
     _icon("More", tx + tw_ / 2, ty + th - S(8, s) - S(ICON_TAB, s) / 2, S(ICON_TAB, s), cc)
     fs = S(FS_SM, s)
-    if any_more or hov:
+    if (any_more or hov) and "tabs" not in _CUR:
         p.text(tx + tw_ // 2, ty + S(7, s), "More", fs, col("txt") if any_more else col("muted"), 'C')
     if any_more:
         active = (tx, tw_, sec_hex(act_sec))
@@ -2047,14 +2232,17 @@ def _underline(area, active, ty, s, row=None):
 
 def _tab(context, c, cat, sec, name, tx, ty, tw_, active, s):
     p = P()
-    th = S(TAB_H, s)
+    th = _tab_h(s)
+    compact = "tabs" in _CUR                      # a short view: icons only (the name is in the tooltip)
     hov = c.hit(tx, ty, tw_, th, ("tab", sec), clipped=False)
     away = sec in p.state["float"] or sec in p.state["edge"]
     cc = hx(VI.cat_color(cat).lstrip("#"))
     ic = cc if active or away else (col("txt") if hov else col("muted"))
     _icon(cat, tx + tw_ / 2, ty + th - S(8, s) - S(ICON_TAB, s) / 2, S(ICON_TAB, s), ic)
     fs = S(FS_SM, s)
-    if active:                                    # the label only under the picked tab (and the hovered one)
+    if active and compact:
+        pass
+    elif active:                                  # the label only under the picked tab (and the hovered one)
         p.text(tx + tw_ // 2, ty + S(7, s), name, fs, col("txt"), 'C')
         url = p.tutorial_url(sec)
         if url:
@@ -2064,7 +2252,7 @@ def _tab(context, c, cat, sec, name, tx, ty, tw_, active, s):
             hud._fill_aa([(bx, by), (bx + tsz, by + tsz / 2), (bx, by + tsz)], hx("f87171", 1.0 if th_ else 0.7))
             if th_:
                 _tip("Tutorial", url, bx, by)
-    elif hov:
+    elif hov and not compact:
         p.text(tx + tw_ // 2, ty + S(7, s), name, fs, col("muted"), 'C')
     if away and not active:
         d = S(4, s)
@@ -2264,6 +2452,8 @@ def _tile(context, c, sec, t, title, tx, ty, colw, s, group="", room=None):
         _head, hint_all = p.split_title(title)
         desc = p._op_desc(t["idname"]) or t.get("desc") or ""
         why = hint_all or p._why_not(context, t["idname"])
+        if not ok:
+            p.state["a2_why"] = (t["idname"], why)        # a click on it toasts this same reason
         key = key_for(t["idname"], t["props"])
         _hover_tool(t["text"], _first_sentence(desc) if ok else "needs: " + why, key, warn=not ok)
         _tip(t["text"], (desc if ok else "Not available now: " + why) + (f" · {key}" if key and ok else ""),
@@ -2466,21 +2656,29 @@ def _tip_line(context, c, gm, x, ny, w, spare, s):
             _card(kx, ny + S(1, s), kw, nh - S(2, s), S(R_SM, s), col("btn"), col("border"))
             p.text(kx + kw // 2, base(ny + S(1, s), nh - S(2, s), S(FS_XS, s)), key, S(FS_XS, s), col("label"), 'C')
             room -= kw + S(6, s)
-        t_ = _cut(title, fs, room)
-        tw_ = int(math.ceil(p.tw(t_, fs)))
+        t_ = _cut(title, fs, room, bold=True)
+        tw_ = int(math.ceil(p.tw(t_, fs, bold=True)))
         p.text(x + S(4, s), bl_, t_, fs, col("txt"), bold=True)
         rest = room - tw_ - S(6, s)
         if job and rest > S(30, s):
             p.text(x + S(4, s) + tw_ + S(6, s), bl_, _cut(job, fs, rest), fs, hx(G["warn"]) if warn else col("label"))
         return
     notes = _notes(context, gm["shown"])
+    # a note about a tool that isn't on screen (behind "+N") would read as unrelated: notes of the visible tools first
+    seen = set()
+    for it, _c, _r in gm["placed"]:
+        for t_ in _items_tools(it):
+            seen.add(t_["text"])
+    hidden = {t["text"] for _sec, t, _g in gm["tiles"]} - seen
+    if hidden:
+        notes = [nt for nt in notes if not any(nm in nt[0] for nm in hidden if len(nm) > 3)] or notes[:0]
     if gm["strip"] == "units":              # the strip already says it
         notes = [nt for nt in notes if "classic sizes" not in nt[0]]
     live_off = [t["text"] for _sec, t, _g in gm["tiles"] if t["idname"] in LIVE_IDS and not p._poll(t["idname"])]
     if live_off and not _live_now(context):
         notes = [("Relax and Stick need a Live surface: Make Live first (or select the retopo part)", False)] + notes
     if not notes:
-        return
+        notes = [("Hover a tool: what it does and its key", False)]
     n, err = notes[0]
     colr = hx(G["danger"]) if err else col("muted")
     if p.tw(n, fs) > w - S(8, s) and spare >= S(LINE_H, s):
@@ -2491,7 +2689,7 @@ def _tip_line(context, c, gm, x, ny, w, spare, s):
     else:
         sp = _fit_spacing(n, fs, w - S(8, s), s * 0.5)      # a hair tighter (at most 0.3 px) before cutting
         line = n if sp is not None else _cut(n, fs, w - S(8, s))
-        p.text(x + S(4, s), bl_, line, fs, colr, spacing=sp or 0.0)
+        p.text_condensed(x + S(4, s), bl_, line, fs, colr, spacing=sp or 0.0)
     more_n = " ".join(t for t, _e in notes[1:])
     if (line.rstrip("…") != n or more_n) and c.over(x, ny, w, S(NOTE_H, s)):
         _tip("Note", n + ((" · " + more_n) if more_n else ""), x, ny)
@@ -2515,7 +2713,7 @@ def _units_strip(context, c, sec, tiles, x, top, w, s):
     on = next((t for t in tiles if t.get("depress")), None)
     p.text(x + S(10, s), base(y, h, fs), "Real scale", fs, col("txt"), bold=True)
     sub = "classic sizes" if on is None else "1 unit = 1 " + UNIT_TILES.get(on.get("icon"), "")
-    p.text(x + S(10, s) + int(math.ceil(p.tw("Real scale", fs))) + S(6, s), base(y, h, fs), sub, fs, col("muted"))
+    p.text(x + S(10, s) + int(math.ceil(p.tw("Real scale", fs, bold=True))) + S(6, s), base(y, h, fs), sub, fs, col("muted"))
     sw = S(102, s)
     sx, sy, sh_ = x + w - S(4, s) - sw, y + S(4, s), h - S(8, s)
     _card(sx, sy, sw, sh_, S(R_MD, s), col("btn"), col("border"))
@@ -2650,7 +2848,7 @@ def _draw_hist_card(context, c, o, x, top, w, s):
     cnt = cnt or "no steps yet"
     rx_ = x + w - S(26, s)
     p.text(rx_, base(top - hh, hh, fs), cnt, fs, col("muted"), 'R')
-    nx = x + S(30, s) + int(math.ceil(p.tw("History", fm))) + S(8, s)
+    nx = x + S(30, s) + int(math.ceil(p.tw("History", fm, bold=True))) + S(8, s)
     room = rx_ - int(math.ceil(p.tw(cnt, fs))) - S(8, s) - nx
     if room > S(24, s):
         p.text(nx, base(top - hh, hh, fs), _cut(o.name, fs, room), fs, col("muted"))
@@ -2813,24 +3011,110 @@ def _draw_hist_card(context, c, o, x, top, w, s):
     _micro(x + w // 2, base(yy, S(14, s), fs), _cut(foot, fs, w - S(16, s)), align='C', s=s)
 
 
+def _curve_card_h(context, o, s):
+    p = P()
+    rows = p._curve_rows(o)
+    k = min(len(rows), p.HIST_MAX_ROWS)
+    adds = [1 for k_, _n, _i in p.CURVE_FEATS if not p._curve_feat_present(o, k_)]
+    body = S(4, s) + k * S(HROW_A2, s) + S(8, s) + S(HTOOL, s) + S(6, s) + S(14, s) + S(8, s)
+    if adds:
+        body += S(8, s) + S(HTOOL, s)
+    return S(HIST_H, s) + body
+
+
+def _draw_curve_card(context, c, o, x, top, w, s):
+    """The open History of a curve, on the same parts and type scale as the mesh card: the shape it starts
+    from, Tube / Ribbon, its modifiers; + Tube / + Ribbon; Up, Down and To Mesh."""
+    p = P()
+    rows = p._curve_rows(o)
+    feat = p.hud.selected_feat.get(o.name)
+    selm = p._sel_mod(o)
+    H = _curve_card_h(context, o, s)
+    y = top - H
+    _inset_card(x, y, w, H, S(R_LG, s))
+    hh = S(HIST_H, s)
+    hov = c.hit(x, top - hh, w, hh, ("a2_hist",), clipped=False)
+    if hov:
+        p.rr(x + 1, top - hh + 1, w - 2, hh - 2, S(R_LG, s) - 1, col("hover", 0.6))
+        _tip("History", "Click: fold the steps away · the curve's shape, what makes it solid, its modifiers",
+             x, top - hh)
+    _icon("History", x + S(16, s), top - hh / 2, S(ICON_SM, s), hx(BRAND2))
+    fs, fm = S(FS_SM, s), S(FS_MD, s)
+    p.text(x + S(30, s), base(top - hh, hh, fm), "History", fm, col("txt"), bold=True)
+    n_ = len(rows) - 1
+    cnt = f"{n_} step{'s' if n_ != 1 else ''}" if n_ else "shape only"
+    rx_ = x + w - S(26, s)
+    p.text(rx_, base(top - hh, hh, fs), cnt, fs, col("muted"), 'R')
+    nx = x + S(30, s) + int(math.ceil(p.tw("History", fm, bold=True))) + S(8, s)
+    room = rx_ - int(math.ceil(p.tw(cnt, fs))) - S(8, s) - nx
+    if room > S(24, s):
+        p.text(nx, base(top - hh, hh, fs), _cut(o.name, fs, room), fs, col("muted"))
+    p.chevron(x + w - S(14, s), top - hh / 2, 3.5 * s, col("label"), True)
+    yy = top - hh - S(4, s)
+    rh = S(HROW_A2, s)
+    for key, name, ic, enabled in rows[:p.HIST_MAX_ROWS]:
+        yy -= rh
+        rx, rw = x + S(6, s), w - S(12, s)
+        is_mod = isinstance(key, tuple)
+        sel = (selm is not None and is_mod and selm.name == key[1]) or (not is_mod and selm is None and feat == key)
+        act = ("hmod", key[1]) if is_mod else ("cfeat", key)
+        hv = c.hit(rx, yy + S(1, s), rw - (S(50, s) if key != "BASE" else 0), rh - S(2, s), act)
+        if sel:
+            _sel_card(rx, yy + S(1, s), rw, rh - S(2, s), S(R_MD, s), col("inset"))
+        elif hv:
+            p.rr(rx, yy + S(1, s), rw, rh - S(2, s), S(R_MD, s), col("hover"))
+        a = 1.0 if enabled else 0.45
+        if is_mod:
+            p.text(rx + S(8, s), base(yy, rh, fs), "M", fs, hx("b69cff", a), 'C', bold=True)
+        p._row_icon(ic, name, rx + S(18, s), int(yy + (rh - S(16, s)) / 2), S(16, s), a,
+                    "b69cff" if is_mod else sec_hex("curvas"))
+        right = rx + rw - (S(52, s) if key != "BASE" else S(8, s))
+        p.text(rx + S(40, s), base(yy, rh, fs), _cut(name, fs, right - (rx + S(40, s))), fs,
+               (col("txt") if sel else col("label")) if a == 1.0 else col("off"))
+        if key == "BASE":
+            continue
+        dx_ = rx + rw - S(48, s)                        # ×: remove it
+        dh = c.hit(dx_, yy + S(2, s), S(22, s), rh - S(4, s), ("cfeat_del", key))
+        if dh:
+            p.rr(dx_, yy + S(3, s), S(22, s), rh - S(6, s), S(R_SM, s), p._mix(hx(G["danger"]), col("btn"), 0.25))
+            _tip("Remove", "Take it off the curve", dx_, yy)
+        if hv or dh or sel:
+            _icon("close", dx_ + S(11, s), yy + rh / 2, S(12, s), hx(G["danger"]) if dh else col("muted"))
+        ex = rx + rw - S(24, s)
+        eh = c.hit(ex, yy, S(22, s), rh, ("cfeat_eye", key))
+        p._eye(ex + S(11, s), yy + rh / 2, 6 * s, (col("txt") if eh else col("label")) if enabled else col("off"),
+               enabled)
+    adds = [(k_, nm) for k_, nm, _ic in p.CURVE_FEATS if not p._curve_feat_present(o, k_)]
+    bs, gap = S(HTOOL, s), S(4, s)
+    if adds:
+        yy -= S(8, s) + bs
+        bw = (w - S(16, s) - gap * (len(adds) - 1)) // len(adds)
+        for i, (k_, nm) in enumerate(adds):
+            _card_btn(c, x + S(8, s) + i * (bw + gap), yy, bw, bs, "+ " + nm, ("cfeat_add", k_), s,
+                      hint=f"Make the curve solid as a {nm.lower()}")
+    yy -= S(8, s) + bs
+    bx = x + S(8, s)
+    for icon, a_, title, desc in (("up", 'UP', "Move up", "The picked modifier acts earlier"),
+                                  ("down", 'DOWN', "Move down", "The picked modifier acts later")):
+        if _ibtn(c, bx, yy, bs, bs, icon, ("chist", a_), title, desc, s, off=selm is None):
+            _hover_tool(title, desc if selm is not None else "pick a modifier first")
+        bx += bs + gap
+    rest_x = bx + S(4, s)
+    _card_btn(c, rest_x, yy, x + w - S(8, s) - rest_x, bs, "To Mesh", ("chist", 'BAKE'), s,
+              hint="Turn the curve (and what makes it solid) into a mesh")
+    yy -= S(6, s) + S(14, s)
+    _micro(x + w // 2, base(yy, S(14, s), fs), _cut("Pick a step: its values are in its balloon", fs, w - S(16, s)),
+           align='C', s=s)
+
+
 def _draw_hist(context, c, x, top, w, s):
     p = P()
     o = p._hist_obj(context)
     if hist_open() and o is not None:
         if o.type != 'CURVE':
             _draw_hist_card(context, c, o, x, top, w, s)
-            return
-        n0 = len(c.hits)
-        keep = p.state.get("hist_open", True)
-        p.state["hist_open"] = True
-        try:
-            p._draw_history(context, c, x, top, w, s)
-        finally:
-            p.state["hist_open"] = keep
-        for i in range(n0, len(c.hits)):
-            hx_, hy, hw, hh, act = c.hits[i]
-            if act == ("hist_toggle",):
-                c.hits[i] = (hx_, hy, hw, hh, ("a2_hist",))
+        else:
+            _draw_curve_card(context, c, o, x, top, w, s)
         return
     hh = S(HIST_H, s)
     by = top - hh

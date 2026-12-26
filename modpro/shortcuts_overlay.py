@@ -186,19 +186,24 @@ MIN_SCALE = 0.85          # never smaller than this (9 px text stays readable)
 
 def _try_fit(region, secs, s0):
     s = s0
+    # a view too narrow for one column at this scale: a smaller scale (never under 1.0: 10 px text stays)
+    s_w = (region.width - 2 * U.S(8, s0)) / (COL_W + 48)
+    if s_w < s:
+        s = max(min(1.0, s0), s_w)
     while True:
         pad = U.S(24, s)
         n = max(1, min(3, (region.width - 2 * U.S(24, s0) - 2 * pad + U.S(GAP, s)) // (U.S(COL_W, s) + U.S(GAP, s))))
         _cols, ch = _columns(secs, n, s)
         h = U.S(64, s) + ch + U.S(36, s)
         w = n * U.S(COL_W, s) + (n - 1) * U.S(GAP, s) + 2 * pad
-        if h <= region.height - 2 * U.S(16, s0):
+        if h <= region.height - 2 * U.S(16, s0) and w <= region.width:
             x = (region.width - w) // 2
             y = max(U.S(16, s0), (region.height - h) // 2)
             return s, n, (x, y, w, h)
-        if s <= s0 * MIN_SCALE + 1e-6:
+        lo = min(s0 * MIN_SCALE, s)
+        if s <= lo + 1e-6:
             return None
-        s = max(s0 * MIN_SCALE, s * 0.94)
+        s = max(lo, s * 0.94)
 
 
 def fit(region, secs, s0):
@@ -220,9 +225,18 @@ def fit(region, secs, s0):
                     shown = trial
             sub = [secs[i] for i in shown]
             return _try_fit(region, sub, s0) + (sub,)
-    sub = [secs[i] for i in shown]
+    # not even the most relevant group fits: it keeps the rows that fit (the footer says the view is too small)
+    sec = dict(secs[shown[-1]] if shown else secs[0])
+    items = list(sec.get("items", []))
+    while len(items) > 1:
+        sec["items"] = items
+        r = _try_fit(region, [sec], s0)
+        if r is not None:
+            return r + ([sec],)
+        items = items[:-1]
+    sec["items"] = items
     s = s0 * MIN_SCALE
-    return s, 1, (U.S(16, s0), U.S(16, s0), region.width - 2 * U.S(16, s0), region.height - 2 * U.S(16, s0)), sub
+    return s, 1, (U.S(16, s0), U.S(16, s0), region.width - 2 * U.S(16, s0), region.height - 2 * U.S(16, s0)), [sec]
 
 
 def _draw():
@@ -241,6 +255,7 @@ def _draw():
 def draw_sheet(region, s0, secs, mode):
     U.tone()
     s, n, (x, y, w, h), secs_all = fit(region, secs, s0)
+    _st["rect"] = (x, y, w, h)               # a click inside the pinned sheet keeps it (modal reads this)
     hidden = len(secs) - len(secs_all)
     secs = secs_all
     U.scrim(region, 0.42)
@@ -258,8 +273,9 @@ def draw_sheet(region, s0, secs, mode):
     U.card(cx_, top - U.S(38, s), cw, U.S(20, s), U.S(10, s), U.P()._mix(U.hx(U.BRAND), U.col("panel"), 0.18),
            U.hx(U.BRAND, 0.8))
     U.text(cx_ + cw / 2, U.base(top - U.S(38, s), U.S(20, s), cf), chip, cf, U.hx("dfe8ff"), 'C')
-    U.text(x + w - pad, U.base(top - U.S(40, s), U.S(24, s), cf), "Bright: works now · dim: other mode · plain: off", cf,
-           U.col("muted"), 'R')
+    legend = "Bright: works now · dim: other mode · plain: off"
+    if cx_ + cw + U.S(16, s) + U.tw(legend, cf) <= x + w - pad:     # (a narrow card: the legend gives way)
+        U.text(x + w - pad, U.base(top - U.S(40, s), U.S(24, s), cf), legend, cf, U.col("muted"), 'R')
     U.rr(x + pad, top - U.S(52, s), w - 2 * pad, 1, 0, U.col("border"))
     # columns
     cols, _ch = _columns(secs, n, s)
@@ -271,10 +287,11 @@ def draw_sheet(region, s0, secs, mode):
             cy = _draw_section(secs[i], cx, cy, colw, s) - U.S(GAP, s)
     # footer
     ff = U.S(U.FS_XS, s)
-    msg = "Release to hide" if not _st.get("pinned") else "Pinned · any key or click closes"
+    msg = "Release to hide" if not _st.get("pinned") else "Pinned · Esc, any key or a click outside closes"
     if hidden:
         msg += f"  ·  {hidden} more group{'s' if hidden > 1 else ''} in a bigger view"
-    U.text(x + w / 2, y + U.S(12, s), msg + "  ·  the full list: docs › Keymaps", ff, U.col("muted"), 'C')
+    msg += "  ·  the full list: docs › Keymaps"
+    U.text(x + w / 2, y + U.S(12, s), U.cut(msg, ff, w - 2 * pad), ff, U.col("muted"), 'C')
 
 
 def _draw_section(sec, x, top, w, s):
@@ -309,6 +326,11 @@ def _draw_section(sec, x, top, w, s):
 
 def show(context, region, pinned=False):
     st = _st
+    try:                                     # one layer at a time: the panel's drawers / cards close
+        from . import panel as _P
+        _P.close_overlays()
+    except Exception:
+        pass
     st.update(on=True, region=region.as_pointer(), pinned=pinned, t0=time.time(), secs=build_sections(context),
               mode=_mode(context))
     if _handle[0] is None:
@@ -369,6 +391,16 @@ class MODPRO_OT_shortcuts(bpy.types.Operator):
             return self._end()
         if st["pinned"] and event.value == 'PRESS' and event.type not in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE',
                                                                            'LEFT_SHIFT', 'RIGHT_SHIFT', 'TIMER'}:
+            if event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE'}:
+                r = st.get("rect")
+                try:
+                    mx, my = event.mouse_x - self.region.x, event.mouse_y - self.region.y
+                except ReferenceError:
+                    return self._end()
+                if r and r[0] <= mx <= r[0] + r[2] and r[1] <= my <= r[1] + r[3]:
+                    return {'RUNNING_MODAL'}       # reading the sheet: a click on it keeps it
+            elif event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'TRACKPADPAN'}:
+                return {'RUNNING_MODAL'}
             return self._end()
         if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE', 'TIMER'}:
             return {'PASS_THROUGH'}

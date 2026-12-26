@@ -2,6 +2,17 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.70.0
+
+- **Every overlay closes like it should**: drawers, cards and menus close on a click anywhere outside them, in any view, or Esc; only one is open at a time; keys don't fire behind them.
+- **Keys 1–8** follow one rule over the panel and the view; Edit Mode 1/2/3 stay vertex / edge / face.
+- **N key** is Blender's sidebar again by default; the panel has Ctrl+Alt+Shift+Space, and "N key shows / hides the Mako panel" in Preferences.
+- **Small views and 2x**: the panel folds its chrome so the tools always keep a row; the palette, shortcut sheet and tour fit.
+- **Settings kept**: tone, darkness, place, Pivot bar and retopo density survive File › New and a restart.
+- **Sheet editor**: Ctrl+Z / Ctrl+Shift+Z inside, right click cancels only the drag, Esc asks when there are changes, Auto keeps your boxes, other editors keep working.
+- Real bold font, a refused tool says why, History drag is one undo step, curve History card restyled, What's new with real notes, new icons for the hard-surface tools.
+- Panel draws about 35% faster.
+
 ## 0.69.0
 
 - **Draw Cutter**: draw a box, circle, polygon or lasso cutter right on the surface under the mouse; snap to its grid, pull the depth (T = through all), modes Cut / Slice / Union / Inset, bevel, mirror and array on the cutter, typed sizes, live result. The cutter stays live and Adjust Draw Cutter changes it later.

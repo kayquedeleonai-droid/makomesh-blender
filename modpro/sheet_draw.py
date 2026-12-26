@@ -235,11 +235,12 @@ def _left_inset(area, region):
     return 0.0
 
 
-def hud_layout(region_w, region_h, s, view_key, hidden, collapsed, sh, left=0.0, top_gap=None):
+def hud_layout(region_w, region_h, s, view_key, hidden, collapsed, sh, left=0.0, top_gap=None, hover_open=False):
     """[(kind, x, y, w, h, label)] of the HUD pieces, pill box first. kind: PILL, CHIP, EYE, OPACITY, DEPTH_<M>,
     SCALE, EDIT, UNSCALED, RESIDUAL. Collapsed (chip + eye) when asked, in a view that shows no sheet view
-    (perspective, orbited) and when the full pill doesn't fit the viewport."""
-    if not collapsed and view_key is not None:
+    (perspective, orbited) and when the full pill doesn't fit the viewport; hover_open: the mouse is on it, so
+    it opens up (whenever the full pill fits)."""
+    if hover_open or (not collapsed and view_key is not None):
         full = _hud_layout(region_w, region_h, s, view_key, False, sh, left, top_gap)
         if full[0][1] + full[0][3] <= region_w - 8 * s:
             return full
@@ -318,10 +319,54 @@ def hud_state(context, area, region, rv3d):
     return sh, key, hidden, collapsed
 
 
+_open = {}             # region pointer -> True while the mouse is on that viewport's HUD (it opens up)
+
+
 def hud_items(context, area, region, rv3d):
     sh, key, hidden, collapsed = hud_state(context, area, region, rv3d)
     return hud_layout(region.width, region.height, ui_scale(), key, hidden, collapsed, sh,
-                      _left_inset(area, region) if area is not None else 0.0)
+                      _left_inset(area, region) if area is not None else 0.0,
+                      hover_open=_open.get(region.as_pointer(), False))
+
+
+def hover_update(context, area, region, mx, my):
+    """The mouse moved over a viewport (region coordinates; area None = it left every view): a collapsed HUD
+    opens while the mouse is on it and folds again when it leaves; the piece under the mouse lights up.
+    Returns True when that viewport needs a redraw."""
+    changed = False
+    rp = region.as_pointer() if region is not None else None
+    for k in [k for k in list(_open) if k != rp]:          # the other views fold back
+        _open.pop(k, None)
+        _hover.pop(k, None)
+        changed = True
+    if area is None or region is None or not S.has_sheet(context.scene):
+        return changed
+    if region.width < 220 or region.height < 120:
+        return changed
+    try:
+        rv3d = area.spaces.active.region_3d
+    except AttributeError:
+        rv3d = None
+    items = hud_items(context, area, region, rv3d)
+    _k, px, py, pw, ph, _l = items[0]
+    m = 6 * ui_scale() if _open.get(rp) else 0         # a little slack once open: no flicker at its edge
+    inside = px - m <= mx <= px + pw + m and py - m <= my <= py + ph + m
+    if inside != bool(_open.get(rp)):
+        if inside:
+            _open[rp] = True
+        else:
+            _open.pop(rp, None)
+        changed = True
+        items = hud_items(context, area, region, rv3d)
+    hit = hud_hit(items, mx, my) if inside else None
+    kind = hit[0] if hit is not None and hit[0] != "PILL" else None
+    if _hover.get(rp) != kind and _hover.get(rp) != "OPACITY":
+        if kind is None:
+            _hover.pop(rp, None)
+        else:
+            _hover[rp] = kind
+        changed = True
+    return changed
 
 
 def hud_hit(items, mx, my):
@@ -372,8 +417,7 @@ def draw_hud_into(context, area, region, rv3d, hover=None):
     sh, key, hidden, collapsed = hud_state(context, area, region, rv3d)
     s = ui_scale()
     S_ = lambda v: int(round(v * s))
-    items = hud_layout(region.width, region.height, s, key, hidden, collapsed, sh,
-                       _left_inset(area, region) if area is not None else 0.0)
+    items = hud_items(context, area, region, rv3d)
     fs = S_(A2.FS_MD)
     gpu.state.blend_set('ALPHA')
     _k, px, py, pw, ph, _l = items[0]

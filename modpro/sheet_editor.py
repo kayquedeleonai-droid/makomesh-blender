@@ -13,6 +13,7 @@ import math
 
 import bpy
 import blf
+import time
 import gpu
 from gpu_extras.batch import batch_for_shader
 from mathutils import Matrix
@@ -40,6 +41,8 @@ class EditorState:
         self.hover = None
         self.drag = None
         self.msg = ""
+        self.undo_stack, self.redo_stack = [], []
+        self._esc_t = 0.0
         if self.image is None and len(sheet.views):
             self.image = S.view_image(sheet, sheet.views[0])
         # several images (separate photos, converted references): edit the views of this image, keep the others
@@ -51,7 +54,7 @@ class EditorState:
         if mine:
             for it in mine:
                 self.boxes.append(dict(crop=list(it.crop), view=it.view, flip=it.flip, top=it.bar_top,
-                                       bottom=it.bar_bottom, center=it.center))
+                                       bottom=it.bar_bottom, center=it.center, manual=True))
         elif not self.others:
             self.auto()
         self.fit()
@@ -79,7 +82,55 @@ class EditorState:
     def to_image(self, sx, sy):
         return (sx - self.ox) / self.zoom, (sy - self.oy) / self.zoom
 
+    # -- undo inside the editor (Ctrl+Z / Ctrl+Shift+Z) ---------------------------
+    def _snap(self):
+        import copy
+        return (copy.deepcopy(self.boxes), self.sel)
+
+    def push(self):
+        """Remember the boxes before a change (a drag, a new box, Tab, F, X, Auto)."""
+        self.undo_stack.append(self._snap())
+        del self.undo_stack[:-64]
+        self.redo_stack.clear()
+
+    def undo(self):
+        if not self.undo_stack:
+            self.msg = "Nothing to undo"
+            return False
+        self.redo_stack.append(self._snap())
+        self.boxes, self.sel = self.undo_stack.pop()
+        self.hover = None
+        self.msg = "Undone"
+        return True
+
+    def redo(self):
+        if not self.redo_stack:
+            self.msg = "Nothing to redo"
+            return False
+        self.undo_stack.append(self._snap())
+        self.boxes, self.sel = self.redo_stack.pop()
+        self.hover = None
+        self.msg = "Redone"
+        return True
+
+    @property
+    def dirty(self):
+        return bool(self.undo_stack)
+
+    def cancel_current(self):
+        """Right click: drops only what is being done now (the drag in progress goes back), never the session."""
+        if self.drag is not None:
+            kind = self.drag.get('kind')
+            self.drag = None
+            if kind != 'PAN' and self.undo_stack:
+                self.boxes, self.sel = self.undo_stack.pop()
+            self.msg = "Cancelled that change"
+            return True
+        return False
+
     def auto(self):
+        """Finds the drawings. Boxes the user drew or adjusted stay as they are: only drawings none of them
+        covers are added."""
         if self.image is None:
             return
         from . import sheet_detect as D
@@ -87,12 +138,26 @@ class EditorState:
         if not boxes:
             boxes = [(0, 0, self.iw, self.ih)]
         names = D.guess_views(boxes, self.image.filepath or self.image.name)
-        self.boxes = []
+        keep = [b for b in self.boxes if b.get('manual')]
+
+        def overlaps(c, k):
+            ix = max(0.0, min(c[2], k[2]) - max(c[0], k[0]))
+            iy = max(0.0, min(c[3], k[3]) - max(c[1], k[1]))
+            a = max((c[2] - c[0]) * (c[3] - c[1]), 1e-6)
+            return ix * iy / a > 0.3
+        found = []
         for b, n in zip(boxes, names):
-            self.boxes.append(dict(crop=list(S.pad_box(b, self.iw, self.ih)), view=n, flip=False,
-                                   top=float(b[3]), bottom=float(b[1]), center=(b[0] + b[2]) / 2.0))
+            crop = list(S.pad_box(b, self.iw, self.ih))
+            if any(overlaps(crop, k['crop']) for k in keep):
+                continue
+            used = {k['view'] for k in keep + found}
+            found.append(dict(crop=crop, view=n if n not in used or n == 'NONE' else
+                              next((v for v in CYCLE if v not in used), 'NONE'), flip=False,
+                              top=float(b[3]), bottom=float(b[1]), center=(b[0] + b[2]) / 2.0))
+        self.boxes = keep + found
         self.sel = 0 if self.boxes else None
-        self.msg = f"Found {len(self.boxes)} drawing{'s' if len(self.boxes) != 1 else ''}"
+        self.msg = (f"Found {len(found)} drawing{'s' if len(found) != 1 else ''}"
+                    + (f" · kept your {len(keep)} box{'es' if len(keep) != 1 else ''}" if keep else ""))
 
     def residual(self):
         sol, res = S.lsq_bars([(b['view'], b['top'], b['bottom']) for b in self.boxes])
@@ -223,6 +288,7 @@ class EditorState:
         if k == "BUTTON":
             n = h[1]
             if n == "AUTO":
+                self.push()
                 self.auto()
             elif n == "RESET":
                 self.fit()
@@ -230,10 +296,15 @@ class EditorState:
                 return n
             return None
         if k == "CHIP":
+            self.push()
             self.sel = h[1]
             self.cycle(h[1], -1 if shift else 1)
             return None
         ix, iy = self.to_image(mx, my)
+        if k in ("CORNER", "BOX", "BAR", "CENTER", "SHEET"):
+            self.push()
+            if k != "SHEET":
+                self.boxes[h[1]]['manual'] = True
         if k == "CORNER":
             self.sel = h[1]
             self.drag = dict(kind='CORNER', i=h[1], corner=h[2])
@@ -251,7 +322,8 @@ class EditorState:
         elif k == "SHEET":
             used = {b['view'] for b in self.boxes}
             view = next((v for v in CYCLE if v not in used), 'NONE')
-            self.boxes.append(dict(crop=[ix, iy, ix, iy], view=view, flip=False, top=iy, bottom=iy, center=ix))
+            self.boxes.append(dict(crop=[ix, iy, ix, iy], view=view, flip=False, top=iy, bottom=iy, center=ix,
+                                   manual=True))
             self.sel = len(self.boxes) - 1
             self.drag = dict(kind='NEW', i=self.sel, start=(ix, iy))
         return None
@@ -264,6 +336,8 @@ class EditorState:
             if (c[2] - c[0]) * self.zoom < 6 or (c[3] - c[1]) * self.zoom < 6:
                 del self.boxes[d['i']]              # a click, not a box
                 self.sel = None
+                if self.undo_stack:
+                    self.undo_stack.pop()           # (nothing changed: nothing to undo)
         self.hover = self.hit(mx, my)
 
     def pan_start(self, mx, my):
@@ -286,12 +360,30 @@ class EditorState:
         b = self.boxes[i]
         b['view'] = CYCLE[(CYCLE.index(b['view']) + step) % len(CYCLE)]
 
-    def key(self, k, shift=False):
+    def key(self, k, shift=False, ctrl=False, alt=False):
+        """A key press. Returns 'APPLY', 'CANCEL', 'PASS' (not the editor's: Blender gets it) or None."""
+        if ctrl and k == 'Z':
+            self.redo() if shift else self.undo()
+            return None
+        if ctrl and k == 'Y':
+            self.redo()
+            return None
+        if ctrl or alt:
+            return 'PASS'                           # Ctrl+S and the like: Blender's
         if k in {'RET', 'NUMPAD_ENTER'}:
             return 'APPLY'
         if k == 'ESC':
+            if self.drag is not None:
+                self.cancel_current()
+                return None
+            if self.dirty and time.time() - self._esc_t > 2.5:
+                self._esc_t = time.time()           # work would be lost: one more Esc to be sure
+                self.msg = "Esc again to discard your changes · Enter applies · Ctrl Z undoes"
+                return None
             return 'CANCEL'
         i = self.target()
+        if k in {'TAB', 'F', 'X', 'DEL', 'A'} and (i is not None or k == 'A'):
+            self.push()
         if k == 'TAB' and i is not None:
             self.cycle(i, -1 if shift else 1)
         elif k == 'F' and i is not None:
@@ -593,6 +685,11 @@ class MODPRO_OT_sheet_edit(bpy.types.Operator):
             return {'CANCELLED'}
         sh = S.sheet_of(context.scene)
         from .sheet_draw import ui_scale
+        try:                                     # one layer at a time: the panel's drawers / cards close
+            from . import panel as _P
+            _P.close_overlays()
+        except Exception:
+            pass
         self.state = EditorState(sh, region.width, region.height, ui_scale())
         self._area_ptr = context.area.as_pointer()
         self._region_ptr = region.as_pointer()
@@ -600,7 +697,7 @@ class MODPRO_OT_sheet_edit(bpy.types.Operator):
         self._h = bpy.types.SpaceView3D.draw_handler_add(_draw_cb, (self,), 'WINDOW', 'POST_PIXEL')
         active_area[0] = self._area_ptr
         context.window_manager.modal_handler_add(self)
-        context.workspace.status_text_set("Model Sheet: drag corners · Tab view · F flip · X remove · "
+        context.workspace.status_text_set("Model Sheet: drag corners · Tab view · F flip · X remove · Ctrl Z undo · "
                                           "Wheel zoom · MMB pan · Enter apply · Esc cancel")
         context.area.tag_redraw()
         return {'RUNNING_MODAL'}
@@ -623,6 +720,10 @@ class MODPRO_OT_sheet_edit(bpy.types.Operator):
         st.w, st.h = r.width, r.height
         res = None
         t, v = event.type, event.value
+        if st.drag is None and not (0 <= mx < r.width and 0 <= my < r.height) and t in {
+                'MOUSEMOVE', 'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE',
+                'TRACKPADPAN', 'TRACKPADZOOM'}:
+            return {'PASS_THROUGH'}          # another editor / view: the split stays as it is, Blender gets the click
         if t == 'MOUSEMOVE':
             st.move(mx, my)
         elif t == 'LEFTMOUSE' and v == 'PRESS':
@@ -636,9 +737,11 @@ class MODPRO_OT_sheet_edit(bpy.types.Operator):
         elif t in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'}:
             st.wheel(mx, my, 1 if t == 'WHEELUPMOUSE' else -1)
         elif t == 'RIGHTMOUSE' and v == 'PRESS':
-            res = 'CANCEL'
+            st.cancel_current()                      # only the change in progress, never the whole session
         elif v == 'PRESS':
-            res = st.key(t, event.shift)
+            res = st.key(t, event.shift, event.ctrl or event.oskey, event.alt)
+            if res == 'PASS':
+                return {'PASS_THROUGH'}
         if context.area is not None:
             context.area.tag_redraw()
         if res == 'APPLY':

@@ -555,3 +555,16 @@ UI9 = {'badge_spline': 'M4 18C6 7 18 17 20 6 M4 18a1.6 1.6 0 1 0 0.01 0 M20 6a1.
        'bake': 'M12 3.5v10 M7.5 9.5L12 14l4.5-4.5 M4.5 17.5v3h15v-3',
        'to_sel': 'M4 12h11 M11 7.5L15.5 12L11 16.5 M18.5 5v14'}
 EXTRA.update(UI9)
+
+# ui10: hard-surface tools merged upstream (drawcut, sharpen, chamfer, boolclean): their own glyphs. They are PNG keys
+# too (KEYS), so a NEW_TOOLS entry with icon="draw_cut" etc. finds them.
+UI10 = {'draw_cut': 'M2.5 20.5h19 M4.5 20.5V12.5h8.5v8 M14 15l6.5-6.5a1.5 1.5 0 0 0-2.1-2.1L11.9 12.9l-.6 2.7Z',
+        'cutter_adjust': 'M5.5 8.5h9v9h-9Z M3.5 6.5h3v3h-3Z M13.5 16.5h3v3h-3Z M16.5 7.5l4-4 M17 3.5h3.5V7',
+        'sharpen': 'M3.5 20.5V9.5L9.5 3.5h11 M16 9l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1Z',
+        'sharpen_step': 'M3 20.5V11l6-6h6 M17.5 4l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z M12 16h9.5 M12 20.5h9.5',
+        'clear_sharp': 'M3.5 20.5V9.5L9.5 3.5h11 M14 13.5l6 6 M20 13.5l-6 6',
+        'fillet': 'M3.5 20.5V12A8.5 8.5 0 0 1 12 3.5h8.5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+        'chamfer': 'M3.5 20.5V11L11 3.5h9.5 M8 12.5l4.5-4.5 M3.5 11h2 M11 3.5v2',
+        'unchamfer': 'M3.5 20.5V3.5h17 M3.5 12.5l2.6-2.6 M8.4 7.6l2.6-2.6 M13.5 13.5l4-4 M14.5 9.5h3v3',
+        'bool_clean': 'M3.5 9.5h11v11h-11Z M18 2.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z M17.5 14l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5Z'}
+KEYS.update(UI10)

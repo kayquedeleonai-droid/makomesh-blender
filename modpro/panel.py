@@ -255,39 +255,110 @@ def image(key, x, y, w, h, alpha=1.0, uv=(0.0, 1.0)):
     return True
 
 
-def tw(s, size):
-    blf.size(0, size)
-    return blf.dimensions(0, s)[0]
+_bold_fid = [None]
+
+
+def bold_font():
+    """blf id of the real bold face (font_bold.py: Inter SemiBold), or -1: then bold is the regular face drawn
+    twice, 0.45 px apart (the old faux bold)."""
+    if _bold_fid[0] is None:
+        try:
+            from . import font_bold
+            _bold_fid[0] = font_bold.font_id()
+        except Exception:
+            _bold_fid[0] = -1
+    return _bold_fid[0]
+
+
+def tw(s, size, bold=False):
+    f = bold_font() if bold else 0
+    f = f if f >= 0 else 0
+    blf.size(f, size)
+    return blf.dimensions(f, s)[0]
+
+
+_track_cache = {}      # (text, size, spacing, font) -> per-character x offsets and the width (positive tracking)
+_fit_cache = {}        # (text, size, spacing) -> the size that sets it that much narrower in one draw
+
+
+def _tracked(f, s, size, spacing):
+    k = (s, size, spacing, f)
+    got = _track_cache.get(k)
+    if got is None:
+        blf.size(f, size)
+        xs, cx = [], 0.0
+        for ch in s:
+            xs.append(cx)
+            cx += blf.dimensions(f, ch)[0] + spacing
+        got = (xs, cx - spacing if s else 0.0)
+        if len(_track_cache) > 2048:
+            _track_cache.clear()
+        _track_cache[k] = got
+    return got
+
+
+def _condensed(s, size, spacing):
+    """Negative tracking (a name set a touch tighter to fit its room): one draw at a hair smaller size with the
+    same width, instead of one draw per letter. Cached per (text, size, tracking)."""
+    k = (s, size, spacing)
+    got = _fit_cache.get(k)
+    if got is None:
+        blf.size(0, size)
+        w0 = blf.dimensions(0, s)[0]
+        want = w0 + spacing * (len(s) - 1)
+        got = (size * want / w0 if w0 > 0 else size, want)
+        if len(_fit_cache) > 2048:
+            _fit_cache.clear()
+        _fit_cache[k] = got
+    return got
+
+
+def text_condensed(x, y, s, size, col, spacing=0.0):
+    """A line set a hair tighter (spacing < 0, the tip line) in one draw at a hair smaller size."""
+    return _text(x, y, s, size, col, 'L', False, spacing, True)
 
 
 def text(x, y, s, size, col, align='L', bold=False, spacing=0.0):
-    blf.size(0, size)
-    if spacing:
-        w = sum(blf.dimensions(0, c)[0] for c in s) + spacing * (len(s) - 1)
+    return _text(x, y, s, size, col, align, bold, spacing, False)
+
+
+def _text(x, y, s, size, col, align='L', bold=False, spacing=0.0, condense=False):
+    """spacing: tracking in px (positive: tracked caps; negative: a name set a touch tighter to fit). Its letter
+    offsets are measured once and cached. condense: a tiny tightening (the tip line) is drawn in one call at a hair
+    smaller size instead of letter by letter."""
+    f = bold_font() if bold else 0
+    faux = bold and f < 0
+    f = f if f >= 0 else 0
+    if spacing < 0 and condense and not bold:
+        size, w = _condensed(s, size, spacing)
+        spacing = 0.0
+        blf.size(0, size)
+    elif spacing:
+        xs, w = _tracked(f, s, size, spacing)
     else:
-        w = blf.dimensions(0, s)[0]
+        blf.size(f, size)
+        w = blf.dimensions(f, s)[0]
     if align == 'C':
         x -= w / 2
     elif align == 'R':
         x -= w
     if not spacing:
         x, y = round(x), round(y)          # whole pixels: crisp glyphs (no half-pixel blur)
-    blf.color(0, *col)
+    blf.color(f, *col)
     if spacing:
-        cx = x
-        for c in s:
-            blf.position(0, cx, y, 0)
-            blf.draw(0, c)
-            if bold:
-                blf.position(0, cx + 0.45, y, 0)
-                blf.draw(0, c)
-            cx += blf.dimensions(0, c)[0] + spacing
+        blf.size(f, size)
+        for ch, ox in zip(s, xs):
+            blf.position(f, x + ox, y, 0)
+            blf.draw(f, ch)
+            if faux:
+                blf.position(f, x + ox + 0.45, y, 0)
+                blf.draw(f, ch)
         return w
-    blf.position(0, x, y, 0)
-    blf.draw(0, s)
-    if bold:
-        blf.position(0, x + 0.45, y, 0)
-        blf.draw(0, s)
+    blf.position(f, x, y, 0)
+    blf.draw(f, s)
+    if faux:
+        blf.position(f, x + 0.45, y, 0)
+        blf.draw(f, s)
     return w
 
 
@@ -1099,8 +1170,9 @@ def _panel_box_a2(context, region, area, dock_, top_off, right_off, m, w, s):
     w = A2.panel_width(area, s, region)
     if region.width - w < 2 * gap:                  # a narrow view: the margins shrink before the panel does
         gap = max(A2.S(4, s), (region.width - w) // 2)
-    hug = A2.min_height(context, area, s) if _minimised(area) else A2.content_height(context, area, s)
     avail = int(region.height) - head
+    A2.set_avail(area, avail - 2 * gap)            # a short view folds the chrome so the tools keep a row
+    hug = A2.min_height(context, area, s) if _minimised(area) else A2.content_height(context, area, s)
     h = int(max(min(hug, avail - 2 * gap), min(hug, A2.S(60, s))))
     if dock_ == 'LEFT':
         left_off = 0.0
@@ -1338,6 +1410,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     _frame_stamp += 1
     s = scale()
     ui = context.window_manager.modpro_ui
+    persist_watch(ui)
     x, y, w, h = box
     key = region.as_pointer() if hasattr(region, "as_pointer") else 0
     global _drawing_open, _drawing_fold, _drawing_area
@@ -5088,6 +5161,9 @@ def _find(mx, my, context=None):
         for fx, fy, fw, fh in lay.get("floats", ()):
             if fx <= lx <= fx + fw and fy <= ly <= fy + fh:
                 return key, lay, lx, ly
+        dr = lay.get("drawer_rect")
+        if dr is not None and dr[0] <= lx <= dr[0] + dr[2] and dr[1] <= ly <= dr[1] + dr[3]:
+            return key, lay, lx, ly          # an A2 drawer / card hanging past the panel's edge is the panel
         return key, None, lx, ly
     return None, None, 0, 0
 
@@ -5205,18 +5281,36 @@ def _toast_for(area):
     return msg
 
 
+REFUSAL = {      # what a tool that gives up says when it doesn't say it itself (the toast goes where you clicked)
+    "modpro.toggle_cutters": "this part has no cutters yet (add one from Cuts)",
+    "modpro.sweep": "select a chain of edges (a profile curve too: the path last)",
+    "modpro.smart_retopo": "this shape can't be rebuilt: try another density",
+}
+
+
 def run_op(context, key, idname, props, label=""):
+    """Runs a tool for the panel. When it gives up (CANCELLED), a toast by the panel says why (its known reason,
+    else the best guess), not only the status bar far from where the user clicked. (Python can't read the report
+    an operator made, so the reasons of the tools that give up are listed in REFUSAL.)"""
     area, region = _area_region(context, key)
     mod, fn = idname.split(".")
     op = getattr(getattr(bpy.ops, mod), fn)
     try:
         if area is not None:
             with context.temp_override(area=area, region=region):
-                return op('INVOKE_DEFAULT', **props)
-        return op('INVOKE_DEFAULT', **props)
+                res = op('INVOKE_DEFAULT', **props)
+        else:
+            res = op('INVOKE_DEFAULT', **props)
     except (RuntimeError, TypeError) as e:
         toast(f"{label or idname}: {str(e).splitlines()[-1].replace('Error: ', '')[:60]}")
         return {'CANCELLED'}
+    if res == {'CANCELLED'} and idname not in QUIET_CANCEL:
+        why = REFUSAL.get(idname) or _why_not(context, idname)
+        toast(f"{label or idname}: {why[:80]}")
+    return res
+
+
+QUIET_CANCEL = {"modpro.update_install"}       # these say it themselves (their own card / toast)
 
 
 def _hist_reason(context, o, a):
@@ -5472,7 +5566,9 @@ def do_action(context, key, act, event=None):
     elif kind == "op":
         _k, idname, props, ok, label = act[:5]
         if not ok:
-            toast(f"{label}: not available now")
+            w_ = state.get("a2_why")
+            why = w_[1] if w_ and w_[0] == idname else _why_not(context, idname)
+            toast(f"{label}: {why}")                    # the same reason its tooltip gives
         else:
             run_op(context, key, idname, props, label)
     elif kind == "gear":
@@ -5783,17 +5879,66 @@ def _fav_mode():
         return 'VIEWPORT'
 
 
-def _fav_key_here(context, event):
-    """Favorite keys away from the panel. 'VIEWPORT' (default): 1–8 anywhere over a 3D view in Object Mode;
-    in Edit Mode 1/2/3 stay Blender's vertex/edge/face keys and 4–8 run favorites (unless 'Favorites take 1/2/3'
-    is on). 'ALT': Alt+1–8 anywhere. 'PANEL': only with the mouse over the panel (handled before this)."""
-    mode = _fav_mode()
-    if mode == 'PANEL' or event.ctrl or event.shift or event.oskey or getattr(event, "is_repeat", False):
-        return False                        # held key: run once (Blender's keymaps ignore auto-repeat too)
-    if (mode == 'ALT') != bool(event.alt):
+def _sheet_hud_hover(context, mx, my):
+    try:
+        from . import sheet as SH, sheet_draw as SD
+        if not SD._open and not SH.has_sheet(context.scene):
+            return
+        area, reg = _area_under(context, mx, my)
+        if SD.hover_update(context, area, reg, mx - reg.x if reg is not None else 0,
+                           my - reg.y if reg is not None else 0):
+            for a in context.window.screen.areas:
+                if a.type == 'VIEW_3D':
+                    a.tag_redraw()
+    except (AttributeError, ReferenceError, TypeError):
+        pass
+
+
+def _modal_overlay_on():
+    """One of Mako's modal overlays has the keyboard (command palette, tour, shortcut sheet, sheet editor): their
+    own modals see events first, and what they pass on must not run the panel's keys."""
+    try:
+        from . import palette as PL, tour as T, shortcuts_overlay as SO, sheet_editor as SE
+        return bool(PL._st.get("on") or T._st.get("on") or SO._st.get("on") or SE.active_area[0])
+    except Exception:
         return False
+
+
+def close_overlays():
+    """Shut the panel's popovers in every viewport (A2 drawers and cards, the armed Delete History). Called on
+    Esc, by a click elsewhere and when a modal overlay (palette, tour, shortcut sheet, sheet editor) opens.
+    True if one was open."""
+    was = False
+    try:
+        was = A2.close_all()
+    except Exception:
+        pass
+    if time.time() - state.get("hist_confirm", 0.0) < 3.5:
+        was = True
+    state["hist_confirm"] = 0.0
+    if was:
+        invalidate()
+        try:
+            hud.tag_redraw()
+        except Exception:
+            pass
+    return was
+
+
+def _fav_key_slot(context, event, over_panel=False):
+    """The favorite (index) a number key runs here, or None when the key keeps its Blender meaning. One policy
+    over the panel and over the view: 'VIEWPORT' (default): 1–8 over a 3D view (in Edit Mode 1/2/3 stay Blender's
+    vertex/edge/face keys unless 'Favorites take 1/2/3' is on); 'ALT': Alt+1–8; 'PANEL': only over the panel. An
+    empty slot never takes the key."""
+    mode = _fav_mode()
+    if event.ctrl or event.shift or event.oskey or getattr(event, "is_repeat", False):
+        return None                         # held key: run once (Blender's keymaps ignore auto-repeat too)
+    if mode == 'PANEL' and (not over_panel or event.alt):
+        return None
+    if mode != 'PANEL' and (mode == 'ALT') != bool(event.alt):
+        return None
     if context.mode == "EDIT_TEXT" or getattr(getattr(context, "space_data", None), "type", "") == "TEXT_EDITOR":
-        return False                        # typing digits into a 3D text
+        return None                         # typing digits into a 3D text
     try:
         from .marking import get_prefs
         smooth = getattr(get_prefs(), "smooth_keys", 'ALT')
@@ -5801,22 +5946,33 @@ def _fav_key_here(context, event):
         smooth = 'ALT'
     if KEYS[event.type] < 3 and ((smooth == 'MAYA' and not event.alt and not context.mode.startswith('EDIT'))
                                  or (smooth == 'ALT' and event.alt)):
-        return False                        # 1/2/3 belong to the smooth-preview keys the user picked
-    area, reg = _area_under(context, event.mouse_x, event.mouse_y)
-    if area is None or area.type != 'VIEW_3D' or reg is None or reg.type != 'WINDOW':
-        return False
+        return None                         # 1/2/3 belong to the smooth-preview keys the user picked
+    if not over_panel:
+        area, reg = _area_under(context, event.mouse_x, event.mouse_y)
+        if area is None or area.type != 'VIEW_3D' or reg is None or reg.type != 'WINDOW':
+            return None
     i = KEYS[event.type]
-    if mode == 'VIEWPORT' and context.mode.startswith('EDIT') and i < 3:
+    if context.mode.startswith('EDIT') and i < 3 and mode != 'ALT':
         try:
             take = bpy.context.preferences.addons[__package__].preferences.fav_take_123
         except (KeyError, AttributeError):
             take = False
         if not take:
-            return False                    # Blender's 1/2/3 select modes win in Edit Mode
+            return None                     # Blender's 1/2/3 select modes win in Edit Mode
+    from . import library as L
+    if i >= len(L.favourites(context)):
+        return None                         # empty slot: the key keeps its Blender meaning
+    return i
+
+
+def _fav_key_here(context, event):
+    """Favorite keys away from the panel (the policy: _fav_key_slot). Runs it; True when it took the key."""
+    i = _fav_key_slot(context, event)
+    if i is None:
+        return False
+    area, reg = _area_under(context, event.mouse_x, event.mouse_y)
     from . import library as L
     favs = L.favourites(context)
-    if i >= len(favs):
-        return False                        # empty slot: the key keeps its Blender meaning
     e = favs[i]
     mod, fn = e[4].split(".")
     try:
@@ -6085,8 +6241,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             state["mouse"].clear()
             hud.tag_redraw()
             return {'FINISHED'}
-        if event.type == 'N' and event.value == 'PRESS' and not (event.ctrl or event.alt or event.shift or
-                                                                  event.oskey):
+        if event.type == 'N' and event.value == 'PRESS' and n_key_on() and not (event.ctrl or event.alt or
+                                                                                event.shift or event.oskey):
             area, reg_ = _area_under(context, event.mouse_x, event.mouse_y)
             if area is not None and reg_ is not None:
                 shown = toggle_area(area)
@@ -6109,6 +6265,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             return {'PASS_THROUGH'}
         mx, my = event.mouse_x, event.mouse_y
         self._last_mouse = (mx, my)
+        if event.type == 'MOUSEMOVE':
+            _sheet_hud_hover(context, mx, my)       # the Sheet HUD opens up while the mouse is on it
         if event.type != 'MOUSEMOVE' or getattr(self, "_ev_area_xy", None) is None or \
                 abs(mx - self._ev_area_xy[0]) + abs(my - self._ev_area_xy[1]) > 24:
             try:
@@ -6333,6 +6491,39 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
         if new_mouse != state["mouse"]:
             state["mouse"] = new_mouse
             hud.tag_redraw()
+        # popovers (an A2 drawer or card, the armed Delete History): one at a time in the whole window. A press
+        # anywhere else closes it (in a panel the click does nothing more; out in a view, any editor, it goes on to
+        # Blender), Esc closes it wherever the mouse is.
+        if event.value == 'PRESS' and event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'ESC'}:
+            ok_ = A2.open_key() if A2.on() else None
+            armed = time.time() - state.get("hist_confirm", 0.0) < A2.CONFIRM_S
+            if ok_ is not None or armed:
+                if event.type == 'ESC':
+                    close_overlays()
+                    return {'RUNNING_MODAL'}
+                own = False
+                if lay is not None:
+                    under = [a_ for hx, hy, hw, hh, a_ in reversed(lay["hits"])
+                             if hx <= lx <= hx + hw and hy <= ly <= hy + hh]
+                    if ok_ is not None and _akey(_key_area(context, key)) == ok_:
+                        dr_ = lay.get("drawer_rect")
+                        own = dr_ is not None and dr_[0] <= lx <= dr_[0] + dr_[2] and dr_[1] <= ly <= dr_[1] + dr_[3]
+                    if ok_ is not None and not own and any(a_[0] == "a2_drawer" for a_ in under):
+                        own = True                     # a Pivot button (this view's or another's): switches to its drawer
+                    elif ok_ is None and event.type == 'LEFTMOUSE' and under and under[0] == ("a2_hist_clear",):
+                        own = True                                             # the confirming second click
+                if not own:
+                    if ok_ is not None:
+                        A2.close_all()
+                    state["hist_confirm"] = 0.0
+                    invalidate()
+                    hud.tag_redraw()
+                    if ok_ is not None and lay is not None:
+                        return {'RUNNING_MODAL'}
+        if event.value == 'PRESS' and ((A2.on() and A2.open_key() is not None) or _modal_overlay_on()):
+            if event.type in KEYS or (lay is not None and (event.type in {'DEL', 'X'} or (
+                    event.ctrl and event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'}))):
+                return {'RUNNING_MODAL'} if lay is not None else {'PASS_THROUGH'}   # no panel keys under a popover
         if lay is None:
             if A2.on() and event.value == 'PRESS' and event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'ESC'}:
                 area_, _r = _area_under(context, mx, my)
@@ -6392,15 +6583,6 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                             v = next((t for t in reversed(stops) if t < cur - 0.5), 0.0)
                 state["scroll"][key] = max(0.0, min(mx_scroll, v))
                 hud.tag_redraw()
-            return {'RUNNING_MODAL'}
-        dr_ = lay.get("drawer_rect") if A2.on() else None
-        if dr_ is not None and event.value == 'PRESS' and (event.type == 'ESC' or (
-                event.type == 'LEFTMOUSE' and not (dr_[0] <= lx <= dr_[0] + dr_[2] and dr_[1] <= ly <= dr_[1] + dr_[3])
-                and not any(act[0] == "a2_drawer" and hx <= lx <= hx + hw and hy <= ly <= hy + hh
-                            for hx, hy, hw, hh, act in lay["hits"]))):
-            A2.close_drawer(_key_area(context, key))      # a click outside the drawer (or Esc) closes it
-            invalidate()
-            hud.tag_redraw()
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE':
             if event.value in {'PRESS', 'DOUBLE_CLICK'}:
@@ -6467,8 +6649,11 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         hud.tag_redraw()
                         return {'RUNNING_MODAL'}
                     break
-        if event.type in KEYS and event.value == 'PRESS' and not (event.ctrl or event.alt or event.shift):
-            do_action(context, key, ("fav", KEYS[event.type]), event)
+        if event.type in KEYS and event.value == 'PRESS':
+            i_ = _fav_key_slot(context, event, over_panel=True)        # the same policy as over the view
+            if i_ is None:
+                return {'PASS_THROUGH'}             # Edit Mode 1/2/3, an empty slot…: the key stays Blender's
+            do_action(context, key, ("fav", i_), types.SimpleNamespace(ctrl=False, alt=False, shift=False))
             return {'RUNNING_MODAL'}
         if event.type == 'RIGHTMOUSE' and event.value == 'PRESS':
             dr_ = next((act for hx, hy, hw, hh, act in reversed(lay["hits"])
@@ -6517,8 +6702,8 @@ def _hist_preview_hover(context, lay, lx, ly):
 
 
 def _hist_drop(context, key, idx, ly):
-    """A History step dragged to the place under ly: moved there with Up / Down, one step at a time (each its own
-    undo step; it stops at a manual topology edit, which keeps its place)."""
+    """A History step dragged to the place under ly: moved there with Up / Down, one place at a time (it stops at
+    a manual topology edit, which keeps its place). The whole drag is ONE undo step."""
     o = _hist_obj(context)
     rows = getattr(A2.P(), "_layout_hist_rows", None) or []
     if o is None or o.type != 'MESH' or not rows:
@@ -6538,14 +6723,30 @@ def _hist_drop(context, key, idx, ly):
         return
     h.active = idx
     a = 'UP' if dest < idx else 'DOWN'
+    area, region = _area_region(context, key)
+    moved = 0
     for _k in range(abs(dest - idx)):
         why = _hist_reason(context, o, a)
         if why:
             toast(why)
             break
-        res = run_op(context, key, "modpro.hist", {"action": a}, "History")
+        try:                                    # undo=False: no undo step per place moved...
+            if area is not None:
+                with context.temp_override(area=area, region=region):
+                    res = bpy.ops.modpro.hist('EXEC_DEFAULT', False, action=a)
+            else:
+                res = bpy.ops.modpro.hist('EXEC_DEFAULT', False, action=a)
+        except (RuntimeError, TypeError) as e:
+            toast(f"History: {str(e).splitlines()[-1].replace('Error: ', '')[:60]}")
+            break
         if 'CANCELLED' in res:
             break
+        moved += 1
+    if moved:
+        try:                                    # ...one for the whole drag
+            bpy.ops.ed.undo_push(message=f"Move History step to {h.active + 1}")
+        except RuntimeError:
+            pass
     toast(f"Step moved to {h.active + 1}")
 
 
@@ -6655,6 +6856,99 @@ class MODPRO_OT_panel_open(bpy.types.Operator):
 
 _keymaps = []
 
+# ---- settings that outlive the session --------------------------------------------------------------------------
+# The panel's look and place live on the window manager (props.py), which File > New and a restart reset. They are
+# kept in Mako's settings store (gxui) and put back on load / start; a change is written a moment after it is made.
+PERSIST = ("panel_tone", "panel_darkness", "pivot_bar", "panel_dock", "retopo_density")
+_persist_last = [None]
+_persist_busy = [False]
+PERSIST_ON = [not bpy.app.background]       # (a background Blender, e.g. the tests: off unless asked)
+
+
+def _persist_snapshot(ui):
+    out = {}
+    for k in PERSIST:
+        try:
+            v = getattr(ui, k)
+        except AttributeError:
+            continue
+        out[k] = round(v, 4) if isinstance(v, float) else v
+    return out
+
+
+def persist_restore(*_a):
+    """Puts the kept panel settings back on the window manager (start, File > New, File > Open)."""
+    if not PERSIST_ON[0]:
+        return None
+    try:
+        from . import gxui as U
+        kept = U.get("panel_settings") or {}
+        ui = bpy.context.window_manager.modpro_ui
+    except Exception:
+        return None
+    _persist_busy[0] = True
+    try:
+        for k, v in kept.items():
+            if k in PERSIST and getattr(ui, k, None) != v:
+                try:
+                    setattr(ui, k, v)
+                except (TypeError, ValueError, AttributeError):
+                    pass
+    finally:
+        _persist_busy[0] = False
+    _persist_last[0] = _persist_snapshot(ui)
+    invalidate()
+    return None
+
+
+def _persist_save():
+    try:
+        from . import gxui as U
+        snap = _persist_snapshot(bpy.context.window_manager.modpro_ui)
+        U.put("panel_settings", snap)
+        _persist_last[0] = snap
+    except Exception:
+        pass
+    return None
+
+
+def persist_watch(ui):
+    """Called while drawing (cheap): a changed setting is saved half a second later (one write per drag)."""
+    if _persist_busy[0] or not PERSIST_ON[0]:
+        return
+    snap = _persist_snapshot(ui)
+    if _persist_last[0] is None:
+        _persist_last[0] = snap
+        return
+    if snap != _persist_last[0]:
+        _persist_last[0] = snap
+        if not bpy.app.timers.is_registered(_persist_save):
+            bpy.app.timers.register(_persist_save, first_interval=0.5)
+
+
+def n_key_on():
+    """N toggles the Mako panel only when asked (Panel on N key): by default N is Blender's sidebar. The panel's
+    own key is Ctrl+Alt+Shift+Space (modpro.panel_toggle)."""
+    try:
+        from . import gxui as U
+        return bool(U.get("n_toggles_panel", False))
+    except Exception:
+        return False
+
+
+class MODPRO_OT_panel_n_key(bpy.types.Operator):
+    """N key: Blender's sidebar (default) or the Mako panel. The panel always has Ctrl+Alt+Shift+Space"""
+    bl_idname = "modpro.panel_n_key"
+    bl_label = "Panel on N Key"
+    bl_options = {'INTERNAL'}
+
+    def execute(self, context):
+        from . import gxui as U
+        on = not n_key_on()
+        U.put("n_toggles_panel", on)
+        toast("N now shows / hides the Mako panel" if on else "N is Blender's sidebar again · panel: Ctrl Alt Shift Space")
+        return {'FINISHED'}
+
 
 def _palette_from_prefs():
     try:
@@ -6674,8 +6968,9 @@ def register():
     bpy.app.timers.register(load_section_layout, first_interval=0.8)   # after the settings backup is restored (0.5 s)
     bpy.app.timers.register(migrate_names, first_interval=0.4)
     for c in (MODPRO_OT_panel_modal, MODPRO_OT_panel_toggle, MODPRO_OT_panel_open, MODPRO_OT_reset_section_order,
-              MODPRO_OT_reset_panel_layout):
+              MODPRO_OT_reset_panel_layout, MODPRO_OT_panel_n_key):
         bpy.utils.register_class(c)
+    bpy.app.timers.register(persist_restore, first_interval=0.6)
     _draw_handle = bpy.types.SpaceView3D.draw_handler_add(draw_callback, (), 'WINDOW', 'POST_PIXEL')
     bpy.app.handlers.load_post.append(_on_load)
     for hl in (bpy.app.handlers.depsgraph_update_post, bpy.app.handlers.undo_post, bpy.app.handlers.redo_post):
@@ -6742,6 +7037,8 @@ def _on_load(_dummy):
     invalidate()
     preload_icons()
     bpy.app.timers.register(_restore_blender_gizmo, first_interval=0.2)
+    _persist_last[0] = None
+    bpy.app.timers.register(persist_restore, first_interval=0.05)
 
 
 def unregister():
@@ -6775,7 +7072,19 @@ def unregister():
     _layout.clear()
     _tex.clear()
     _running = False
+    try:
+        from . import font_bold
+        font_bold.unload()
+    except Exception:
+        pass
+    _bold_fid[0] = None
+    _track_cache.clear()
+    _fit_cache.clear()
     for name in [i.name for i in bpy.data.images if i.name.startswith(".MP ")]:
         bpy.data.images.remove(bpy.data.images[name])
-    for c in (MODPRO_OT_reset_section_order, MODPRO_OT_reset_panel_layout, MODPRO_OT_panel_open, MODPRO_OT_panel_toggle, MODPRO_OT_panel_modal):
+    for c in (MODPRO_OT_panel_n_key, MODPRO_OT_reset_section_order, MODPRO_OT_reset_panel_layout,
+              MODPRO_OT_panel_open, MODPRO_OT_panel_toggle, MODPRO_OT_panel_modal):
         bpy.utils.unregister_class(c)
+    if bpy.app.timers.is_registered(_persist_save):
+        bpy.app.timers.unregister(_persist_save)
+        _persist_save()

@@ -742,6 +742,13 @@ class ModProPreferences(bpy.types.AddonPreferences):
         sub.active = self.fav_keys == 'VIEWPORT'
         sub.prop(self, "fav_take_123")
         col.prop(self, "fast_booleans")
+        try:
+            from .panel import n_key_on
+            _non = n_key_on()
+        except Exception:
+            _non = False
+        col.operator("modpro.panel_n_key", icon='CHECKBOX_HLT' if _non else 'CHECKBOX_DEHLT',
+                     text="N key shows / hides the Mako panel" + ("" if _non else " (off: N is Blender's sidebar)"))
         col.operator("modpro.reset_panel_layout", icon='LOOP_BACK')
         col.operator("modpro.reset_section_order", icon='LOOP_BACK')
         col.prop(self, "explainers")

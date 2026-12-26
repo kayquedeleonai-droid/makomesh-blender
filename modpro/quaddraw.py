@@ -1306,8 +1306,22 @@ MENU_HINT = "Esc or right click close  ·  Enter finish  ·  Y back into the las
 
 def menu_layout(rows, x, y, s=1.0, region_w=None, region_h=None):
     """Box and chip rectangles of the menu with its top-left corner at (x, y) (kept inside the region), on whole
-    pixels and the panel's type scale (10 px chips and labels, 11 px title).
-    Returns {"box": (x, y, w, h), "title": (x, y), "rows": [(label, lx, ly, [(rect, chip, action, active)])]}."""
+    pixels and the panel's type scale (10 px chips and labels, 11 px title). A view too small for it at this UI
+    scale gets it a little smaller (never under 10 px text), so the whole menu stays on screen.
+    Returns {"box": (x, y, w, h), "title": (x, y), "rows": [(label, lx, ly, [(rect, chip, action, active)])],
+    "s": the scale it is drawn at}."""
+    lay = _menu_layout(rows, x, y, s, region_w, region_h)
+    for _i in range(3):
+        bw, bh = lay["box"][2], lay["box"][3]
+        k = min(((region_w - 16 * s) / bw) if region_w else 1.0, ((region_h - 16 * s) / bh) if region_h else 1.0)
+        lo = max(min(1.0, s), s * 0.6)               # never under 10 px text
+        if k >= 1.0 or lay["s"] <= lo + 1e-6:
+            break
+        lay = _menu_layout(rows, x, y, max(lo, lay["s"] * k), region_w, region_h)
+    return lay
+
+
+def _menu_layout(rows, x, y, s, region_w, region_h):
     R = lambda v: int(round(v))
     fs = R(10 * s)
     pad, rh, gap = R(12 * s), R(26 * s), R(4 * s)
@@ -1335,7 +1349,7 @@ def menu_layout(rows, x, y, s=1.0, region_w=None, region_h=None):
         out.append((label, bx + pad, R(ry - rh / 2 - 3.5 * s), cells))
         ry -= rh
     return {"box": (bx, by, w, h), "title": (bx + pad, top - R(21 * s)), "hint": (bx + pad, by + R(9 * s)),
-            "rows": out}
+            "rows": out, "s": s}
 
 
 def _qtok():
@@ -1494,6 +1508,7 @@ def draw_menu(self, s):
     R = lambda v: int(round(v))
     rows = menu_rows(self.obj, bpy.context)
     lay = menu_layout(rows, mn["x"], mn["y"], s, mn.get("rw"), mn.get("rh"))
+    s = lay.get("s", s)                          # (a small view: the menu fitted to it)
     bx, by, bw, bh = lay["box"]
     mx, my = mn.get("mouse", (-1, -1))
     fs, ft = R(10 * s), R(11 * s)

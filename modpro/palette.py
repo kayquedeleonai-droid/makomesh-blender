@@ -288,12 +288,34 @@ _st = {"on": False, "region": None, "query": "", "sel": 0, "top": 0, "list": [],
 _handle = [None]
 
 
+def _card_h(s, n_rows):
+    return U.S(INPUT_H, s) + max(1, n_rows) * U.S(ROW_H, s) + U.S(FOOT_H, s) + U.S(8, s)
+
+
+def fit(region, s, n):
+    """(scale, rows) that keep the whole card inside the view: fewer rows first (never under 3), then a smaller
+    scale (never under 60 % of the UI scale)."""
+    s2 = s
+    need_w = U.S(W_ + 32, s)
+    if region.width < need_w:
+        s2 = max(s * 0.6, s * region.width / need_w)
+    rows = max(1, n)
+    room = region.height - 2 * U.S(8, s2)
+    while rows > 3 and _card_h(s2, rows) > room:
+        rows -= 1
+    while _card_h(s2, rows) > region.height - 2 * U.S(8, s2) and s2 > s * 0.6:
+        s2 = max(s * 0.6, s2 * 0.92)
+    return s2, rows
+
+
 def layout(region, s, n_rows):
-    w = min(U.S(W_, s), region.width - U.S(32, s))
-    h = U.S(INPUT_H, s) + max(1, n_rows) * U.S(ROW_H, s) + U.S(FOOT_H, s) + U.S(8, s)
+    w = min(U.S(W_, s), region.width - U.S(16, s))
+    h = _card_h(s, n_rows)
     x = (region.width - w) // 2
     top = region.height - max(U.S(56, s), int(region.height * 0.16))
     y = max(U.S(8, s), top - h)
+    if y + h > region.height - U.S(8, s):           # a short view: the card moves down to stay whole
+        y = max(U.S(4, s), region.height - U.S(8, s) - h)
     return x, y, w, h
 
 
@@ -315,7 +337,9 @@ def draw_overlay(region, s):
     U.tone()
     hits = st["hits"] = {}
     lst = st["list"]
-    n_rows = min(ROWS, max(len(lst), 1))
+    s, vis = fit(region, s, ROWS)
+    st["vis"] = vis                                 # rows shown (the keys page by these)
+    n_rows = min(vis, max(len(lst), 1))
     x, y, w, h = layout(region, s, n_rows)
     hits["card"] = (x, y, w, h)
     U.scrim(region, 0.28)
@@ -345,7 +369,9 @@ def draw_overlay(region, s):
     if not lst:
         U.text(x + w / 2, U.base(ry - rh, rh, U.S(U.FS_MD, s)), f"No tool matches “{st['query']}”",
                U.S(U.FS_MD, s), U.col("muted"), 'C')
-    for i in range(st["top"], min(len(lst), st["top"] + ROWS)):
+    if st["sel"] >= st["top"] + vis:
+        st["top"] = max(0, st["sel"] - vis + 1)
+    for i in range(st["top"], min(len(lst), st["top"] + vis)):
         e = lst[i]
         ry -= rh
         sel = i == st["sel"]
@@ -378,11 +404,11 @@ def draw_overlay(region, s):
         if e["key"] in rec and not st["query"] and not badge:
             U.rr(lx - U.S(6, s), ry + rh // 2 - 1, U.S(3, s), U.S(3, s), 1, U.hx(U.BRAND, 0.8))
     # scrollbar
-    if len(lst) > ROWS:
-        track_h = ROWS * rh
+    if len(lst) > vis:
+        track_h = vis * rh
         ty0 = iy - U.S(4, s) - track_h
-        th = max(U.S(16, s), int(track_h * ROWS / len(lst)))
-        tyy = ty0 + int((track_h - th) * (1 - st["top"] / max(1, len(lst) - ROWS)))
+        th = max(U.S(16, s), int(track_h * vis / len(lst)))
+        tyy = ty0 + int((track_h - th) * (1 - st["top"] / max(1, len(lst) - vis)))
         U.rr(x + w - U.S(5, s), tyy, U.S(3, s), th, 1, U.col("hover_line"))
     # footer: the selected tool's description + keys
     fy = y + U.S(4, s)
@@ -400,6 +426,8 @@ def draw_overlay(region, s):
     ky = fy + U.S(6, s)
     kh = U.S(16, s)
     for combo, what in (("↑ ↓", "move"), ("Enter", "run"), ("Ctrl+1–8", "favorite"), ("Esc", "close")):
+        if kx + U.keycaps_width(combo, s, kh) + U.tw(what, U.S(U.FS_XS, s)) + U.S(2, s) > x + w - pad:
+            break                                   # a narrow card: the hints that fit, whole
         kx += U.draw_keycaps(kx, ky, combo, s, h=kh)
         kx += U.text(kx + U.S(2, s), U.base(ky, kh, U.S(U.FS_XS, s)), what, U.S(U.FS_XS, s), U.col("muted")) + U.S(14, s)
 
@@ -471,12 +499,17 @@ def _move(d):
     st["sel"] = (st["sel"] + d) % n
     if st["sel"] < st["top"]:
         st["top"] = st["sel"]
-    elif st["sel"] >= st["top"] + ROWS:
-        st["top"] = st["sel"] - ROWS + 1
+    elif st["sel"] >= st["top"] + st.get("vis", ROWS):
+        st["top"] = st["sel"] - st.get("vis", ROWS) + 1
 
 
 def open_overlay(context, region):
     st = _st
+    try:                                     # one layer at a time: the panel's drawers / cards close
+        from . import panel as _P
+        _P.close_overlays()
+    except Exception:
+        pass
     st.update(on=True, region=region.as_pointer(), query="", sel=0, top=0, hover=None, msg=("", 0.0),
               t0=time.time())
     entries(context, refresh=True)
