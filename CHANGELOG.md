@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.72.2
+
+- New parts are created upright at the 3D cursor (like Blender's Add with Align: World). A rotated 3D cursor no longer flips them — Suzanne used to come in upside down.
+
 ## 0.72.1
 
 - Folding a floating panel with its arrow now sends the small tab to the nearest side of the view, instead of leaving it floating where the panel was.

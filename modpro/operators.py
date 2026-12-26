@@ -82,7 +82,10 @@ def create_primitive(context, kind, matrix=None, w=None, d=None, fit=0.5, on_sur
             m.translation += matrix.col[2].xyz * size * 0.002  # evita ficar colado na face
         obj.matrix_world = m
     else:
-        obj.matrix_world = context.scene.cursor.matrix
+        # like Blender's Add (Align: World): at the 3D cursor, upright; the cursor's rotation (often left tilted or
+        # upside down by surface snapping) is not used, so asymmetric parts like Suzanne never come in flipped
+        from mathutils import Matrix
+        obj.matrix_world = Matrix.Translation(context.scene.cursor.location)
     s.live = True
     rebuild(obj)
 
