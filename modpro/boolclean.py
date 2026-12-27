@@ -99,6 +99,25 @@ def issues(bm):
 LAST = {}
 
 
+def weld_doubles(bm, verts, dist):
+    """remove_doubles that never joins two parts which only touch: a pair of closed (manifold) points that share no
+    edge sits on two separate surfaces (the Manifold solver keeps a tangent cut apart that way) and welding them made
+    a pinched edge plus an overlapping n-gon (also when one n-gon passes both points). Points on open seams and the
+    ends of tiny edges still merge. Returns how many points were merged."""
+    if dist <= 0 or not verts:
+        return 0
+    tm = bmesh.ops.find_doubles(bm, verts=list(verts), dist=dist)["targetmap"]
+    keep = {}
+    for a, b in tm.items():
+        closed = a.is_manifold and b.is_manifold and not a.is_boundary and not b.is_boundary
+        if closed and not any(e.other_vert(a) is b for e in a.link_edges):
+            continue
+        keep[a] = b
+    if keep:
+        bmesh.ops.weld_verts(bm, targetmap=keep)
+    return len(keep)
+
+
 def _size(bm):
     if not len(bm.verts):
         return 1.0
@@ -219,6 +238,136 @@ def fix_normals(bm):
     return sum(1 for f, n in before.items() if f.is_valid and f.normal.dot(n) < 0)
 
 
+def _pairs_around(e):
+    """The faces of a non-manifold edge paired into the solid wedges between them (two parts touching along an edge:
+    4 faces = 2 pairs). None when the faces don't pair up cleanly."""
+    from math import atan2
+    v1, v2 = e.verts
+    axis = v2.co - v1.co
+    if axis.length < 1e-12:
+        return None
+    axis.normalize()
+    ref = None
+    items = []
+    for l in e.link_loops:
+        f = l.face
+        c = f.calc_center_median() - v1.co
+        w = c - axis * c.dot(axis)
+        if w.length < 1e-12:
+            return None
+        w.normalize()
+        if ref is None:
+            ref = w
+        y = axis.cross(ref)
+        items.append((atan2(w.dot(y), w.dot(ref)), f, w, l.vert is v1))
+    items.sort(key=lambda t: t[0])
+    n = len(items)
+    for start in (0, 1):                       # wedges alternate solid / empty: try both phases
+        pairs, ok = [], True
+        for k in range(start, start + n, 2):
+            a, b = items[k % n], items[(k + 1) % n]
+            if a[3] == b[3]:                   # a manifold pair walks the edge in opposite directions
+                ok = False
+                break
+            t = axis.cross(a[2])               # from a's wing towards b (increasing angle)
+            if a[1].normal.dot(t) > 0:         # a's normal points into the wedge: the wedge is empty
+                ok = False
+                break
+            pairs.append((a[1], b[1]))
+        if ok:
+            return pairs
+    return None
+
+
+def split_pinches(bm):
+    """Two parts that touch only along an edge or at a point (a cutter tangent to a face, a cutter edge exactly on
+    the part's edge): the boolean gives edges with 4 faces and bow-tie vertices, which bevels and Sharpen turn into
+    holes. Give each touching part its own copy of those edges / vertices (the result is closed and manifold; the
+    copies sit on the same spot, as the Manifold solver leaves them). Works on face corners, so an n-gon that passes
+    the same point twice (a weld after a Manifold cut) is split too. Returns how many vertices were split."""
+    bad = [e for e in bm.edges if len(e.link_faces) > 2 and len(e.link_faces) % 2 == 0]
+    pairs_of = {}
+    for e in bad:
+        pr = _pairs_around(e)
+        if pr is not None:
+            pairs_of[e] = pr
+    verts = {v for e in pairs_of for v in e.verts}
+    verts.update(v for v in bm.verts if not v.is_manifold and v.link_faces
+                 and all(len(e.link_faces) == 2 or e in pairs_of for e in v.link_edges))
+    sub = {}                                   # loop (face corner) -> new vert
+    split = 0
+    bm.verts.index_update()
+    bm.faces.index_update()
+    for v in sorted(verts, key=lambda v: v.index):         # a fixed order: History rebuilds give the same mesh
+        corners = [l for f in v.link_faces for l in f.loops if l.vert is v]
+        parent = {l: l for l in corners}
+
+        def find(x):
+            while parent[x] is not x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        def corner(f, e):
+            for l in f.loops:
+                if l.vert is v and (l.edge is e or l.link_loop_prev.edge is e):
+                    return l
+            return None
+        ok = True
+        for e in v.link_edges:
+            lf = list(e.link_faces)
+            if len(lf) == 2:
+                ab = [(lf[0], lf[1])]
+            elif e in pairs_of:
+                ab = pairs_of[e]
+            else:
+                ok = len(lf) < 2
+                if not ok:
+                    break
+                continue
+            for fa, fb in ab:
+                ca, cb = corner(fa, e), corner(fb, e)
+                if ca is not None and cb is not None:
+                    parent[find(ca)] = find(cb)
+        if not ok:
+            continue
+        groups = {}
+        for l in corners:
+            groups.setdefault(find(l), []).append(l)
+        if len(groups) < 2:
+            continue
+        for g in list(groups.values())[1:]:
+            nv = bm.verts.new(v.co, v)
+            for l in g:
+                sub[l] = nv
+            split += 1
+    if not sub:
+        return 0
+    faces = sorted({l.face for l in sub}, key=lambda f: f.index)
+    olds = []
+    for f in faces:
+        loops = list(f.loops)
+        vs = [sub.get(l, l.vert) for l in loops]
+        try:
+            nf = bm.faces.new(vs, f)
+        except ValueError:
+            continue
+        for nl, ol in zip(nf.loops, loops):
+            nl.copy_from(ol)
+        olds.append(f)
+    edges_old = {e for f in olds for e in f.edges}
+    for f in olds:
+        bm.faces.remove(f)
+    for e in edges_old:
+        if e.is_valid and not e.link_faces:
+            bm.edges.remove(e)
+    for v in verts:
+        if v.is_valid and not v.link_edges:
+            bm.verts.remove(v)
+    bm.normal_update()
+    return split
+
+
 def caps_to_quads(bm, angle):
     """Flat n-gons -> triangles -> quads (pairs). Returns quads made."""
     ngons = [f for f in bm.faces if len(f.verts) > 4]
@@ -240,9 +389,7 @@ def boolean_cleanup(bm, p):
     st = dict(doubles=0, seam=0, tiny=0, slivers=0, coplanar=0, collinear=0, loose=0, quads=0, flipped=0)
     size = _size(bm)
     st["loose"] = sum(1 for e in bm.edges if not e.link_faces) + sum(1 for v in bm.verts if not v.link_faces)
-    nv = len(bm.verts)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=max(p.clean_dist, 0.0))
-    st["doubles"] = nv - len(bm.verts)
+    st["doubles"] = weld_doubles(bm, bm.verts[:], max(p.clean_dist, 0.0))
     seam_d = p.bc_seam if p.bc_seam > 0 else size * 1e-4
     lay = bm.edges.layers.float.get(SEAM_ATTR)
     seam_v = set()
@@ -251,9 +398,7 @@ def boolean_cleanup(bm, p):
         if hard or (lay is not None and e[lay] > 0) or not e.is_manifold:
             seam_v.update(e.verts)
     if seam_v and seam_d > p.clean_dist:
-        nv = len(bm.verts)
-        bmesh.ops.remove_doubles(bm, verts=list(seam_v), dist=seam_d)
-        st["seam"] = nv - len(bm.verts)
+        st["seam"] = weld_doubles(bm, list(seam_v), seam_d)
     eps_a, eps_h = (size * 1e-5) ** 2, size * 1e-5
     s0 = len(_slivers(bm, eps_a, eps_h))
     ne = len(bm.edges)
@@ -281,6 +426,7 @@ def boolean_cleanup(bm, p):
         bmesh.ops.delete(bm, geom=loose_v, context='VERTS')
     if p.bc_quads:
         st["quads"] = caps_to_quads(bm, max(p.dissolve_angle, radians(1)))
+    st["pinches"] = split_pinches(bm)
     if p.bc_normals and len(bm.faces):
         st["flipped"] = fix_normals(bm)
     st["non_manifold"] = sum(1 for e in bm.edges if not e.is_manifold)
@@ -295,7 +441,8 @@ def boolean_cleanup(bm, p):
 def summary(st):
     names = [("doubles", "doubles welded"), ("seam", "seam points merged"), ("tiny", "tiny edges collapsed"),
              ("slivers", "sliver faces fixed"), ("coplanar", "coplanar splits dissolved"),
-             ("loose", "loose bits removed"), ("quads", "quads made"), ("flipped", "normals flipped")]
+             ("loose", "loose bits removed"), ("quads", "quads made"),
+             ("pinches", "touching edges / points split"), ("flipped", "normals flipped")]
     parts = [f"{st[k]} {label}" for k, label in names if st.get(k)]
     txt = ", ".join(parts) if parts else "nothing to fix"
     if st.get("live_weld"):

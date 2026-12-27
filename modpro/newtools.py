@@ -874,3 +874,19 @@ GLYPHS = {
     "modpro.sheet_pick": "sheet_pick",
     "wm.call_menu|name=MODPRO_MT_profiles": "Settings", "modpro.shortcuts": "keys_edit",
 }
+
+NEW_TOOLS += [   # hard-surface: Blend Union (blendunion.py)
+    ("cortes", "Blend Union", "modpro.blend_union", "union",
+     "Join parts that go into each other with a round fillet where they meet (a rolling ball); the rest of both "
+     "parts stays exactly as it was. Select the parts, the main one last. Radius, Resolution and Smoothness stay "
+     "editable in the History. Soft (SDF) remeshes everything into one soft blend"),
+]
+TIPS["modpro.blend_union"] = ("Blend Union", "Join parts that go into each other with a round fillet where they "
+                                             "meet; the rest stays exactly as it was. Select the parts, the main one "
+                                             "last. Radius / Resolution / Smoothness editable in the History")
+SYNONYMS["modpro.blend_union"] = "fillet join smooth union blend weld round seam merge parts intersection"
+for _fam, _keys in LAYOUT.get("cortes", []):
+    if _fam == "Clean up" and "modpro.blend_union" not in _keys:
+        _keys.insert(_keys.index("modpro.seam_bevel") + 1 if "modpro.seam_bevel" in _keys else len(_keys),
+                     "modpro.blend_union")
+GLYPHS["modpro.blend_union"] = "sdf_blend"

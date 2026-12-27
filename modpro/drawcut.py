@@ -541,9 +541,15 @@ def set_operation(target, cutter, op):
 
 
 def tune_boolean(target, cutter, p):
+    """Self Intersection when the cutter overlaps itself (mirror / array copies, or a lasso that crosses itself), Hole
+    Tolerant on an open part; for plain cuts and seam cuts alike."""
+    from . import hs_tools as HS
     m = cut_modifier(target, cutter)
-    if m is not None and m.type == 'BOOLEAN' and m.solver == 'EXACT':
-        m.use_self = bool(any(p['mirror']) or p['array_n'] > 1)
+    if m is None:
+        return
+    HS.set_boolean_flags(m, target, cutter)
+    if m.type == 'BOOLEAN' and m.solver == 'EXACT' and (any(p['mirror']) or p['array_n'] > 1):
+        m.use_self = True
 
 
 def new_cutter(context, target, name="Draw Cutter"):

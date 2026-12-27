@@ -368,6 +368,75 @@ def _is_closed(obj):
     return bool(len(per_edge)) and bool((per_edge == 2).all())
 
 
+_GENERATIVE = {'ARRAY', 'MIRROR', 'SCREW', 'SOLIDIFY', 'BOOLEAN', 'NODES', 'WELD', 'SKIN', 'REMESH', 'MULTIRES',
+               'SUBSURF', 'BEVEL', 'DECIMATE', 'EDGE_SPLIT', 'TRIANGULATE', 'WIREFRAME', 'MASK', 'BUILD'}
+
+
+def _shell_count(me, cap=60000):
+    """Connected pieces of a mesh (vertex islands); cap+1 = too big to count cheaply."""
+    nv = len(me.vertices)
+    if nv > cap:
+        return cap + 1
+    parent = list(range(nv))
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    for e in me.edges:
+        a, b = find(e.vertices[0]), find(e.vertices[1])
+        if a != b:
+            parent[a] = b
+    return len({find(i) for i in range(nv)})
+
+
+def needs_self(cutter):
+    """The cutter can overlap itself: Exact must run with Self Intersection, or it erases the whole part (found in the
+    boolean torture test: a mirrored cutter, an array of cuts closer than their size, two joined cutters → 0 faces).
+    True when the cutter has a modifier that makes copies / new geometry, or its mesh has several pieces or isn't a
+    closed solid."""
+    if cutter is None or cutter.type != 'MESH':
+        return False
+    if any(m.type in _GENERATIVE and m.show_viewport for m in cutter.modifiers):
+        return True
+    me = cutter.data
+    if not len(me.polygons):
+        return False
+    return _shell_count(me) > 1 or not _is_closed(cutter)
+
+
+def set_boolean_flags(m, target, cutter):
+    """Self Intersection when the cutter can overlap itself, Hole Tolerant when the part is open (Exact only)."""
+    me_self = needs_self(cutter)
+    hole = target is not None and target.type == 'MESH' and len(target.data.polygons) and not _is_closed(target)
+    if m.type == 'BOOLEAN':
+        if me_self and m.solver == 'MANIFOLD':
+            m.solver = 'EXACT'
+        if hasattr(m, "use_self") and m.use_self != me_self:
+            m.use_self = me_self
+        if hasattr(m, "use_hole_tolerant") and m.use_hole_tolerant != bool(hole):
+            m.use_hole_tolerant = bool(hole)
+        return
+    g = m.node_group if m.type == 'NODES' else None
+    boo = g.nodes.get("Boolean") if g is not None else None
+    if boo is not None:
+        for name, val in (("Self Intersection", me_self), ("Hole Tolerant", bool(hole))):
+            sock = boo.inputs.get(name)
+            if sock is not None and sock.default_value != val:
+                sock.default_value = val
+
+
+def refresh_flags_of(cutter):
+    """After a tool gives a cutter copies (array / mirror / radial): update every cut that uses it."""
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or o is cutter:
+            continue
+        for m, c, _op in cut_mods(o):
+            if c is cutter:
+                set_boolean_flags(m, o, cutter)
+
+
 def best_solver(target, cutter):
     """'EXACT' by default. Preferences → Fast booleans uses 'MANIFOLD' when Blender has it and both meshes are
     closed: 2-8x faster in the robot-arm stress test, but on curved parts (a hatch on a cylinder) it left long
@@ -377,7 +446,7 @@ def best_solver(target, cutter):
     except (KeyError, AttributeError):
         fast = False
     items = {i.identifier for i in bpy.types.BooleanModifier.bl_rna.properties["solver"].enum_items}
-    if fast and "MANIFOLD" in items and _is_closed(target) and _is_closed(cutter):
+    if fast and "MANIFOLD" in items and _is_closed(target) and _is_closed(cutter) and not needs_self(cutter):
         return 'MANIFOLD'
     return 'EXACT'
 
@@ -487,6 +556,9 @@ def refresh_solver(target, cutter):
             want = best_solver(target, cutter)
             if m.solver != want:
                 m.solver = want
+            set_boolean_flags(m, target, cutter)
+        elif m.type == 'NODES' and (seam_info(m) or (None,))[0] is cutter:
+            set_boolean_flags(m, target, cutter)
 
 
 _cut_warnings = []
@@ -522,6 +594,24 @@ def cut_result_ok(target):
         oe.to_mesh_clear()
 
 
+def _manifold_rescue(target):
+    """The newest Exact cut left a closed part non-manifold (a cutter tangent to a face, an edge exactly on an edge:
+    Exact keeps the touching parts joined by an edge with 4 faces). The Manifold solver splits them: try it on that
+    cut, keep it if the result is closed, else put Exact back. True when it helped."""
+    items = {i.identifier for i in bpy.types.BooleanModifier.bl_rna.properties["solver"].enum_items}
+    cuts = [(m, c) for m, c, _o in cut_mods(target) if m.type == 'BOOLEAN']
+    if "MANIFOLD" not in items or not cuts:
+        return False
+    m, c = cuts[-1]
+    if m.solver != 'EXACT' or not _is_closed(target) or not _is_closed(c) or needs_self(c):
+        return False
+    m.solver = 'MANIFOLD'
+    ok, _why = cut_result_ok(target)
+    if not ok:
+        m.solver = 'EXACT'
+    return ok
+
+
 def flush_cut_warnings(op, target=None):
     """Report what the boolean guards found, before (non-manifold part) and after (bad result). Returns the
     messages."""
@@ -529,6 +619,11 @@ def flush_cut_warnings(op, target=None):
     _cut_warnings.clear()
     if target is not None and target.type == 'MESH':
         ok, why = cut_result_ok(target)
+        if not ok and "open" in why and _manifold_rescue(target):
+            ok, why = True, ""
+            if op is not None:
+                op.report({'INFO'}, "Boolean: the cutter touches the part along an edge or a face, so this cut uses "
+                                    "the Manifold solver (Exact left the result non-manifold there)")
         if not ok:
             msgs.append(why)
     if msgs and op is not None:
@@ -542,6 +637,7 @@ def _add_boolean(target, cutter, operation):
                              f"fail or erase parts. Run Check Mesh first")
     if target.get("modpro_seam"):
         m = _seam_mod(target, cutter, operation)
+        set_boolean_flags(m, target, cutter)
         _place_cut(target, m)
         ensure_seam_bevel(target)
         ensure_clean_shading(target)
@@ -550,6 +646,7 @@ def _add_boolean(target, cutter, operation):
     m.object = cutter
     m.operation = operation
     m.solver = best_solver(target, cutter)
+    set_boolean_flags(m, target, cutter)
     _place_cut(target, m)
     ensure_clean_shading(target)
     return m
@@ -567,6 +664,7 @@ def set_seam(target, on):
             name = m.name
             target.modifiers.remove(m)
             sm = _seam_mod(target, cutter, op, f"{SEAM_PREFIX}{cutter.name}")
+            set_boolean_flags(sm, target, cutter)
             sm.show_viewport, sm.show_render = show
             target.modifiers.move(len(target.modifiers) - 1, idx)
         ensure_seam_bevel(target)
@@ -586,6 +684,7 @@ def set_seam(target, on):
         b.object = cutter
         b.operation = op
         b.solver = best_solver(target, cutter)
+        set_boolean_flags(b, target, cutter)
         b.show_viewport, b.show_render = show
         target.modifiers.move(len(target.modifiers) - 1, idx)
     bev = target.modifiers.get(SEAM_BEVEL)
@@ -673,8 +772,17 @@ class MODPRO_OT_cutter_array(bpy.types.Operator):
             m.count = self.count
             m.use_relative_offset = True
             m.relative_offset_displace = [self.spacing if i == AXIS_INDEX[self.axis] else 0 for i in range(3)]
+            # copies that overlap share their floor plane, and Exact leaves the part open there (34 open edges in
+            # the torture test, even with Self Intersection): each copy goes 0.2% deeper than the one before
+            overlap = self.spacing < 1.0 and AXIS_INDEX[self.axis] != 2
+            m.use_constant_offset = overlap
+            depth = max(cutter.dimensions.z / max(abs(cutter.scale.z), 1e-9), 1e-6)
+            m.constant_offset_displace = (0.0, 0.0, -depth * 2e-3 if overlap else 0.0)
+            refresh_flags_of(cutter)
             return {'FINISHED'}
-        return bpy.ops.modpro.radial_array(count=self.count, axis=self.axis, pivot='CURSOR')
+        r = bpy.ops.modpro.radial_array(count=self.count, axis=self.axis, pivot='CURSOR')
+        refresh_flags_of(cutter)
+        return r
 
 
 class MODPRO_OT_curve_cutter(bpy.types.Operator):
@@ -913,6 +1021,75 @@ class MODPRO_OT_toggle_cutters(bpy.types.Operator):
         return {'FINISHED'}
 
 
+def apply_block(context, target, names):
+    """Apply the cuts in one evaluation instead of one modifier_apply per cut: each modifier_apply re-evaluates every
+    cut still in the stack, so 30 cuts took ~9 s (O(n²)); this is one boolean pass. Only for the plain layout (the
+    named modifiers in one block, all on, nothing but the shading capture before them); else False and the caller
+    applies them one by one as before."""
+    mods = list(target.modifiers)
+    try:
+        block = [target.modifiers[n] for n in names]
+    except KeyError:
+        return False
+    idx = sorted(mods.index(m) for m in block)
+    if not idx or idx != list(range(idx[0], idx[-1] + 1)) or not all(m.show_viewport for m in block):
+        return False
+    if any(m.show_viewport and m.name != SHADE_CAP for m in mods[:idx[0]]):
+        return False
+    others = [m for m in mods if m not in block]
+    saved = [(m, m.show_viewport) for m in others]
+    me = None
+    try:
+        for m in others:
+            m.show_viewport = False
+        dg = context.evaluated_depsgraph_get()
+        dg.update()
+        ev = target.evaluated_get(dg)
+        me = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=dg)
+    except RuntimeError:
+        me = None
+    finally:
+        for m, v in saved:
+            m.show_viewport = v
+    if me is None:
+        return False
+    try:
+        old = [m for m in target.data.materials]
+        new = [m for m in me.materials]
+        if new[:len(old)] != old:
+            return False
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.to_mesh(target.data)
+        bm.free()
+        for m in new[len(old):]:
+            target.data.materials.append(m)
+    finally:
+        bpy.data.meshes.remove(me)
+    for m in block:
+        target.modifiers.remove(m)
+    target.data.update()
+    return True
+
+
+def tidy_applied(me):
+    """After Apply Cuts: weld the doubles stacked cuts leave and merge zero-area leftovers into a neighbour. The weld
+    distance follows the part's size (a fixed 0.01 mm welded real detail on tiny parts) and nothing is deleted (deleting
+    zero-area faces opened holes in a closed part)."""
+    from .boolclean import fix_slivers, split_pinches, weld_doubles, _size
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    size = _size(bm)
+    dist = min(1e-5, size * 1e-5)
+    weld_doubles(bm, bm.verts[:], dist)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=dist)
+    fix_slivers(bm, size * size * 1e-12, 0.0)
+    split_pinches(bm)                # the weld must not join parts that only touch (a Manifold cut keeps them apart)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+
+
 class MODPRO_OT_apply_cutters(bpy.types.Operator):
     """Apply all cuts to the mesh and delete the cutters"""
     bl_idname = "modpro.apply_cutters"
@@ -940,6 +1117,16 @@ class MODPRO_OT_apply_cutters(bpy.types.Operator):
             self.report({'WARNING'}, f"This mesh is shared with {len(twins)} other part(s) (linked duplicates): "
                                      "make it single-user first (Object > Relations > Make Single User)")
             return {'CANCELLED'}
+        if target.data.shape_keys is not None:
+            self.report({'WARNING'}, "Apply Cuts: the part has shape keys. A cut changes the topology, so Blender "
+                                     "can't keep them: apply or remove the shape keys first (the cuts stay live)")
+            return {'CANCELLED'}
+        ok, why = cut_result_ok(target)
+        if not ok and "erased" in why:
+            # the live result is empty (a self-overlapping cutter, a cutter swallowing the part): applying would
+            # leave a part with no faces
+            self.report({'WARNING'}, f"Apply Cuts: {why}. Nothing was applied")
+            return {'CANCELLED'}
         was_live = target.modpro.live
         target.modpro.live = False
         cutters = [c for _m, c in cuts]
@@ -949,6 +1136,8 @@ class MODPRO_OT_apply_cutters(bpy.types.Operator):
             names.append(seam.name)
         groups = [m.node_group for m, _c in cuts if m.type == 'NODES']
         applied = 0
+        if apply_block(context, target, names):
+            names, applied = [], len(names)
         for name in names:
             try:
                 with context.temp_override(object=target, active_object=target):
@@ -967,17 +1156,7 @@ class MODPRO_OT_apply_cutters(bpy.types.Operator):
             del target["modpro_seam"]
         from . import crease
         crease.reapply(target)
-        # limpeza: cortes empilhados no mesmo plano podem deixar sobras finas
-        bm = bmesh.new()
-        bm.from_mesh(target.data)
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-        bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
-        bad = [f for f in bm.faces if f.calc_area() < 1e-10]
-        if bad:
-            bmesh.ops.delete(bm, geom=bad, context='FACES')
-        bm.to_mesh(target.data)
-        bm.free()
-        target.data.update()
+        tidy_applied(target.data)
         for c in cutters:
             if c.users_collection and not any(cc == c for o in bpy.data.objects for _m, cc, _o in cut_mods(o)):
                 bpy.data.objects.remove(c)

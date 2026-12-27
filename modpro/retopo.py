@@ -25,6 +25,8 @@ def _eval_bm(context, o, matrix):
     bm.from_mesh(me)
     bpy.data.meshes.remove(me)
     bm.transform(matrix)
+    if matrix.determinant() < 0:      # a mirrored part (negative scale): baking it in turns the faces inside out
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
     return bm
 
 

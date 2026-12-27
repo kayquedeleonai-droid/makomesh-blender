@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.74.0
+
+- **Blend Union** (Cuts › Clean up): join parts that go into each other with a round fillet where they meet — a rolling ball sweeps the seam and builds a clean quad fillet strip; everything outside the fillet stays exactly as it was. Radius, Resolution and Smoothness stay editable in the History; a "Soft (SDF)" option blends everything instead. Spots too tight for the ball stay sharp and are reported; the result is always closed.
+- **Boolean fixes**: a self-overlapping cutter (mirrored about its origin, tight Array Cuts, joined cutters) no longer erases the part; tight Array Cuts no longer leave open edges; a cutter tangent to a face or touching an edge stays manifold (Manifold solver when it helps, Boolean Cleanup splits touching edges, welds don't join parts that only touch); Apply Cuts refuses an empty result, keeps zero-area faces from opening holes, refuses shape-key parts up front, and is ~10× faster with many cuts; Quad Cage of a negatively scaled part is no longer inside out.
+
 ## 0.73.0
 
 - **Drawer focus mode**: opening Origin, Align, Mirror, View… dims the whole panel except the button you clicked (lit in blue); the drawer flies out beside the panel, level with that button, with a small notch — to the left of a panel on the right, to the right of one on the left (under the Pivot card in narrow views). Buttons get a soft blue tint on hover.

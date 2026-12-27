@@ -17,6 +17,7 @@ from . import fieldquads  # field-aligned quad layout (Quad Cage / Auto Quads)
 from . import qdfill  # Quad Draw smart Shift fill (quad under the cursor)
 from . import modalkeys, bevelwidth, smartmenu  # hard-surface: shared modal keys, Bevel Width, Smart Menu
 from . import hsteps, drawcut, sharpen, chamfer, boolclean  # hard-surface: Draw Cutter, Sharpen, Chamfer/Fillet, Boolean Cleanup
+from . import blendunion  # hard-surface: Blend Union (fillet where parts meet)
 from . import feedback  # Send Feedback dialog (GitHub issue / copy / e-mail; nothing sent automatically)
 
 modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods, interactive, smooth, multicut, pipe, shape, loft, retopo, topology, origin, sculpt, hud, handles, live, snapalign, arrange, quaddraw, sim, sim_rigid, sim_fire, measure, refs, rig, nature, landscape, emboss, cable, edgetools, sweep, sdf, weld, section, vfillet, export, extras, support, uvbake, sorttools, blenddetail, panellines, library, themes, ui, panel, pie, marking,
@@ -26,7 +27,7 @@ modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods,
            palette, shortcuts_overlay, tour, profiles, histpreview,
            quadcage, topoguide,
            autoquads, patterns, bake, uvtools, autosave,
-           hsteps, drawcut, sharpen, chamfer, boolclean,
+           hsteps, drawcut, sharpen, chamfer, boolclean, blendunion,
            fieldquads, qdfill,
            feedback,
            modalkeys, bevelwidth, smartmenu)
