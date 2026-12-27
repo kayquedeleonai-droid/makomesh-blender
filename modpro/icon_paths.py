@@ -612,3 +612,5 @@ KEYS.update(UI11)
 
 # Send Feedback: a speech bubble with two lines
 KEYS['feedback'] = 'M4 5h16v11H10l-4.5 3.5V16H4Z M8 9h8 M8 12.5h5'
+# Midnight theme: a moon over a soft glow
+KEYS['theme_midnight'] = 'M15.5 4.5a7.5 7.5 0 1 0 4 11.5a6 6 0 0 1-4-11.5Z M5 20.5h14'

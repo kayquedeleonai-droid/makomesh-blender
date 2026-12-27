@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.72.4
+
+- New **Midnight** theme: a near-black interface with a soft radial glow in the middle of the 3D view (Display › Blender theme).
+- The panel's bold face now ships as TrueType instead of WOFF2 and is checked after loading; if it can't draw, Mako falls back to the regular face. Fixes the wordmark and the Mirror X/Y/Z and Apply L/R/S letters showing blank on some systems.
+
 ## 0.72.3
 
 - Origin To Top / Base (and the 3D cursor's Top / Base) now follow the world's top and bottom, also on parts turned upside down (they used to swap on parts created with a rotated 3D cursor).

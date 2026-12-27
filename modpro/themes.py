@@ -19,6 +19,11 @@ THEMES = {
         bg="0b0b0b", panel="121212", card="1b1b1b", hover="242424", line="2a2a2a", text="ededed", muted="9a9a9a",
         dim="5e5e5e", accent="f2f2f2", sel="3c3c3c", sel_text="ffffff", vp_hi="1d1d1d", vp_lo="0a0a0a",
         grid="262626", tint=None, invert=False, lo=0.03, hi=0.92),
+    "MIDNIGHT": dict(
+        name="Midnight", blurb="Near-black interface with a soft glow in the middle of the 3D view. Elegant, calm.",
+        bg="030303", panel="080808", card="121212", hover="1b1b1b", line="1e1e1e", text="e8e8e8", muted="939393",
+        dim="575757", accent="ffffff", sel="333333", sel_text="ffffff", vp_hi="1a1a1a", vp_lo="050505",
+        grid="1b1b1b", tint=None, invert=False, lo=0.0, hi=0.9),
     "OBSIDIAN": dict(
         name="Obsidian", blurb="Pure black for OLED screens and night work, hairline borders.",
         bg="000000", panel="070707", card="111111", hover="1a1a1a", line="1f1f1f", text="e6e6e6", muted="8c8c8c",
@@ -45,7 +50,7 @@ THEMES = {
         dim="6a6a6a", accent="ffffff", sel="f2f2f2", sel_text="000000", vp_hi="141414", vp_lo="000000",
         grid="1f1f1f", tint=None, invert=True, lo=0.0, hi=1.0),
 }
-ORDER = ("MONO", "OBSIDIAN", "GRAPHITE", "SMOKE", "STEEL", "INK")
+ORDER = ("MONO", "MIDNIGHT", "OBSIDIAN", "GRAPHITE", "SMOKE", "STEEL", "INK")
 
 # colours that keep a little of their colour because they mean something (factor of saturation kept)
 KEEP_SAT = {"axis_x": 0.55, "axis_y": 0.55, "axis_z": 0.55, "seam": 0.5, "sharp": 0.45, "crease": 0.45,

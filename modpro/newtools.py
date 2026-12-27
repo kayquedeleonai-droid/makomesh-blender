@@ -569,7 +569,7 @@ TIPS = {
     "modpro.studio|look=DARK": ("Studio Dark", "Product-photo lights on a dark backdrop"),
     "modpro.studio|look=WHITE": ("Studio White", "Product-photo lights on a white backdrop"),
 }
-for _k, _th in (("MONO", "Mako Mono"), ("OBSIDIAN", "Obsidian"), ("GRAPHITE", "Graphite"), ("SMOKE", "Smoke"),
+for _k, _th in (("MONO", "Mako Mono"), ("MIDNIGHT", "Midnight"), ("OBSIDIAN", "Obsidian"), ("GRAPHITE", "Graphite"), ("SMOKE", "Smoke"),
                 ("STEEL", "Steel"), ("INK", "Ink")):
     TIPS[f"modpro.mako_theme|theme={_k}"] = (_th, f"Give Blender's whole interface the dark {_th} theme")
 TIPS["modpro.mako_theme|theme=DEFAULT"] = ("Blender", "Back to Blender's own theme")
@@ -793,7 +793,7 @@ LAYOUT = {
         ("View", ["modpro.look_cycle", "modpro.subd_preview", "modpro.smart_menu", "modpro.maya_keys",
                   "wm.call_menu|name=MODPRO_MT_profiles"]),
         ("Studio light", ["modpro.studio|look=GREY", "modpro.studio|look=DARK", "modpro.studio|look=WHITE"]),
-        ("Blender theme", [f"modpro.mako_theme|theme={t_}" for t_ in ("MONO", "OBSIDIAN", "GRAPHITE", "SMOKE", "STEEL",
+        ("Blender theme", [f"modpro.mako_theme|theme={t_}" for t_ in ("MONO", "MIDNIGHT", "OBSIDIAN", "GRAPHITE", "SMOKE", "STEEL",
                                                                        "INK", "DEFAULT")]),
         ("Panel", ["modpro.reset_panel_layout", "modpro.reset_section_order"]),
     ],
