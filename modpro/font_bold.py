@@ -537,8 +537,14 @@ def _path():
     return p
 
 
+ENABLED = False   # off: on some systems the loaded face draws nothing (blank wordmark, X/Y/Z, L/R/S, titles);
+                  # Blender's own UI font drawn twice (faux bold) is used instead, which always draws.
+
+
 def font_id():
     """blf font id of the bold face, or -1 (not available: use the fallback). Loaded once."""
+    if not ENABLED:
+        return -1
     if _fid[0] is None:
         _fid[0] = -1
         try:

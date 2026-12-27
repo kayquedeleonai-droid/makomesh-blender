@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.72.5
+
+- Fix: on some systems the panel's bold text was blank (the MAKO wordmark, Mirror X/Y/Z, Apply L/R/S, History and card titles). The bundled bold face is turned off; bold text uses Blender's own UI font again, which always draws.
+
 ## 0.72.4
 
 - New **Midnight** theme: a near-black interface with a soft radial glow in the middle of the 3D view (Display › Blender theme).
