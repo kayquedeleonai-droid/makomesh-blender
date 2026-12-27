@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.74.3
+
+- Measure tab names say what they act on: Add Sheet, Edit Sheet, Sheet Scale, Show Sheet, Real Scale, Build On, Bake Scale, Exact Size, Scale Check (they were shortened to "Add", "Edit", "Scale", "Show"…).
+
 ## 0.74.2
 
 - Mirror X / Y / Z now keeps the side where your part is and copies it to the other side. Before, with Bisect on, a part modeled on the negative side was cut away and the empty side was mirrored. Tested with parts moved off the world origin, History steps (extrude, subdivide) and every Center option (Part, World, Cursor).

@@ -1370,9 +1370,9 @@ def _label_lines_(txt, room, s, hard=None):
 
 # short names for the tiles of a group whose title already says it (the tooltip keeps the full name)
 SHORT_NAMES = {
-    "medida": {"Exact Size": "Size", "Add Photos": "Photos", "Scale Check": "Check", "Add Sheet": "Add",
-               "Edit Sheet": "Edit", "Sheet Scale": "Scale", "Show/Hide": "Show", "Sheet Real Scale": "To scale",
-               "Built on Sheet": "Build on", "Bake Sheet Scale": "Bake", "Maya Keys": "Maya"},
+    # names say what they act on ("Add Sheet", not "Add"): a short verb alone reads as a bug
+    "medida": {"Show/Hide": "Show Sheet", "Sheet Real Scale": "Real Scale", "Built on Sheet": "Build On",
+               "Bake Sheet Scale": "Bake Scale"},
     "retopo": {"Relax on Surface": "Relax", "Stick to Surface": "Stick", "Mirror (keep IDs)": "Mirror IDs",
                "Edit Edge Flow": "Edge Flow"},
     "section": {"Flip Side": "Flip", "Show / Hide": "Show", "Cut Outline": "Outline", "Remove Cut": "Remove"},
