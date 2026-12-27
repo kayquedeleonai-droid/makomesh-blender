@@ -2483,8 +2483,9 @@ def _draw_favs(context, c, x, top, w, s):
             p.text(fx + t // 2, base(fy, fh, fs), "+", fs, col("txt") if hov else col("muted"), 'C')
             if hov and not dragging:
                 _tip("Add a favorite", f"Key {i + 1} · or drag any tool here", fx, fy)
-        if row_hov and not dragging:              # the key numbers, only while the pointer is on the row
-            p.text(fx + t - S(3, s), fy + S(3, s), str(i + 1), S(FS_XS, s), col("muted"), 'R')
+        if not dragging:                          # the key number, always shown: you see which key runs each tool
+            p.text(fx + t - S(3, s), fy + S(3, s), str(i + 1), S(FS_XS, s),
+                   col("label") if row_hov else col("muted"), 'R')
     if row_hov and not dragging:
         p._fav_file_buttons(c, x + w, top + S(2, s), s, size=S(FS_XS, s), pill=True)
 

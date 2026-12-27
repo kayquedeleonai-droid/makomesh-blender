@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.74.1
+
+- The favorites row always shows each slot's key number (1–8), not only while the pointer is over it, so you can see which key runs which tool.
+
 ## 0.74.0
 
 - **Blend Union** (Cuts › Clean up): join parts that go into each other with a round fillet where they meet — a rolling ball sweeps the seam and builds a clean quad fillet strip; everything outside the fillet stays exactly as it was. Radius, Resolution and Smoothness stay editable in the History; a "Soft (SDF)" option blends everything instead. Spots too tight for the ball stay sharp and are reported; the result is always closed.
