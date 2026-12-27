@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.74.2
+
+- Mirror X / Y / Z now keeps the side where your part is and copies it to the other side. Before, with Bisect on, a part modeled on the negative side was cut away and the empty side was mirrored. Tested with parts moved off the world origin, History steps (extrude, subdivide) and every Center option (Part, World, Cursor).
+
 ## 0.74.1
 
 - The favorites row always shows each slot's key number (1–8), not only while the pointer is over it, so you can see which key runs which tool.

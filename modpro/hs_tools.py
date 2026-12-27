@@ -95,13 +95,39 @@ class MODPRO_OT_mirror(bpy.types.Operator):
                 if first_finish < idx:
                     o.modifiers.move(idx, first_finish)
             turn_on = not m.use_axis[i] or (center is not None and m.mirror_object != center)
-            m.use_axis[i] = turn_on
-            m.use_bisect_axis[i] = turn_on and ui.mirror_bisect
             if center is not None:
                 m.mirror_object = center
+            m.use_axis[i] = turn_on
+            m.use_bisect_axis[i] = turn_on and ui.mirror_bisect
+            if turn_on and ui.mirror_bisect:
+                # keep the side where the part is (most of it), so its shape is copied to the OTHER side —
+                # never cut away the side you just modeled and copy the empty one
+                m.use_bisect_flip_axis[i] = _mostly_negative(o, i, center)
             if not any(m.use_axis):
                 o.modifiers.remove(m)
         return {'FINISHED'}
+
+
+def _mostly_negative(o, axis, center=None):
+    """True when the part's mesh lies mostly on the negative side of the mirror plane (its own origin, or the
+    center object's axis): then the bisect must keep the negative side."""
+    try:
+        mw = o.matrix_world
+        if center is not None:
+            to_c = center.matrix_world.inverted() @ mw
+        else:
+            to_c = None
+        neg = pos = 0.0
+        for v in o.data.vertices:
+            co = (to_c @ v.co) if to_c is not None else v.co
+            d = co[axis]
+            if d < 0:
+                neg -= d
+            else:
+                pos += d
+        return neg > pos * 1.0001
+    except (AttributeError, ReferenceError, ValueError):
+        return False
 
 
 WORLD_CENTER = "Mako Mirror World"
