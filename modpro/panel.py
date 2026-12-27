@@ -69,6 +69,7 @@ _retired = False
 _ticks = set()                             # pending panel timers (closures), removed on unregister
 _token = None
 _running = False
+_running_wins = set()      # windows whose panel modal runs: one per window (modal handlers live in a window)
 _start_pending = False
 
 
@@ -985,11 +986,72 @@ def _clear_focus_later():
 DOCK_ANIM = 0.22          # seconds: docking / undocking glides instead of jumping
 _dock_anim = {}           # region key -> (from_rect, t0)
 _dock_last = {}           # region key -> (panel_dock, rect)
+_anim_end = {}            # region key -> when its slide ends (wall clock)
+_anim_rest = {}           # region key -> the box covering where it slides from and to (what others avoid)
+ANIM_GRACE = 0.15         # seconds after a slide with no hover, tips or clicks on the panel
+_box_override = None      # while the sliding panel is drawn once into its cached image: its resting box
+
+
+def _anim_start(key, from_rect, target, dur, now):
+    _anim_end.pop(key, None)
+    _anim_rest[key] = (min(from_rect[0], target[0]), min(from_rect[1], target[1]),
+                       max(from_rect[0] + from_rect[2], target[0] + target[2]) - min(from_rect[0], target[0]),
+                       max(from_rect[1] + from_rect[3], target[1] + target[3]) - min(from_rect[1], target[1]))
+    if not bpy.app.timers.is_registered(_dock_anim_tick):
+        bpy.app.timers.register(_dock_anim_tick, first_interval=0.0)
+
+
+def _animating(key, grace=ANIM_GRACE):
+    """This viewport's panel is sliding (tuck / dock / pushed aside), or did a moment ago."""
+    return key in _dock_anim or time.time() < _anim_end.get(key, -1e9) + grace
+
+
+def _anim_finish(key):
+    """The slide reached its end: the short hover-free grace starts now."""
+    if _dock_anim.pop(key, None) is not None:
+        _anim_end[key] = time.time()
+
+
+_AREA_STATE = ("place_areas", "collapsed_areas", "open_areas", "fold_areas", "min_areas", "a2_expand", "a2_more")
+
+
+def _adopt_area(area, region):
+    """Ctrl+Space (maximize) and Ctrl+Alt+Space (fullscreen) hand the view's regions to a new area, and back to the
+    old one when restored: the panel's per-viewport state (dock side, floating spot, folded, open sections…) goes
+    with its drawing region, so the panel does not jump back to the defaults in the maximized view."""
+    ak, rk = _akey(area), _akey(region)
+    if ak is None or rk is None:
+        return
+    ra = state.setdefault("region_area", {})
+    old = ra.get(rk)
+    ra[rk] = ak
+    if old is None or old == ak:
+        return
+    for n in _AREA_STATE:
+        d = state.get(n)
+        if not d:
+            continue
+        if old in d:
+            v = d[old]
+            d[ak] = set(v) if isinstance(v, set) else (dict(v) if isinstance(v, dict) else v)
+        else:
+            d.pop(ak, None)
+    hid = state.setdefault("hidden_areas", set())
+    if old in hid:
+        hid.add(ak)
+    else:
+        hid.discard(ak)
 
 
 def panel_box(context, region, area=None):
     """(x, y, w, h) of the panel in region coordinates, or None when hidden. When the dock side changes, the
     panel glides from where it was to its new place (ease-out) instead of jumping."""
+    try:
+        _adopt_area(area or context.area, region)
+    except (AttributeError, ReferenceError):
+        pass
+    if _box_override is not None:
+        return _box_override
     target = _panel_box(context, region, area)
     if target is None or region is None:
         return target
@@ -1005,10 +1067,16 @@ def panel_box(context, region, area=None):
         if last[0][0] == dock[0]:
             # tucked away or brought back: the panel slides out to its edge whole, then the tab slips in
             _dock_anim[key] = (("tuck", dock[1]), now)
+            _anim_start(key, last[1], target, (TUCK_OUT + TUCK_TAB) if dock[1] else TUCK_IN, now)
         else:
             _dock_anim[key] = (last[1], now)
-        if not bpy.app.timers.is_registered(_dock_anim_tick):
-            bpy.app.timers.register(_dock_anim_tick, first_interval=0.01)
+            _anim_start(key, last[1], target, DOCK_ANIM, now)
+    elif last is not None and key not in _dock_anim and not state.get("panel_dragging") and \
+            abs(last[1][0] - target[0]) > 40 * scale() and abs(last[1][2] - target[2]) < 1 and \
+            abs(last[1][3] - target[3]) < 1:
+        # the same place, pushed sideways at once (the sidebar / toolbar opened over the view): it glides there
+        _dock_anim[key] = (last[1], now)
+        _anim_start(key, last[1], target, DOCK_ANIM, now)
     a = _dock_anim.get(key)
     if a is None:
         return target
@@ -1016,7 +1084,7 @@ def panel_box(context, region, area=None):
         return _tuck_box(context, region, area, target, a[0][1], now - a[1], key)
     t = (now - a[1]) / DOCK_ANIM
     if t >= 1.0:
-        _dock_anim.pop(key, None)
+        _anim_finish(key)
         return target
     k = 1 - (1 - t) ** 3                                    # ease-out cubic
     return tuple(f + (g - f) * k for f, g in zip(a[0], target))
@@ -1034,7 +1102,8 @@ def _tuck_box(context, region, area, target, collapsing, dt, key):
         return target
     x, y, w, h = full
     s = scale()
-    left = _dock_of(area or context.area) == 'LEFT'
+    dock_ = _dock_of(area or context.area)
+    left = dock_ == 'LEFT' or (dock_ != 'RIGHT' and x + w / 2 < region.width / 2)    # the side its tab is on
     away = (w + 24 * s) * (-1 if left else 1)
     if collapsing:
         if dt < TUCK_OUT:
@@ -1043,28 +1112,45 @@ def _tuck_box(context, region, area, target, collapsing, dt, key):
             return (x + away * k, y, w, h)
         t = (dt - TUCK_OUT) / TUCK_TAB
         if t >= 1.0:
-            _dock_anim.pop(key, None)
+            _anim_finish(key)
             return target
         k = 1 - (1 - t) ** 3
         tx, ty, tw, th = target
         return (tx + (tw + 6 * s) * (1 - k) * (-1 if left else 1), ty, tw, th)
     t = dt / TUCK_IN
     if t >= 1.0:
-        _dock_anim.pop(key, None)
+        _anim_finish(key)
         return target
     k = 1 - (1 - t) ** 3                                    # comes in fast, settles softly
     return (x + away * (1 - k), y, w, h)
 
 
+def _tag_region_keys(keys):
+    """Redraw only the 3D views whose drawing region is one of keys."""
+    try:
+        for win in bpy.context.window_manager.windows:
+            for a in win.screen.areas:
+                if a.type == 'VIEW_3D' and any(r.as_pointer() in keys for r in a.regions if r.type == 'WINDOW'):
+                    a.tag_redraw()
+    except (AttributeError, ReferenceError):
+        pass
+
+
 def _dock_anim_tick():
-    invalidate()
-    hud.tag_redraw()
-    if not _dock_anim:
+    """One timer at display rate for every sliding panel: it only redraws the views that slide (no
+    invalidate(): the slide moves the panel's cached image, it doesn't draw the panel again), until the slide and
+    its short hover-free grace are over, then once more so hover and tips come back."""
+    if _retired:
         return None
-    if all(time.time() - t0 > max(DOCK_ANIM, TUCK_OUT + TUCK_TAB, TUCK_IN) + 0.05 for _r, t0 in _dock_anim.values()):
-        _dock_anim.clear()
-        invalidate()
-        hud.tag_redraw()
+    now = time.time()
+    for k in [k for k, (_r, t0) in _dock_anim.items() if now - t0 > max(DOCK_ANIM, TUCK_OUT + TUCK_TAB, TUCK_IN) + 0.05]:
+        _anim_finish(k)                         # (a view that stopped drawing: its slide is over anyway)
+    keys = {k for k, e in _anim_end.items() if now < e + ANIM_GRACE + 0.03} | set(_dock_anim)
+    _tag_region_keys(keys | set(_anim_end))     # (+ once more when the grace is over: hover and tips come back)
+    if not keys:
+        for k in list(_anim_end):
+            _anim_end.pop(k, None)
+            _anim_rest.pop(k, None)
         return None
     return 1 / 60
 
@@ -1094,22 +1180,22 @@ def _panel_box(context, region, area=None):
     s = scale()
     tw_, th_ = 18 * s, 72 * s
     x, y, w, h = full
-    on_left = x + w / 2 < region.width / 2
-    tx = x if on_left else min(x + w, region.width) - tw_
     ar = area or context.area
-    if _dock_of(ar) not in {'LEFT', 'RIGHT'}:
-        # floating panel folded away: its tab goes to the nearest side of the view, not where the panel floated
-        lo = ro = 0.0
-        try:
-            if context.preferences.system.use_region_overlap and ar is not None:
-                for r in ar.regions:
-                    if r.type == 'UI' and r.width > 1:
-                        ro += r.width
-                    elif r.type == 'TOOLS' and r.width > 1:
-                        lo += r.width
-        except (AttributeError, ReferenceError):
-            pass
-        tx = lo if on_left else region.width - ro - tw_
+    dock_ = _dock_of(ar)
+    on_left = dock_ == 'LEFT' or (dock_ != 'RIGHT' and x + w / 2 < region.width / 2)
+    # folded away: the tab hugs the edge of the view (docked: its own side; floating: the nearest side), right
+    # beside the toolbar / sidebar when they overlap the view, never loose in the view
+    lo = ro = 0.0
+    try:
+        if context.preferences.system.use_region_overlap and ar is not None:
+            for r in ar.regions:
+                if r.type == 'UI' and r.width > 1:
+                    ro += r.width
+                elif r.type == 'TOOLS' and r.width > 1:
+                    lo += r.width
+    except (AttributeError, ReferenceError):
+        pass
+    tx = lo if on_left else region.width - ro - tw_
     top = y + h - 70 * s
     th_ = max(24 * s, min(th_, region.height - 8 * s))     # a short view: a shorter tab, never off its edges
     ty = max(min(top - th_, region.height - 4 * s - th_), min(4 * s, max(0.0, region.height - th_)))
@@ -1131,10 +1217,14 @@ def _panel_box_full(context, region, area=None):
         _clear_focus_later()   # the sidebar is closed and the panel shows again: "More settings" is over
     m = 0.0 if docked else 8 * s
     top_off, right_off = m, m
+    foot = 0.0
     if area is not None:
         for r in area.regions:
             if r.type in {'HEADER', 'TOOL_HEADER'} and r.height > 1 and region.y <= r.y < region.y + region.height:
-                top_off += r.height
+                if r.y + r.height / 2 < region.y + region.height / 2:
+                    foot += r.height        # a header flipped to the bottom, over the view (region overlap)
+                else:
+                    top_off += r.height
             if r.type == 'UI' and r.width > 1 and context.preferences.system.use_region_overlap:
                 right_off += r.width
         space = area.spaces.active
@@ -1143,6 +1233,7 @@ def _panel_box_full(context, region, area=None):
             right_off += 74 * s         # floating: keep the navigation gizmo and its buttons free
     w = _panel_w(s)
     state["_head_off"] = top_off - m        # the header regions above the view
+    state["_foot_off"] = foot               # … and below it
     if A2.on():
         return _panel_box_a2(context, region, area, dock_, top_off, right_off, m, w, s)
     if dock_ == 'LEFT':
@@ -1167,6 +1258,7 @@ def _panel_box_full(context, region, area=None):
         if _minimised(area):
             h = min(h, _fixed_height(s))
         top = head + max(m, min(_pl(area, "panel_fy"), avail - h - m))   # kept inside the view, never squeezed
+        x = _float_x(context, region, area, fx_, w, top - head, s)
         return (x, region.height - top - h, w, h)
     x = region.width - right_off - w
     if x < 8 * s:
@@ -1181,11 +1273,12 @@ def _panel_box_a2(context, region, area, dock_, top_off, right_off, m, w, s):
     """A2: a card whose height hugs its content (never stretched to the bottom). Docked right / left it sits in
     that top corner; floating, where the user dropped it."""
     head = int(round(top_off - m))
+    foot = int(round(state.get("_foot_off", 0.0)))
     gap = A2.S(16, s)
     w = A2.panel_width(area, s, region)
     if region.width - w < 2 * gap:                  # a narrow view: the margins shrink before the panel does
         gap = max(A2.S(4, s), (region.width - w) // 2)
-    avail = int(region.height) - head
+    avail = int(region.height) - head - foot
     A2.set_avail(area, avail - 2 * gap)            # a short view folds the chrome so the tools keep a row
     hug = A2.min_height(context, area, s) if _minimised(area) else A2.content_height(context, area, s)
     h = int(max(min(hug, avail - 2 * gap), min(hug, A2.S(60, s))))
@@ -1198,13 +1291,39 @@ def _panel_box_a2(context, region, area, dock_, top_off, right_off, m, w, s):
         return (int(round(left_off)) + gap, int(region.height) - head - gap - h, w, h)
     fx_ = _pl(area, "panel_fx")
     if dock_ != 'RIGHT' and fx_ >= 0:
-        x = int(round(max(0.0, min(fx_, region.width - w))))
         top = head + int(round(max(m, min(_pl(area, "panel_fy"), avail - h - m))))
+        x = _float_x(context, region, area, fx_, w, top - head, s)
         return (x, int(region.height) - top - h, w, h)
     x = int(round(region.width - (right_off - m))) - w - gap
     if x < A2.S(4, s):                              # no room beside the gizmo: over it, never off-screen
         x = max(0, int(region.width) - w - gap)
     return (x, int(region.height) - head - gap - h, w, h)
+
+
+def _float_x(context, region, area, fx_, w, below_head, s):
+    """x of the floating panel: where the user dropped it, but never under the toolbar (T) or the sidebar (N)
+    when they overlap the view (they draw over the panel while it would still take their clicks), nor under the
+    navigation gizmo and its buttons in the top-right corner (below_head: how far its top is under the header)."""
+    lo = ro = 0.0
+    try:
+        if context.preferences.system.use_region_overlap and area is not None:
+            for r in area.regions:
+                if r.type == 'TOOLS' and r.width > 1:
+                    lo += r.width
+                elif r.type == 'UI' and r.width > 1:
+                    ro += r.width
+        sp = area.spaces.active if area is not None else None
+        if sp is not None and getattr(sp, "show_gizmo", True) and getattr(sp, "show_gizmo_navigate", True) and \
+                context.preferences.view.mini_axis_type == 'GIZMO':
+            gz = getattr(context.preferences.view, "gizmo_size_navigate_v3d", 80)
+            if below_head < (gz + 140) * s:         # level with the gizmo's axes or its button column
+                ro += (gz * 0.75 + 14) * s
+    except (AttributeError, ReferenceError, TypeError):
+        pass
+    hi = region.width - ro - w
+    if hi < lo:                                     # no room between them: as far from both as it can
+        hi = lo = max(0.0, min(lo, region.width - w))
+    return int(round(max(0.0, min(max(lo, min(fx_, hi)), region.width - w))))
 
 
 # docked on the right edge, the panel takes the place of the navigation gizmo: it is hidden while docked
@@ -1430,6 +1549,9 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     persist_watch(ui)
     x, y, w, h = box
     key = region.as_pointer() if hasattr(region, "as_pointer") else 0
+    if _animating(key):
+        mouse, tip = None, False            # sliding: no hover, no tooltip on a moving panel
+    state["a2_hover_k"] = _hover_fade(key, mouse) if mouse is not None else 1.0
     global _drawing_open, _drawing_fold, _drawing_area
     _drawing_area = area or context.area
     _drawing_open = _open_set(context, area=area or context.area)
@@ -1437,6 +1559,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     c = Ctx(s, mouse, None)
     state["_draw_region"] = types.SimpleNamespace(width=region.width, height=region.height)
     gpu.state.blend_set('ALPHA')
+    _draw_dock_preview(s)                   # dragging the panel to an edge: where it will dock (under the panel)
     if _tab_only(area or context.area, region) and w < 60 * s:   # tucked away: only the tab (and what was taken out)
         _draw_collapsed_tab(c, x, y, w, h, s, region)
         floats = _draw_detached(context, c, region, s, None, tab_rect=(x, y, w, h))
@@ -4440,6 +4563,42 @@ def _hovered(lay, mouse):
     return None
 
 
+_hover_t = {}       # region key -> (hovered control, when the mouse came onto it)
+
+
+def _hover_fade(key, mouse):
+    """0..1: the hovered control's fade into its hover look (A2.HOVER_FADE, ease-out). While it runs, only this
+    viewport redraws, a few frames."""
+    hv = _hovered(_layout.get(key), mouse)
+    now = time.time()
+    old = _hover_t.get(key)
+    if old is None or old[0] != hv:
+        _hover_t[key] = old = (hv, now if hv is not None else 0.0)
+    t = 1.0 if hv is None else min(1.0, (now - old[1]) / A2.HOVER_FADE)
+    k = 1 - (1 - t) ** 2
+    if t < 1.0:
+        _fade_kick(key)
+    return k
+
+
+def _fade_kick(key):
+    if _fade_kick.keys:
+        _fade_kick.keys.add(key)
+        return
+    _fade_kick.keys = {key}
+
+    def tick():
+        keys, _fade_kick.keys = _fade_kick.keys, set()
+        if not _retired:
+            _tag_region_keys(keys)
+        return None
+    _ticks.add(tick)
+    bpy.app.timers.register(tick, first_interval=1 / 60)
+
+
+_fade_kick.keys = set()
+
+
 def _signature(context, region, box, mouse, key):
     from . import support as SUP
     ui = context.window_manager.modpro_ui
@@ -4450,7 +4609,7 @@ def _signature(context, region, box, mouse, key):
             uiv.append(tuple(v) if hasattr(v, "__len__") and not isinstance(v, str) else v)
     ob = context.active_object
     return (tuple(round(v, 1) for v in box), region.width, region.height, round(scale(), 3),
-            _hovered(_layout.get(key), mouse), tuple(uiv), _epoch,
+            _hovered(_layout.get(key), mouse), round(_hover_fade(key, mouse) * 6), tuple(uiv), _epoch,
             frozenset(_open_set(context, key)), state.get("active"), tuple(sorted(state["scroll"].items())),
             state.get("chip"), _minimised(context.area), state.get("upd_hide"), _toast_for(context.area),
             ob.name if ob is not None else "", context.mode, len(context.selected_objects),
@@ -4545,8 +4704,7 @@ def _kick_panel(tries=[0]):
                 for area in win.screen.areas:
                     if area.type == 'VIEW_3D':
                         area.tag_redraw()
-            if not _running:
-                ensure_running()
+            ensure_running()
         except Exception as e:
             print("Mako panel start:", e)
         return 0.5 if tries[0] < 10 else None
@@ -4829,14 +4987,103 @@ def _header_update_button(c, ax, ay, s):
 
 def _draw_dock_hint(s):
     _draw_edge_hint(s)
-    h_ = state.get("dock_hint")
-    if not h_:
+    _draw_dock_preview(s, over=True)
+
+
+# ----- dock preview: dragging the floating panel to the left / right edge ----------------------------------------
+# A see-through brand-blue ghost of the panel's docked place on that side (rounded like the panel, a thin outline,
+# a soft line on the edge it docks to and a small muted "Dock right / left" label). It eases in when the drag
+# enters the zone and out when it leaves, is dropped or cancelled. Drawn only in the viewport being dragged in,
+# under the panel. Fixed brand blue (never the theme accent, which can be near white).
+DOCK_FADE = 0.12
+DOCK_BLUE = "3d7bff"
+
+
+def _dock_fx_set(side, akey=None, ghost=None, rw=0, rh=0):
+    """The drag entered (side) or left (None) a dock zone: start the fade from wherever the preview is now."""
+    now = time.time()
+    a0 = _dock_fx_alpha(now)
+    fx = state.get("dock_fx")
+    if side:
+        state["dock_fx"] = {"side": side, "akey": akey, "ghost": ghost, "rw": rw, "rh": rh, "t": now, "dir": 1,
+                            "a0": a0 if fx and fx.get("side") == side else 0.0}
+    elif fx is not None and fx["dir"] > 0:
+        fx.update(t=now, dir=-1, a0=a0)
+    _anim_redraw(DOCK_FADE + 0.05)
+
+
+def _dock_fx_alpha(now=None):
+    """0..1: how far the preview has faded in (0 and forgotten once it has faded out)."""
+    fx = state.get("dock_fx")
+    if not fx:
+        return 0.0
+    now = time.time() if now is None else now
+    t = max(0.0, min(1.0, (now - fx["t"]) / DOCK_FADE))
+    k = 1 - (1 - t) ** 3                                    # ease-out
+    a = fx["a0"] + ((1.0 if fx["dir"] > 0 else 0.0) - fx["a0"]) * k
+    if fx["dir"] < 0 and t >= 1.0:
+        state.pop("dock_fx", None)
+        return 0.0
+    return a
+
+
+def _docked_rect(context, area, region, side):
+    """Where the panel would sit docked on side in this viewport (region coordinates), or None."""
+    k = _akey(area)
+    if k is None or region is None:
+        return None
+    pa = state.setdefault("place_areas", {})
+    had = k in pa
+    old = dict(pa.get(k, {}))
+    pa.setdefault(k, {})["panel_dock"] = side
+    try:
+        return _panel_box_full(context, region, area)
+    except Exception:
+        return None
+    finally:
+        if had:
+            pa[k] = old
+        else:
+            pa.pop(k, None)
+
+
+def _draw_dock_preview(s, over=False):
+    """under the panel: the see-through fill; over it (over=True): the outline, the edge line and the label, so
+    they read even where the dragged panel covers the place."""
+    fx = state.get("dock_fx")
+    if not fx or fx.get("akey") != _akey(_drawing_area):
         return
-    side, rw, rh = h_
-    wd = 6 * s
-    x = 0 if side == 'LEFT' else rw - wd
-    rr(x, 0, wd, rh, 0, (*ACC[:3], 0.55))
-    rr(x + (wd if side == 'LEFT' else -_panel_w(s)), 0, _panel_w(s), rh, 0, (*ACC[:3], 0.08))
+    a = _dock_fx_alpha()
+    if a <= 0.0:
+        return
+    side, rw, rh = fx["side"], fx["rw"], fx["rh"]
+    left = side == 'LEFT'
+    blue = hexc(DOCK_BLUE)[:3]
+    g = fx.get("ghost")
+    if g is None:                                           # (no room to tell) the panel's size in the top corner
+        w_, gap = _panel_w(s), 16 * s
+        g = (gap if left else rw - w_ - gap, gap, w_, max(60 * s, rh - 2 * gap))
+    x, y, w, h = g
+    x += (1 - a) * 14 * s * (-1 if left else 1)             # slides in from the edge it docks to
+    r = 12 * s
+    if not over:
+        rr(x, y, w, h, r, (*blue, 0.17 * a))
+        return
+    try:
+        pts = hud._g2_outline(0.0, 0.0, w, h, r)
+        _aa_line([(px + x, py + y) for px, py in pts], (*blue, 0.75 * a), 1.5 * s)
+    except Exception:
+        _box_outline(x, y, w, h, (*blue, 0.75 * a))
+    ex = 0 if left else rw - 2 * s                          # a soft line on the edge it docks to
+    for i, al in ((0, 0.8), (1, 0.32), (2, 0.12)):
+        rr(ex + (i * 2 * s if left else -i * 2 * s), y, 2 * s, h, 0, (*blue, al * a))
+    lab = "Dock left" if left else "Dock right"
+    fs = 9.5 * s
+    lw = tw(lab, fs) + 22 * s
+    lh = 20 * s
+    lx, ly = x + (w - lw) / 2, y + h - lh / 2                # a small pill on the ghost's top edge
+    card(lx, ly, lw, lh, lh / 2, (*hexc("0e0f11")[:3], 0.92 * a), (*blue, 0.75 * a), 1.0 * s)
+    text(lx + lw / 2, ly + 6 * s, lab, fs, (*hexc("acb2bb")[:3], a), 'C')
 
 
 def _draw_ghost(s):
@@ -4860,6 +5107,8 @@ def _draw_ghost(s):
 def _anim_sig():
     """While the update card or a busy button animates, every frame is new."""
     from . import support as SUP
+    if _box_override is not None or _sliding_sig[0]:
+        return 0            # a slide moves one still image of the panel: the small animations wait for its end
     if _update_card_state() is not None or SUP.busy():
         return round(time.time() * 30)
     if time.time() < state.get("anim_until", 0.0) or state.get("peel") or state.get("lifted"):
@@ -4867,12 +5116,13 @@ def _anim_sig():
     return 0
 
 
-def _blit(tex, box, rw, rh):
+def _blit(tex, box, rw, rh, shift=(0.0, 0.0)):
     global _blit_sh
     if _blit_sh is None:
         _blit_sh = gpu.shader.from_builtin('IMAGE_COLOR')
     x, y, w, h = box
     u0, v0, u1, v1 = x / rw, y / rh, (x + w) / rw, (y + h) / rh
+    x, y = x + shift[0], y + shift[1]       # (a slide: the same part of the image, drawn moved)
     b = batch_for_shader(_blit_sh, 'TRI_FAN', {"pos": [(x, y), (x + w, y), (x + w, y + h), (x, y + h)],
                                                "texCoord": [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]})
     gpu.state.blend_set('ALPHA_PREMULT')     # the offscreen holds premultiplied colour
@@ -4993,8 +5243,18 @@ def draw_cached(context, region, area, mouse):
     key = region.as_pointer()
     rw, rh = int(region.width), int(region.height)
     fr = _frames.get(key)
-    sig = _signature(context, region, box, mouse, key)
     now = time.time()
+    if _animating(key):
+        mouse = None                        # no hover while it slides (nor for a moment after)
+    slide = _slide_ref(context, region, area, key, box)
+    if slide is not None and fr is not None and fr["size"] == (rw, rh):
+        r_ = _draw_sliding(context, region, area, key, fr, box, slide, rw, rh)
+        if r_ is not False:
+            return r_
+    lay0 = _layout.get(key)
+    if lay0 is not None:
+        lay0.pop("anim_rect", None)
+    sig = _signature(context, region, box, mouse, key)
     if fr is None or fr["size"] != (rw, rh):
         # the view is being resized: draw straight to the screen (a new image each frame would flicker),
         # and make the cached image again once the size has settled
@@ -5037,7 +5297,8 @@ def draw_cached(context, region, area, mouse):
         else:
             lay = _layout.get(key)
         # a toast sits under (or beside) the panel, outside the strip below: show the whole image while it's up
-        whole = state["float"] or state["edge"] or _collapsed(area) or _toast_for(area)
+        whole = state["float"] or state["edge"] or _collapsed(area) or _toast_for(area) or \
+            (lay is not None and lay.get("drawer_rect") is not None)     # (a drawer flies out beside the panel)
         if not whole:          # the panel plus a strip on each side: the tuck arrow sits just outside it
             m_ = 20 * scale()
             bx0, bx1 = max(0.0, box[0] - m_), min(float(rw), box[0] + box[2] + m_)
@@ -5056,6 +5317,73 @@ def draw_cached(context, region, area, mouse):
         if "pr" in fr:
             state["panel_rect_now"], state["detached_rects"], state["_head_off"] = fr["pr"], fr["dr"], fr["ho"]
     _draw_tip(Ctx(scale(), mouse, None), box[0], scale())
+    _draw_ghost(scale())
+    return lay
+
+
+def _slide_ref(context, region, area, key, box):
+    """While the panel slides with its shape unchanged (tuck, dock, pushed aside): the box it has at rest, which
+    its cached image is drawn at once and then only moved. None when it isn't sliding."""
+    if key not in _dock_anim:
+        return None
+    for ref in (_panel_box(context, region, area), _panel_box_full(context, region, area)):
+        if ref is not None and abs(ref[2] - box[2]) < 0.5 and abs(ref[3] - box[3]) < 0.5:
+            return tuple(ref)
+    return None
+
+
+SLIDE_REBUILDS = [0]        # how many times a slide drew the panel again (tests: once per shape)
+_sliding_sig = [False]
+
+
+def _draw_sliding(context, region, area, key, fr, box, ref, rw, rh):
+    """One frame of a slide: the panel is drawn at rest into the cached image only when that image is not of this
+    shape yet, then every frame just moves the image (a textured quad): no layout, no hover, no tooltip."""
+    global _box_override
+    _sliding_sig[0] = True
+    try:
+        sig = ("slide", _signature(context, region, ref, None, key))
+    finally:
+        _sliding_sig[0] = False
+    try:
+        if fr["sig"] != sig:
+            off = fr["off"]
+            _box_override = ref
+            try:
+                with off.bind():
+                    fb = gpu.state.active_framebuffer_get()
+                    fb.clear(color=(0.0, 0.0, 0.0, 0.0))
+                    with gpu.matrix.push_pop():
+                        gpu.matrix.load_matrix(Matrix.Identity(4))
+                        gpu.matrix.load_projection_matrix(Matrix(((2 / rw, 0, 0, -1), (0, 2 / rh, 0, -1),
+                                                                  (0, 0, 1, 0), (0, 0, 0, 1))))
+                        draw_panel(context, region, area, None, tip=False)
+                    gpu.state.scissor_test_set(False)
+            finally:
+                _box_override = None
+            state.pop("tip", None)
+            state.pop("tip_fast", False)
+            fr["tip"], fr["fast"] = None, False
+            fr["sig"], fr["t"] = sig, time.time()
+            SLIDE_REBUILDS[0] += 1
+        dx, dy = box[0] - ref[0], box[1] - ref[1]
+        m_ = 20 * scale()
+        src = (max(0.0, ref[0] - m_), max(0.0, ref[1] - m_), 0, 0)
+        src = (src[0], src[1], min(float(rw), ref[0] + ref[2] + m_) - src[0], min(float(rh), ref[1] + ref[3] + m_) - src[1])
+        tex = fr["off"].texture_color
+        if state["float"] or state["edge"] or _toast_for(area) or (_layout.get(key) or {}).get("drawer_rect"):
+            # what is drawn beside the panel (windows taken out of it, a toast) stays put: the image around it
+            x0, y0, x1, y1 = src[0], src[1], src[0] + src[2], src[1] + src[3]
+            for q in ((0, 0, rw, y0), (0, y1, rw, rh - y1), (0, y0, x0, y1 - y0), (x1, y0, rw - x1, y1 - y0)):
+                if q[2] > 0 and q[3] > 0:
+                    _blit(tex, q, rw, rh)
+        _blit(tex, src, rw, rh, (dx, dy))
+    except Exception as e:
+        _cache_fail(e)
+        return False
+    lay = _layout.get(key)
+    if lay is not None:
+        lay["anim_rect"] = tuple(box)       # clicks land where it is seen (and do nothing while it moves)
     _draw_ghost(scale())
     return lay
 
@@ -5105,6 +5433,7 @@ def draw_callback():
         if not ui.panel_show:
             _layout.pop(key, None)
             return
+        _adopt_area(context.area, region)    # (maximized / restored: the view keeps its own panel state)
         if area_hidden(context.area):        # switched off in this viewport (N): the others keep theirs
             _layout.pop(key, None)
             ensure_running()
@@ -5142,18 +5471,19 @@ def draw_callback():
 
 
 def panel_rect(region):
-    lay = _layout.get(region.as_pointer() if hasattr(region, "as_pointer") else 0)
+    k = region.as_pointer() if hasattr(region, "as_pointer") else 0
+    lay = _layout.get(k)
     if lay is None or not bpy.context.window_manager.modpro_ui.panel_show:
         return None
+    if k in _anim_rest and _animating(k):
+        return _anim_rest[k]        # sliding: one steady box (balloons placed around it don't jump every frame)
     return lay["rect"]
 
 
 def panel_left(region):
     """x of the panel's left edge in region coordinates (balloons dock to its left)."""
-    lay = _layout.get(region.as_pointer() if hasattr(region, "as_pointer") else 0)
-    if lay is None or not bpy.context.window_manager.modpro_ui.panel_show:
-        return None
-    return lay["rect"][0]
+    r = panel_rect(region)
+    return None if r is None else r[0]
 
 
 # ---------------------------------------------------------------------------
@@ -5195,7 +5525,7 @@ def _find(mx, my, context=None):
         rx, ry, rw, rh = lay["region"]
         if not (rx <= mx < rx + rw and ry <= my < ry + rh):
             continue
-        x, y, w, h = lay["rect"]
+        x, y, w, h = lay.get("anim_rect") or lay["rect"]      # (sliding: where it is seen now)
         lx, ly = mx - rx, my - ry
         if x <= lx <= x + w and y <= ly <= y + h:
             return key, lay, lx, ly
@@ -6034,8 +6364,14 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
     def invoke(self, context, event):
         global _running, _start_pending
         _start_pending = False
-        if _running:
+        try:
+            wp = context.window.as_pointer()
+        except (AttributeError, ReferenceError):
+            wp = None
+        if wp in _running_wins:
             return {'CANCELLED'}
+        _running_wins.add(wp)
+        self._win = wp
         _running = True
         self._token = _token        # which registration started it (see modal)
         self.drag = None
@@ -6053,7 +6389,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
 
     def _stop(self, context):
         global _running
-        _running = False
+        _running_wins.discard(getattr(self, "_win", None))
+        _running = bool(_running_wins)
         if getattr(self, "timer", None) is not None:
             try:
                 context.window_manager.event_timer_remove(self.timer)
@@ -6118,8 +6455,17 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 _set_place(context, _key_area(context, dkey), panel_dock='FLOAT', panel_fx=max(0.0, nx),
                            panel_fy=max(0.0, reg[3] - ntop - state.get("_head_off", 0.0)))   # this viewport only
                 edge = 28 * s
-                hint = 'LEFT' if rlx < edge + 40 * s and nx < edge else (
-                    'RIGHT' if nx + _panel_w(s) > reg[2] - edge else None)
+                # the same rule on both sides: the panel's edge reaches the view's edge, or the mouse does
+                pw_ = (lay.get("rect") or (0, 0, _panel_w(s), 0))[2]
+                hint = 'LEFT' if nx < edge or rlx < edge else (
+                    'RIGHT' if nx + pw_ > reg[2] - edge or rlx > reg[2] - edge else None)
+                old_ = state.get("dock_hint")
+                if (old_ or (None,))[0] != hint:
+                    if hint:
+                        area_, reg_ = _area_region(context, dkey)
+                        _dock_fx_set(hint, _akey(area_), _docked_rect(context, area_, reg_, hint), reg[2], reg[3])
+                    else:
+                        _dock_fx_set(None)
                 state["dock_hint"] = (hint, reg[2], reg[3]) if hint else None
                 state["mouse"] = {}          # no hover while the panel moves under the mouse
                 state["tip"] = None
@@ -6131,6 +6477,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             self.paneldrag = None
             state.pop("panel_dragging", None)
             hint = state.pop("dock_hint", None)
+            _dock_fx_set(None)                      # the preview fades out as the panel glides into its place
             if moved and hint:
                 if lay.get("rect"):
                     _dock_anim[dkey] = (tuple(lay["rect"]), time.time())     # glide from where it was dropped
@@ -6148,7 +6495,9 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
             self.paneldrag = None
+            state.pop("panel_dragging", None)
             state.pop("dock_hint", None)
+            _dock_fx_set(None)
             invalidate()
             return {'RUNNING_MODAL'}
         return None
@@ -6276,6 +6625,14 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             return {'PASS_THROUGH'}
 
     def _modal(self, context, event):
+        r = MODPRO_OT_panel_modal._modal_body(self, context, event)
+        if event.type == 'LEFTMOUSE' and event.value in {'PRESS', 'DOUBLE_CLICK'}:
+            # who took the press gets its release: the panel's press (a button, the fold arrow, a click that closed
+            # a drawer…) keeps its release even when the panel has moved away; a press Blender had keeps its own
+            self._own_lmb = 'PASS_THROUGH' not in r
+        return r
+
+    def _modal_body(self, context, event):
         ui = context.window_manager.modpro_ui
         if not ui.panel_show:
             self._stop(context)
@@ -6527,6 +6884,20 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 return {'RUNNING_MODAL'}
         if event.type == 'MOUSEMOVE':                   # History: hovering a step previews the part at that step
             _hist_preview_hover(context, lay, lx if lay is not None else 0, ly if lay is not None else 0)
+        if lay is not None and _animating(key):
+            # the panel is sliding (or just stopped): no hover, no tooltip; a click on it does nothing (its buttons
+            # are moving under the mouse), anything else goes on as usual
+            if state["mouse"]:
+                state["mouse"] = {}
+            if event.value in {'PRESS', 'DOUBLE_CLICK'} and event.type in {
+                    'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE'}:
+                if event.type == 'LEFTMOUSE':
+                    self._own_lmb = True
+                return {'RUNNING_MODAL'}
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE' and getattr(self, "_own_lmb", False):
+                self._own_lmb = False
+                return {'RUNNING_MODAL'}
+            return {'PASS_THROUGH'}
         # hover
         new_mouse = {key: (lx, ly)} if lay is not None else {}
         if new_mouse != state["mouse"]:
@@ -6577,6 +6948,9 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         return {'RUNNING_MODAL'}
             if event.type in KEYS and event.value == 'PRESS' and _fav_key_here(context, event):
                 return {'RUNNING_MODAL'}        # favorites 1–8 from anywhere in the 3D view
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE' and getattr(self, "_own_lmb", False):
+                self._own_lmb = False           # the release of a press the panel took (e.g. the fold arrow, the
+                return {'RUNNING_MODAL'}        # panel then slid away): not a stray click for the viewport
             return {'PASS_THROUGH'}
         if event.type == 'MOUSEMOVE':
             return {'PASS_THROUGH'}
@@ -6628,7 +7002,14 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 hud.tag_redraw()
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE':
+            if event.value == 'RELEASE':
+                own = getattr(self, "_own_lmb", False)
+                self._own_lmb = False
+                if not own:
+                    return {'PASS_THROUGH'}     # pressed out in the view, let go over the panel: Blender's click
+                return {'RUNNING_MODAL'}
             if event.value in {'PRESS', 'DOUBLE_CLICK'}:
+                self._own_lmb = True
                 for hx, hy, hw, hh, act in reversed(lay["hits"]):
                     if hx <= lx <= hx + hw and hy <= ly <= hy + hh:
                         if act[0] == "gap_drag" and event.value == 'PRESS':
@@ -6815,16 +7196,34 @@ def _hist_drop(context, key, idx, ly):
     toast(f"Step moved to {h.active + 1}")
 
 
+def _windows_missing():
+    """Windows with a 3D view whose panel modal isn't running (a second main window, a new one, one just
+    opened…): the panel would show there but take no clicks. Forgets closed windows."""
+    try:
+        wins = list(bpy.context.window_manager.windows)
+    except (AttributeError, ReferenceError):
+        return []
+    live = {w.as_pointer() for w in wins}
+    _running_wins.intersection_update(live)
+    return [w for w in wins if w.as_pointer() not in _running_wins
+            and any(a.type == 'VIEW_3D' for a in w.screen.areas)]
+
+
+_start_failed = [0.0]
+
+
 def ensure_running():
     global _start_pending
-    if _running or _start_pending:
+    if _start_pending or _retired or time.time() - _start_failed[0] < 2.0 or not _windows_missing():
         return
     _start_pending = True
 
     def _start():
         global _start_pending
-        wm = bpy.context.window_manager
-        for win in wm.windows:
+        _start_pending = False
+        if _retired:                            # the add-on was disabled / updated meanwhile
+            return None
+        for win in _windows_missing():          # one modal in every window that has a 3D view
             for area in win.screen.areas:
                 if area.type != 'VIEW_3D':
                     continue
@@ -6834,12 +7233,15 @@ def ensure_running():
                 try:
                     with bpy.context.temp_override(window=win, area=area, region=region):
                         bpy.ops.modpro.panel_modal('INVOKE_DEFAULT')
-                    return None
-                except RuntimeError as e:
+                    break
+                except (RuntimeError, AttributeError) as e:
+                    _start_failed[0] = time.time()     # (no retry storm: again in a moment)
                     print("Mako panel:", e)
-        _start_pending = False
+        if _windows_missing():
+            _start_failed[0] = time.time()
         return None
 
+    _ticks.add(_start)
     bpy.app.timers.register(_start, first_interval=0.05)
 
 
@@ -7094,6 +7496,7 @@ def _on_load(_dummy):
     bpy.app.timers.register(migrate_names, first_interval=0.1)
     global _running, _start_pending
     _running = False
+    _running_wins.clear()
     _start_pending = False
     request_sync(close_sidebar=True)
     _tex.clear()
@@ -7144,6 +7547,7 @@ def unregister():
     _layout.clear()
     _tex.clear()
     _running = False
+    _running_wins.clear()
     try:
         from . import font_bold
         font_bold.unload()

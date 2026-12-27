@@ -37,6 +37,8 @@ def _safe_register_class(cls, _orig=[None]):
     the old version cleanly), so one leftover can't stop the rest of Mako from loading."""
     if getattr(cls, "is_registered", False):
         return                                  # this very class is already in: nothing to do
+    if isinstance(cls, type) and issubclass(cls, bpy.types.Operator) and hasattr(cls, "modal"):
+        modalkeys.pass_view_events(cls)         # trackpad / 3D-mouse navigation reaches the view in every tool
     try:
         _orig[0](cls)
     except ValueError:

@@ -426,12 +426,11 @@ def _draw_card(context, c, area, rect, s):
     p = P()
     from . import support as SUP
     x, y, w, h, kind = rect
-    for i in range(8):
-        k = i + 1
-        p.rr(x - k * s, y - (3 + k) * s, w + 2 * k * s, h + k * s, (R_XL + k) * s, (0, 0, 0, 0.08 * (1 - i / 8)))
     r = S(R_XL, s)
+    elevation(x, y, w, h, r, s, 0.75)
     _card(x, y, w, h, r, col("pop"), col("hover_line"))
-    p.rr(x + r, y + h - 2, w - 2 * r, 1, 0, (1, 1, 1, 0.07))
+    relief(x, y, w, h, r, s, 0.75)
+    p.rr(x + r, y + h - 2, w - 2 * r, 1, 0, (1, 1, 1, 0.06))
     c.hit(x, y, w, h, ("a2_nop",), clipped=False)
     pad = S(12, s)
     xs = S(16, s)
@@ -1216,6 +1215,31 @@ def _dashed(x, y, w, h, r, c, s):
         b.draw(sh)
 
 
+SHADOW_N = 8
+
+
+def elevation(x, y, w, h, r, s, level=1.0, alpha=1.0):
+    """The soft outer drop shadow of a raised card: SHADOW_N widening rounded rects, packed toward the card so the
+    falloff is close to a blur (~14 px at 1x for the panel, level scales it down for drawers / cards), 3 px down,
+    ~30 % black next to the card. Drawn into the panel's cached image (no cost per frame, slides with it)."""
+    p = P()
+    blur, dy = 14.0 * s * level, 3.0 * s * level
+    peak = 0.30 * alpha
+    n = max(SHADOW_N, int(blur / 1.4))              # layers ~1.5 px apart at the soft end: no rings at 2x
+    a = 1.0 - (1.0 - peak) ** (1.0 / n)             # every layer the same: n of them make the peak
+    for i in range(n, 0, -1):
+        g = blur * (i / n) ** 1.6                   # more layers close to the card: a soft, blur-like edge
+        p.rr(x - g, y - g - dy, w + 2 * g, h + 2 * g, r + g, (0, 0, 0, a))
+
+
+def relief(x, y, w, h, r, s, level=1.0):
+    """The inner light of a raised card (inside its 1 px border): a faint shade along the bottom edge, so it reads
+    lit from above (the 1 px top highlight is drawn by each card)."""
+    hh = max(4, S(14 * level, s))
+    if h > 2 * hh and w > 2 * r:
+        _rr_grad(x + 1, y + 1, w - 2, hh, max(r - 1, 0), (0, 0, 0, 0.0), (0, 0, 0, 0.10))
+
+
 def _card(x, y, w, h, r, fill, line=None):
     """A card with a 1 px border (or none)."""
     p = P()
@@ -1226,12 +1250,33 @@ def _card(x, y, w, h, r, fill, line=None):
         p.rr(x + 1, y + 1, w - 2, h - 2, max(r - 1, 0), fill)
 
 
+HOVER_FADE = 0.09        # seconds: a hovered button eases into its brand-tinted hover look
+
+
+def _hover_k():
+    """0..1: how far the hovered control has faded into its hover look (panel.py sets it per draw)."""
+    return P().state.get("a2_hover_k", 1.0)
+
+
+def _hover_fill(under=None):
+    """Hover: a soft brand tint over the button (~14 %), its edge a little toward the brand."""
+    p = P()
+    k = _hover_k()
+    under = under or col("hover")
+    return p._mix(hx(BRAND), under, 0.14 * k), p._mix(hx(BRAND), col("hover_line"), 0.40 * k)
+
+
+def _hover_card(x, y, w, h, r):
+    f, e = _hover_fill()
+    _card(x, y, w, h, r, f, e)
+
+
 def _btn(x, y, w, h, r, hov, on_=False, accent=None, s=1.0, ok=True):
-    """A neutral button: visible edge at rest, brighter on hover, neutral-bright when on."""
+    """A neutral button: visible edge at rest, brand-tinted on hover, neutral-bright when on."""
     if on_:
         _card(x, y, w, h, r, col("active"), col("hover_line"))
     elif hov and ok:
-        _card(x, y, w, h, r, col("hover"), col("hover_line"))
+        _hover_card(x, y, w, h, r)
     else:
         _card(x, y, w, h, r, col("btn"), col("border"))
     if not on_:                             # machined: a 1 px highlight along the top edge
@@ -1445,15 +1490,13 @@ def _draw(context, region, area, c, box, key, s, tip):
     p = P()
     x, y, w, h = (int(round(v)) for v in box)
     top = y + h
-    # shadow (deep and soft), body, edge, the 1 px highlight along the top
-    for i in range(12):
-        k = i + 1
-        p.rr(x - k * s, y - (5 + k) * s, w + 2 * k * s, h + (k * 1.2) * s, (R_XL + k) * s,
-             (0, 0, 0, 0.045 * (1 - i / 12)))
+    # shadow (soft, lighter when docked to an edge), body, edge, inner relief, the 1 px highlight along the top
     r = S(R_XL, s)
+    elevation(x, y, w, h, r, s, 1.0, 0.65 if p._dock_of(area) in {'LEFT', 'RIGHT'} else 1.0)
     p.rr(x, y, w, h, r, col("border"))
     _rr_grad(x + 1, y + 1, w - 2, h - 2, r - 1, col("panel_top", 0.985), col("panel", 0.985))
-    p.rr(x + r, top - 2, w - 2 * r, 1, 0, (1, 1, 1, 10 / 255))
+    relief(x, y, w, h, r, s)
+    p.rr(x + r, top - 2, w - 2 * r, 1, 0, (1, 1, 1, 0.05))
 
     p.state["a2_hov_tool"] = None          # set by whatever is hovered while drawing (read by the tip line)
     bl = blocks(context, area, s)
@@ -1466,9 +1509,9 @@ def _draw(context, region, area, c, box, key, s, tip):
     yy = top
     scroll_info = None
     n_hits0 = len(c.hits)
-    # the open drawer lies over what is under the Pivot card: those controls don't light up under it
+    # an open drawer has the focus: nothing else in the panel lights up under the mouse
     dr_rect = _drawer_rect(context, area, bl, x0, top, iw, s)
-    c.occ = dr_rect
+    c.occ = (x, y, w, h) if dr_rect is not None else None
     c.top = False
     for i, (name, bh) in enumerate(bl):
         if i:
@@ -1507,11 +1550,15 @@ def _draw(context, region, area, c, box, key, s, tip):
     c.occ = None
     n_layer = len(c.hits)                    # hits from here on belong to the popover (drawer / card) layer
     if dr_rect is not None:
-        # a scrim over what lies under the drawer, so it reads as one layer above the panel
-        pv_bottom = dr_rect[1] + dr_rect[3] + S(4, s)
-        p.rr(x + 1, y + 1, w - 2, pv_bottom - y - 1, S(R_XL, s) - 1, col("panel", 0.55))
+        # focus: the whole panel dims, only its trigger (lit, selected) and the drawer stay bright
+        trig = _trigger_rect(c.hits[n_hits0:n_layer], dr_rect[4])
+        dr_rect, side = _flyout(context, region, area, (x, y, w, h), trig, dr_rect, s)
+        p.rr(x + 1, y + 1, w - 2, h - 2, S(R_XL, s) - 1, col("panel", 0.62))
+        if trig is not None:
+            _relight(context, area, trig, x0, top, iw, bl, s)
         c.top = True
         _draw_drawer(context, c, area, dr_rect, s)
+        _notch(dr_rect, side, trig, s)
         c.top = False
     if p.state.pop("a2_whatsnew_pending", False) and not card(area):
         set_card(area, "whatsnew")
@@ -2122,6 +2169,7 @@ def _drawer_h(rows, s):
 
 
 def _drawer_rect(context, area, bl, x0, top, iw, s):
+    """Where the open drawer goes if it can't fly out beside the panel: right under the Pivot card."""
     d = drawer(area)
     if not d or not any(n == "pivot" for n, _h in bl):
         return None
@@ -2136,6 +2184,47 @@ def _drawer_rect(context, area, bl, x0, top, iw, s):
     h = _drawer_h(rows, s)
     dy = max(yy - S(4, s) - h, S(8, s))     # a short view: it rises (over the Pivot card) rather than leave the view
     return (x0, dy, iw, h, d, rows)
+
+
+def _trigger_rect(hits, d):
+    """The box of the control that opened drawer d (all its cells: Mirror's options + X / Y / Z…), or None."""
+    hs = [(hx_, hy, hw, hh) for hx_, hy, hw, hh, a in hits
+          if a and a[0] == "a2_drawer" and DRAWER_ALIAS.get(a[1], a[1]) == d]
+    if not hs:
+        return None
+    x0, y0 = min(h_[0] for h_ in hs), min(h_[1] for h_ in hs)
+    return (x0, y0, max(h_[0] + h_[2] for h_ in hs) - x0, max(h_[1] + h_[3] for h_ in hs) - y0)
+
+
+def _flyout(context, region, area, box, trig, below, s):
+    """The drawer as a flyout submenu beside the panel, level with its trigger: to the left of a panel on the
+    right (docked right / floating on the right half), to the right of one on the left. No room on either side
+    (a narrow view): under the Pivot card (below). Returns (rect, side) with side 'L', 'R' or 'B'."""
+    x, y, w, h = box
+    bx, by, bw, bh, d, rows = below
+    gap = S(10, s)
+    lo = ro = 0
+    try:
+        if context.preferences.system.use_region_overlap and area is not None:
+            for r in area.regions:
+                if r.type == 'TOOLS' and r.width > 1:
+                    lo += r.width
+                elif r.type == 'UI' and r.width > 1:
+                    ro += r.width
+    except (AttributeError, ReferenceError):
+        pass
+    head = int(P().state.get("_head_off", 0.0))
+    dock = P()._dock_of(area)
+    right = dock == 'RIGHT' or (dock != 'LEFT' and x + w / 2 > region.width / 2)
+    for side in (('L', 'R') if right else ('R', 'L')):
+        fx = x - gap - bw if side == 'L' else x + w + gap
+        if fx < lo + S(4, s) or fx + bw > region.width - ro - S(4, s):
+            continue
+        ttop = trig[1] + trig[3] if trig is not None else by + bh
+        dtop = min(ttop + S(DR_HEAD, s) // 2 + S(8, s), region.height - head - S(6, s))
+        dy = max(S(6, s), dtop - bh)
+        return (int(fx), int(dy), bw, bh, d, rows), side
+    return below, 'B'
 
 
 def split_w(x, w, weights, gap=0):
@@ -2155,14 +2244,61 @@ def split_w(x, w, weights, gap=0):
     return out
 
 
+def _relight(context, area, trig, x0, top, iw, bl, s):
+    """Draws the Pivot card again only inside the trigger's box, over the focus dim: the trigger stays lit."""
+    p = P()
+    yy = top
+    for i, (n, h) in enumerate(bl):
+        if i:
+            yy -= S(GAP, s)
+        if n == "pivot":
+            break
+        yy -= h
+    tx, ty, tw_, th = trig
+    tip = p.state.get("tip"), p.state.get("tip_fast")
+    gpu.state.scissor_test_set(True)
+    gpu.state.scissor_set(int(tx) - 1, int(ty) - 1, int(tw_) + 2, int(th) + 2)
+    try:
+        _draw_pivot(context, p.Ctx(s, None, None), area, x0, yy, iw, s)
+    finally:
+        gpu.state.scissor_test_set(False)
+        p.state["tip"], p.state["tip_fast"] = tip
+
+
+def _notch(rect, side, trig, s):
+    """A small wedge on the drawer's edge pointing at its trigger (the drawer belongs to that button)."""
+    if trig is None:
+        return
+    x, y, w, h = rect[:4]
+    k = S(6, s)
+    tx, ty, tw_, th = trig
+    if side in ('L', 'R'):
+        cy = max(y + S(R_LG, s) + k, min(ty + th / 2, y + h - S(R_LG, s) - k))
+        ex = x + w if side == 'L' else x
+        o = k if side == 'L' else -k
+        pts = [(ex - (1 if side == 'L' else -1), cy - k), (ex + o, cy), (ex - (1 if side == 'L' else -1), cy + k)]
+        line_pts = [(ex, cy - k), (ex + o, cy), (ex, cy + k)]
+    else:
+        cx = max(x + S(R_LG, s) + k, min(tx + tw_ / 2, x + w - S(R_LG, s) - k))
+        ey = y + h
+        pts = [(cx - k, ey - 1), (cx, ey + k), (cx + k, ey - 1)]
+        line_pts = [(cx - k, ey), (cx, ey + k), (cx + k, ey)]
+    hud._fill_aa(pts if _ccw(pts) else pts[::-1], col("pop"))
+    P()._aa_line(line_pts, col("hover_line"), 1.0 * s, closed=False)
+
+
+def _ccw(pts):
+    (x1, y1), (x2, y2), (x3, y3) = pts
+    return (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1) > 0
+
+
 def _draw_drawer(context, c, area, rect, s):
     p = P()
     x, y, w, h, d, rows = rect
     # soft shadow, then the card (machined: 1 px highlight along its top)
-    for i in range(6):
-        k = i + 1
-        p.rr(x - k * s, y - (2 + k) * s, w + 2 * k * s, h + k * s, (R_LG + k) * s, (0, 0, 0, 0.09 * (1 - i / 6)))
+    elevation(x, y, w, h, S(R_LG, s), s, 0.7)
     _card(x, y, w, h, S(R_LG, s), col("pop"), col("hover_line"))
+    relief(x, y, w, h, S(R_LG, s), s, 0.7)
     p.rr(x + S(R_LG, s), y + h - 2, w - 2 * S(R_LG, s), 1, 0, (1, 1, 1, 0.06))
     c.hit(x, y, w, h, ("a2_nop",), clipped=False)          # clicks in its gaps don't reach the tiles below
     pad = S(8, s)
@@ -2217,7 +2353,7 @@ def _text_buttons(c, x, y, w, h, items, s, toggles=False):
         if on_:
             _sel_card(bx, y, bw, h, S(R_MD, s), col("pop"))
         elif hov and ok:
-            _card(bx, y, bw, h, S(R_MD, s), col("hover"), col("hover_line"))
+            _hover_card(bx, y, bw, h, S(R_MD, s))
         else:
             _card(bx, y, bw, h, S(R_MD, s), col("btn"), col("border"))
         tc = col("txt") if on_ and not it.get("color") else _item_text_col(it, hov and ok, on_)
@@ -2247,7 +2383,7 @@ def _text_seg(c, x, y, w, h, items, s):
         if on_:
             _sel_card(bx + ins, y + ins, bw - 2 * ins, h - 2 * ins, S(R_SM, s))
         elif hov:
-            p.rr(bx + ins, y + ins, bw - 2 * ins, h - 2 * ins, S(R_SM, s), col("hover"))
+            p.rr(bx + ins, y + ins, bw - 2 * ins, h - 2 * ins, S(R_SM, s), _hover_fill()[0])
         p.text(bx + bw // 2, base(y, h, fs), _cut(it["label"], fs, bw - S(6, s)), fs,
                col("txt") if (on_ or hov) else col("label"), 'C')
         if hov:

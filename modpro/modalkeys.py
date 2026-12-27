@@ -37,6 +37,34 @@ DIGITS = {'ZERO': "0", 'ONE': "1", 'TWO': "2", 'THREE': "3", 'FOUR': "4", 'FIVE'
 NAV_TYPES = {'MIDDLEMOUSE', 'TRACKPADPAN', 'TRACKPADZOOM', 'MOUSEROTATE', 'MOUSESMARTZOOM'}
 
 
+# pure view gestures: no Mako tool gives them a meaning of its own, so every Mako modal lets them reach the view
+# (trackpad pan / pinch / rotate / smart zoom, 3D mouse). The few modals that use them themselves opt out.
+VIEW_ONLY = {'TRACKPADPAN', 'TRACKPADZOOM', 'MOUSEROTATE', 'MOUSESMARTZOOM'}
+OWN_VIEW_EVENTS = {"modpro.panel_modal", "modpro.hud_modal", "modpro.shortcut_sheet", "modpro.sheet_edit"}
+
+
+def view_only(event):
+    t = event.type
+    return t in VIEW_ONLY or t.startswith('NDOF_')
+
+
+def pass_view_events(cls):
+    """Wraps cls.modal so the pure view gestures go to the view first (applied when Mako registers its operators:
+    Draw Cutter, Smart Inset, Quad Draw, Bevel Width… all navigate the same way while they run)."""
+    m = getattr(cls, "modal", None)
+    if m is None or getattr(m, "_mako_view_pass", False) or getattr(cls, "bl_idname", "") in OWN_VIEW_EVENTS:
+        return cls
+
+    def modal(self, context, event):
+        if view_only(event):
+            return {'PASS_THROUGH'}
+        return m(self, context, event)
+    modal._mako_view_pass = True
+    modal.__doc__ = m.__doc__
+    cls.modal = modal
+    return cls
+
+
 def legend(*roles, extra=()):
     """[(keys, label)] for the given roles, then any extra (keys, label) pairs."""
     return [KEYS[r] for r in roles if r in KEYS] + list(extra)

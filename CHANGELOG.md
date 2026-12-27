@@ -2,6 +2,14 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.73.0
+
+- **Drawer focus mode**: opening Origin, Align, Mirror, View… dims the whole panel except the button you clicked (lit in blue); the drawer flies out beside the panel, level with that button, with a small notch — to the left of a panel on the right, to the right of one on the left (under the Pivot card in narrow views). Buttons get a soft blue tint on hover.
+- **Smooth fold / unfold**: the panel slides as one cached image at 60 fps; no tooltip or balloon flicker while it moves. Folded tabs hug the view's edge.
+- **Elegant dock preview**: dragging a floating panel to an edge shows a translucent blue ghost of where it will dock, with a "Dock left / right" label, instead of the white marking.
+- **Soft shadow** and a little volume on the panel, drawers, cards, palette, shortcut sheet and tour.
+- **Navigation**: the panel works in a second window; it keeps clear of the toolbar, sidebar and navigation gizmo; a header at the bottom is respected; Ctrl+Space / Ctrl+Alt+Space keep the panel's place; stray clicks no longer leak to the view (e.g. after the fold arrow); trackpad and 3D-mouse navigation pass through while Mako tools run; right-click-select users keep their selection (the ring keys are skipped).
+
 ## 0.72.5
 
 - Fix: on some systems the panel's bold text was blank (the MAKO wordmark, Mirror X/Y/Z, Apply L/R/S, History and card titles). The bundled bold face is turned off; bold text uses Blender's own UI font again, which always draws.

@@ -175,20 +175,17 @@ def card(x, y, w, h, r, fill, line=None):
 
 
 def shadow(x, y, w, h, r, s, strength=1.0):
-    """A soft drop shadow: a few widening rounded rects, darker toward the card (offset down 2 px)."""
-    steps = 6
-    for i in range(steps, 0, -1):
-        g = S(2 * i, s)
-        a = 0.055 * strength * (1.0 - (i - 1) / steps)
-        rr(x - g, y - g - S(2, s), w + 2 * g, h + 2 * g, r + g, (0, 0, 0, a))
+    """A soft drop shadow (the panel's: A2.elevation), a little smaller than the panel's."""
+    A2.elevation(int(round(x)), int(round(y)), int(round(w)), int(round(h)), r, s, 0.8, strength)
 
 
 def panel_card(x, y, w, h, s, r=None):
-    """The A2 card: shadow, 1 px border, panel fill, a 1 px highlight along the top."""
+    """The A2 card: shadow, 1 px border, panel fill, inner relief, a 1 px highlight along the top."""
     r = S(R_XL, s) if r is None else r
     shadow(x, y, w, h, r, s)
     card(x, y, w, h, r, col("panel"), col("border"))
-    rr(x + r, y + h - 2, w - 2 * r, 1, 0, (1, 1, 1, 12 / 255))
+    A2.relief(int(round(x)), int(round(y)), int(round(w)), int(round(h)), r, s, 0.8)
+    rr(x + r, y + h - 2, w - 2 * r, 1, 0, (1, 1, 1, 0.05))
 
 
 def scrim(region, a=0.32):

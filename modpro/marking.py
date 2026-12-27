@@ -595,6 +595,14 @@ def add_nav_keymaps(kc, prefs):
             addon_keymaps.append((km, kmi))
 
 
+def rmb_selects():
+    """Blender's keymap is set to select with the right mouse button (Preferences › Keymap › Select with)."""
+    try:
+        return bpy.context.window_manager.keyconfigs.active.preferences.select_mouse == 'RIGHT'
+    except (AttributeError, ReferenceError):
+        return False
+
+
 def add_keymaps(prefs=None):
     remove_keymaps()
     from . import smooth, interactive
@@ -609,8 +617,8 @@ def add_keymaps(prefs=None):
         add_nav_keymaps(kc, prefs)
     enabled = True if prefs is None else prefs.rmb_menu
     tools_mod = 'ALT' if prefs is None else prefs.tools_modifier
-    if not enabled:
-        return
+    if not enabled or rmb_selects():
+        return      # right-click select: right click (and Shift / Alt / Ctrl+Alt + it) select, never the ring
     # Maya navigation owns Alt+Right drag (zoom): the Tools ring moves to Ctrl+Alt+Right Click then
     ctrl_alt = tools_mod == 'ALT' and prefs is not None and prefs.maya_nav
     for name in KEYMAPS:
