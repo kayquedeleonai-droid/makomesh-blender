@@ -10,7 +10,7 @@ is a set of vertex index pairs that should get hard shading
 Curve generators return (points_2d, closed).
 """
 
-from math import cos, sin, tan, pi, atan2, sqrt, acos
+from math import ceil, cos, sin, tan, pi, atan2, sqrt, acos
 
 
 # ---------------------------------------------------------------------------
@@ -488,8 +488,11 @@ def nut(outer_r, inner_r, height, per_side):
 
 
 def rivet(radius, height, segs, rings):
-    """Rivet: a flattened dome resting on z=0."""
+    """Rivet: a flattened dome resting on z=0. A tall dome gets more rings (the same spacing as a flat one), so
+    raising the height never makes it look low-poly."""
     rings = max(2, rings)
+    if height > radius > 0:
+        rings = min(max(rings, int(ceil(rings * height / radius))), 256)
     prof = [(0, 0.0), (radius, 0.0)]
     for k in range(1, rings + 1):
         a = pi / 2 * k / rings

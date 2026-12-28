@@ -89,6 +89,19 @@ modpro.profile_delete
 | [[RMB]] | Ring menu: modes (Object, Edit, Sculpt…) — on by default; the ring has a **Blender Menu** item for Blender's own context menu {op=modpro.marking_menu key="RMB"} |
 | [[Alt+RMB]] | Ring menu: tools (or [[Shift+RMB]], see **Tool Ring Key** in Preferences) {op=modpro.marking_menu key="Alt+RMB"} |
 
+**Next step, from the selection.** In Edit Mode the ring shows a short row of the tools you'd use next, under the eight items:
+
+| Selection | Row |
+|---|---|
+| Faces | Extrude · Inset · Hole (Bridge for two separate regions) |
+| A hole's border | Grid Fill (even edge count) · Fill · Extrude |
+| Two border loops | Bridge · Fill · Extrude |
+| Edges | Bevel · Extrude · Subdivide |
+| One vertex | Vertex Bevel · Extrude |
+| Two or more vertices | Merge at Center · Connect · Vertex Bevel |
+
+Only tools that can run on that selection show; Extrude, Inset and Bevel open the same drag as E, I and Ctrl+B and become History steps.
+
 Turn the ring menus off with **Maya-Style Right-Click Menu** in [Preferences](preferences.html).
 
 ## Smart Menu

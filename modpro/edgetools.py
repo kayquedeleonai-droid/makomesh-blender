@@ -736,6 +736,104 @@ class ModProEdgeCut(bpy.types.PropertyGroup):
         ('CONTINUOUS', "Continuous", "Curvature-continuous corner (G2): reflections flow over the edge")])
 
 
+EC_WELD = "Edge Cut Weld"          # the modifier (Geometry Nodes) right after the part's cuts
+EC_WELD_GROUP = "Mako Edge Cut Weld"
+EC_WELD_REL = 1e-5                 # (x the part's size) seam points closer than this along an edge are one point
+_EC_LOOSE = "_mako_ecw_loose"
+
+
+def _weld_group():
+    """Merge by Distance (Connected: only along edges shorter than EC_WELD_REL x the diagonal of the part's box,
+    worked out live, so a resized part keeps the same weld), then delete the edges the merge left without faces
+    (it can, where a collapsed tiny edge took a sliver triangle with it). Edges that had no faces before (wires
+    of your own) are kept."""
+    g = bpy.data.node_groups.get(EC_WELD_GROUP)
+    if g is not None and g.bl_idname == 'GeometryNodeTree' and g.get("mako_ecw") == 1:
+        return g
+    g = bpy.data.node_groups.new(EC_WELD_GROUP, 'GeometryNodeTree')
+    g["mako_ecw"] = 1
+    g.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
+    g.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    N, L = g.nodes, g.links
+    gi = N.new('NodeGroupInput')
+    box = N.new('GeometryNodeBoundBox')
+    L.new(gi.outputs[0], box.inputs[0])
+    diag = N.new('ShaderNodeVectorMath')
+    diag.operation = 'DISTANCE'
+    L.new(box.outputs["Min"], diag.inputs[0])
+    L.new(box.outputs["Max"], diag.inputs[1])
+    dist = N.new('ShaderNodeMath')
+    dist.operation = 'MULTIPLY'
+    dist.inputs[1].default_value = EC_WELD_REL
+    L.new(diag.outputs["Value"], dist.inputs[0])
+    go = N.new('NodeGroupOutput')
+    nb0 = N.new('GeometryNodeInputMeshEdgeNeighbors')
+    was = N.new('FunctionNodeBooleanMath')
+    was.operation = 'NOT'
+    L.new(nb0.outputs["Face Count"], was.inputs[0])            # (int -> bool: has faces)
+    store = N.new('GeometryNodeStoreNamedAttribute')
+    store.data_type, store.domain = 'BOOLEAN', 'EDGE'
+    store.inputs["Name"].default_value = _EC_LOOSE
+    L.new(gi.outputs[0], store.inputs["Geometry"])
+    L.new(was.outputs[0], store.inputs["Value"])
+    merge = N.new('GeometryNodeMergeByDistance')
+    if hasattr(merge, "mode"):                                  # (older Blender: a node property)
+        merge.mode = 'CONNECTED'
+    else:                                                       # (newer: a menu input)
+        merge.inputs["Mode"].default_value = 'Connected'
+    L.new(store.outputs[0], merge.inputs["Geometry"])
+    L.new(dist.outputs[0], merge.inputs["Distance"])
+    nb1 = N.new('GeometryNodeInputMeshEdgeNeighbors')
+    old = N.new('GeometryNodeInputNamedAttribute')
+    old.data_type = 'BOOLEAN'
+    old.inputs["Name"].default_value = _EC_LOOSE
+    nor = N.new('FunctionNodeBooleanMath')
+    nor.operation = 'NOR'                                       # no faces now and had faces before
+    L.new(nb1.outputs["Face Count"], nor.inputs[0])
+    L.new(old.outputs["Attribute"], nor.inputs[1])
+    dele = N.new('GeometryNodeDeleteGeometry')
+    dele.domain, dele.mode = 'EDGE', 'EDGE_FACE'
+    L.new(merge.outputs[0], dele.inputs["Geometry"])
+    L.new(nor.outputs[0], dele.inputs["Selection"])
+    rem = N.new('GeometryNodeRemoveAttribute')
+    rem.inputs["Name"].default_value = _EC_LOOSE
+    L.new(dele.outputs[0], rem.inputs["Geometry"])
+    L.new(rem.outputs[0], go.inputs[0])
+    for k, n in enumerate((gi, box, diag, dist, nb0, was, store, merge, nb1, old, nor, dele, rem, go)):
+        n.location = (k * 180, 0)
+    return g
+
+
+def ensure_cut_weld(obj):
+    """The Edge Cut Weld right after the part's cuts. The Exact boolean works in floats: where a cutter's face
+    crosses the part right next to one of its edges (tilted, scaled or curved parts), it can leave a seam point and
+    a twin ~1e-7 away, joined by a tiny edge. Merging along edges shorter than 1e-6 of the part's size collapses
+    just those tiny seam edges (nothing you model is that short), and the edges a collapse leaves without faces
+    go too: the result stays closed, with no doubled points. Owned by no History step (the History never adds,
+    hides or removes it); the cutters stay live. Returns the modifier (None without cuts)."""
+    from .hs_tools import cut_mods
+    cuts = [m for m, _c, _o in cut_mods(obj)]
+    if not cuts:
+        return None
+    m = obj.modifiers.get(EC_WELD)
+    if m is not None and m.type != 'NODES':
+        obj.modifiers.remove(m)
+        m = None
+    g = _weld_group()
+    if m is None:
+        m = obj.modifiers.new(EC_WELD, 'NODES')
+        m.show_expanded = False
+    if m.node_group is not g:
+        m.node_group = g
+    mods = list(obj.modifiers)
+    last = max(mods.index(c) for c in cuts)
+    i = mods.index(m)
+    want = last + 1 if i > last else last
+    if i != want:
+        obj.modifiers.move(i, want)
+    return m
+
+
 def make_edge_cutter(context, obj, data, width, segments, mode):
     from .hs_tools import _add_boolean, _style_cutter
     me = bpy.data.meshes.new(f"{obj.name} Edge Cut")
@@ -753,6 +851,12 @@ def make_edge_cutter(context, obj, data, width, segments, mode):
         m.show_in_editmode = True
     except AttributeError:
         pass
+    w = ensure_cut_weld(obj)
+    if w is not None:
+        try:
+            w.show_in_editmode = True
+        except AttributeError:
+            pass
     return cutter
 
 

@@ -281,6 +281,10 @@ class MODPRO_OT_lib_part(bpy.types.Operator):
                        description="The metric size of a bolt, nut or rivet (used when Real Scale is on)")
     head: EnumProperty(name="Head", items=_HEAD_ITEMS, default='KEY', description="The bolt's head")
     shaft: EnumProperty(name="Shaft", items=_SHAFT_ITEMS, default='KEY', description="The bolt's threaded shaft")
+    segments: IntProperty(name="Segments", default=0, min=0, max=256, options={'SKIP_SAVE'},
+                          description="Points around the rivet (0 = the part's default)")
+    rings: IntProperty(name="Rings", default=0, min=0, max=128, options={'SKIP_SAVE'},
+                       description="Rings up the rivet's dome (0 = the part's default; a tall dome adds more)")
 
     def _resolve(self, context):
         """PANEL / KEY become the concrete choice, so Adjust Last Operation shows (and redoes) what was made."""
@@ -307,6 +311,9 @@ class MODPRO_OT_lib_part(bpy.types.Operator):
         if kind == 'BOLT':
             lay.prop(self, "head")
             lay.prop(self, "shaft")
+        if kind == 'RIVET':
+            lay.prop(self, "segments")
+            lay.prop(self, "rings")
 
     def execute(self, context):
         if self.key not in PARTS:
@@ -331,9 +338,16 @@ class MODPRO_OT_lib_part(bpy.types.Operator):
             else:
                 vals["shaft_length"] = 0.0
             label = ("Hex Bolt" if self.head == 'HEX' else "Round Head") + (" (shaft)" if self.shaft == 'ON' else "")
+        if kind == 'RIVET':
+            if self.segments > 0:
+                vals["segments"] = self.segments
+            if self.rings > 0:
+                vals["rings"] = self.rings
         for k, v in vals.items():
             if hasattr(s, k):
                 setattr(s, k, v)
+        if kind == 'RIVET':
+            self.segments, self.rings = s.segments, s.rings
         obj.name = label
         return {'FINISHED'}
 

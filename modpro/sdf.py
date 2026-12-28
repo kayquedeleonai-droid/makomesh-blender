@@ -5,10 +5,16 @@
 """SDF Blend: model like clay. Parts are turned into signed distance fields, added or subtracted, blended with
 smooth fillets and meshed again — live: move a part and the blend follows. Materials follow the nearest part.
 
-Built on Blender's own SDF grid nodes (Mesh to SDF Grid, SDF Grid Boolean, Fillet, Mean, Grid to Mesh)."""
+Built on Blender's own SDF grid nodes (Mesh to SDF Grid, SDF Grid Boolean, Fillet, Mean, Grid to Mesh).
 
+Preview while moving: while a part is moved / scaled / rotated (G R S, the gizmo), a setting is dragged or a part
+is added, the viewport works with a coarser voxel (the hidden "Preview Scale" input, picked so an update stays
+quick), and once you let go — or nothing changed for IDLE seconds — the real result is computed once. Render
+(Is Viewport), Apply, export and save always get the real result."""
+
+import time
 import bpy
-from bpy.props import EnumProperty
+from bpy.props import BoolProperty, EnumProperty
 from mathutils import Vector
 
 from .nature import S, _math, _new_group, get_input, set_input
@@ -16,12 +22,22 @@ from .nature import S, _math, _new_group, get_input, set_input
 GROUP = "Mako SDF Blend"
 SLOTS = 8
 HOLDER_KEY = "modpro_sdf"
+MERGE_K = 0.5          # preview only: the parts' vertices closer than this many voxels are welded first
+
+
+PREVIEW = "Preview Scale"     # hidden input: the viewport works this many times coarser while you move a part
+
+
+def has_preview(g):
+    return g is not None and any(getattr(it, "name", "") == PREVIEW for it in g.interface.items_tree)
 
 
 def sdf_group():
     g = bpy.data.node_groups.get(GROUP)
-    if g is not None:
+    if g is not None and has_preview(g):
         return g
+    if g is not None:                 # an older file: keep it for its blends until they are moved to the new one
+        g.name = GROUP + " v1"
     ins = []
     for i in range(1, SLOTS + 1):
         ins.append((f"Part {i}", 'NodeSocketObject', None, None, None, ""))
@@ -33,16 +49,36 @@ def sdf_group():
         ("Smooth", 'NodeSocketInt', 0, 0, 32, "Soften everything, edges too"),
         ("Grow", 'NodeSocketFloat', 0.0, None, None, "Make the result thicker (+) or thinner (−)"),
         ("Adaptivity", 'NodeSocketFloat', 0.0, 0.0, 1.0, "Fewer faces on flat areas"),
+        (PREVIEW, 'NodeSocketFloat', 1.0, 1.0, 64.0, "Set by Mako while you move a part: the viewport works this "
+         "many times coarser (render always uses 1)"),
     ]
     g = _new_group(GROUP, ins)
+    for it in g.interface.items_tree:
+        if getattr(it, "name", "") == PREVIEW and hasattr(it, "hide_in_modifier"):
+            it.hide_in_modifier = True
     for s in list(g.interface.items_tree):   # snapshot: changing items while iterating crashes 4.4
         if s.name in {"Voxel Size", "Grow", "Blend"} and hasattr(s, "subtype"):
             s.subtype = 'DISTANCE'
     N, L = g.nodes, g.links
     gi, go = N.new('NodeGroupInput'), N.new('NodeGroupOutput')
+    # preview: in the viewport only, the voxel is Preview Scale times bigger (1 = the real result, exactly)
+    isv = N.new('GeometryNodeIsViewport')
+    pf = _math(g, 'SUBTRACT', _math(g, 'MAXIMUM', S(gi.outputs, PREVIEW), 1.0), 1.0)
+    f = _math(g, 'ADD', 1.0, _math(g, 'MULTIPLY', pf, isv.outputs[0]))
+    vox = _math(g, 'MULTIPLY', S(gi.outputs, "Voxel Size"), f)
+
+    def per_f(sock):                  # passes counted in voxels: as many fewer as the voxel is bigger
+        n = N.new('FunctionNodeFloatToInt')
+        n.rounding_mode = 'CEILING'
+        L.new(_math(g, 'DIVIDE', sock, f), n.inputs[0])
+        return n.outputs[0]
     # Blender's Mesh to SDF Grid comes back empty for voxels under ~0.03: work in a scaled-up space
-    k = _math(g, 'MAXIMUM', _math(g, 'DIVIDE', 0.06, S(gi.outputs, "Voxel Size")), 1.0)
-    vox_k = _math(g, 'MULTIPLY', S(gi.outputs, "Voxel Size"), k)
+    # preview only: weld the parts' vertices closer than half a voxel first. Mesh to SDF costs per triangle, and a
+    # dense part has many triangles inside one coarse voxel; the real result (Preview Scale 1) skips this
+    is_prev = _math(g, 'GREATER_THAN', f, 1.0001)
+    merge_d = _math(g, 'MULTIPLY', vox, MERGE_K)
+    k = _math(g, 'MAXIMUM', _math(g, 'DIVIDE', 0.06, vox), 1.0)
+    vox_k = _math(g, 'MULTIPLY', vox, k)
     kvec = N.new('ShaderNodeCombineXYZ')
     for i in range(3):
         L.new(k, kvec.inputs[i])
@@ -51,7 +87,7 @@ def sdf_group():
     for i in range(3):
         L.new(inv_k, ivec.inputs[i])
     reach = _math(g, 'MAXIMUM', S(gi.outputs, "Blend"), _math(g, 'ABSOLUTE', S(gi.outputs, "Grow")))
-    band_f = _math(g, 'ADD', _math(g, 'CEIL', _math(g, 'DIVIDE', reach, S(gi.outputs, "Voxel Size"))), 3.0)
+    band_f = _math(g, 'ADD', _math(g, 'CEIL', _math(g, 'DIVIDE', reach, vox)), 3.0)
     band = N.new('FunctionNodeFloatToInt')
     band.rounding_mode = 'CEILING'
     L.new(_math(g, 'MINIMUM', band_f, 64.0), band.inputs[0])
@@ -64,8 +100,16 @@ def sdf_group():
         oi = N.new('GeometryNodeObjectInfo')
         oi.transform_space = 'RELATIVE'
         L.new(S(gi.outputs, f"Part {i}"), oi.inputs["Object"])
-        real = N.new('GeometryNodeRealizeInstances')
-        L.new(S(oi.outputs, "Geometry"), real.inputs[0])
+        realized = N.new('GeometryNodeRealizeInstances')
+        L.new(S(oi.outputs, "Geometry"), realized.inputs[0])
+        weld = N.new('GeometryNodeMergeByDistance')
+        L.new(realized.outputs[0], weld.inputs["Geometry"])
+        L.new(merge_d, S(weld.inputs, "Distance"))
+        real = N.new('GeometryNodeSwitch')
+        real.input_type = 'GEOMETRY'
+        L.new(is_prev, real.inputs["Switch"])
+        L.new(realized.outputs[0], real.inputs["False"])
+        L.new(weld.outputs[0], real.inputs["True"])
         L.new(real.outputs[0], parts_join.inputs[0])
         for want_sub, target in ((False, union), (True, subs)):
             sw = N.new('GeometryNodeSwitch')
@@ -99,11 +143,11 @@ def sdf_group():
     L.new(_math(g, 'MULTIPLY', rk, -1.0), shrink1.inputs["Distance"])
     fil = N.new('GeometryNodeSDFGridFillet')
     L.new(shrink1.outputs[0], fil.inputs["Grid"])
-    L.new(S(gi.outputs, "Fillet Passes"), fil.inputs["Iterations"])
+    L.new(per_f(S(gi.outputs, "Fillet Passes")), fil.inputs["Iterations"])
     mean = N.new('GeometryNodeSDFGridMean')
     L.new(fil.outputs[0], mean.inputs["Grid"])
     mean.inputs["Width"].default_value = 1
-    L.new(S(gi.outputs, "Smooth"), mean.inputs["Iterations"])
+    L.new(per_f(S(gi.outputs, "Smooth")), mean.inputs["Iterations"])
     off = N.new('GeometryNodeSDFGridOffset')
     L.new(mean.outputs[0], off.inputs["Grid"])
     L.new(_math(g, 'MULTIPLY', S(gi.outputs, "Grow"), k), off.inputs["Distance"])
@@ -217,6 +261,12 @@ def auto_voxel(parts):
 
 
 def make_blend(context, parts, subtract=()):
+    holder = _make_blend(context, parts, subtract)
+    watch(holder, added=True)
+    return holder
+
+
+def _make_blend(context, parts, subtract=()):
     me = bpy.data.meshes.new("SDF Blend")
     holder = bpy.data.objects.new("SDF Blend", me)
     (parts[0].users_collection[0] if parts else context.collection).objects.link(holder)
@@ -243,6 +293,7 @@ def add_part(holder, obj, subtract=False):
             holder.data.materials.append(ms.material)
     _style_part(obj, holder, subtract)
     holder.update_tag()
+    watch(holder, added=True)
     return True
 
 
@@ -351,6 +402,7 @@ class MODPRO_OT_sdf_apply(bpy.types.Operator):
     def execute(self, context):
         h = holder_of(context.active_object)
         parts = [p for _i, p, _s in parts_of(h)]
+        force_full(context)                    # never bake a preview: the real result, at full detail
         dg = context.evaluated_depsgraph_get()
         me = bpy.data.meshes.new_from_object(h.evaluated_get(dg))
         old = h.data
@@ -368,6 +420,348 @@ class MODPRO_OT_sdf_apply(bpy.types.Operator):
         return {'FINISHED'}
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Preview while moving
+# ---------------------------------------------------------------------------------------------------------------
+IDLE = 0.25            # s without a change (and no transform / drag running) before the real result is computed
+TICK = 0.05
+DETAIL = {             # Preview Detail: update time aimed at, coarsest / finest preview, voxels kept across a part
+    'LOW': dict(target=0.05, fmin=3.0, fmax=8.0, across=4.0),
+    'MEDIUM': dict(target=0.08, fmin=2.0, fmax=5.0, across=6.0),
+}
+MOVE_OPS = ("TRANSFORM_OT_",)          # modal operators that move things: the preview stays while they run
+_BG_TEST = False                       # tests: allow the preview in background mode (never for command-line renders)
+_holders = {}                          # session_uid -> state (see watch)
+_flags = {"t0": 0.0, "hold": 0.0, "init": False}
+
+
+def _scene_opts(scene=None):
+    sc = scene or getattr(bpy.context, "scene", None)
+    on = bool(getattr(sc, "modpro_sdf_preview", True)) if sc is not None else True
+    det = getattr(sc, "modpro_sdf_preview_detail", 'LOW') if sc is not None else 'LOW'
+    return on, DETAIL.get(det, DETAIL['LOW'])
+
+
+def preview_allowed(scene=None):
+    if bpy.app.background and not _BG_TEST:
+        return False
+    return _scene_opts(scene)[0]
+
+
+def _ident_map(m):
+    return {it.name: it.identifier for it in m.node_group.interface.items_tree
+            if getattr(it, "in_out", None) == 'INPUT' and it.name not in {"Geometry", PREVIEW}}
+
+
+def _tr(o):
+    return (tuple(o.location), tuple(o.rotation_euler), tuple(o.rotation_quaternion), tuple(o.rotation_axis_angle),
+            tuple(o.scale), tuple(o.delta_location), tuple(o.delta_rotation_euler), tuple(o.delta_scale),
+            o.parent.name if o.parent else "", o.data.is_editmode if o.type == 'MESH' else False)
+
+
+def _sig(h):
+    """What the user can change on a blend (its settings, its parts and their transforms) — never Preview Scale."""
+    m = sdf_mod(h)
+    if m is None or m.node_group is None:
+        return None
+    vals = []
+    for name in sorted(_ident_map(m)):
+        v = get_input(m, name)
+        if isinstance(v, bpy.types.ID):
+            vals.append((name, v.session_uid) + (_tr(v) if isinstance(v, bpy.types.Object) else ()))
+        else:
+            vals.append((name, round(v, 9) if isinstance(v, float) else v))
+    return (tuple(vals), _tr(h))
+
+
+def _get(key):
+    st = _holders.get(key)
+    if st is None:
+        return None, None
+    try:
+        h = bpy.data.objects.get(st["name"])
+    except (AttributeError, ReferenceError):
+        h = None
+    if h is None or h.session_uid != key or sdf_mod(h) is None:
+        for o in bpy.data.objects:                       # renamed: find it again by its session id
+            if o.session_uid == key and sdf_mod(o) is not None:
+                st["name"] = o.name
+                return o, st
+        _holders.pop(key, None)
+        return None, None
+    return h, st
+
+
+def watch(holder, added=False):
+    """Follow this blend: from now on its changes get the coarse preview. added: it just changed (a new blend or a
+    new part), so this very update is a preview too."""
+    if holder is None or sdf_mod(holder) is None:
+        return None
+    st = _holders.get(holder.session_uid)
+    if st is None:
+        st = _holders[holder.session_uid] = dict(name=holder.name, sig=_sig(holder), last=0.0, preview=False, f=0.0,
+                                                 t_full=0.0, t_prev=0.0, modal=False)
+    st["name"] = holder.name
+    if added and preview_allowed():
+        st["sig"] = _sig(holder)
+        _start_preview(holder, st, time.perf_counter())
+    return st
+
+
+def _transform_running():
+    try:
+        wins = bpy.context.window_manager.windows
+    except AttributeError:
+        return False
+    for w in wins:
+        try:
+            for op in w.modal_operators:
+                if op.bl_idname.startswith(MOVE_OPS):
+                    return True
+        except (AttributeError, ReferenceError):
+            continue
+    return False
+
+
+def hold():
+    """A drag of a setting started (or goes on) in Mako's panel: keep the preview until release()."""
+    _flags["hold"] = time.perf_counter()
+
+
+def release():
+    _flags["hold"] = 0.0
+
+
+def _held(now):
+    return _flags["hold"] and now - _flags["hold"] < 10.0
+
+
+def _pick_f(h, st, det):
+    """How many times coarser the preview is: from how long the real result took (the cost falls ~ with the voxel
+    count of the surface band), never so coarse that a part is less than det['across'] voxels thick."""
+    m = sdf_mod(h)
+    vox = max(float(get_input(m, "Voxel Size") or 0.02), 1e-6)
+    f = st["f"]
+    if not f:
+        if st["t_full"] > 0:
+            f = (st["t_full"] / det["target"]) ** 0.4
+        else:
+            f = det["fmin"] + 1.0
+    thin = [min(o.dimensions) for _i, o, _s in parts_of(h) if min(o.dimensions) > 0]
+    cap = min(det["fmax"], min(thin) / (det["across"] * vox)) if thin else det["fmax"]
+    f = max(det["fmin"], min(f, det["fmax"]))
+    f = min(f, cap)
+    return round(f * 4) / 4
+
+
+def _start_preview(h, st, now):
+    on, det = _scene_opts()
+    m = sdf_mod(h)
+    if not on or not has_preview(m.node_group):
+        return False
+    f = _pick_f(h, st, det)
+    st["last"] = now
+    if f <= 1.25:                  # tiny parts next to the voxel: a preview would lose them, keep the real one
+        return False
+    st["preview"] = True
+    st["f"] = f
+    if abs(float(get_input(m, PREVIEW) or 1.0) - f) > 1e-6:
+        set_input(m, PREVIEW, f)
+    _ensure_timer()
+    return True
+
+
+def _finish(h, st):
+    st["preview"] = False
+    st["modal"] = False
+    m = sdf_mod(h)
+    if m is not None and has_preview(m.node_group) and abs(float(get_input(m, PREVIEW) or 1.0) - 1.0) > 1e-9:
+        set_input(m, PREVIEW, 1.0)
+        h.update_tag()
+
+
+@bpy.app.handlers.persistent
+def _on_pre(scene, *_a):
+    _flags["t0"] = time.perf_counter()
+    if not _holders or not preview_allowed(scene):
+        return
+    now = _flags["t0"]
+    moving = None
+    for key in list(_holders):
+        h, st = _get(key)
+        if h is None:
+            continue
+        try:
+            sig = _sig(h)
+        except (AttributeError, ReferenceError, TypeError):
+            continue
+        if sig == st["sig"]:
+            continue
+        st["sig"] = sig
+        if moving is None:
+            moving = _transform_running()
+        st["modal"] = st["modal"] or moving
+        if st["preview"]:
+            st["last"] = now
+            m = sdf_mod(h)                              # a new preview scale picked after the last update
+            if abs(float(get_input(m, PREVIEW) or 1.0) - st["f"]) > 1e-6:
+                set_input(m, PREVIEW, st["f"])
+        else:
+            _start_preview(h, st, now)
+
+
+@bpy.app.handlers.persistent
+def _on_post(scene, depsgraph):
+    now = time.perf_counter()
+    dt = now - _flags["t0"] if _flags["t0"] else 0.0
+    _flags["t0"] = 0.0
+    try:
+        ups = [u for u in depsgraph.updates if u.is_updated_geometry and isinstance(u.id, bpy.types.Object)]
+    except (AttributeError, ReferenceError):
+        return
+    for u in ups:
+        o = u.id.original if u.id.is_evaluated else u.id
+        key = o.session_uid
+        if key not in _holders:
+            if HOLDER_KEY in o and sdf_mod(o) is not None:      # a blend made some other way (duplicate, append)
+                watch(o)
+            continue
+        h, st = _get(key)
+        if h is None or dt <= 0:
+            continue
+        if st["preview"]:
+            st["t_prev"] = dt
+            _, det = _scene_opts(scene)
+            f, tgt = st["f"], det["target"]          # aim at the target: a little coarser / finer next time
+            if dt > tgt * 1.3 or dt < tgt * 0.4:
+                f2 = f * max(0.8, min(1.5, (dt / tgt) ** 0.4))
+                st["f"] = f2 if abs(f2 - f) > 0.2 else f
+                st["f"] = _pick_f(h, st, det)
+        elif abs(float(get_input(sdf_mod(h), PREVIEW) or 1.0) - 1.0) < 1e-9:
+            st["t_full"] = dt
+            st["f"] = 0.0                            # pick again from this real time at the next preview
+
+
+def _tick():
+    """The real result once you let go: nothing changed for IDLE s, no transform running, no drag held."""
+    now = time.perf_counter()
+    if not _holders:
+        return None
+    left = False
+    moving = None
+    for key in list(_holders):
+        h, st = _get(key)
+        if h is None or not st["preview"]:
+            continue
+        if _held(now):
+            left = True
+            continue
+        if moving is None:
+            moving = _transform_running()
+        if moving:
+            left = True
+            continue
+        if not st["modal"] and now - st["last"] < IDLE:
+            left = True
+            continue
+        _finish(h, st)
+    return TICK if left else None
+
+
+def _ensure_timer():
+    if bpy.app.background and not _BG_TEST:
+        return
+    if not bpy.app.timers.is_registered(_tick):
+        bpy.app.timers.register(_tick, first_interval=TICK)
+
+
+def force_full(context=None, evaluate=True):
+    """Every blend back to its real result now (Apply, export, save, render, the option turned off)."""
+    changed = False
+    for o in list(bpy.data.objects):
+        m = sdf_mod(o)
+        if m is None or m.node_group is None or not has_preview(m.node_group):
+            continue
+        st = _holders.get(o.session_uid)
+        if abs(float(get_input(m, PREVIEW) or 1.0) - 1.0) > 1e-9 or (st and st["preview"]):
+            if st is None:
+                st = watch(o)
+            _finish(o, st)
+            changed = True
+    if changed and evaluate:
+        ctx = context or bpy.context
+        try:
+            ctx.evaluated_depsgraph_get()            # evaluates what was tagged
+        except (AttributeError, RuntimeError):
+            pass
+    return changed
+
+
+def upgrade(holder):
+    """A blend from an older file: move it to the group with Preview Scale. Same settings, same result."""
+    m = sdf_mod(holder)
+    if m is None or m.node_group is None or has_preview(m.node_group):
+        return False
+    vals = {it.name: get_input(m, it.name) for it in m.node_group.interface.items_tree
+            if getattr(it, "in_out", None) == 'INPUT' and it.name != "Geometry"}
+    m.node_group = sdf_group()
+    for name, v in vals.items():
+        if v is not None or name.startswith("Part "):
+            try:
+                set_input(m, name, v)
+            except (TypeError, AttributeError):
+                pass
+    holder.update_tag()
+    return True
+
+
+def _rescan():
+    """After load / undo / redo: follow every blend, none left coarse (an undo step can hold a preview)."""
+    _holders.clear()
+    try:
+        objs = list(bpy.data.objects)
+    except AttributeError:
+        return
+    for o in objs:
+        if sdf_mod(o) is None:
+            continue
+        upgrade(o)
+        st = watch(o)
+        if st is not None:
+            _finish(o, st)
+
+
+@bpy.app.handlers.persistent
+def _on_load(*_a):
+    _rescan()
+
+
+@bpy.app.handlers.persistent
+def _on_undo(*_a):
+    _rescan()
+
+
+@bpy.app.handlers.persistent
+def _on_save(*_a):
+    force_full(evaluate=False)
+
+
+@bpy.app.handlers.persistent
+def _on_render(*_a):
+    force_full(evaluate=False)
+
+
+def _deferred_init():
+    _flags["init"] = False
+    _rescan()
+    return None
+
+
+def _opt_update(self, context):
+    if not self.modpro_sdf_preview:
+        force_full(context)
+
+
 def draw_settings(layout, obj):
     h = holder_of(obj)
     if h is None:
@@ -381,6 +775,13 @@ def draw_settings(layout, obj):
         data, prop = input_ref(m, name)
         if data is not None:
             col.prop(data, prop, text=name)
+    sc = bpy.context.scene
+    if hasattr(sc, "modpro_sdf_preview"):
+        col = box.column(align=True)
+        col.prop(sc, "modpro_sdf_preview")
+        sub = col.row(align=True)
+        sub.active = sc.modpro_sdf_preview
+        sub.prop(sc, "modpro_sdf_preview_detail", text="Preview Detail")
     row = box.row(align=True)
     row.operator("modpro.sdf_part", text="Add").action = 'ADD'
     row.operator("modpro.sdf_part", text="Subtract").action = 'SUBTRACT'
@@ -392,11 +793,55 @@ def draw_settings(layout, obj):
 classes = (MODPRO_OT_sdf_blend, MODPRO_OT_sdf_part, MODPRO_OT_sdf_apply)
 
 
+_HANDLERS = (("depsgraph_update_pre", "_on_pre"), ("depsgraph_update_post", "_on_post"), ("load_post", "_on_load"),
+             ("undo_post", "_on_undo"), ("redo_post", "_on_undo"), ("save_pre", "_on_save"),
+             ("render_pre", "_on_render"))
+
+
+def _same(fn, name):
+    """A handler of ours, also one left by an earlier copy of this module (live update)."""
+    return getattr(fn, "__name__", "") == name and getattr(fn, "__module__", "") == __name__
+
+
 def register():
     for c in classes:
         bpy.utils.register_class(c)
+    bpy.types.Scene.modpro_sdf_preview = BoolProperty(
+        name="Preview while moving", default=True, update=_opt_update,
+        description="While you move a part or drag a setting, the blend is shown coarser so it stays fluid; "
+                    "the smooth result comes back when you let go")
+    bpy.types.Scene.modpro_sdf_preview_detail = EnumProperty(
+        name="Preview Detail", default='LOW',
+        description="How coarse the blend is while you move a part",
+        items=[('LOW', "Low", "Coarsest and fastest: fluid even with many parts"),
+               ('MEDIUM', "Medium", "Finer, closer to the result; a little slower")])
+    g = globals()
+    for hname, fname in _HANDLERS:
+        lst = getattr(bpy.app.handlers, hname)
+        for fn in [f for f in lst if _same(f, fname)]:
+            lst.remove(fn)
+        lst.append(g[fname])
+    if not bpy.app.timers.is_registered(_deferred_init):
+        _flags["init"] = True
+        bpy.app.timers.register(_deferred_init, first_interval=0.1)
 
 
 def unregister():
+    for hname, fname in _HANDLERS:
+        lst = getattr(bpy.app.handlers, hname)
+        for fn in [f for f in lst if _same(f, fname)]:
+            lst.remove(fn)
+    for t in (_tick, _deferred_init):
+        if bpy.app.timers.is_registered(t):
+            bpy.app.timers.unregister(t)
+    try:
+        force_full(evaluate=False)             # nothing left coarse when the add-on goes
+    except Exception:
+        pass
+    _holders.clear()
+    _flags.update(t0=0.0, hold=0.0, init=False)
+    for p in ("modpro_sdf_preview_detail", "modpro_sdf_preview"):
+        if hasattr(bpy.types.Scene, p):
+            delattr(bpy.types.Scene, p)
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

@@ -3657,8 +3657,10 @@ def _hist_rows(o):
     from . import geomops as GO
     from . import history
     h = o.modpro_hist
+    shp = history._is_shape(o) and h.base_mesh is None           # a drawn shape: its outline is the base
     rows = [(-1, "Base: " + (o.modpro.kind.title() if h.base_mesh is None and o.modpro.kind != 'NONE'
-                             else "original mesh"), "proc", True, False, False, "")]
+                             else (o.modpro_shape.kind.title() + " shape" if shp else "original mesh")),
+             "proc", True, False, False, "")]
     for i, st in enumerate(h.steps):
         locked = history.is_locked(h, i)
         tag = "locked" if locked else (history.broken_word(h, i) if st.broken and st.enabled else "")
@@ -3680,7 +3682,8 @@ def _hist_card_h(context, o, s):
     h = o.modpro_hist
     n, nm = len(h.steps), len(p._hist_mods(o))
     head = S(HIST_H, s)
-    if n == 0 and nm == 0:
+    from . import history
+    if n == 0 and nm == 0 and not history._is_shape(o):      # a drawn shape shows its base (right-click: Edit)
         return head
     total = n + 1 + nm
     k = min(total, p.HIST_MAX_ROWS)
@@ -3824,7 +3827,7 @@ def _draw_hist_card(context, c, o, x, top, w, s):
     p.chevron(x + w - S(14, s), top - hh / 2, 3.5 * s, col("label"), True)
     if hov:
         _tip("History", "Click: fold the steps away · every Mako edit on this part becomes a step here", x, top - hh)
-    if n == 0 and nm == 0:
+    if n == 0 and nm == 0 and not history._is_shape(o):
         return
     rows = _hist_rows(o)
     selm = p._sel_mod(o)

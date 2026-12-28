@@ -49,7 +49,7 @@ PROC_FIELDS = {
     'SLOT': [("size_x", "Length"), ("size_y", "Width"), ("height", "Height"), ("segments", "Segments")],
     'BOLT': [("head_type", "Head"), ("radius", "Radius"), ("height", "Height"), ("shaft_length", "Shaft")],
     'NUT': [("radius", "Radius"), ("minor_radius", "Hole"), ("height", "Height")],
-    'RIVET': [("radius", "Radius"), ("height", "Height")],
+    'RIVET': [("radius", "Radius"), ("height", "Height"), ("segments", "Segments"), ("rings", "Rings")],
     'VENT': [("size_x", "Width"), ("size_y", "Depth"), ("height", "Height"), ("bars", "Bars"),
              ("frame", "Frame")],
     'C_RECT': [("size_x", "Width"), ("size_y", "Height"), ("corner_radius", "Corner Radius"),
@@ -59,6 +59,38 @@ PROC_FIELDS = {
     'C_CIRCLE': [("radius", "Radius"), ("segments", "Segments")],
     'C_LINE': [("size_x", "Length"), ("side_divisions", "Divisions")],
 }
+# drawn shapes (Create › Draw a shape): their size, resolution and solid settings, editable later
+_SOLID = [("depth", "Height"), ("height_cuts", "Height Cuts"), ("subdiv", "Subdivision"), ("caps", "Caps")]
+SHAPE_FIELDS = {
+    'POLY': [("edge_cuts", "Side Points"), ("corner", "Round Corners")],
+    'RECT': [("width", "Width"), ("height", "Length"), ("corner", "Round Corners"), ("edge_cuts", "Side Points")],
+    'CIRCLE': [("radius", "Radius"), ("sides", "Segments")],
+    'NGON': [("sides", "Sides"), ("radius", "Radius"), ("corner", "Round Corners"), ("edge_cuts", "Side Points")],
+    'ELLIPSE': [("width", "Width"), ("height", "Length"), ("sides", "Segments")],
+    'STAR': [("sides", "Points"), ("radius", "Radius"), ("inner", "Inner Radius")],
+    'DONUT': [("radius", "Radius"), ("inner", "Hole"), ("sides", "Segments")],
+    'EGG': [("radius", "Radius"), ("inner", "Pointed"), ("sides", "Segments")],
+    'FREEHAND': [("resample", "Points")],
+    'ARC': [("radius", "Radius"), ("sides", "Segments"), ("closed", "Closed"), ("sweep", "Sweep")],
+    'LINE': [("edge_cuts", "Side Points"), ("closed", "Closed")],
+    'HELIX': [("radius", "Radius"), ("turns", "Turns"), ("helix_height", "Height"), ("sides", "Points/Turn")],
+    'TEXT': [("radius", "Size")],
+}
+
+
+def shape_rows(obj):
+    """(title, rows) of a drawn shape's balloon, or (None, [])."""
+    sh = getattr(obj, "modpro_shape", None)
+    if sh is None or not sh.is_shape:
+        return None, []
+    rows = [(sh, p, l) for p, l in SHAPE_FIELDS.get(sh.kind, [])
+            if not (p == "sweep" and sh.closed)]
+    if obj.type == 'MESH':
+        rows += [(sh, p, l) for p, l in _SOLID]
+    title = {'NGON': "N-gon"}.get(sh.kind, sh.kind.title())
+    return title, rows
+
+
 MOD_FIELDS = {
     'BEVEL': [("width", "Bevel"), ("segments", "Bevel Segs")],
     'ARRAY': [("count", "Copies")],
@@ -218,6 +250,12 @@ def content(context, include_step=True):
         rows += [(s, p, l) for p, l in PROC_FIELDS[s.kind]]
         title = KIND_TITLES.get(s.kind, "Part")
         color = SECTIONS["curvas" if s.kind.startswith("C_") else "criar"][2]
+    elif s.kind == 'NONE':
+        st_, srows = shape_rows(obj)          # a drawn shape: the base of its History, steps rebuild on top
+        if srows:
+            rows += srows
+            title = st_
+            color = SECTIONS["criar"][2]
     if obj.type == 'CURVE' and obj.data.bevel_depth > 0 and feat != 'BASE':
         rows += [(obj.data, "bevel_depth", "Tube Radius"), (obj.data, "bevel_resolution", "Tube Divisions")]
         title = title or "Tube"
@@ -1233,6 +1271,12 @@ def _click_away(context, mx, my):
         if r.type != 'WINDOW' and r.width > 1 and r.height > 1 and \
                 r.x <= mx < r.x + r.width and r.y <= my < r.y + r.height:
             return
+    try:                         # on a History step's arrow (Mako handle): that's a drag, not a click away
+        from . import handles as HD
+        if HD.over_handle(context, region, area.spaces.active.region_3d, (mx - region.x, my - region.y)):
+            return
+    except Exception:
+        pass
     hit = None
     try:
         from bpy_extras import view3d_utils

@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.80.0</span>
+  <span class="ver">v0.81.3</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -65,19 +65,19 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg><span>Mako Mesh 0.80.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg><span>Mako Mesh 0.81.3 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Create</h1>
     <p class="lede">Parts that stay editable. Primitives, bolts and other parts, drawn shapes, splines and SDF blends — each with its settings in a balloon next to the part.</p>
   </div>
   <div class="content">
 <figure class="shot narrow"><a href="img/panel/tab_criar_all.png" class="zoom"><img alt="The Create tab with every tool shown (“+N More” expanded)." src="img/panel/tab_criar_all.png" loading="lazy"></a><figcaption>Create, expanded: Primitives, Parts, Draw a shape, Splines and SDF Blend.</figcaption></figure>
-<p>The tab's families, in the order of the job: <strong>Primitives</strong>, <strong>Parts</strong>, <strong>Draw a shape</strong>, <strong>Splines</strong> and <strong>SDF Blend</strong>. The expanded grid ends with <strong>Extras</strong> (Donut, Egg, Shape Cut): click <strong>+3 Show</strong> to see them, <strong>Hide</strong> to put them away.</p>
+<p>The tab's families, in the order of the job: <strong>Primitives</strong>, <strong>Parts</strong>, <strong>Draw a shape</strong>, <strong>Splines</strong> and <strong>SDF Blend</strong>.</p>
 <h2 id="how-create-parts-work"><a class="anchor" href="#how-create-parts-work" aria-hidden="true">#</a>How Create parts work</h2>
 <p>A part made from the Create tab is <strong>procedural</strong>: its size, segments and bevels sit in a <strong>balloon</strong> next to the part, and you can change them until you start editing its mesh. Type a value, drag it, or click ✓ (or anywhere away from the balloon) to close it. Click the part again to bring the balloon back. Press <span class="kc"><kbd>H</kbd></span> to hide every balloon if you turned on <strong>H hides/shows the balloons</strong> in <a href="preferences.html">Preferences</a>.</p>
 <ul>
 <li>Sizes follow <strong>Measure › m / cm / mm</strong>. With Real Scale off, parts use Mako's classic sizes.</li>
 <li>In <strong>Edit Mode</strong>, a Create tile adds the primitive into the mesh you are editing, placed on the selected vertex, edge or face and facing out.</li>
-<li>The first History step on a part (an extrude, an inset…) turns it into a regular mesh with a History. <strong>Finalize</strong> does the same by hand.</li>
+<li>The first History step on a part (an extrude, an inset…) turns it into a regular mesh with a History. To turn a drawn shape into a plain mesh by hand, use the History's <strong>Bake up to Here</strong>.</li>
 </ul>
 <section class="tool" id="tool-add-cube" style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.add">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5Z M3.5 7.25L12 12l8.5-4.75 M12 12v9.5"/></svg></span><div class="tt"><h3 id="primitives"><a class="anchor" href="#primitives" aria-hidden="true">#</a>Primitives</h3><p class="where">Create tab</p></div></header>
@@ -109,8 +109,11 @@
 
 <section class="tool" id="tool-draw_shape-poly-solid-mesh" style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.draw_shape">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.3 L21.04 9.86 L17.58 20.49 L6.42 20.49 L2.96 9.86Z"/></svg></span><div class="tt"><h3 id="draw-shape"><a class="anchor" href="#draw-shape" aria-hidden="true">#</a>Draw Shape</h3><p class="where">Create tab</p></div></header>
-<p class="what">Draw a shape on a surface or the ground. P Polygon · R Rectangle · C Circle · N NGon · E Ellipse · S Star · D Donut · G Egg · A Arc · L Line · H Helix · F Freehand · T Text. O: solid / curve · X: solid / cut · M: mirror · type numbers for exact sizes (Enter) · Ctrl grid · Shift 15° / square · Backspace undo · Enter / right-click finish</p>
-<p><strong>Polygon</strong>, <strong>Rectangle</strong>, <strong>Circle</strong>, <strong>N-gon</strong>, <strong>Ellipse</strong>, <strong>Star</strong>, <strong>Freehand</strong> and <strong>Text</strong> in the <strong>Draw a shape</strong> family (and <strong>Donut</strong> and <strong>Egg</strong> in Extras) all open the same drawing tool; the tile only picks the starting shape. <strong>Shape Cut</strong> (Extras) starts it in cut mode.</p>
+<p class="what">Draw a shape on a surface or the ground. P Polygon · R Rectangle · C Circle · N NGon · E Ellipse · S Star · D Donut · G Egg · A Arc · L Line · H Helix · F Freehand · T Text. O: solid / curve · X: solid / cut · M: mirror · type numbers for exact sizes (Enter) · Ctrl grid · Shift 15° / square · Backspace undo · Enter / right-click finish. Freehand: Shift + stroke adds to the Freehand part under it, Ctrl + stroke cuts it</p>
+<p><strong>Polygon</strong>, <strong>Rectangle</strong>, <strong>Circle</strong>, <strong>N-gon</strong>, <strong>Ellipse</strong>, <strong>Star</strong>, <strong>Freehand</strong> and <strong>Text</strong> in the <strong>Draw a shape</strong> family all open the same drawing tool; the tile only picks the starting shape. To cut a shape into a part, use <strong>Cuts › Draw Cutter</strong>.</p>
+<p><strong>After you draw it</strong>, press <span class="kc"><kbd>F9</kbd></span> (Adjust Last Operation): Height, Height Cuts, Subdivision, Caps, Segments / Sides and Side Points, plus Points (Freehand), Turns and Height (Helix), Closed and Sweep (Arc). The drawn shape stays the part's procedural base in its <a href="history.html">History</a>: change any value later in the balloon, the N panel or F9 and the part rebuilds with every step on top. Right-click the History's <strong>Base</strong> step → <strong>Edit Shape</strong> to move, add or remove points (Rectangle, N-gon and Star become a Polygon you can edit point by point).</p>
+<p><strong>Close a shape</strong>: with Line, Polygon and Freehand, coming near the first point snaps to it (the point grows, in blue) and a click closes the curve. Arc: near 360° it snaps to a full circle; turn <strong>Closed</strong> on or off later.</p>
+<p><strong>Freehand booleans</strong>: with Freehand active, draw over a Freehand part holding <span class="kc"><kbd>Shift</kbd></span> to add the new stroke or <span class="kc"><kbd>Ctrl</kbd></span> to subtract it (+ / − shows by the cursor). The result is closed, with no overlapping faces, and each one is a <em>Freehand Combine</em> step you can edit later.</p>
 <h4>Keys while drawing</h4>
 <div class="tw"><table>
 <thead>
@@ -121,8 +124,12 @@
 </thead>
 <tbody>
 <tr>
-<td><span class="kc"><kbd>P</kbd></span> <span class="kc"><kbd>R</kbd></span> <span class="kc"><kbd>C</kbd></span> <span class="kc"><kbd>N</kbd></span> <span class="kc"><kbd>E</kbd></span> <span class="kc"><kbd>S</kbd></span> <span class="kc"><kbd>D</kbd></span> <span class="kc"><kbd>G</kbd></span> <span class="kc"><kbd>A</kbd></span> <span class="kc"><kbd>L</kbd></span> <span class="kc"><kbd>H</kbd></span> <span class="kc"><kbd>F</kbd></span> <span class="kc"><kbd>T</kbd></span></td>
-<td>Polygon · Rectangle · Circle · NGon · Ellipse · Star · Donut · Egg · Arc · Line · Helix · Freehand · Text</td>
+<td><span class="kc"><kbd>P</kbd></span> <span class="kc"><kbd>R</kbd></span> <span class="kc"><kbd>C</kbd></span> <span class="kc"><kbd>N</kbd></span> <span class="kc"><kbd>E</kbd></span> <span class="kc"><kbd>S</kbd></span> <span class="kc"><kbd>A</kbd></span> <span class="kc"><kbd>L</kbd></span> <span class="kc"><kbd>H</kbd></span> <span class="kc"><kbd>F</kbd></span> <span class="kc"><kbd>T</kbd></span></td>
+<td>Polygon · Rectangle · Circle · NGon · Ellipse · Star · Arc · Line · Helix · Freehand · Text</td>
+</tr>
+<tr>
+<td>Mouse wheel</td>
+<td>More / fewer sides or segments</td>
 </tr>
 <tr>
 <td><span class="kc"><kbd>O</kbd></span></td>
@@ -168,6 +175,7 @@
 <li><strong>SDF Carve</strong> makes the selected part cut into the blend instead of adding to it.</li>
 <li><strong>Apply SDF</strong> turns the result into a plain mesh and deletes its parts.</li>
 </ol>
+<p>While you move a part or drag a setting, the blend is computed coarser so it stays fluid, then once at full quality when you let go (<strong>Preview while moving</strong> and <strong>Preview Detail</strong> in SDF Blend Settings). Render, export, save and Apply always use full quality.</p>
 </section>
 
 <figure class="sprite"><div class="sp" style="--frames:12;background-image:url(img/explainers/modpro_sdf_blend.png)" role="img" aria-label="SDF Blend: parts melt into one form, like clay."></div><figcaption>SDF Blend: parts melt into one form, like clay.</figcaption></figure>
@@ -192,7 +200,7 @@
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.lib_part"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.50 3.90 L4.69 3.45 L5.24 3.03 L6.14 2.67 L7.32 2.40 L8.75 2.25 L10.33 2.23 L12.00 2.35 L13.67 2.62 L15.25 3.02 L16.68 3.56 L17.86 4.21 L18.76 4.96 L19.31 5.76 L19.50 6.60 L19.31 7.44 L18.76 8.24 L17.86 8.99 L16.68 9.64 L15.25 10.18 L13.67 10.58 L12.00 10.85 L10.33 10.97 L8.75 10.95 L7.32 10.80 L6.14 10.53 L5.24 10.17 L4.69 9.75 L4.50 9.30 L4.69 8.85 L5.24 8.43 L6.14 8.07 L7.32 7.80 L8.75 7.65 L10.33 7.63 L12.00 7.75 L13.67 8.02 L15.25 8.42 L16.68 8.96 L17.86 9.61 L18.76 10.36 L19.31 11.16 L19.50 12.00 L19.31 12.84 L18.76 13.64 L17.86 14.39 L16.68 15.04 L15.25 15.58 L13.67 15.98 L12.00 16.25 L10.33 16.37 L8.75 16.35 L7.32 16.20 L6.14 15.93 L5.24 15.57 L4.69 15.15 L4.50 14.70 L4.69 14.25 L5.24 13.83 L6.14 13.47 L7.32 13.20 L8.75 13.05 L10.33 13.03 L12.00 13.15 L13.67 13.42 L15.25 13.82 L16.68 14.36 L17.86 15.01 L18.76 15.76 L19.31 16.56 L19.50 17.40 L19.31 18.24 L18.76 19.04 L17.86 19.79 L16.68 20.44 L15.25 20.98 L13.67 21.38 L12.00 21.65 L10.33 21.77 L8.75 21.75 L7.32 21.60 L6.14 21.33 L5.24 20.97 L4.69 20.55 L4.50 20.10"/></svg></span><div><b>Spring</b></div></li>
 </ul>
 <h4 class="tg-h">Draw a shape</h4>
-<p class="tg-d">Draw a shape on a surface or the ground. P Polygon · R Rectangle · C Circle · N NGon · E Ellipse · S Star · D Donut · G Egg · A Arc · L Line · H Helix · F Freehand · T Text. O: solid / curve · X: solid / cut · M: mirror · type numbers for exact sizes (Enter) · Ctrl grid · Shift 15° / square · Backspace undo · Enter / right-click finish</p>
+<p class="tg-d">Draw a shape on a surface or the ground. P Polygon · R Rectangle · C Circle · N NGon · E Ellipse · S Star · D Donut · G Egg · A Arc · L Line · H Helix · F Freehand · T Text. O: solid / curve · X: solid / cut · M: mirror · type numbers for exact sizes (Enter) · Ctrl grid · Shift 15° / square · Backspace undo · Enter / right-click finish. Freehand: Shift + stroke adds to the Freehand part under it, Ctrl + stroke cuts it</p>
 <ul class="tg chips">
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.draw_shape"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.3 L21.04 9.86 L17.58 20.49 L6.42 20.49 L2.96 9.86Z"/></svg></span><div><b>Polygon</b></div></li>
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.draw_shape"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16v11H4Z M2.7 6.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0 M18.7 6.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0 M18.7 17.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0 M2.7 17.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0"/></svg></span><div><b>Rectangle</b></div></li>
@@ -204,7 +212,7 @@
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.draw_shape"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6V4h14v2 M12 4v16 M9 20h6"/></svg></span><div><b>Text</b></div></li>
 </ul>
 <h4 class="tg-h">Splines</h4>
-<p class="tg-d">Draw a shape on a surface or the ground. P Polygon · R Rectangle · C Circle · N NGon · E Ellipse · S Star · D Donut · G Egg · A Arc · L Line · H Helix · F Freehand · T Text. O: solid / curve · X: solid / cut · M: mirror · type numbers for exact sizes (Enter) · Ctrl grid · Shift 15° / square · Backspace undo · Enter / right-click finish</p>
+<p class="tg-d">Draw a shape on a surface or the ground. P Polygon · R Rectangle · C Circle · N NGon · E Ellipse · S Star · D Donut · G Egg · A Arc · L Line · H Helix · F Freehand · T Text. O: solid / curve · X: solid / cut · M: mirror · type numbers for exact sizes (Enter) · Ctrl grid · Shift 15° / square · Backspace undo · Enter / right-click finish. Freehand: Shift + stroke adds to the Freehand part under it, Ctrl + stroke cuts it</p>
 <ul class="tg chips">
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.draw_shape"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6.4 17.6L17.6 6.4"/></svg></span><div><b>Line</b></div></li>
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.draw_shape"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17.5a8 8 0 0 1 16 0 M2.5 20.5h3 M18.5 20.5h3 M11 9.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></span><div><b>Arc</b></div></li>
@@ -221,20 +229,13 @@
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.sdf_part"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.41 5.76A8 8 0 1 0 17.63 10.58A4.6 4.6 0 0 1 13.41 5.76Z M18.3 10.6 L21.5 7.4"/></svg></span><div><b>SDF Carve</b><span>Make the selected SDF part carve into the blend instead of adding to it, like a soft cutter</span></div></li>
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.sdf_apply"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M9.5 12l4.5 4.5 M14 12.5v4h-4 M15 15h5.5v5.5h-5.5Z"/></svg></span><div><b>Apply SDF</b><span>Turn the SDF blend into a plain mesh and delete its parts. Do it when the shape is final</span></div></li>
 </ul>
-<h4 class="tg-h">Extras</h4>
-<p class="tg-d">Draw a shape on a surface or the ground. P Polygon · R Rectangle · C Circle · N NGon · E Ellipse · S Star · D Donut · G Egg · A Arc · L Line · H Helix · F Freehand · T Text. O: solid / curve · X: solid / cut · M: mirror · type numbers for exact sizes (Enter) · Ctrl grid · Shift 15° / square · Backspace undo · Enter / right-click finish</p>
-<ul class="tg chips">
-<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.draw_shape"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0"/></svg></span><div><b>Donut</b></div></li>
-<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.draw_shape"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c4 0 7.5 6.5 7.5 11.5a7.5 7.5 0 0 1-15 0C4.5 9 8 2.5 12 2.5Z"/></svg></span><div><b>Egg</b></div></li>
-<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.draw_shape"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 13.5l7-7a1.6 1.6 0 0 0-2.3-2.3l-7 7-1 3.3Z M3 7 L3 9 M3 11 L3 13 M3 15 L3 17 M3 19 L3 21 M3 21 L5 21 M7 21 L9 21 M11 21 L13 21 M15 21 L17 21"/></svg></span><div><b>Shape Cut</b></div></li>
-</ul>
 </div>
 
 <aside class="co co-note"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 11v5.5 M12 7.6v.1"/></svg><b>Splines</b></div><p>The <strong>Splines</strong> family draws editable curves (<strong>Line</strong>, <strong>Arc</strong>, <strong>Helix</strong> and the Spline shapes: <strong>Spline Rect</strong>, <strong>Spline Circle</strong>, <strong>Spline Ellipse</strong>, <strong>Spline Star</strong>, <strong>Spline Freehand</strong>) instead of meshes. To turn a curve into a solid, see <a href="curves-deform.html">Curves &amp; Deform</a>.</p></aside>
   </div>
   <nav class="pn"><a class="prev" href="getting-started.html"><span>Previous</span>Getting Started</a><a class="next" href="curves-deform.html"><span>Next</span>Curves &amp; Deform</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.80.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.81.3 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
     <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>

@@ -77,7 +77,8 @@ HIDDEN = {"modpro.sheet_add", "modpro.sheet_open", "modpro.sheet_edit", "modpro.
           "modpro.sheet_migrate", "modpro.sheet_remove", "modpro.sheet_real_scale", "modpro.sheet_hud_click", "modpro.panel_modal", "modpro.step_drag", "modpro.palette",
           "modpro.history_preview", "modpro.profile_pick", "modpro.reenter_tool",
           "modpro.maya_zoom", "modpro.marking_menu", "modpro.select_named", "modpro.ref_action",
-          "modpro.ref_add", "modpro.ref_pick", "modpro.ref_scale"}
+          "modpro.ref_add", "modpro.ref_pick", "modpro.ref_scale",
+          "modpro.shape_finalize"}      # History › Delete History / Bake up to Here does it for drawn shapes
 
 # the tools people reach for most: a small lift when several names match equally
 BOOST = {"modpro.smart_inset": 14, "modpro.quad_draw": 14, "modpro.sheet_add": 16, "modpro.instant_cut": 12,

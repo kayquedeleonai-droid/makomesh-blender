@@ -623,12 +623,22 @@ def last_checkpoint(h):
     return idx
 
 
+def _is_shape(obj):
+    sh = getattr(obj, "modpro_shape", None)
+    return obj.type == 'MESH' and sh is not None and sh.is_shape and obj.get("modpro_shape_target") is None
+
+
 def _base_bm(obj):
     from . import props
     h = hist(obj)
     bm = bmesh.new()
     if h.base_mesh is not None:
         bm.from_mesh(h.base_mesh)
+    elif _is_shape(obj):                # a drawn shape: its outline is the procedural base
+        from . import shape
+        if not shape.build(bm, obj.modpro_shape):
+            bm.free()
+            return None
     else:
         s = obj.modpro
         data = props.mesh_data(obj) if s.kind in props.MESH_KINDS else None
@@ -1490,7 +1500,7 @@ def start_history(obj, bm_now):
     if len(h.steps) or h.base_mesh is not None:
         return
     s = obj.modpro
-    if not (s.kind in props.MESH_KINDS and s.live):
+    if not (s.kind in props.MESH_KINDS and s.live) and not _is_shape(obj):
         me = bpy.data.meshes.new(f"Mako {obj.name} base")
         bm_now.to_mesh(me)
         h.base_mesh = me
@@ -1546,6 +1556,13 @@ def add_step(context, op, **params):
         return None
     h = hist(obj)
     bm, owned = current_bm(obj)
+    if op == 'BRIDGE':                 # one loop (or none): it would bridge nothing - say why, record nothing
+        why = G.bridge_problem(bm)
+        if why:
+            if owned:
+                bm.free()
+            last_error[0] = f"Bridge: {why[0].lower()}{why[1:]}"
+            return None
     started = not len(h.steps) and h.base_mesh is None and not h.result_sig
     if not len(h.steps) and h.base_mesh is None:
         start_history(obj, bm)
@@ -1568,13 +1585,17 @@ def add_step(context, op, **params):
         if owned:
             bm.free()
         # the result always comes from the rebuild: what you see is what the History rebuilds later
+        if op == 'BRIDGE':
+            G.BRIDGE_MADE[0] = -1
         new = replay_to_bm(obj)
-        if new is None or h.steps[len(h.steps) - 1].broken:
+        empty = op == 'BRIDGE' and G.BRIDGE_MADE[0] == 0      # the loops were found but no face was made
+        if new is None or h.steps[len(h.steps) - 1].broken or empty:
             if new is not None:
                 new.free()
             dropped = _step_mods(h.steps[len(h.steps) - 1])
             h.steps.remove(len(h.steps) - 1)
-            last_error[0] = f"{G.TITLES.get(op, op)}: the selection doesn't work for this action"
+            last_error[0] = ("Bridge: these loops can't be bridged (no faces made)" if empty else
+                             f"{G.TITLES.get(op, op)}: the selection doesn't work for this action")
             if dropped:
                 reconcile_mods(obj, dropped)
             _drop_new_history(obj, started)
@@ -1608,6 +1629,8 @@ def bake(obj):
         if me.users == 0:
             bpy.data.meshes.remove(me)
     obj.modpro.live = False
+    if _is_shape(obj):
+        obj.modpro_shape.is_shape = False      # a drawn shape becomes a plain mesh (what Finalize Shape did)
     clear_cache(obj)
     for o in _linked(obj):
         if len(o.modpro_hist.steps) or o.modpro_hist.base_mesh is not None:
@@ -1642,6 +1665,8 @@ def bake_to(obj, index):
         h.base_mesh = me
         h.base_shift = (0, 0, 0)
         h.active = act - (j + 1) if act > j else (0 if len(h.steps) else -1)
+        if _is_shape(obj):
+            obj.modpro_shape.is_shape = False  # the baked mesh is the base now, not the drawn outline
         for m in old:
             _drop(m)
     finally:
@@ -1770,6 +1795,15 @@ def mods_snapshot(obj):
                 idp[k] = v.to_list() if hasattr(v, "to_list") else (v.to_dict() if hasattr(v, "to_dict") else v)
             except Exception:
                 pass
+        if m.type == 'NODES' and idp:          # SDF Blend's preview is a passing state: a step keeps the real one
+            try:
+                from . import sdf
+                if m.node_group is not None and m.node_group.name.startswith(sdf.GROUP):
+                    for it in m.node_group.interface.items_tree:
+                        if getattr(it, "name", "") == sdf.PREVIEW and it.identifier in idp:
+                            idp[it.identifier] = 1.0
+            except Exception:
+                pass
         vals["\0idp"] = idp
         snap.append((m.name, m.type, vals))
     return snap, (list(obj["mako_step_off"]) if "mako_step_off" in obj else None)
@@ -1835,6 +1869,9 @@ def base_key(obj):
         return ("mesh", me.name, len(me.vertices), len(me.polygons), tuple(h.base_shift))
     vals = []
     s = getattr(obj, "modpro", None)
+    if _is_shape(obj):
+        s = obj.modpro_shape
+        vals.append(tuple((tuple(p.co), p.radius) for p in s.points))
     if s is not None:
         for p in s.bl_rna.properties:
             if p.type in {'POINTER', 'COLLECTION'} or p.identifier == "rna_type":
@@ -2185,6 +2222,9 @@ class MODPRO_MT_history_step(bpy.types.Menu):
         h = hist(o)
         i = h.active
         if not 0 <= i < len(h.steps):
+            if _is_shape(o):                    # the base of a drawn shape: its outline
+                lay.operator("modpro.shape_edit", text="Edit Shape", icon='CURVE_DATA').index = -1
+                return
             lay.label(text="Pick a step first")
             return
         st = h.steps[i]

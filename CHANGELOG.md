@@ -2,6 +2,19 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.82.0
+
+- **Create — shapes you can change**: Rectangle, Polygon, Circle, Ellipse, N-gon, Star, Arc, Line, Helix and Freehand all have Adjust Last Operation (F9): Height, Height Cuts, Subdivision, Caps, Segments / Sides, Side Points, plus Points (Freehand), Turns / Height (Helix), Closed / Sweep (Arc). The drawn shape stays the part's procedural base in the History: change it later and the part rebuilds. **Edit Shape** (right-click the History's Base) moves, adds or removes points. The mouse wheel changes sides / segments while drawing.
+- **Close snap**: Line, Polygon and Freehand snap to the first point (it grows, in blue) and close cleanly; Arc snaps to a full circle near 360°.
+- **Freehand booleans**: Shift + stroke adds, Ctrl + stroke subtracts (+ / − at the cursor) — closed result, no overlapping faces, a *Freehand Combine* History step.
+- **Rivet**: Segments and Rings; tall rivets get rings in proportion.
+- **Handles**: the size arrows on parts are off by default (Preferences › Size Handles on Parts, X red / Y green / Z blue). The orange step handle (extrude, inset, hole, panel line depth) no longer vanishes when clicked: drag it to change the value, Esc cancels.
+- **Create**: the Extras row (Donut, Egg, Shape Cut) and Finalize Shape left the panel — Cuts › Draw Cutter cuts shapes, the History's Bake up to Here makes a plain mesh.
+- **Right-click ring**: in Edit Mode a row of next-step tools for the selection (faces: Extrude · Inset · Hole; a hole's border: Grid Fill · Fill; two loops: Bridge; edges: Bevel · Extrude · Subdivide; vertices: Merge at Center · Connect · Vertex Bevel). Redrawn with true anti-aliasing and a soft shadow.
+- **SDF Blend**: a coarse, fluid preview while you move a part or drag a setting, full quality once you let go (Preview while moving / Preview Detail). Render, export, save and Apply always use full quality.
+- **Edge Cutter**: no near-duplicate points on rotated or stretched parts. **Quick Bridge** with one loop cancels with a message instead of an empty step. **Smart Inset** replays 1.4–1.6× faster with identical results.
+- **After an update** only the big What's new card shows (no second small card in the panel).
+
 ## 0.81.3
 
 - **Update**: Update Now on the panel's update card installs right away; Blender's extra "Update Mako?" popup no longer comes as a third question (it still asks once when the update is started from elsewhere).

@@ -135,8 +135,18 @@ def export_objects(context, selected_only=True):
     return out
 
 
+def _sdf_full(context):
+    """A live SDF Blend still showing its coarse preview goes out at full detail."""
+    try:
+        from . import sdf
+        sdf.force_full(context)
+    except Exception:
+        pass
+
+
 def print_check(context, objs):
     """Open edges and non-manifold edges of the evaluated meshes (what the slicer gets)."""
+    _sdf_full(context)
     dg = context.evaluated_depsgraph_get()
     bad = []
     for o in objs:
@@ -200,6 +210,7 @@ def usd_has_units():
 
 def run_export(context, preset, filepath, objs, stl_units='MM', keep=frozenset({'MIRROR'}), cage_units='M'):
     os.makedirs(os.path.dirname(os.path.abspath(filepath)) or ".", exist_ok=True)
+    _sdf_full(context)
     saved = cage_mods_off(objs, keep, preset) if preset in CAGE_PRESETS else []
     if preset in CAGE_PRESETS:
         # a part without a usable Subdivision still goes out as a Catmull-Clark cage: add one for the export only

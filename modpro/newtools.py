@@ -208,7 +208,8 @@ TIPS = {
     "modpro.draw_shape#Star": ("Star", "Draw a star (wheel = points) on a surface and pull it into a part"),
     "modpro.draw_shape@shape_donut": ("Donut", "Draw a ring (a disc with a hole) on a surface and pull it up"),
     "modpro.draw_shape@shape_egg": ("Egg", "Draw an egg outline on a surface and pull it into a part"),
-    "modpro.draw_shape#Freehand": ("Freehand", "Draw any outline freehand on a surface and pull it into a part"),
+    "modpro.draw_shape#Freehand": ("Freehand", "Draw any outline freehand and pull it into a part. Shift + stroke "
+                                               "adds to a Freehand part, Ctrl + stroke cuts it"),
     "modpro.draw_shape@shape_text": ("Text", "Type text on a surface: a 3D text part. For engraved text use "
                                      "Cuts › Engrave"),
     "modpro.draw_shape@shape_cut": ("Shape Cut", "Draw a shape that cuts instead of adding. Draw Cutter (Cuts) is "
@@ -690,8 +691,6 @@ LAYOUT = {
                      "modpro.draw_shape#Spline Ellipse", "modpro.draw_shape#Spline Star",
                      "modpro.draw_shape#Spline Freehand"]),
         ("SDF Blend", ["modpro.sdf_blend", "modpro.sdf_part", "modpro.sdf_apply"]),
-        ("Extras", ["modpro.draw_shape@shape_donut", "modpro.draw_shape@shape_egg",
-                    "modpro.draw_shape@shape_cut"]),
     ],
     "curvas": [
         ("Curves", ["modpro.add@c_circle", "modpro.add@c_line", "modpro.add@c_rect", "modpro.add@c_poly"]),

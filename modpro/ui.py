@@ -202,10 +202,9 @@ class VIEW3D_PT_modpro_create(ModProPanel, bpy.types.Panel):
         for kind, text, ic in (('POLY', "Polygon", "draw_shape"), ('RECT', "Rectangle", "shape_rect"),
                                ('CIRCLE', "Circle", "shape_circle"), ('NGON', "NGon", "shape_ngon"),
                                ('ELLIPSE', "Ellipse", "shape_ellipse"), ('STAR', "Star", "shape_star"),
-                               ('DONUT', "Donut", "shape_donut"), ('EGG', "Egg", "shape_egg"),
                                ('FREEHAND', "Freehand", "shape_free"), ('TEXT', "Text", "shape_text")):
             op(g, "modpro.draw_shape", text, ic, mode=kind, action='SOLID', output='MESH')
-        op(g, "modpro.draw_shape", "Draw Cut", "shape_cut", mode='POLY', action='CUT', output='MESH')
+        # Donut, Egg and Draw Cut left the panel (Cuts › Draw Cutter cuts; old favorites still run them)
         subtitle(layout, "Model like clay (SDF)", "sdf_blend")
         g = big_grid(layout, 3, 1.3)
         op(g, "modpro.sdf_blend", "SDF Blend", "sdf_blend")
@@ -240,14 +239,20 @@ class VIEW3D_PT_modpro_create(ModProPanel, bpy.types.Panel):
             if k in {'CIRCLE', 'NGON', 'STAR', 'DONUT', 'EGG', 'ARC', 'HELIX', 'TEXT'}:
                 col.prop(sh, "radius", text="Size" if k == 'TEXT' else "Radius")
             if k in {'CIRCLE', 'NGON', 'ELLIPSE', 'DONUT', 'EGG', 'ARC', 'HELIX'}:
-                col.prop(sh, "sides", text="Segments per Turn" if k == 'HELIX' else "Sides")
+                col.prop(sh, "sides", text={"HELIX": "Points per Turn", "NGON": "Sides"}.get(k, "Segments"))
+            if k in {'POLY', 'RECT', 'NGON', 'STAR', 'LINE'}:
+                col.prop(sh, "edge_cuts")
+            if k == 'FREEHAND':
+                col.prop(sh, "resample")
+            if k in {'ARC', 'LINE'}:
+                col.prop(sh, "closed")
             if k == 'STAR':
                 col.prop(sh, "sides", text="Points")
             if k in {'STAR', 'DONUT', 'EGG'}:
                 col.prop(sh, "inner", text={"STAR": "Inner Radius", "DONUT": "Hole", "EGG": "Pointed"}[k])
-            if k == 'ARC':
+            if k == 'ARC' and not sh.closed:
                 col.prop(sh, "angle_from")
-                col.prop(sh, "angle_to")
+                col.prop(sh, "sweep")
             if k == 'HELIX':
                 col.prop(sh, "turns")
                 col.prop(sh, "helix_height")
@@ -259,6 +264,9 @@ class VIEW3D_PT_modpro_create(ModProPanel, bpy.types.Panel):
                 if obj.type == 'MESH':
                     col.prop(sh, "direction")
                     col.prop(sh, "offset")
+                    col.prop(sh, "height_cuts")
+                    col.prop(sh, "subdiv")
+                    col.prop(sh, "caps")
             if k in {'POLY', 'RECT', 'NGON', 'STAR'}:
                 col.separator()
                 col.prop(sh, "corner", text="Round All Corners")
@@ -271,9 +279,11 @@ class VIEW3D_PT_modpro_create(ModProPanel, bpy.types.Panel):
                     g = box.grid_flow(columns=2, even_columns=True, align=True)
                     for i, pt in enumerate(sh.points):
                         g.prop(pt, "radius", text=f"{i + 1}")
+            if k in {'POLY', 'LINE', 'FREEHAND', 'RECT', 'NGON', 'STAR'}:
+                layout.operator("modpro.shape_edit", icon_value=icon("draw_shape")).index = -1
             if obj.type == 'CURVE':
                 layout.operator("modpro.edit_spline", icon_value=icon("spline_edit"))
-            layout.operator("modpro.shape_finalize", icon_value=icon("to_mesh"))
+            # Finalize Shape left the panel: History › Delete History / Bake up to Here makes it a plain mesh
 
 
 class VIEW3D_PT_modpro_params(ModProPanel, bpy.types.Panel):
@@ -1894,6 +1904,9 @@ class VIEW3D_PT_modpro_view(ModProPanel, bpy.types.Panel):
         row = box.row(align=True)
         row.prop(ui, "handles", text="Show", toggle=True)
         row.prop(ui, "handle_size", text="Size", slider=True)
+        sub = box.row()
+        sub.active = ui.handles
+        sub.prop(ui, "part_handles")
 
         ov = getattr(context.space_data, "overlay", None)
         if ov is None:

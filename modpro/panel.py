@@ -3936,6 +3936,12 @@ def live_settings(obj):
         rows = [_gn_row(m, "Blend", kind='DIST'), _gn_row(m, "Voxel Size", "Detail (voxel)", 'DIST'),
                 _gn_row(m, "Fillet Passes"), _gn_row(m, "Smooth"), _gn_row(m, "Grow", kind='DIST'),
                 _gn_row(m, "Adaptivity")]
+        sc = bpy.context.scene
+        if hasattr(sc, "modpro_sdf_preview"):
+            rows.append(("Preview while moving", sc, "modpro_sdf_preview", 'BOOL', None))
+            if sc.modpro_sdf_preview:
+                rows.append(("Preview Detail", sc, "modpro_sdf_preview_detail", 'ENUM_STR',
+                             [("LOW", "Low"), ("MEDIUM", "Medium")]))
         return ("SDF Blend", "sdf_blend", [r for r in rows if r], h)
     m = SC.conform_mod(obj)
     if m is not None:
@@ -4690,7 +4696,7 @@ def _check_updated_flag():
         got = None
     if got:
         state["updated"] = got
-        state["a2_whatsnew_pending"] = True       # A2: the first panel drawn shows "what's new" once
+        # the big What's new card (tour.py) comes by itself after an update: no second, smaller card in the panel
         start_anim(4.5)
     _kick_panel()
     return None
@@ -6070,6 +6076,15 @@ def _limits(owner, label, data, prop):
         return None, None
 
 
+def _sdf_hold(on):
+    """A Settings value is being dragged (on) or was let go: SDF Blend keeps its quick preview meanwhile."""
+    try:
+        from . import sdf
+        sdf.hold() if on else sdf.release()
+    except Exception:
+        pass
+
+
 def live_drag(context, i, v0, dx, event):
     """Drag a Settings value: dx pixels from where the press started."""
     ls = live_settings(context.active_object)
@@ -6633,10 +6648,12 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             return self._modal(context, event)
         except ReferenceError:
             self.drag = None
+            _sdf_hold(False)
             return {'PASS_THROUGH'}
         except Exception as e:      # never lock the interface
             print("Mako panel:", e)
             self.drag = None
+            _sdf_hold(False)
             return {'PASS_THROUGH'}
 
     def _modal(self, context, event):
@@ -6873,6 +6890,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 return {'RUNNING_MODAL'}
             if (event.type == 'LEFTMOUSE' and event.value == 'RELEASE') or event.type in {'ESC', 'RIGHTMOUSE'}:
                 self.drag = None
+                if act[0] == "num":
+                    _sdf_hold(False)                         # let go: SDF Blend computes its real result
                 if act[0] == "slider" and act[1] == "hfilm":     # the timeline let go: back to the real part
                     from . import histfilm
                     histfilm.end()
@@ -7079,6 +7098,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                             if ls is not None:
                                 _l, data, prop, _k, _it = ls[2][act[1]]
                                 self.drag = (key, ("num", act[1], event.mouse_x, getattr(data, prop)))
+                                _sdf_hold(True)
                         break
             return {'RUNNING_MODAL'}
         if event.type in {'C', 'V'} and event.value == 'PRESS' and event.ctrl and not event.alt:

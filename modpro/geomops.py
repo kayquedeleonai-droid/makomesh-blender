@@ -659,7 +659,39 @@ def smooth_bridge(bm, la, lb, closed, cuts, smooth, twist):
     return faces
 
 
+BRIDGE_MADE = [0]        # faces the last Bridge made (History.add_step won't keep a Bridge step that made none)
+
+
+def _edge_groups(edges):
+    """Number of connected groups of `edges`."""
+    left = set(edges)
+    n = 0
+    while left:
+        n += 1
+        stack = [left.pop()]
+        while stack:
+            e = stack.pop()
+            for v in e.verts:
+                for x in v.link_edges:
+                    if x in left:
+                        left.discard(x)
+                        stack.append(x)
+    return n
+
+
+def bridge_problem(bm):
+    """Why a Bridge of the selection can't make anything (a message), None when it can run: with no faces
+    selected it needs two (or more) separate edge loops or chains."""
+    if any(f.select for f in bm.faces):
+        return None
+    n = _edge_groups(sel_edges(bm))
+    if n < 2:
+        return f"Select two border loops (found {n} group(s))"
+    return None
+
+
 def bridge(bm, p):
+    BRIDGE_MADE[0] = 0
     faces = sel_faces(bm)
     if faces:
         fs = set(faces)
@@ -678,10 +710,12 @@ def bridge(bm, p):
         new = smooth_bridge(bm, chains[0], chains[1], chains[0][1], p.bridge_cuts, smooth, twist)
         bm.normal_update()
         select_only(bm, faces=new)
+        BRIDGE_MADE[0] = len(new)
         return bool(new)
     res = bmesh.ops.bridge_loops(bm, edges=edges, use_pairs=False, use_cyclic=False, use_merge=False,
                                  merge_factor=0.5, twist_offset=twist)
     new = res['faces']
+    BRIDGE_MADE[0] = len(new)
     if p.bridge_cuts > 0 and new:
         inner = [e for e in res['edges'] if len(e.link_faces) == 2 and all(f in new for f in e.link_faces)]
         if inner:

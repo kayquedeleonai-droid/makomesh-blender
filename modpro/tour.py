@@ -312,6 +312,13 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.82.0": ("Shapes you can change, a smarter ring", [
+        "Create: every drawn shape has F9 and stays editable in the History; Edit Shape moves or adds points.",
+        "Freehand: Shift adds a stroke, Ctrl subtracts it; Line, Polygon and Arc snap to close.",
+        "Right-click ring: in Edit Mode a row of next-step tools for the selection; smooth, not jagged.",
+        "SDF Blend: light preview while you move, full quality when you let go.",
+        "Edge Cutter: no near-duplicate points; Smart Inset and History faster; Extras and Finalize left Create.",
+    ]),
     "0.81.3": ("Fixes", [
         "Update: Update Now on the card installs right away, no second question.",
         "Clear Fillet gives the corner its shading back; Sweep works with a bevelled profile curve.",

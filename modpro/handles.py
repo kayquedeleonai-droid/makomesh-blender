@@ -4,9 +4,13 @@
 # Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Viewport handles: arrows you drag directly on the part.
 
-- Procedural part (Object Mode): size, radius, height...
 - Last history step (Edit or Object Mode): extrude distance, inset depth,
-  hole depth, panel line depth.
+  hole depth, panel line depth (orange, the Edit colour). Drag it: the step
+  changes live with its value next to the arrow; Esc / right-click cancels;
+  one undo step on release. A click on it is not a click away (the step stays).
+- Procedural part size (Object Mode): opt-in (Size Handles on Parts), so a new
+  part shows only Blender's move gizmo; when on, the arrows use the axis
+  colours (X red, Y green, Z blue).
 
 Uses Blender's native gizmo system, so hover, drag, snapping feel and
 right-click cancel work like any built-in gizmo.
@@ -76,6 +80,27 @@ class Spec:
     def __init__(self, key, base, direction, k, getter, setter, color, length):
         self.key, self.base, self.dir, self.k = key, base, direction, k
         self.getter, self.setter, self.color, self.length = getter, setter, color, length
+
+    def tip(self):
+        """World point at the end of the arrow (its base moved by the value, plus the arrow's length)."""
+        try:
+            v = self.getter()
+        except Exception:
+            v = 0.0
+        return self.base + self.dir * (v + self.length)
+
+
+AXIS_FALLBACK = ((1.0, 0.2, 0.32), (0.55, 0.86, 0.0), (0.16, 0.56, 1.0))
+
+
+def axis_color(dir_l, context=None):
+    """The theme's X / Y / Z colour for a handle along that (local) direction."""
+    i = max(range(3), key=lambda k: abs(dir_l[k]))
+    try:
+        ui = (context or bpy.context).preferences.themes[0].user_interface
+        return tuple(getattr(ui, ("axis_x", "axis_y", "axis_z")[i]))[:3]
+    except Exception:
+        return AXIS_FALLBACK[i]
 
 
 # ---------------------------------------------------------------------------
@@ -185,7 +210,8 @@ def _make_setter(obj_name, kind, prop, mode, k, step_index=None):
         v = max(MINS.get(prop, -1e9), v)
         if abs(getattr(data, prop) - v) > 1e-7:
             setattr(data, prop, v)
-            _undo_push_later()
+            if not _drag["on"]:
+                _undo_push_later()          # dragged with the gizmo: one undo step on release instead
     return setter
 
 
@@ -238,21 +264,76 @@ def specs(context):
                                 SECTIONS["editar"][2], size))
                 return out
 
-    # 2) procedural base parameters
+    # 2) procedural base parameters (opt-in: by default a new part shows only Blender's move gizmo)
     s = obj.modpro
-    if context.mode == 'OBJECT' and s.live and s.kind in BASE_HANDLES:
+    if context.mode == 'OBJECT' and s.live and s.kind in BASE_HANDLES and getattr(ui, "part_handles", False):
         pts = _base_points(obj)
         if pts:
             lo, hi = _bounds(pts)
-            color = SECTIONS["curvas" if s.kind.startswith("C_") else "criar"][2]
             for prop, key, mode in BASE_HANDLES[s.kind]:
                 base_l, dir_l = _anchor(s.kind, key, lo, hi, s)
                 base, d, k = _world(obj, base_l, dir_l)
                 out.append(Spec(("BASE", s.kind, prop), base, d, k,
                                 _make_getter(obj.name, prop, mode, k),
                                 _make_setter(obj.name, s.kind, prop, mode, k),
-                                color, size))
+                                axis_color(dir_l, context), size))
     return out[:MAX_HANDLES]
+
+
+def over_handle(context, region, rv3d, co, px=14.0):
+    """The handle under region point co (within px pixels of its arrow), or None: a click there drags the
+    handle, it is not a click away from the step."""
+    from bpy_extras.view3d_utils import location_3d_to_region_2d
+    try:
+        sp = specs(context)
+    except Exception:
+        return None
+    m = Vector(co)
+    for x in sp:
+        a = location_3d_to_region_2d(region, rv3d, x.base)
+        b = location_3d_to_region_2d(region, rv3d, x.tip())
+        if a is None or b is None:
+            continue
+        ab = b - a
+        t = 0.0 if ab.length_squared < 1e-9 else max(0.0, min(1.0, (m - a).dot(ab) / ab.length_squared))
+        if (a + ab * t - m).length <= px:
+            return x
+    return None
+
+
+_drag = {"on": False, "label": "", "pos": None}
+_readout = [None]
+
+
+def _label(spec):
+    names = {"amount": "Distance", "depth": "Depth", "hole_depth": "Depth", "pl_depth": "Depth",
+             "size_x": "X", "size_y": "Y", "size_z": "Z", "radius": "Radius", "radius_top": "Top Radius",
+             "height": "Height", "minor_radius": "Thickness"}
+    prop = spec.key[2]
+    try:
+        v = spec.getter() / (spec.k or 1.0)
+    except Exception:
+        return ""
+    for x in BASE_HANDLES.get(spec.key[1], ()) if spec.key[0] == "BASE" else ():
+        if x[0] == prop and x[2] == HALF:
+            v *= 2
+    return f"{names.get(prop, prop)} {v:.3f}"
+
+
+def _draw_readout():
+    """The value next to the arrow while it is dragged."""
+    if not _drag["on"] or _drag["pos"] is None:
+        return
+    import blf
+    ctx = bpy.context
+    from bpy_extras.view3d_utils import location_3d_to_region_2d
+    p = location_3d_to_region_2d(ctx.region, ctx.region_data, _drag["pos"]) if ctx.region_data else None
+    if p is None:
+        return
+    blf.size(0, 14)
+    blf.color(0, 1.0, 1.0, 1.0, 1.0)
+    blf.position(0, p.x + 14, p.y + 6, 0)
+    blf.draw(0, _drag["label"])
 
 
 def handle_matrix(spec):
@@ -274,7 +355,7 @@ class MODPRO_GGT_handles(bpy.types.GizmoGroup):
     @classmethod
     def poll(cls, context):
         try:
-            return bool(specs(context))
+            return bool(specs(context)) or _drag["on"]      # mid-drag the arrow never vanishes
         except Exception:
             return False
 
@@ -293,9 +374,19 @@ class MODPRO_GGT_handles(bpy.types.GizmoGroup):
             self.pool.append(gz)
 
     def _sync(self, context):
+        modal = next((i for i, gz in enumerate(self.pool) if gz.is_modal), None)
+        if modal is None and _drag["on"]:            # released (or cancelled): one undo step for the drag
+            _drag["on"] = False
+            _undo_push_later()
         sp = specs(context)
+        if modal is not None and modal < len(getattr(self, "_last", [])) and \
+                (modal >= len(sp) or sp[modal].key != self._last[modal].key):
+            sp = self._last                           # mid-drag the arrow keeps its value, whatever else changes
+        self._last = sp
+        if modal is not None and modal < len(sp):
+            _drag.update(on=True, label=_label(sp[modal]), pos=sp[modal].tip())
         keys = [x.key for x in sp]
-        rebind = keys != self.keys
+        rebind = keys != self.keys and modal is None
         for i, gz in enumerate(self.pool):
             if i < len(sp):
                 x = sp[i]
@@ -323,9 +414,17 @@ classes = (MODPRO_GGT_handles,)
 def register():
     for c in classes:
         bpy.utils.register_class(c)
+    if _readout[0] is None:
+        _readout[0] = bpy.types.SpaceView3D.draw_handler_add(_draw_readout, (), 'WINDOW', 'POST_PIXEL')
 
 
 def unregister():
     _timers_clear()
+    if _readout[0] is not None:
+        try:
+            bpy.types.SpaceView3D.draw_handler_remove(_readout[0], 'WINDOW')
+        except (ValueError, RuntimeError):
+            pass
+        _readout[0] = None
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

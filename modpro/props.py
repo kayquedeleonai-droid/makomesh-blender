@@ -412,6 +412,10 @@ class ModProUI(bpy.types.PropertyGroup):
     handles: BoolProperty(name="Viewport Handles", default=True,
                           description="Show arrows on the part to drag its parameters directly in the viewport",
                           update=lambda self, ctx: _redraw_views(ctx))
+    part_handles: BoolProperty(name="Size Handles on Parts", default=False,
+                               description="Arrows on a new part to drag its size (X red, Y green, Z blue). Off: "
+                                           "Blender's move gizmo only; sizes are in the part's balloon",
+                               update=lambda self, ctx: _redraw_views(ctx))
     handle_size: FloatProperty(name="Handle Size", default=1.0, min=0.3, max=3.0,
                                update=lambda self, ctx: _redraw_views(ctx))
     sim_fabric: EnumProperty(name="Fabric", default='COTTON', items=[

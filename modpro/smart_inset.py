@@ -651,11 +651,12 @@ class _Session:
 # Spread: 1:1 inner loop, squeezed rounded corners become proportional fillets
 # ---------------------------------------------------------------------------------------------------------------
 
-def _inner_loops(bm, mset, src):
+def _inner_loops(bm, mset, src, faces=None):
     """Ordered inner loops: cycles of moved vertices linked through their rim quads (src a, src b, b, a).
-    Loops that aren't simple cycles (a boundary vertex used twice...) are left out."""
+    Loops that aren't simple cycles (a boundary vertex used twice...) are left out.
+    `faces`: the faces touching a moved vertex, in index order (a rim quad always does), else all faces."""
     adj = {}
-    for f in bm.faces:
+    for f in (bm.faces if faces is None else faces):
         if len(f.verts) != 4:
             continue
         idx = [v.index for v in f.verts]
@@ -1032,12 +1033,12 @@ def _flat_check(check, faces, Pt0, P0, lift):
 
 
 def _spread(bm, moving, mset, src, comp, skip, caps, front, F, P0, B, vnorm, check, vkey, st, flat=None,
-            levels=None):
+            levels=None, near=None):
     """New inner points {vertex: Vector} (no merges) for the loops that could be spread cleanly.
     Each loop is tried from its even offset (Blender's points, squeezed corners on fillets) with a shrinking
     fillet radius, then from the Collapse points; a loop where nothing is clean keeps Collapse.
     front=None: the pass before any wavefront (F holds Blender's points, nothing is merged)."""
-    loops = _inner_loops(bm, mset, src)
+    loops = _inner_loops(bm, mset, src, near)
     root = {i: front.find(i) for i in moving} if front is not None else {i: i for i in moving}
     members = front.members if front is not None else {}
     Qc = {i: F[root[i]] for i in moving if comp[i] not in skip}
@@ -1107,6 +1108,36 @@ def _spread(bm, moving, mset, src, comp, skip, caps, front, F, P0, B, vnorm, che
     return spread
 
 
+def _bounds(*point_lists):
+    """(min, max) corners of the box of all the points (Vectors) given, as Vectors (numpy when it's there)."""
+    from itertools import chain
+    pts = chain.from_iterable(point_lists)
+    try:
+        import numpy as np
+    except ImportError:
+        pts = [tuple(p) for p in pts]
+        return (Vector([min(p[i] for p in pts) for i in range(3)]), Vector([max(p[i] for p in pts) for i in range(3)]))
+    a = np.fromiter(chain.from_iterable(pts), dtype=np.float64).reshape(-1, 3)
+    return Vector(a.min(axis=0).tolist()), Vector(a.max(axis=0).tolist())
+
+
+def _near_verts(target, faces, sel_verts):
+    """The caller's vertices an inset of `faces` can have given an id to: the selection's vertices and the new
+    ones (each joined to its source by a rim face), in the caller's order (as iterating `target.verts`)."""
+    vs = set(sel_verts)
+    for v in sel_verts:
+        if v.is_valid:
+            for f in v.link_faces:
+                vs.update(f.verts)
+    for f in faces:
+        if f.is_valid:
+            vs.update(f.verts)
+    vs = [v for v in vs if v.is_valid]
+    target.verts.index_update()
+    vs.sort(key=lambda v: v.index)
+    return vs
+
+
 class _NoFront:
     """Stands in for the wavefront when Spread laid every loop straight from the even offset."""
     merges = freezes = 0
@@ -1136,23 +1167,48 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     T = abs(float(thickness))
     bm.faces.index_update()
     fsel = {f.index for f in faces}
-    lay = bm.faces.layers.int.get("_si_inner") or bm.faces.layers.int.new("_si_inner")
-    vlay = bm.verts.layers.int.get("_si_vid") or bm.verts.layers.int.new("_si_vid")
+    lay = bm.faces.layers.int.get("_si_inner")
+    fresh = lay is None
+    if fresh:
+        lay = bm.faces.layers.int.new("_si_inner")     # a new layer is all 0: only the selection to mark
+    vlay = bm.verts.layers.int.get("_si_vid")
+    vfresh = vlay is None
+    if vfresh:
+        vlay = bm.verts.layers.int.new("_si_vid")
     bm.faces.ensure_lookup_table()          # a new layer re-allocates the elements: take them again
     faces = [bm.faces[i] for i in sorted(fsel)]
-    for f in bm.faces:
-        f[lay] = 1 if f.index in fsel else 0
-    for i, v in enumerate(bm.verts):
-        v[vlay] = i + 1                      # new vertices copy their source's id: used to match copies
-    orig_co = {i + 1: v.co.copy() for i, v in enumerate(bm.verts)} if mode == 'SPREAD' and depth else {}
+    if fresh:
+        for f in faces:
+            f[lay] = 1
+    else:
+        for f in bm.faces:
+            f[lay] = 1 if f.index in fsel else 0
+    # new vertices copy their source's id: used to match copies. Only the selection's vertices are copied, so
+    # only they need one (a new layer is all 0; the ids are the same as numbering every vertex)
+    if vfresh:
+        bm.verts.index_update()
+        for v in {v for f in faces for v in f.verts}:
+            v[vlay] = v.index + 1
+    else:
+        for i, v in enumerate(bm.verts):
+            v[vlay] = i + 1
+    # (only the selection's vertices can move or be copied: the other start points are never asked for)
+    orig_co = ({v[vlay]: v.co.copy() for f in faces for v in f.verts} if mode == 'SPREAD' and depth else {})
     target = bm
 
-    def _inner(work=None):
+    def _inner(work=None, welded=False):
         if work is not None and work is not target:
             work.free()
         target.faces.index_update()
         lay2 = target.faces.layers.int.get("_si_inner")
-        keep = [f.index for f in target.faces if f[lay2] == 1] if lay2 is not None else []
+        if lay2 is None:
+            keep = []
+        elif welded:
+            keep = [f.index for f in target.faces if f[lay2] == 1]
+        else:
+            # no weld: the marked faces are the selected ones (Blender's inset keeps them as its inner faces,
+            # and the rim faces it adds were cleared), in index order as a scan would list them
+            keep = sorted(f.index for f in faces if f.is_valid and f[lay2] == 1)
         if lay2 is not None:
             target.faces.layers.int.remove(lay2)
         vl = target.verts.layers.int.get("_si_vid")
@@ -1171,6 +1227,10 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     bm.faces.ensure_lookup_table()
     fidx = [f.index for f in faces]
     sel_verts = {v for f in faces for v in f.verts}
+    n0 = len(bm.verts)
+    # Blender's inset moves only the selection's vertices and the new ones it adds (appended after the n0 old
+    # ones in the fresh copies below): the only vertices that can move. Everything is worked out around them.
+    region_idx = sorted({v.index for v in sel_verts})
     lo = Vector([min(v.co[i] for v in sel_verts) for i in range(3)])
     hi = Vector([max(v.co[i] for v in sel_verts) for i in range(3)])
     size = max((hi - lo).length, 1e-6)
@@ -1178,9 +1238,19 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     # a loop that would shrink to a point stops at least this far before it, so insets chained on the same face
     # don't shrink it geometrically down to zero-length edges and zero-area faces (a History rebuild then
     # can't tell those faces apart); a loop that can't keep both its ring and its gap is left as it was
-    pl = Vector([min(v.co[i] for v in bm.verts) for i in range(3)])
-    ph = Vector([max(v.co[i] for v in bm.verts) for i in range(3)])
-    gmin = max((ph - pl).length, size) * 1e-4
+    # (only the wavefront needs it: worked out the first time it's asked, from the worked copy's untouched
+    # vertices and the selection's vertices as they were before the inset)
+    sel_co = [v.co.copy() for v in sel_verts]
+    region_set = set(region_idx)
+    gmin_box = []
+
+    def _gmin():
+        if not gmin_box:
+            from itertools import islice
+            old = (v.co for v in islice(bm.verts, n0) if v.index not in region_set)
+            pl, ph = _bounds(old, sel_co)
+            gmin_box.append(max((ph - pl).length, size) * 1e-4)
+        return gmin_box[0]
     elen = [e.calc_length() for f in faces for e in f.edges]
     elen = sorted(x for x in elen if x > 0) or [size]
     t0 = min(0.01 * T, 1e-3 * elen[len(elen) // 2], 0.5 * T)
@@ -1207,12 +1277,25 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
         cp.free()
         return _inner(bm)         # shouldn't happen: keep Blender's result
     cp.verts.ensure_lookup_table()
-    Pt0 = [v.co.copy() for v in cp.verts]
-    P1 = [v.co.copy() for v in bm.verts]
+    bm.verts.ensure_lookup_table()
     k = t0 / T
-    P0 = [a - (b - a) * (k / (1.0 - k)) for a, b in zip(Pt0, P1)]
+    kk = k / (1.0 - k)
+    cpv, bmv = cp.verts, bm.verts
+    Pt0, P1, P0 = {}, {}, {}
+
+    def _take(i):
+        # barely-inset point, Blender's point and the start point extrapolated from both (as Blender's move)
+        a = cpv[i].co.copy()
+        b = bmv[i].co.copy()
+        Pt0[i] = a
+        P1[i] = b
+        P0[i] = a - (b - a) * kk
+
+    cand = region_idx + list(range(n0, len(bmv)))
+    for i in cand:
+        _take(i)
     eps_move = size * 1e-7
-    moving = [i for i in range(len(P1)) if (P1[i] - P0[i]).length > eps_move]
+    moving = [i for i in cand if (P1[i] - P0[i]).length > eps_move]
     if not moving:
         cp.free()
         return _inner(bm)
@@ -1223,9 +1306,12 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     cp.faces.ensure_lookup_table()
     bm.verts.ensure_lookup_table()
     near = {f.index: f for i in moving for f in bm.verts[i].link_faces}     # (in index order, as bm.faces)
-    for fx in sorted(near):
-        f = near[fx]
+    near_faces = [near[fx] for fx in sorted(near)]
+    for f in near_faces:
         idx = [v.index for v in f.verts]
+        for i in idx:
+            if i not in Pt0:
+                _take(i)
         n = _newell([Pt0[i] for i in idx])
         if n.length < 1e-20:
             n = cp.faces[f.index].normal.copy()
@@ -1250,10 +1336,15 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
             if idx in have:
                 continue
             have.add(idx)
+            for j in idx:
+                if j not in Pt0:
+                    _take(j)
             n = _newell([Pt0[j] for j in idx])
             faces_l.append(list(idx))
             fnorm.append(n.normalized() if n.length > 0 else Vector((0, 0, 1)))
     cp.free()
+    # the vertices the checks, the wavefront and Spread ever look at: the faces around the move (all taken above)
+    U = sorted(Pt0)
 
     nbrs = {i: [] for i in moving}
     bm.edges.index_update()
@@ -1288,7 +1379,7 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     # each new vertex's source (the original it was copied from: same id, not moved); a loop can be left
     # un-inset (its new vertices welded back onto their sources) only if every new vertex has one
     vl_w = bm.verts.layers.int.get("_si_vid")
-    src_of_id = {bm.verts[i][vl_w]: i for i in range(len(P1)) if i not in mset}
+    src_of_id = {bm.verts[i][vl_w]: i for i in cand if i not in mset}      # (sources: selection's vertices)
     src = {i: src_of_id.get(bm.verts[i][vl_w]) for i in moving}
     skippable = {comp[i] for i in moving}
     for i in moving:
@@ -1301,19 +1392,20 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     if mode == 'SPREAD' and abs(depth) > 1e-12:
         vl_f = bm.verts.layers.int.get("_si_vid")
         lift = {}
-        for i in range(len(P0)):
+        for i in U:
             o = orig_co.get(bm.verts[i][vl_f])
             if o is not None and (P0[i] - o).length > size * 1e-7:
                 lift[i] = P0[i] - o
         chk, flat = _flat_check(check, faces_l, Pt0, P0, lift)
-    B = [P1[i] - P0[i] for i in range(len(P1))]
+    B = {i: P1[i] - P0[i] for i in U}
     pre = None
     if mode == 'SPREAD':
         # first straight from the even offset (Blender's points + fillets): no wavefront needed when it's clean
-        Fb = {i: (P1[i] if i in mset else P0[i]) for i in range(len(P0))}
+        Fb = {i: (P1[i] if i in mset else P0[i]) for i in U}
         stp = {}
         sp = _spread(bm, moving, mset, src, comp, set(), {}, None, Fb, P0, B, vnorm, chk, lambda v: v, stp, flat,
-                     levels=[("even", SPREAD_K), ("even", SPREAD_K * 0.55), ("even", SPREAD_K * 0.3)])
+                     levels=[("even", SPREAD_K), ("even", SPREAD_K * 0.55), ("even", SPREAD_K * 0.3)],
+                     near=near_faces)
         if not stp.get("spread_failed"):
             Fb.update(sp)
             Fc = {i: flat(i, co) for i, co in Fb.items()} if flat is not None else Fb
@@ -1334,6 +1426,7 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
             # an inner face would shrink to a point/line: stop that loop at 92 % of that moment, run again
             changed = False
             for c, tb in front.blocked.items():
+                gmin = _gmin()
                 new = min(0.92 * tb, tb - 2.0 * gmin / T)
                 if new * T < gmin and c in skippable:
                     new = 0.0                     # no room for a ring and a gap: leave this loop as it is
@@ -1346,7 +1439,7 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
         skip = {c for c, v in caps.items() if v <= 0.0 and c in skippable}
         end = {g: t for g, t in front.end.items() if comp.get(g) not in skip}
         roots = list(end)
-        F = {i: P0[i] for i in range(len(P0)) if i not in mset}
+        F = {i: P0[i] for i in U if i not in mset}
 
         def vkey(v, _k=front.key, _skip=skip):
             # a skipped loop's new vertices stand for their sources: its ring faces vanish, its faces are the old ones
@@ -1386,7 +1479,7 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
         # couldn't be cleaned by pulling single vertices back (they merged already): stop those loops earlier
         for c in {comp.get(g) for g in (stuck_set or bad)}:
             caps[c] = caps.get(c, 1.0) * 0.7
-            if caps[c] * T < gmin and c in skippable:
+            if caps[c] * T < _gmin() and c in skippable:
                 caps[c] = 0.0
     if pre:
         front, clean = _NoFront(), True
@@ -1401,7 +1494,8 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
         spread = pre[0]
         st.update(spread_runs=pre[2], spread_failed=0)
     elif mode == 'SPREAD' and clean:
-        spread = _spread(bm, moving, mset, src, comp, skip, caps, front, F, P0, B, vnorm, chk, vkey, st, flat)
+        spread = _spread(bm, moving, mset, src, comp, skip, caps, front, F, P0, B, vnorm, chk, vkey, st, flat,
+                         near=near_faces)
     welded = 0
     for g, mem in front.members.items():
         if len(mem) > 1 and front.find(g) == g and comp[g] not in skip and g not in spread:
@@ -1416,7 +1510,7 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     need = set(moving) | {src[i] for i in moving if comp[i] in skip}
     # only vertices sharing an id with a needed one can be its match (new vertices copy their source's id)
     need_ids = {bm.verts[i][vl_c] for i in need}
-    cand_v = [i for i, v in enumerate(bm.verts) if v[vl_c] in need_ids]
+    cand_v = [i for i in cand if bm.verts[i][vl_c] in need_ids]           # (ids only on these: see above)
     kd = KDTree(len(cand_v))
     for i in cand_v:
         kd.insert(bm.verts[i].co, i)
@@ -1424,7 +1518,7 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     tmap = {}
     used = set()
     tol = size * 1e-6
-    for tv in target.verts:
+    for tv in _near_verts(target, faces, sel_verts):
         if tv[vl_t] not in need_ids:
             continue
         cands = kd.find_range(tv.co, tol)
@@ -1480,7 +1574,7 @@ def inset_bm(bm, faces, thickness, depth=0.0, individual=False, outset=False, ev
     if region_co and not targetmap and not skip:
         st["interior_moved"] = _spread_interior(target, region_co, uvfit)
     target.normal_update()
-    return _inner(bm)
+    return _inner(bm, welded=bool(targetmap))
 
 
 def _harmonic_solve(interior, nb, base, region_co, vl, disp):
