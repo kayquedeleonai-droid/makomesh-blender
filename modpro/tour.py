@@ -38,6 +38,10 @@ CARDS = (
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.79.1": ("Tabs in colour, lined up", [
+        "Tabs: every tab shows its colour; the second row sits on the first row's columns.",
+        "Folded panel: its tab shows the same MAKO fin as the header.",
+    ]),
     "0.79.0": ("A Library that fits", [
         "Library: the same tile grid as every tab: material families open small swatches, preview on hover.",
         "My Kits: Save as Kit, your kits with thumbnails, right-click to rename, delete or open the folder.",

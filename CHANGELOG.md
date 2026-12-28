@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.79.1
+
+- **Tabs**: every tab shows its category colour (the open one at full strength); the second row sits on the first row's columns, and all tab names use one size and baseline.
+- **Folded panel**: the tab shows exactly the header's MAKO fin.
+
 ## 0.79.0
 
 - **Library redesigned**: the tab uses the same tile grid and height as every other tab (it used to grow to ~660 px). Row 1: Simple · Plastic · Metal · Glass · Wear & Dirt · Place; a family opens a drawer of small swatches with a larger preview on hover; Edge wear / Dirt sliders in the drawer. Row 2: Save as Kit, your kits with thumbnails, +N; right-click a kit: Rename, Delete, Folder.

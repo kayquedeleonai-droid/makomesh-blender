@@ -2910,7 +2910,8 @@ def _tab_cells(x, w):
 
 
 def _tab_cells2(x, w):
-    return split(x, w, len(CATS2))
+    """The second row sits on the first row's columns (0.80: icons line up), the last column left free."""
+    return _tab_cells(x, w)[:len(CATS2)]
 
 
 def _draw_tabs(context, c, area, x, top, w, s):
@@ -2991,13 +2992,14 @@ def _tab(context, c, cat, sec, name, tx, ty, tw_, active, s):
     hov = c.hit(tx, ty, tw_, th, ("tab", sec), clipped=False)
     away = sec in p.state["float"] or sec in p.state["edge"]
     cc = hx(cat_hex(cat))
-    ic = cc if active or away else (col("txt") if hov else col("muted"))
+    ic = cc if active or away or hov else hx(cat_hex(cat), 0.62)   # 0.80: every tab in its colour, the open one full
     _icon(CAT_GLYPH.get(cat, cat), tx + tw_ / 2, ty + th - S(8, s) - S(ICON_TAB, s) / 2, S(ICON_TAB, s), ic)
     fs = S(FS_SM, s)
     if active and compact:
         pass
     elif active:                                  # every tab is named (a newcomer reads where things are)
-        p.text(tx + tw_ // 2, ty + S(7, s), name, fs, col("txt"), 'C', spacing=_tab_spacing(name, tw_, s))
+        p.text(tx + tw_ // 2, ty + S(7, s), name, S(FS_XS, s), col("txt"), 'C',    # same size as the others:
+               spacing=_tab_spacing(name, tw_, s, S(FS_XS, s)))                  # one baseline per row
         url = p.tutorial_url(sec)
         if url:
             bx, by = tx + tw_ - S(10, s), ty + th - S(12, s)

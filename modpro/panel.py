@@ -2472,7 +2472,11 @@ def _draw_collapsed_tab(c, x, y, w, h, s, region):
         rr(x, y, w, h, 7 * s, (*(HOVER if hov else PANEL)[:3], 0.97))
         _box_outline(x, y, w, h, (*ACC[:3], 0.55) if hov else LINE)
     if h >= 56 * s:                                     # a short tab (a short view) keeps only the arrow
-        _draw_fin(x + w / 2, y + h - 22 * s, 11 * s, (0.35, 0.75, 1.0, 1.0))
+        lg = round(18 * s)                              # the header's own logo (same glyph, same gradient)
+        try:
+            A2._draw_logo(round(x + (w - lg) / 2), round(y + h - 12 * s - lg), lg, hov)
+        except Exception:
+            _draw_fin(x + w / 2, y + h - 22 * s, 11 * s, (0.35, 0.75, 1.0, 1.0))
     cx, cy = x + w / 2, (y + 18 * s if h >= 56 * s else y + h / 2)
     d = 3.2 * s
     dirx = 1 if on_left else -1                         # points to where the panel comes from
