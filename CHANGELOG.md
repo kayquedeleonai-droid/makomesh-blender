@@ -2,6 +2,13 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.81.1
+
+- **Update notice**: while Blender stays open, Mako checks for a new release every hour (with "Check for Updates at Startup" on and Blender's online access allowed) and shows it in the panel, once per version — no click needed.
+- **Dock at any height**: drag the panel to the left or right edge lower down; the blue preview glides to that height and the panel docks there.
+- **Header**: a click on the fin or the MAKO Mesh wordmark opens About; pressing there and dragging moves the panel instead.
+- **What's new** shows the MAKO Mesh fin and wordmark with the version on top.
+
 ## 0.81.0
 
 - **Tabs**: Create · Edit · Curves · Cuts · Finish · Retopo, then Measure · Scatter · Deform · Display · Library · Align — two rows of six, lined up in columns, each in its colour.

@@ -312,6 +312,12 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.81.1": ("Small touches", [
+        "Updates: Mako looks for a new version every hour while Blender is open and tells you when it finds one.",
+        "Docking: drop the panel at any height on the left or right edge; the blue preview follows you down.",
+        "Header: a click on the fin or the wordmark opens About; a drag there moves the panel.",
+        "What's new: the MAKO Mesh fin and wordmark on top, with the version.",
+    ]),
     "0.81.0": ("Scatter, Align and a History you can share", [
         "Tabs: Create, Edit, Curves, Cuts, Finish, Retopo / Measure, Scatter, Deform, Display, Library, Align.",
         "Scatter: fill, paint or line up rocks, grass, debris or bolts; every scatter is a History step.",
@@ -1130,13 +1136,46 @@ def _pic_help(context, x, y, w, h, s):
              lx, y + h / 2 + U.S(84, s), x + w - lx - U.S(4, s), s)
 
 
+def _pic_new(x, y, w, h, s):
+    """What's new: the header's own fin and the MAKO Mesh wordmark, with the version under it."""
+    from . import panel as PNL
+    lg = U.S(40, s)
+    fs = U.S(U.FS_LG, s) + U.S(5, s)
+    sp = 2.5 * s
+    mark = A2().WORDMARK
+    sub = A2().WORDMARK_SUB or ""
+    wm = sum(PNL.tw(ch, fs, bold=True) for ch in mark) + sp * (len(mark) - 1)
+    ws = PNL.tw(sub, fs) if sub else 0
+    gap, gap2 = U.S(12, s), U.S(7, s)
+    total = lg + gap + wm + (gap2 + ws if sub else 0)
+    lx = round(x + (w - total) / 2)
+    ly = round(y + h / 2 - U.S(2, s))
+    try:
+        A2()._draw_logo(lx, ly, lg, False)
+    except Exception:
+        _ico("Update", lx + lg / 2, ly + lg / 2, lg, U.hx(U.BRAND))
+    tx = lx + lg + gap
+    ty = ly + (lg - fs) / 2 + U.S(1, s)
+    for ch in mark:                                           # letter-spaced, bold: the header's wordmark
+        PNL.text(tx, ty, ch, fs, U.col("txt"), bold=True)
+        tx += PNL.tw(ch, fs, bold=True) + sp
+    if sub:
+        PNL.text(tx - sp + gap2, ty, sub, fs, U.hx(U.BRAND))
+    ver = "Version " + U.version()
+    vf = U.S(U.FS_SM, s)
+    vw = U.tw(ver, vf) + U.S(20, s)
+    vh = U.S(20, s)
+    vx, vy = x + (w - vw) / 2, y + h / 2 - U.S(34, s)
+    U.rr(vx, vy, vw, vh, vh / 2, U.hx(U.BRAND, 0.16))
+    U.text(x + w / 2, vy + U.S(6, s), ver, vf, U.col("txt"), 'C')
+
+
 def _illustration(key, x, y, w, h, s, card=None):
     """A card's picture, drawn with the panel's own pieces and colours on the inset well."""
     U.rr(x, y, w, h, U.S(U.R_LG, s), U.col("inset"))
     cx, cy = x + w / 2, y + h / 2
     if key == "new":
-        _ico("Update", cx, cy + U.S(6, s), U.S(40, s), U.hx(U.BRAND))
-        U.text(cx, cy - U.S(36, s), "v" + U.version(), U.S(U.FS_LG, s), U.col("txt"), 'C')
+        _pic_new(x, y, w, h, s)
         return
     context = bpy.context
     pics = {"intro": _pic_intro, "header": _pic_header, "favs": _pic_favs, "favsets": _pic_favsets,

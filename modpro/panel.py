@@ -800,7 +800,7 @@ def _key_area(context, key):
 # ----- where the panel sits (dock side, floating position), per viewport ------------------------------------
 # The window-manager props are the default for viewports that have no place of their own; dragging / docking
 # in one viewport stores that viewport's own place (state["place_areas"][area pointer]) and leaves the others.
-_PLACE_DEFAULTS = {"panel_dock": 'RIGHT', "panel_fx": -1.0, "panel_fy": 0.0, "panel_fh": 0.0}
+_PLACE_DEFAULTS = {"panel_dock": 'RIGHT', "panel_fx": -1.0, "panel_fy": 0.0, "panel_fh": 0.0, "panel_dy": 0.0}
 
 
 def _pl(area, name):
@@ -1297,7 +1297,7 @@ def _panel_box_a2(context, region, area, dock_, top_off, right_off, m, w, s):
             for r in area.regions:
                 if r.type == 'TOOLS' and r.width > 1:
                     left_off += r.width
-        return (int(round(left_off)) + gap, int(region.height) - head - gap - h, w, h)
+        return (int(round(left_off)) + gap, int(region.height) - head - gap - _dock_dy(area, avail, gap, h) - h, w, h)
     fx_ = _pl(area, "panel_fx")
     if dock_ != 'RIGHT' and fx_ >= 0:
         top = head + int(round(max(m, min(_pl(area, "panel_fy"), avail - h - m))))
@@ -1306,7 +1306,17 @@ def _panel_box_a2(context, region, area, dock_, top_off, right_off, m, w, s):
     x = int(round(region.width - (right_off - m))) - w - gap
     if x < A2.S(4, s):                              # no room beside the gizmo: over it, never off-screen
         x = max(0, int(region.width) - w - gap)
-    return (x, int(region.height) - head - gap - h, w, h)
+    return (x, int(region.height) - head - gap - _dock_dy(area, avail, gap, h) - h, w, h)
+
+
+def _dock_dy(area, avail, gap, h):
+    """Docked left / right, the panel sits at the height it was dropped at (0 = the top corner), never past the
+    bottom of the view."""
+    try:
+        dy = float(_pl(area, "panel_dy") or 0.0)
+    except (TypeError, ValueError):
+        dy = 0.0
+    return int(round(max(0.0, min(dy, avail - 2 * gap - h))))
 
 
 def _float_x(context, region, area, fx_, w, below_head, s):
@@ -4912,8 +4922,9 @@ def _dock_fx_alpha(now=None):
     return a
 
 
-def _docked_rect(context, area, region, side):
-    """Where the panel would sit docked on side in this viewport (region coordinates), or None."""
+def _docked_rect(context, area, region, side, dy=None):
+    """Where the panel would sit docked on side in this viewport (region coordinates), or None. dy: at that
+    distance under the top corner (the height it is being dragged at)."""
     k = _akey(area)
     if k is None or region is None:
         return None
@@ -4921,6 +4932,8 @@ def _docked_rect(context, area, region, side):
     had = k in pa
     old = dict(pa.get(k, {}))
     pa.setdefault(k, {})["panel_dock"] = side
+    if dy is not None:
+        pa[k]["panel_dy"] = dy
     try:
         return _panel_box_full(context, region, area)
     except Exception:
@@ -4945,6 +4958,18 @@ def _draw_dock_preview(s, over=False):
     left = side == 'LEFT'
     blue = hexc(DOCK_BLUE)[:3]
     g = fx.get("ghost")
+    tg = fx.get("target")
+    if g is not None and tg is not None:                    # glide toward the height under the mouse (ease-out)
+        now = time.time()
+        k = 1.0 - 0.0001 ** min(0.1, now - fx.get("gt", now))   # ~frame-rate independent smoothing
+        fx["gt"] = now
+        g = tuple(a_ + (b_ - a_) * max(k, 0.18) for a_, b_ in zip(g, tg))
+        if max(abs(a_ - b_) for a_, b_ in zip(g, tg)) < 0.5:
+            g = tuple(tg)
+            fx.pop("target", None)
+        else:
+            _anim_redraw(0.1)
+        fx["ghost"] = g
     if g is None:                                           # (no room to tell) the panel's size in the top corner
         w_, gap = _panel_w(s), 16 * s
         g = (gap if left else rw - w_ - gap, gap, w_, max(60 * s, rh - 2 * gap))
@@ -6419,7 +6444,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
 
     def _paneldrag_event(self, context, event, mx, my):
         """Drag the whole panel by its header: it floats where you let go, or docks on the edge you drop it at."""
-        dkey, x0, y0, bx0, btop0, moved = self.paneldrag
+        dkey, x0, y0, bx0, btop0, moved = self.paneldrag[:6]
+        click_act = self.paneldrag[6] if len(self.paneldrag) > 6 else None
         lay = _layout.get(dkey) or {}
         reg = lay.get("region", (0, 0, 0, 0))
         rlx, rly = mx - reg[0], my - reg[1]
@@ -6441,18 +6467,26 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                 hint = 'LEFT' if nx < edge or rlx < edge else (
                     'RIGHT' if nx + pw_ > reg[2] - edge or rlx > reg[2] - edge else None)
                 old_ = state.get("dock_hint")
+                dy = max(0.0, (reg[3] - ntop) - state.get("_head_off", 0.0) - 16 * s)   # under the top corner
                 if (old_ or (None,))[0] != hint:
                     if hint:
                         area_, reg_ = _area_region(context, dkey)
-                        _dock_fx_set(hint, _akey(area_), _docked_rect(context, area_, reg_, hint), reg[2], reg[3])
+                        _dock_fx_set(hint, _akey(area_), _docked_rect(context, area_, reg_, hint, dy), reg[2], reg[3])
                     else:
                         _dock_fx_set(None)
-                state["dock_hint"] = (hint, reg[2], reg[3]) if hint else None
+                elif hint:                                  # still in the zone: the ghost glides to the new height
+                    area_, reg_ = _area_region(context, dkey)
+                    fx_ = state.get("dock_fx")
+                    g_ = _docked_rect(context, area_, reg_, hint, dy)
+                    if fx_ is not None and g_ is not None:
+                        fx_["target"] = g_
+                        _anim_redraw(0.4)
+                state["dock_hint"] = (hint, reg[2], reg[3], dy) if hint else None
                 state["mouse"] = {}          # no hover while the panel moves under the mouse
                 state["tip"] = None
                 invalidate()
                 hud.tag_redraw()
-            self.paneldrag = (dkey, x0, y0, bx0, btop0, moved)
+            self.paneldrag = (dkey, x0, y0, bx0, btop0, moved, click_act)
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
             self.paneldrag = None
@@ -6465,12 +6499,13 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                     if not bpy.app.timers.is_registered(_dock_anim_tick):
                         bpy.app.timers.register(_dock_anim_tick, first_interval=0.01)
                 _dock_last.pop(dkey, None)
-                _set_place(context, _key_area(context, dkey), panel_dock=hint[0])
+                _set_place(context, _key_area(context, dkey), panel_dock=hint[0],
+                           panel_dy=float(hint[3]) if len(hint) > 3 else 0.0)
                 state["scroll"].clear()
                 request_sync(close_sidebar=hint[0] == 'RIGHT')
                 toast("Panel docked " + ("left" if hint[0] == 'LEFT' else "right"))
-            elif not moved:
-                pass
+            elif not moved and click_act is not None:
+                do_action(context, dkey, click_act, event)     # a plain click on the fin / wordmark: About
             invalidate()
             hud.tag_redraw()
             return {'RUNNING_MODAL'}
@@ -7021,9 +7056,11 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                                 break
                             self.edgedrag = (key, act[1], lx, ly)
                             break
-                        if act[0] == "panel_head":
+                        if act[0] == "panel_head" or (act == ("a2_card", "about") and event.value == 'PRESS'):
+                            # the header drags the panel; on the fin / wordmark a click (no drag) opens About
                             bx_, by_, bw_, bh_ = lay["rect"]
-                            self.paneldrag = (key, lx, ly, bx_, by_ + bh_, False)
+                            self.paneldrag = (key, lx, ly, bx_, by_ + bh_, False,
+                                              act if act[0] != "panel_head" else None)
                             break
                         if act[0] == "float_head":
                             fx, ftop = state["float"].get(act[1], (mx, my))     # window coordinates

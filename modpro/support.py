@@ -280,7 +280,11 @@ def _fetch(url):
             update.update(state="available", version=ver, url=_resolve(url, archive), notes=notes or "")
         else:
             update.update(state="latest", version=ver)
-        update["announce"] = update.pop("asked", False)
+        asked = update.pop("asked", False)
+        auto = "auto" in update
+        prev = update.pop("auto", None)
+        # announce what the user asked for, and a new release found by the hourly check (once per version)
+        update["announce"] = asked or (auto and update.get("state") == "available" and update.get("version") != prev)
     except Exception as ex:      # offline, bad URL: never bother the user
         update.update(state="error", error=str(ex)[:120])
     finally:
@@ -321,12 +325,18 @@ def check(context=None, force=False):
     return True
 
 
+CHECK_EVERY = 3600.0           # while Blender stays open, look again every hour (the panel shows what it finds)
+
+
 def _startup_check():
+    """At startup and then every hour: a release made while Blender is open is noticed without a click."""
     from .marking import get_prefs
     p = get_prefs()
     if p is not None and p.check_updates:
-        check()
-    return None
+        before = update.get("version") if update.get("state") == "available" else None
+        if check(force=True):
+            update["auto"] = before         # _fetch compares: a new version found by itself is announced once
+    return CHECK_EVERY
 
 
 # ------------------------------------------------------------------ settings backup (survives updates)
