@@ -1258,8 +1258,8 @@ class VIEW3D_PT_modpro_retopo(ModProPanel, bpy.types.Panel):
         if lv is None:
             row.operator("modpro.make_live", text="Make Live", icon_value=icon("magnet"))
             layout.label(text="Select the sculpt (or scan) and make it Live · or skip it: Quad Draw then "
-                              "draws on a plane facing the view, through the 3D cursor (poly by poly over a "
-                              "model sheet)", icon='INFO')
+                              "draws on a plane facing the view, "
+                              "through the 3D cursor", icon='INFO')
         else:
             row.operator("modpro.live_off", text=f"Live: {lv.name}  (turn off)", icon_value=icon("magnet"),
                          depress=True)
@@ -1786,37 +1786,6 @@ class VIEW3D_PT_modpro_measure(ModProPanel, bpy.types.Panel):
         op(row, "modpro.set_real_size", "Exact Size", "set_size")
         has_ref = any(o.get("modpro_reference") for o in scene.objects)
         b = row.operator("modpro.size_reference", text="1.75 m", icon_value=icon("human"), depress=has_ref)
-
-        subtitle(layout, "Photo References", "ref_photo")
-        from . import refs as RF
-        row = layout.row(align=True)
-        row.scale_y = 1.4
-        op(row, "modpro.ref_add", "Add Photos", "ref_photo")
-        refs_ = RF.references()
-        if refs_:
-            g = big_grid(layout, 2, 1.25)
-            op(g, "modpro.ref_pick", "Scale by 2 Points", "ref_scale", mode='SCALE')
-            op(g, "modpro.ref_pick", "Point to Origin", "ref_origin", mode='ORIGIN')
-            for r in refs_:
-                box = layout.box()
-                row = box.row(align=True)
-                row.prop(r, "hide_viewport", text="", emboss=False)
-                row.label(text=f"{r[RF.REF_KEY].title()} · {r.data.name if r.data else '?'}")
-                row.prop(r, "hide_select", text="", emboss=False)
-                b = row.operator("modpro.ref_action", text="", icon='MOD_MIRROR')
-                b.name, b.action = r.name, 'FLIP'
-                b = row.operator("modpro.ref_action", text="", icon='RESTRICT_SELECT_OFF')
-                b.name, b.action = r.name, 'SELECT'
-                b = row.operator("modpro.ref_action", text="", icon='X')
-                b.name, b.action = r.name, 'REMOVE'
-                row = box.row(align=True)
-                row.prop(r, "color", index=3, text="Opacity", slider=True)
-                row.prop(r, "show_empty_image_only_axis_aligned", text="", icon='VIEW_ORTHO')
-                row.prop(r, "empty_image_depth", text="")
-            row = layout.row(align=True)
-            b = row.operator("modpro.ref_action", text="Hide All", icon='HIDE_ON'); b.action = 'HIDE_ALL'
-            b = row.operator("modpro.ref_action", text="Show All", icon='HIDE_OFF'); b.action = 'SHOW_ALL'
-            b = row.operator("modpro.ref_action", text="Lock All", icon='LOCKED'); b.action = 'LOCK_ALL'
 
         subtitle(layout, "Check", "scale_check")
         row = layout.row()

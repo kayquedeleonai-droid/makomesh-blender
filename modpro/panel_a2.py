@@ -81,7 +81,7 @@ TAB_ANIM = 0.16         # seconds: the tab underline glides
 # the wordmark, in one place: the bold caps word and an optional lighter second word (the owner is choosing between
 # "MAKO" and "MAKO Mesh": set WORDMARK_SUB = "Mesh" for the second). PRODUCT names it in tooltips.
 WORDMARK = "MAKO"
-WORDMARK_SUB = ""
+WORDMARK_SUB = "Mesh"            # 0.76: "MAKO Mesh" (one product of the Mako Suite)
 PRODUCT = "Mako Mesh"
 
 
@@ -113,10 +113,14 @@ def base(y, h, size):
 # up / check size). Deform, Edit, Origin, Display and Library sit behind More. (design key, section, name)
 CATS = (("create", "criar", "Create"), ("curves", "curvas", "Curves"), ("cuts", "cortes", "Cuts"),
         ("finish", "acabamento", "Finish"), ("retopo", "retopo", "Retopo"), ("measure", "medida", "Measure"))
-CAT_GLYPH = {"finish": "sec_acabamento"}       # a tab whose design key has no category glyph of its own
-CAT_OF_SEC = {sec: key for key, sec, _n in CATS}
-CAT_NAME = {sec: name for _k, sec, name in CATS}
-SEC_OF_CAT = {key: sec for key, sec, _n in CATS}
+# 0.76: the second tab row (was "More"): every section one click away, Edit as easy to find as Create.
+CATS2 = (("origem", "origem", "Origin"), ("editar", "editar", "Edit"), ("deform", "deformar", "Deform"),
+         ("visual", "visual", "Display"), ("biblioteca", "biblioteca", "Library"))
+ALL_CATS = CATS + CATS2
+CAT_GLYPH = {"finish": "sec_acabamento", **{k: "sec_" + sec for k, sec, _n in CATS2 if k != "deform"}}
+CAT_OF_SEC = {sec: key for key, sec, _n in ALL_CATS}
+CAT_NAME = {sec: name for _k, sec, name in ALL_CATS}
+SEC_OF_CAT = {key: sec for key, sec, _n in ALL_CATS}
 DEFAULT_SEC = "criar"
 
 # ---------------------------------------------------------------------------
@@ -539,7 +543,7 @@ def toggle_more(area):
     st["a2_ul_glide"] = time.time()
     d = st.setdefault("a2_more", {})
     k = _akey(area)
-    d[k] = not d.get(k)
+    d[k] = (not d.get(k)) and bool(more_sections())   # 0.76: every section has a tab; More stays shut
     away = lambda sec: sec in st["float"] or sec in st["edge"]
     if d[k]:
         secs = more_sections()
@@ -581,7 +585,7 @@ def more_sections():
 
 
 def tab_sections():
-    return [sec for _k, sec, _n in CATS] + more_sections()
+    return [sec for _k, sec, _n in ALL_CATS] + more_sections()
 
 
 def shown_sections(context, area):
@@ -616,7 +620,7 @@ def sec_hex(sec):
 
 def fav_hex(sec_title):
     t = (sec_title or "").split("·")[0].strip().lower()
-    for _k, sec, name in CATS:
+    for _k, sec, name in ALL_CATS:
         if t == name.lower():
             return sec_hex(sec)
     for sec, (_n, title, _c) in SECTIONS.items():
@@ -966,6 +970,11 @@ def _tab_h(s):
     return S(TAB_H_COMPACT if "tabs" in _CUR else TAB_H, s)
 
 
+def tab_rows(s, compact=False):
+    """Height of the tab block: two rows (0.76: the second row replaced More), plus any More cell left over."""
+    return 2 * S(TAB_H_COMPACT if compact else TAB_H, s)
+
+
 def blocks(context, area, s, avail=None):
     """The panel's blocks top to bottom: [(name, height)], whole pixels. In a view too short for them all, the
     chrome folds (an empty favorites row goes, the Pivot captions, the tab labels, the History bar) until the
@@ -1012,7 +1021,7 @@ def _blocks(context, area, s, fl):
         out.append(("hud_off", S(28, s)))
     if "nofavs" not in fl:
         out.append(("favs", S(FAV, s)))
-    out.append(("tabs", S(TAB_H_COMPACT if "tabs" in fl else TAB_H, s)))
+    out.append(("tabs", tab_rows(s, "tabs" in fl)))
     _c, ch = _chips(context, area, iw, s)
     if ch:
         out.append(("chips", ch))
@@ -2493,41 +2502,49 @@ def _draw_favs(context, c, x, top, w, s):
 # ----- tabs ----------------------------------------------------------------
 
 def _tab_cells(x, w):
-    return split(x, w, len(CATS) + 1)
+    return split(x, w, len(CATS) + (1 if more_sections() else 0))
+
+
+def _tab_cells2(x, w):
+    return split(x, w, len(CATS2))
 
 
 def _draw_tabs(context, c, area, x, top, w, s):
+    """Two rows of tabs: Create · Curves · Cuts · Finish · Retopo · Measure, then Origin · Edit · Deform ·
+    Display · Library (0.76: no More drawer, every section one click away)."""
     p = P()
     shown = shown_sections(context, area)
     more = more_sections()
     th = _tab_h(s)
     ty = top - th
+    ty2 = ty - th
     cells = _tab_cells(x, w)
-    p.rr(x, ty, w, 1, 0, col("border"))
+    cells2 = _tab_cells2(x, w)
+    p.rr(x, ty2, w, 1, 0, col("border"))
     active = None
     global _TAB_NAMES_ALL
-    _TAB_NAMES_ALL = _tab_names_fit(cells[0][1], s) and drawer(area) is None
+    _TAB_NAMES_ALL = _tab_names_fit(min(cells[0][1], cells2[0][1]), s) and drawer(area) is None
     for i, (cat, sec, name) in enumerate(CATS):
         tx, tw_ = cells[i]
         if _tab(context, c, cat, sec, name, tx, ty, tw_, sec in shown, s):
-            active = (tx, tw_, sec_hex(sec))
-    tx, tw_ = cells[-1]
-    any_more = any(k in shown for k in more)
-    act_sec = next((k for k in shown if k in more), None)
-    hov = c.hit(tx, ty, tw_, th, ("a2_more",), clipped=False)
-    cc = hx(sec_hex(act_sec)) if any_more else (col("txt") if hov or more_open(area) else col("muted"))
-    _icon("More", tx + tw_ / 2, ty + th - S(8, s) - S(ICON_TAB, s) / 2, S(ICON_TAB, s), cc)
-    fs = S(FS_SM, s)
-    if "tabs" not in _CUR and (any_more or hov or _TAB_NAMES_ALL):
-        p.text(tx + tw_ // 2, ty + S(7, s), "More", fs if any_more else S(FS_XS, s), col("txt") if any_more else
-               (col("label") if hov else col("muted")), 'C')
-    if any_more:
-        active = (tx, tw_, sec_hex(act_sec))
-    if hov:
-        _tip("More sections", ", ".join(p.TAB_NAMES.get(k, SECTIONS[k][1]) for k in more), tx, ty)
-        _hover_tool("More", ", ".join(p.TAB_NAMES.get(k, SECTIONS[k][1]) for k in more))
+            active = (tx, tw_, sec_hex(sec), ty)
+    for i, (cat, sec, name) in enumerate(CATS2):
+        tx, tw_ = cells2[i]
+        if _tab(context, c, cat, sec, name, tx, ty2, tw_, sec in shown, s):
+            active = (tx, tw_, sec_hex(sec), ty2)
+    if more:                                      # a section added later (none today) still has a home
+        tx, tw_ = cells[-1]
+        any_more = any(k in shown for k in more)
+        act_sec = next((k for k in shown if k in more), None)
+        hov = c.hit(tx, ty, tw_, th, ("a2_more",), clipped=False)
+        cc = hx(sec_hex(act_sec)) if any_more else (col("txt") if hov or more_open(area) else col("muted"))
+        _icon("More", tx + tw_ / 2, ty + th - S(8, s) - S(ICON_TAB, s) / 2, S(ICON_TAB, s), cc)
+        if any_more:
+            active = (tx, tw_, sec_hex(act_sec), ty)
+        if hov:
+            _tip("More sections", ", ".join(p.TAB_NAMES.get(k, SECTIONS[k][1]) for k in more), tx, ty)
     if active:
-        _underline(area, active, ty, s, (x, ty, w))
+        _underline(area, active[:3], active[3], s, (x, active[3], w))   # a jump between rows, a glide within one
 
 
 def _underline(area, active, ty, s, row=None):
@@ -2609,10 +2626,14 @@ def _tab_names_fit(cell_w, s):
     p = P()
     fx = S(FS_XS, s)
     ws = []
-    for nm in [n for _k, _s, n in CATS] + ["More"]:
-        wn = p.tw(nm, fx)
-        ws.append(min(wn, max(wn - 0.6 * s * (len(nm) - 1), 0)) if wn > cell_w - S(2, s) else wn)
-    return all(ws[i] / 2 + ws[i + 1] / 2 <= cell_w - S(4, s) for i in range(len(ws) - 1))
+    ok_ = True
+    for row in (CATS, CATS2):
+        ws = []
+        for nm in [n for _k, _s, n in row]:
+            wn = p.tw(nm, fx)
+            ws.append(min(wn, max(wn - 0.6 * s * (len(nm) - 1), 0)) if wn > cell_w - S(2, s) else wn)
+        ok_ = ok_ and all(ws[i] / 2 + ws[i + 1] / 2 <= cell_w - S(4, s) for i in range(len(ws) - 1))
+    return ok_
 
 
 def _tab_spacing(name, tw_, s, size=None):

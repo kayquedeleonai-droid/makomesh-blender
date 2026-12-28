@@ -38,6 +38,11 @@ CARDS = (
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.76.0": ("Every tab one click away", [
+        "Tabs: two rows, no More: Origin, Edit, Deform, Display and Library sit under the first six.",
+        "Header: the wordmark reads MAKO Mesh, the first tool of the Mako Suite.",
+        "Measure: Photo References left the panel; Measure is real size, ruler and scale check.",
+    ]),
     "0.75.0": ("Less to learn, more to use", [
         "Focus: Suzanne and the Model Sheet left the panel; the ' keys are Blender's again.",
         "Cable: draws in empty space too (on the ground or at the 3D cursor's depth), no error.",

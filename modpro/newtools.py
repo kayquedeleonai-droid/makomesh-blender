@@ -718,7 +718,6 @@ LAYOUT = {
     ],
     "medida": [
         ("Measure", ["modpro.ruler", "modpro.set_real_size", "modpro.size_reference", "modpro.scale_check"]),
-        ("Photos", ["modpro.ref_add"]),
     ],
     "editar": [
         ("Model", ["modpro.edit_mesh", "modpro.extrude", "modpro.inset", "modpro.smart_inset", "modpro.bevel",
@@ -820,7 +819,7 @@ TAB_PURPOSE = {
     "cortes": "Cut holes, slots and panels into a part, then clean up",
     "acabamento": "Sharpen, bevel and SubD, then UVs, bake and export",
     "retopo": "Rebuild clean quads: draw by hand or automatic, then check",
-    "medida": "Real size, ruler and reference photos",
+    "medida": "Real size, ruler and scale check",
     "editar": "Edit Mode tools: extrude, inset, loops, merge, marks",
     "deformar": "Bend, taper, twist, lattice, radial array",
     "origem": "Place, align and distribute parts",

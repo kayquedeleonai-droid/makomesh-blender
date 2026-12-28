@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.76.0
+
+- **Two rows of tabs, no More**: Create · Curves · Cuts · Finish · Retopo · Measure, then Origin · Edit · Deform · Display · Library. Every section is one click away.
+- **MAKO Mesh** in the header: the first tool of the Mako Suite.
+- **Measure, simpler**: Photo References left the panel. Measure is real size, ruler and scale check.
+
 ## 0.75.0
 
 - **Less to learn**: Suzanne and the Model Sheet (Sheet Rig) left the panel, the palette, the tour and the shortcut sheet; the Sheet's ' keys no longer take keys from Blender. (Files that already have a sheet still open.) The tour's fourth card is now Cuts & finish.
