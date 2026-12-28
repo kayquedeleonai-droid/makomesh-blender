@@ -38,6 +38,12 @@ CARDS = (
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.77.0": ("A History you can trust", [
+        "History: Round Hole, Extrude and Boolean Cleanup rebuild the same every time; bevels keep all their edges.",
+        "Support Loops: no more collapsed loops, stray points or zero-area faces at tight corners.",
+        "Edit Mode: changing a step keeps your own selection; a step that broke says failed, with the reason.",
+        "Clear Sharp: hovering it no longer removes Sharpen's modifiers; Unlock keeps the picked step.",
+    ]),
     "0.76.0": ("Every tab one click away", [
         "Tabs: two rows, no More: Origin, Edit, Deform, Display and Library sit under the first six.",
         "Header: the wordmark reads MAKO Mesh, the first tool of the Mako Suite.",

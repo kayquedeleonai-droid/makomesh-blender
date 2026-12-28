@@ -101,7 +101,11 @@
 </tr>
 <tr>
 <td>Delete it</td>
-<td>Its <strong>×</strong> (shows on hover) · right-click it · <span class="kc"><kbd>Del</kbd></span> or <span class="kc"><kbd>X</kbd></span> over it</td>
+<td>Its <strong>×</strong> (shows on hover) · <span class="kc"><kbd>Del</kbd></span> or <span class="kc"><kbd>X</kbd></span> over it</td>
+</tr>
+<tr>
+<td>More options</td>
+<td>Right-click a step: Rename, Bake up to Here, Unlock…</td>
 </tr>
 <tr>
 <td>Reorder</td>
@@ -121,7 +125,7 @@
 </tr>
 <tr>
 <td>Bake and clear</td>
-<td><strong>Delete History</strong> keeps the mesh as it is and clears the steps. It asks once more: click again within three seconds.</td>
+<td><strong>Delete History</strong> keeps the mesh as it is and clears the steps. It asks once more: click again within five seconds.</td>
 </tr>
 </tbody>
 </table></div>
@@ -162,7 +166,7 @@
 <li>Seams, sharp edges, creases, bevel weights and smooth shading become <strong>Manual edit (marks)</strong>.</li>
 <li>A topology change made with Blender's tools (delete, knife, loop cut…) becomes a new base: the steps before it are <strong>locked</strong>. A lock and a divider show it, and a chip offers <strong>Unlock</strong>. Steps can't be moved across a lock.</li>
 </ul>
-<aside class="co co-warn"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L21.5 20h-19Z M12 10v4.5 M12 17.3v.1"/></svg><b>A step drawn in red</b></div><p>It was skipped because the selection it needs couldn't be found any more (usually after a topology change before it). Click it to see the message; change or delete it.</p></aside>
+<aside class="co co-warn"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L21.5 20h-19Z M12 10v4.5 M12 17.3v.1"/></svg><b>A step drawn in red</b></div><p>It was skipped because the selection it needs couldn't be found any more (usually after a topology change before it). Click it to see the message; change or delete it. Its tag tells which: <strong>not found</strong> (its faces or edges are gone) or <strong>failed</strong> (they were found, but the tool didn't work after an earlier change, e.g. an Inset that no longer fits).</p></aside>
 <h2 id="copies-and-linked-parts"><a class="anchor" href="#copies-and-linked-parts" aria-hidden="true">#</a>Copies and linked parts</h2>
 <p><span class="kc"><kbd>Shift</kbd><kbd>D</kbd></span> copies get their own History. <span class="kc"><kbd>Alt</kbd><kbd>D</kbd></span> linked duplicates share one History, like instances: change a step on one and all of them follow.</p>
 <h2 id="how-to"><a class="anchor" href="#how-to" aria-hidden="true">#</a>How to…</h2>

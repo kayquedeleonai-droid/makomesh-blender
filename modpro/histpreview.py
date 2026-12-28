@@ -52,8 +52,10 @@ def compute(obj, i):
     mods = H.mods_snapshot(obj)            # steps that drive modifiers (Sharpen, Variable Bevel...) set them
     prev = H._guard
     H._guard = True
+    skipped = False
     try:
         bm = H.replay_to_bm(obj, upto=i + 1)
+        skipped = h.steps[i].enabled and h.steps[i].broken
     finally:
         H._guard = prev
         try:                               # a preview must not leave marks: broken flags and modifiers back
@@ -72,7 +74,7 @@ def compute(obj, i):
             tris = [tuple(l.vert.co) for tri in loops for l in tri]
         edges = [tuple(v.co) for e in bm.edges for v in e.verts]
         data = dict(tris=tris, edges=edges, verts=len(bm.verts), faces=len(bm.faces), name=name, locked=False,
-                    step=i, total=n)
+                    step=i, total=n, off=not h.steps[i].enabled, skipped=skipped)
     finally:
         bm.free()
     return data
@@ -235,6 +237,10 @@ def label_text(data):
     head = f"Step {data['step'] + 1} of {data['total']} · {data['name']}"
     if data.get("locked"):
         return head + " · locked (before a hand edit): no preview"
+    if data.get("off"):                     # the ghost is the part without it: say so
+        head += " · off (shown without it)"
+    elif data.get("skipped"):
+        head += " · skipped (shown without it)"
     return head + f" · {data['faces']:,} faces"
 
 

@@ -3323,7 +3323,8 @@ def _history_height(context, w, s):
         return 0        # header only: "no steps yet"
     from . import history
     extra = 0
-    if 0 <= h.active < n and _sel_mod(o) is None and (history.is_locked(h, h.active) or h.steps[h.active].broken):
+    if 0 <= h.active < n and _sel_mod(o) is None and (history.is_locked(h, h.active) or
+                                                      (h.steps[h.active].broken and h.steps[h.active].enabled)):
         extra = 30 * s
     total = n + 1 + nm
     k = min(total, HIST_MAX_ROWS)
@@ -3630,7 +3631,7 @@ def _draw_history(context, c, x, top, w, s):
         col = TXT if sel else MUTED
         text(rx + 46 * s, yy + 8 * s, wrap(name, 9.5 * s, rw - 110 * s, 1)[0], 9.5 * s,
              col if a == 1.0 else DIM)
-        tag = "locked" if locked else ("not found" if broken and enabled else "")
+        tag = "locked" if locked else (history.broken_word(h, idx) if broken and enabled else "")
         if not tag and op_ == 'MOVE':
             tag = _move_kind(h.steps[idx])
         show_x = idx >= 0 and (hov or sel)
@@ -3671,9 +3672,10 @@ def _draw_history(context, c, x, top, w, s):
                      ("hist", 'UNLOCK'), s, hexc("f87171")):
                 state["tip"] = ("Locked", history.lock_reason(h, h.active) + " (right-click the step)", x, yy)
             yy -= 4 * s
-        elif h.steps[h.active].broken:
+        elif h.steps[h.active].broken and h.steps[h.active].enabled:
             yy -= 26 * s
-            text(x + w / 2, yy + 8 * s, "Not found after an earlier change · skipped", 9 * s, hexc("f87171"), 'C')
+            text(x + w / 2, yy + 8 * s, "Didn't work after an earlier change · skipped" if history.failed_there(
+                h, h.active) else "Not found after an earlier change · skipped", 9 * s, hexc("f87171"), 'C')
             yy -= 4 * s
     # buttons: the step's actions, then (a row of its own) the part's whole history
     yy -= 26 * s
@@ -4632,7 +4634,9 @@ def _hist_sig(context):
         steps = tuple((s.name, s.enabled if hasattr(s, "enabled") else True, getattr(s, "broken", False))
                       for s in h.steps)
         from . import history as _H
-        return (o.name, steps, h.active, _H.last_checkpoint(h), tuple((m.name, m.show_viewport) for m in _hist_mods(o)),
+        failed = tuple(i for i in range(len(h.steps)) if h.steps[i].broken and _H.failed_there(h, i))
+        return (o.name, steps, failed, h.active, _H.last_checkpoint(h),
+                tuple((m.name, m.show_viewport) for m in _hist_mods(o)),
                 getattr(_sel_mod(o), "name", ""), o.modpro.kind if hasattr(o, "modpro") else "")
     except (AttributeError, ReferenceError):
         return None
@@ -7193,7 +7197,7 @@ def _hist_drop(context, key, idx, ly):
             bpy.ops.ed.undo_push(message=f"Move History step to {h.active + 1}")
         except RuntimeError:
             pass
-    toast(f"Step moved to {h.active + 1}")
+        toast(f"Step moved to {h.active + 1}")  # (not when nothing moved: the reason's toast stays)
 
 
 def _windows_missing():

@@ -29,12 +29,13 @@ Click the **History** bar at the bottom of the panel to open the card. Rows are 
 | Change a step | Click it: its values open in the **balloon** next to the part |
 | Preview a step | Hover it: a ghost shows the part as it was right after that step |
 | Turn it off | Its eye |
-| Delete it | Its **×** (shows on hover) · right-click it · [[Del]] or [[X]] over it |
+| Delete it | Its **×** (shows on hover) · [[Del]] or [[X]] over it |
+| More options | Right-click a step: Rename, Bake up to Here, Unlock… |
 | Reorder | Drag the row by its grip, or **Move Up** / **Move Down** in the toolbar |
 | Repeat it | **Copy** in the toolbar |
 | Put it on other parts | Select them, make this part active, then **Copy to selected** |
 | Keep a hand edit as a step | **Record** turns what you did by hand into a step |
-| Bake and clear | **Delete History** keeps the mesh as it is and clears the steps. It asks once more: click again within three seconds. |
+| Bake and clear | **Delete History** keeps the mesh as it is and clears the steps. It asks once more: click again within five seconds. |
 
 For a modifier row, Up / Down / Copy / Delete act on the modifier, its eye hides it, and **Apply** makes it part of the mesh.
 
@@ -60,7 +61,7 @@ You can still model by hand between steps. Mako records it:
 - A topology change made with Blender's tools (delete, knife, loop cut…) becomes a new base: the steps before it are **locked**. A lock and a divider show it, and a chip offers **Unlock**. Steps can't be moved across a lock.
 
 :::warn title="A step drawn in red"
-It was skipped because the selection it needs couldn't be found any more (usually after a topology change before it). Click it to see the message; change or delete it.
+It was skipped because the selection it needs couldn't be found any more (usually after a topology change before it). Click it to see the message; change or delete it. Its tag tells which: **not found** (its faces or edges are gone) or **failed** (they were found, but the tool didn't work after an earlier change, e.g. an Inset that no longer fits).
 :::
 
 ## Copies and linked parts

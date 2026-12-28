@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.77.0
+
+- **History rebuilds the same every time**: Round Hole / Circle, Extrude edge order and Boolean Cleanup no longer depend on memory order.
+- **Edge steps find all their edges again**: a Bevel on 35 edges no longer comes back on 13 after an earlier change.
+- **Support Loops**: no collapsed loops next to straight non-hard edges, one tiny corner no longer shrinks every loop, no stray points or zero-area faces.
+- **Edit Mode**: changing a step keeps your selection.
+- **Card**: a step whose tool broke shows *failed* (with the reason) instead of *not found*; off and skipped ghosts say so; Unlock keeps the picked step; Clear Sharp hover keeps Sharpen's modifiers; clearer lock toasts.
+- Manual: History page updated (right-click menu, five-second Delete History, failed tag).
+
 ## 0.76.0
 
 - **Two rows of tabs, no More**: Create · Curves · Cuts · Finish · Retopo · Measure, then Origin · Edit · Deform · Display · Library. Every section is one click away.

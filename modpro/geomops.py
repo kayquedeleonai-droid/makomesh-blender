@@ -136,12 +136,12 @@ def _region_loops(bm):
         order, prev, cur = [start], None, start
         while True:
             nxt = None
-            for e in adj[cur]:
-                if e in comp:
-                    o = e.other_vert(cur)
-                    if o is not prev and o not in order:
-                        nxt = o
-                        break
+            cands = [e.other_vert(cur) for e in adj[cur] if e in comp]
+            cands = [o for o in cands if o is not prev and o not in order]
+            if cands:
+                # the edge list is in memory order (it changes between rebuilds): on a closed loop the start has
+                # two ways to go, take the same one every time (else Round Hole / Circle come out another way)
+                nxt = min(cands, key=_vkey) if len(cands) > 1 else cands[0]
             if nxt is None:
                 break
             order.append(nxt)
@@ -978,12 +978,15 @@ def hard_edges(bm, angle):
     return out
 
 
-def _support_room(edges):
-    """How far (perpendicular to the edge) a support loop can go from the hard `edges` before it meets the next
-    vertex, or the loop coming from a hard edge on the other side (then half way). None: no limit found."""
+def _support_rooms(edges):
+    """For each hard edge: how far (perpendicular to it) a support loop can go before it meets the next vertex, or
+    the loop coming from a hard edge on the other side (then half way). Edges with no limit found are left out."""
     hard = set(edges)
     hv = {v for e in edges for v in e.verts}
-    best = None
+    rooms = {}
+
+    def put(e, r):
+        rooms[e] = r if e not in rooms else min(rooms[e], r)
     for h in edges:
         d = h.verts[1].co - h.verts[0].co
         if d.length < 1e-12:
@@ -996,11 +999,11 @@ def _support_room(edges):
                 w = e.other_vert(v)
                 u = w.co - v.co
                 perp = (u - d * u.dot(d)).length
-                if perp < 1e-12:
-                    continue
+                if perp < max(1e-12, 1e-3 * u.length):
+                    continue      # in line with the hard edge (a straight run that isn't hard): the loop doesn't slide on it
                 if w in hv:
                     perp *= 0.5
-                best = perp if best is None else min(best, perp)
+                put(h, perp)
     # a face held by hard edges on several sides (a corner patch): its loops meet near its inner centre
     for f in {f for e in edges for f in e.link_faces}:
         fh = [e for e in f.edges if e in hard]
@@ -1010,8 +1013,39 @@ def _support_room(edges):
         if per > 1e-12:
             r = 2.0 * f.calc_area() / per
             if r > 1e-12:
-                best = r if best is None else min(best, r)
-    return best
+                for e in fh:
+                    put(e, r)
+    return rooms
+
+
+def _support_room(edges):
+    """The smallest room of the hard edges (None: no limit found)."""
+    rooms = _support_rooms(edges)
+    return min(rooms.values()) if rooms else None
+
+
+def _weld_is_clean(bm, verts, dist):
+    """True when welding verts (within dist) leaves no edge with more than two faces (tried on a copy)."""
+    co = {}
+    dup = False
+    for v in verts:
+        k = tuple(round(c / dist) for c in v.co)
+        if k in co:
+            dup = True
+            break
+        co[k] = v
+    if not dup:
+        return False                      # nothing on top of each other: nothing to weld
+    bm.verts.index_update()
+    idx = [v.index for v in verts]
+    t = bm.copy()
+    try:
+        t.verts.ensure_lookup_table()
+        before = sum(1 for e in t.edges if len(e.link_faces) > 2)
+        bmesh.ops.remove_doubles(t, verts=[t.verts[i] for i in idx], dist=dist)
+        return sum(1 for e in t.edges if len(e.link_faces) > 2) <= before
+    finally:
+        t.free()
 
 
 def support(bm, p):
@@ -1025,7 +1059,19 @@ def support(bm, p):
     offset, otype = (getattr(p, "support_frac", 0.1) * 100.0, 'PERCENT') if rel else (p.support_width, 'OFFSET')
     # Bevel's clamp_overlap stops the loops exactly where they meet: on a narrow face between two hard edges (a
     # chamfer from an earlier Bevel) that leaves zero-length edges and zero-area faces. Stop them short instead.
-    room = _support_room(edges)
+    rooms = _support_rooms(edges)
+    if not rel and rooms:
+        # a near-degenerate spot (two points almost on top of each other after earlier steps) leaves room for a
+        # loop a thousandth of the width asked: it can't hold one there, so those edges get none (the loops
+        # used to shrink to that size on the whole part: hundreds of points almost on top of each other)
+        tiny = {e for e, r in rooms.items() if r < 0.01 * offset}
+        if tiny:
+            edges = [e for e in edges if e not in tiny]
+            if not edges:
+                return False
+            geom = list(dict.fromkeys(v for e in edges for v in e.verts)) + edges
+            rooms = {e: r for e, r in rooms.items() if e not in tiny}
+    room = min(rooms.values()) if rooms else None
     if room is not None:
         offset = min(offset, 45.0) if rel else min(offset, 0.9 * room)
     res = bmesh.ops.bevel(bm, geom=geom, offset=offset, offset_type=otype, profile_type='SUPERELLIPSE',
@@ -1035,7 +1081,17 @@ def support(bm, p):
                           vmesh_method='ADJ')
     if not res['faces']:
         return False
-    select_only(bm, faces=res['faces'])
+    # where a loop could not move at all (a corner squeezed by its neighbours) Bevel leaves points on top of each
+    # other and flat faces between them: weld those (the loops elsewhere are untouched)
+    dist = max(min(offset if otype == 'OFFSET' else 1e-3, 1e-3) * 1e-3, 1e-7)
+    bm.verts.index_update()
+    vs = sorted({v for f in res['faces'] if f.is_valid for v in f.verts}, key=lambda v: v.index)   # not set order
+    if vs and _weld_is_clean(bm, vs, dist):
+        bmesh.ops.remove_doubles(bm, verts=vs, dist=dist)
+    faces = [f for f in res['faces'] if f.is_valid]
+    if not faces:
+        return False
+    select_only(bm, faces=faces)
     return True
 
 

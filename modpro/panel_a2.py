@@ -3209,7 +3209,7 @@ def _hist_rows(o):
                              else "original mesh"), "proc", True, False, False, "")]
     for i, st in enumerate(h.steps):
         locked = history.is_locked(h, i)
-        tag = "locked" if locked else ("not found" if st.broken and st.enabled else "")
+        tag = "locked" if locked else (history.broken_word(h, i) if st.broken and st.enabled else "")
         if not tag and st.op == 'MOVE':
             tag = p._move_kind(st)
         rows.append((i, st.name, GO.ICONS.get(st.op, "proc"), st.enabled, locked, st.broken, tag))
@@ -3234,7 +3234,8 @@ def _hist_card_h(context, o, s):
     k = min(total, p.HIST_MAX_ROWS)
     body = S(4, s) + k * S(HROW_A2, s) + (S(16, s) if total > p.HIST_MAX_ROWS else 0)
     from . import history
-    if 0 <= h.active < n and p._sel_mod(o) is None and (history.is_locked(h, h.active) or h.steps[h.active].broken):
+    if 0 <= h.active < n and p._sel_mod(o) is None and (history.is_locked(h, h.active) or
+                                                        (h.steps[h.active].broken and h.steps[h.active].enabled)):
         body += S(30, s)
     body += S(8, s) + S(HTOOL, s) + S(6, s) + S(14, s) + S(8, s)
     return head + body
@@ -3401,7 +3402,8 @@ def _draw_hist_card(context, c, o, x, top, w, s):
                 _tip("Locked", history.lock_reason(h, h.active) + " (right-click the step)", x + S(8, s), yy)
         elif h.steps[h.active].broken and h.steps[h.active].enabled:
             yy -= S(30, s)
-            msg_ = "Not found after an earlier change · skipped"
+            msg_ = ("Didn't work after an earlier change · skipped" if history.failed_there(h, h.active) else
+                    "Not found after an earlier change · skipped")
             p.text(x + w // 2, base(yy, S(30, s), fs), _cut(msg_, fs, w - S(16, s)), fs, hx(G["danger"]), 'C')
             if c.hit(x, yy, w, S(30, s), ("hist_blocked", history.status(h, h.active)[1]), clipped=False):
                 _tip("Step skipped", history.status(h, h.active)[1], x, yy)

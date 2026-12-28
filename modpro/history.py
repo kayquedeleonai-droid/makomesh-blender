@@ -442,7 +442,10 @@ def _match_np(pts, recs, extra, normalized, lo, size, tol):
     return out
 
 
-def restore(bm, packed, out=None):
+def restore(bm, packed, out=None, need=None):
+    """Select again what a step was applied to. Exact places first; when an earlier step changed the part, the
+    places relative to its box, for the kind of element the step works on (need: 'FACE', 'EDGE' / 'LOOP', 'VERT'
+    or None / 'ANY': faces if any were selected, else edges, else points)."""
     import numpy as np
     d = _unpack(packed)
     if d is None:
@@ -485,28 +488,45 @@ def restore(bm, packed, out=None):
 
     diag = max(float(np.sqrt((size ** 2).sum())), 1e-6)
     tight = diag * 1e-4
+    # the kind of element the step works on, for the relative pass: an edge step whose edges happened to close
+    # a face was found back by that face alone (its other edges were lost: a Bevel on 35 edges came back on 13)
+    # (the faces alone are still tried when its own elements can't all be found)
+    usual = "f" if d["f"] else ("e" if d["e"] else "v")
+    mains = [usual]
+    if need == 'EDGE' and d["e"] and usual != "e":
+        mains = ["e", usual]
+    elif need == 'VERT' and d["v"] and usual != "v":
+        mains = ["v", usual]
     sel = None
-    for normalized, tf, te, tv in ((False, tight, tight, tight), (True, 0.35, 0.3, 0.2)):
-        faces = _match_np(fc, d["f"], face_extra, normalized, lo, size, tf)
+    flush = False
+    passes = [(False, None)] + [(True, m) for m in mains]
+    for (normalized, main), (tf, te, tv) in zip(passes, [(tight, tight, tight)] + [(0.35, 0.3, 0.2)] * len(mains)):
+        # posicao exata: restaura tudo (faces, arestas e vertices marcados)
+        # posicao relativa: so o principal (o que o passo usa)
+        faces = _match_np(fc, d["f"], face_extra, normalized, lo, size, tf) \
+            if (not normalized or main == "f") else []
         if faces is None:
             continue
-        # posicao exata: restaura tudo (faces, arestas e vertices marcados)
-        # posicao relativa: so o principal (faces, senao arestas, senao vertices)
         edges = _match_np(em, d["e"], edge_extra, normalized, lo, size, te) \
-            if (not normalized or not d["f"]) else []
+            if (not normalized or main == "e") else []
         if edges is None:
             continue
         verts = _match_np(co, d["v"], lambda i, r: 0.0, normalized, lo, size, tv) \
-            if (not normalized or (not d["f"] and not d["e"])) else []
+            if (not normalized or main == "v") else []
         if verts is None:
             continue
         sel = (faces, edges, verts)
+        flush = normalized and main == "e" and bool(d["f"])
         break
     if sel is None:
         return False
     bm.verts.ensure_lookup_table()
     bm.edges.ensure_lookup_table()
     bm.faces.ensure_lookup_table()
+    if flush:
+        # the faces those edges close were selected too (edge select mode flushes up): select them again
+        es = {bm.edges[i] for i in sel[1]}
+        sel = ([i for i, f in enumerate(bm.faces) if all(e in es for e in f.edges)], sel[1], sel[2])
     if out is not None:
         out[:] = [list(sel[0]), list(sel[1]), list(sel[2])]
     return _select_idx(bm, *sel)
@@ -569,6 +589,32 @@ def _base_bm(obj):
 
 
 _prefix = {}        # part -> (key, step index, bmesh): the part as it is just before its selected step
+_failed = {}        # part -> {step index}: skipped steps whose elements were found but the action failed there
+
+
+def _set_failed(obj, i, failed):
+    try:
+        k = obj.as_pointer()
+    except ReferenceError:
+        return
+    s = _failed.get(k)
+    if failed:
+        _failed.setdefault(k, set()).add(i)
+    elif s is not None:
+        s.discard(i)
+
+
+def failed_there(h, index):
+    """True when skipped step index was found but its action didn't work there (vs. not found at all)."""
+    try:
+        return index in _failed.get(h.id_data.as_pointer(), ())
+    except (AttributeError, ReferenceError):
+        return False
+
+
+def broken_word(h, index):
+    """The tag of a skipped step: 'not found' or 'failed'."""
+    return "failed" if failed_there(h, index) else "not found"
 
 
 def _step_key(st):
@@ -599,6 +645,8 @@ def _start_key(obj, h, ck):
     m = obj.matrix_world.to_3x3()
     return (k, tuple(round(c, 6) for row in m for c in row))
 
+
+_STRIP_STEPS = {'MM_WIDTH', 'MM_FILLET', 'MM_CHAMFER', 'MM_UNCHAMFER'}    # To Fillet / To Chamfer / Unchamfer / Strip Width
 
 # steps that only move points or set marks / weights: the order of the elements stays as it was
 _KEEPS_ORDER = {'MOVE', 'MARK', 'FLATTEN', 'STRAIGHTEN', 'RELAX', 'EDGE_FLOW', 'BEND', 'VBEVEL', 'SHARP_CLEAR'}
@@ -710,6 +758,23 @@ def canonical_order(bm):
             apply(bm.edges, eo)
         if nf:
             apply(bm.faces, fo)
+        if ne:
+            # the way each edge runs (its first / second vertex) is also memory order after some operators
+            # (Extrude): the lower-numbered vertex goes first, else a later Bevel / Support can pick other faces'
+            # smooth flags or come out another way on a rebuild
+            er = vrank[ev]
+            if (er[:, 0] > er[:, 1]).any():
+                bm.verts.index_update()
+                bm.edges.index_update()
+                bm.faces.index_update()
+                bm.to_mesh(me)
+                ev2 = np.empty(ne * 2, np.int32)
+                me.edges.foreach_get("vertices", ev2)
+                ev2 = ev2.reshape(-1, 2)
+                ev2.sort(axis=1)
+                me.edges.foreach_set("vertices", ev2.ravel())
+                bm.clear()
+                bm.from_mesh(me)
     finally:
         me.clear_geometry()
 
@@ -771,6 +836,7 @@ def replay_to_bm(obj, upto=None):
         if not on:
             continue
         ok = False
+        found = True
         if st.op not in _KEEPS_ORDER and (i < last_on or (snap is not None and snap > i)):
             number_elements(bm)         # its input numbered: what was there keeps its order afterwards
         bm.normal_update()          # a step before may leave new faces without normals (garbage, not zero):
@@ -780,14 +846,19 @@ def replay_to_bm(obj, upto=None):
             else:
                 G.ensure_layers(bm, st)     # layers first: a new layer invalidates element references
                 if G.NEEDS.get(st.op) is None or (st.op == 'SUPPORT' and st.support_auto):
-                    ok = G.apply(st.op, bm, st)
+                    if st.op in _STRIP_STEPS and '"seeds"' not in (st.data or ""):
+                        # a strip step without its own record of the strip (made on a mesh with shape keys,
+                        # or by an older version) works on the selection: its own, not the one the step
+                        # before it left
+                        found = restore(bm, st.sel, None, 'FACE')
+                    ok = G.apply(st.op, bm, st) if found else False
                 else:
                     c = _prefix.get(obj.as_pointer()) if i == snap else None
                     if c is not None and c[1] == i and len(c) > 3 and c[3] is not None and c[3][0] == st.sel:
                         found = _select_idx(bm, *c[3][1])
                     else:
                         got = []
-                        found = restore(bm, st.sel, got)
+                        found = restore(bm, st.sel, got, G.NEEDS.get(st.op))
                         if found and c is not None and c[1] == i:
                             _prefix[obj.as_pointer()] = c[:3] + ((st.sel, got),)
                     if found:
@@ -797,6 +868,7 @@ def replay_to_bm(obj, upto=None):
             ok = False
         if st.op not in _KEEPS_ORDER:
             det = False
+        _set_failed(obj, i, not ok and found and st.op != 'MOVE')
         if st.broken != (not ok):
             st.broken = not ok
     drop_numbers(bm)
@@ -921,6 +993,7 @@ def write_bm(obj, bm):
         crease.reapply_bm(obj, bm)      # crease sets come back on every rebuilt mesh
     me = obj.data
     if obj.mode == 'EDIT':
+        bm.select_flush(True)           # as Edit Mode shows it (the result saved next has the same selection)
         tmp = _tmp_mesh()
         bm.to_mesh(tmp)
         be = bmesh.from_edit_mesh(me)
@@ -954,10 +1027,13 @@ def replay(obj, check_manual=True):
     try:
         if check_manual:
             record_manual(obj)
+        user_sel = _user_selection(obj)
         bm = replay_to_bm(obj)
         if bm is None:
             return False
         write_bm(obj, bm)               # crease sets are written into bm first, so the result saved has them
+        if user_sel is not None:
+            _reselect(obj, user_sel)
         save_result(obj, bm)
         bm.free()
         reconcile_mods(obj)
@@ -970,6 +1046,42 @@ def replay(obj, check_manual=True):
     except Exception:
         pass
     return True
+
+
+def _user_selection(obj):
+    """In Edit Mode, what the user selected by hand since the last rebuild (packed like a step's selection), or None
+    when the selection is still the one the last step left (then the rebuild's own selection is the right one)."""
+    if obj.mode != 'EDIT':
+        return None
+    h = hist(obj)
+    me = h.result_mesh
+    if me is None:
+        return None
+    try:
+        be = bmesh.from_edit_mesh(obj.data)
+    except (ValueError, RuntimeError):
+        return None
+    if (len(be.verts), len(be.edges), len(be.faces)) != (len(me.vertices), len(me.edges), len(me.polygons)):
+        return None
+    import numpy as np
+    for seq, data in ((be.verts, me.vertices), (be.edges, me.edges), (be.faces, me.polygons)):
+        a = np.zeros(len(data), bool)
+        data.foreach_get("select", a)
+        if a.tolist() != [x.select for x in seq]:
+            return capture(be)
+    return None
+
+
+def _reselect(obj, packed):
+    """Select again, on the rebuilt part, what the user had selected (found by place like a step's selection);
+    when it can't all be found the rebuild's own selection stays."""
+    be = bmesh.from_edit_mesh(obj.data)
+    keep = ([i for i, x in enumerate(be.verts) if x.select], [i for i, x in enumerate(be.edges) if x.select],
+            [i for i, x in enumerate(be.faces) if x.select])
+    if not restore(be, packed):
+        _select_idx(be, keep[2], keep[1], keep[0])
+    be.select_flush_mode()
+    bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
 
 
 def _holders(me, obj, attr):
@@ -1427,7 +1539,7 @@ def lock_reason(h, index):
     ck = last_checkpoint(h)
     if 0 <= index < ck:
         return (f"Locked: step {ck + 1} is a hand edit that changed the topology, so the steps before it can't be "
-                f"rebuilt. Unlock drops that hand edit; Bake up to here keeps the mesh and starts the History there")
+                f"rebuilt. Unlock drops that hand edit; Bake up to Here keeps the mesh and starts the History there")
     return ""
 
 
@@ -1440,6 +1552,10 @@ def status(h, index):
     if not st.enabled:
         return "off", "Turned off: the part is rebuilt without it (click the eye to turn it back on)"
     if st.broken:
+        if failed_there(h, index):
+            return "failed", ("Skipped: it was found, but the action doesn't work there any more after an earlier "
+                              "change (the place got too small, too thin...). Change its values or the earlier step "
+                              "back, or delete it")
         return "not found", ("Skipped: what it was applied to isn't there any more (an earlier step changed it). "
                              "Change the earlier step back, or delete this one")
     return "", ""
@@ -1466,6 +1582,18 @@ def mods_snapshot(obj):
                     getattr(p, "array_length", 0) else v
             except Exception:
                 pass
+        idp = {}
+        try:
+            keys = list(m.keys()) if m.type == 'NODES' else []
+        except TypeError:
+            keys = []
+        for k in keys:                         # a Geometry Nodes modifier's inputs live in ID properties
+            try:
+                v = m[k]
+                idp[k] = v.to_list() if hasattr(v, "to_list") else (v.to_dict() if hasattr(v, "to_dict") else v)
+            except Exception:
+                pass
+        vals["\0idp"] = idp
         snap.append((m.name, m.type, vals))
     return snap, (list(obj["mako_step_off"]) if "mako_step_off" in obj else None)
 
@@ -1478,9 +1606,32 @@ def mods_restore(obj, snap):
             obj.modifiers.remove(m)
     for k, (name, typ, vals) in enumerate(mods):
         m = obj.modifiers.get(name)
-        if m is None:
-            continue            # removed by the replay: can't come back exactly (never seen in practice)
+        if m is None or m.type != typ:
+            # removed by the replay (a preview up to a Clear Sharp step takes Sharpen's modifiers off): made again
+            # with the values it had (put back in its place below)
+            if m is not None:
+                obj.modifiers.remove(m)
+            try:
+                m = obj.modifiers.new(name, typ)
+            except (RuntimeError, TypeError):
+                continue
+            if m is None:
+                continue
+            m.name = name
+            if typ == 'NODES' and vals.get("node_group") is not None:
+                try:
+                    m.node_group = vals["node_group"]
+                except Exception:
+                    pass
+        for key, v in vals.get("\0idp", {}).items():
+            try:
+                if m.get(key) != v and not (hasattr(m.get(key), "to_list") and m[key].to_list() == v):
+                    m[key] = v
+            except Exception:
+                pass
         for key, v in vals.items():
+            if key == "\0idp":
+                continue
             try:
                 if getattr(m, key) != v and not (isinstance(v, tuple) and tuple(getattr(m, key)) == v):
                     setattr(m, key, v)
@@ -1745,6 +1896,8 @@ class MODPRO_OT_hist(bpy.types.Operator):
             h.steps.remove(j)
             if me is not None and me.users == 0:
                 bpy.data.meshes.remove(me)
+            if i > j:
+                i -= 1                  # the picked step moved up one place: keep it picked
             h.active = min(max(i, -1), len(h.steps) - 1)
             replay(obj, check_manual=False)
             self.report({'INFO'}, "Unlocked: the earlier steps can be edited again")

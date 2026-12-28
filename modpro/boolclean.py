@@ -398,7 +398,8 @@ def boolean_cleanup(bm, p):
         if hard or (lay is not None and e[lay] > 0) or not e.is_manifold:
             seam_v.update(e.verts)
     if seam_v and seam_d > p.clean_dist:
-        st["seam"] = weld_doubles(bm, list(seam_v), seam_d)
+        bm.verts.index_update()
+        st["seam"] = weld_doubles(bm, sorted(seam_v, key=lambda v: v.index), seam_d)   # same order every rebuild
     eps_a, eps_h = (size * 1e-5) ** 2, size * 1e-5
     s0 = len(_slivers(bm, eps_a, eps_h))
     ne = len(bm.edges)
