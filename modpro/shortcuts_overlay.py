@@ -118,18 +118,7 @@ def build_sections(context):
         ("Enter / Esc", "Finish", edit_, False),
     ]))
 
-    sheet_on = _has_sheet(context) or _sheet_editor_on()
-    ed = _sheet_editor_on()
-    out.append(dict(key="sheet", title="Sheet Rig", icon="Scale Ref", focus=sheet_on, note="", items=[
-        ("'", "Hide / show the sheet in this view", sheet_on, False),
-        ("Shift+'", "Depth: behind / depth / over", sheet_on, False),
-        ("Ctrl+'", "Split editor: corners, views, lines", sheet_on, False),
-        ("Tab", "Editor: next view", ed, False),
-        ("F / X", "Editor: flip · remove view", ed, False),
-        ("Wheel / MMB", "Editor: zoom · pan", ed, False),
-        ("M / C", "Scaling: mode · pivot", sheet_on, False),
-        ("Enter / Esc", "Apply · cancel", sheet_on, False),
-    ]))
+    # 0.75: the Sheet Rig is out of the panel (and its keys are off), so it has no group here
 
     out.append(dict(key="tools", title="Inside tools", icon="Inset", focus=edit_, note="", items=[
         ("B / I", "Smart Inset: region ↔ individual (Spread is the default)", edit_, False),

@@ -314,8 +314,8 @@ def rebuild(obj, context=None):
             pts = hang(a0, a1, b1, b0, length, cab.segments, cols, r, floor=fl)
             pts = [a0, a0.lerp(a1, 0.5)] + pts[1:-1] + [b0.lerp(b1, 0.5), b0]
             pts = _smooth(pts, 3)
+            keep = 6                    # the straight end stubs stay as they are
             if cols:                    # the smooth curve may cut a corner between sim points: push it out too
-                keep = 6
                 for _pass in range(2):
                     for i in range(keep, len(pts) - keep):
                         pts[i] = _push_out(pts[i], cols, r * 1.03)
@@ -484,7 +484,12 @@ def surface_point(context, mouse):
         return loc, (nrm if nrm.dot(d) < 0 else -nrm), ob.original
     if abs(d.z) > 1e-9 and -o.z / d.z > 0:
         return o + d * (-o.z / d.z), Vector((0, 0, 1)), None
-    return None
+    # nothing under the mouse and no ground in sight (looking level or up): a point at the 3D cursor's depth,
+    # facing the view, so a cable can always be drawn in empty space
+    c = context.scene.cursor.location
+    t = (c - o).dot(d)
+    p = o + d * max(t, 0.1)
+    return p, -d.normalized(), None
 
 
 def _draw_preview(op, context):

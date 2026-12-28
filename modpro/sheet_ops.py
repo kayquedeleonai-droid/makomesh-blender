@@ -604,6 +604,7 @@ classes = (MODPRO_OT_sheet_add, MODPRO_OT_sheet_open, MODPRO_OT_sheet_migrate, M
 
 
 def add_keymaps():
+    return          # 0.75: the Sheet Rig is out of the panel, so its ' keys don't take keys from Blender any more
     kc = bpy.context.window_manager.keyconfigs.addon
     if not kc:
         return

@@ -30,15 +30,21 @@ CARDS = (
          body="Retopo › Quad Draw over a high-poly part: click dots, Shift+click to fill quads, Shift+drag to relax, "
               "Ctrl+click for a loop, F to patch a hole. X mirrors as you go. Esc when you're done.",
          keys=(("LMB", "dot"), ("Shift+LMB", "quad"), ("F", "patch"))),
-    dict(key="sheet", kicker="4 · Sheet Rig", title="Model on your model sheet",
-         body="Measure › Add Sheet drops one image with front, side, top and back: Mako finds and splits the views "
-              "and puts each on its axis. Each view shows only in its matching ortho view. Scale it with the model "
-              "and proportions stay right.",
-         keys=(("'", "hide in this view"), ("Shift+'", "depth"), ("Ctrl+'", "edit"))),
+    dict(key="cuts", kicker="4 · Cuts & finish", title="Cut, sharpen, change your mind",
+         body="Cuts › Draw Cutter: draw a box, circle or polygon on the surface and pull its depth; the cut stays live. "
+              "Finish › Sharpen adds the bevel, smoothing and weighted normals in one step you can edit later.",
+         keys=(("M", "cut mode"), ("T", "through all"), ("Shift+Q", "smart menu"))),
 )
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.75.0": ("Less to learn, more to use", [
+        "Focus: Suzanne and the Model Sheet left the panel; the ' keys are Blender's again.",
+        "Cable: draws in empty space too (on the ground or at the 3D cursor's depth), no error.",
+        "Mirror: keeps the side your part is on; Origin Top/Base follow the world.",
+        "Blend Union: a round fillet where parts meet; Boolean fixes for touching and self-overlapping cutters.",
+        "Panel: drawer focus mode, smooth fold, blue dock preview, soft shadow, key numbers always visible.",
+    ]),
     "0.72.0": ("A panel you can read at a glance", [
         "Tabs in job order: Create, Curves, Cuts, Finish, Retopo, Measure; labelled families; Extras hidden.",
         "Quad Draw: Shift fills the right quad under the cursor, never overlapping; Shift+Wheel tries the next one.",

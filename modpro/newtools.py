@@ -47,27 +47,7 @@ NEW_TOOLS += [
      "Inset that never folds over itself: short edges merge, crowded vertices stop before they cross. "
      "Mouse = thickness, Ctrl = depth, B or I = individual / region, O = outset. Spread by default"),
 ]
-NEW_TOOLS += [   # Mako Sheet Rig (sheet.py)
-    ("medida", "Add Sheet", "modpro.sheet_add", "ref_photo",
-     "Drop one model sheet: the views are found and split, lined up by their top/bottom, placed on the axis planes "
-     "at the 3D cursor. Drawn only in the matching ortho view, never selectable"),
-    ("medida", "Edit Sheet", "modpro.sheet_edit", "ref_origin",
-     "Split editor: drag corners, pick each box's view (Tab), flip (F), move the Top/Bottom bars and the Center "
-     "line. Ctrl+'"),
-    ("medida", "Sheet Scale", "modpro.sheet_scale", "ref_scale",
-     "Scale the sheet. Sheet + Model: the meshes built on it follow. Alt: Sheet only, around a landmark you click"),
-    ("medida", "Show/Hide", "modpro.sheet_toggle", "eye",
-     "Show or hide the model sheet in this viewport only ('). Shift+' cycles Behind / Depth / Over"),
-    ("medida", "Sheet Real Scale", "modpro.sheet_pick", "real_scale",
-     "Click two points of a known length on the sheet and type it: the sheet (and what's built on it) gets real "
-     "size"),
-    ("medida", "Built on Sheet", "modpro.sheet_build_on", "attach",
-     "The selected meshes follow the sheet when it scales (Sheet + Model). Bake Sheet Scale applies it"),
-    ("medida", "Bake Sheet Scale", "modpro.sheet_bake_scale", "apply_scale",
-     "Apply the sheet's scale to the meshes built on it: History and bevel widths follow, the sheet keeps its size"),
-    ("retopo", "Model Sheet", "modpro.sheet_open", "ref_photo",
-     "Step 0: the model sheet. Opens the split editor, or adds a sheet (old photo references are converted)"),
-]
+# Mako Sheet Rig: taken out of the panel in 0.75 (it confused people); the operators stay for old files.
 NEW_TOOLS += [   # Maya parity (live.py, softsel.py, qc_profiles.py, bridge.py, subdpreview.py, topoguard.py, decals.py)
     ("editar", "Live for All Tools", "modpro.live_all_tools", "magnet",
      "With a live part: rotate, scale, extrude, slide and soft-selection moves keep the vertices on its surface. "
@@ -680,7 +660,7 @@ LAYOUT = {
                      "modpro.draw_shape#Spline Ellipse", "modpro.draw_shape#Spline Star",
                      "modpro.draw_shape#Spline Freehand"]),
         ("SDF Blend", ["modpro.sdf_blend", "modpro.sdf_part", "modpro.sdf_apply"]),
-        ("Extras", ["modpro.add@monkey", "modpro.draw_shape@shape_donut", "modpro.draw_shape@shape_egg",
+        ("Extras", ["modpro.draw_shape@shape_donut", "modpro.draw_shape@shape_egg",
                     "modpro.draw_shape@shape_cut"]),
     ],
     "curvas": [
@@ -735,12 +715,9 @@ LAYOUT = {
         ("Automatic", ["modpro.auto_quads", "modpro.smart_retopo", "modpro.clean_to_quads"]),
         ("Check", ["modpro.check_mesh", "modpro.topo_guide", "modpro.topo_guide_report", "modpro.qc_run"]),
         ("Rig-ready", ["modpro.mirror_topology", "modpro.topo_lock", "modpro.transfer_by_id"]),
-        ("Extras", ["modpro.sheet_open"]),
     ],
     "medida": [
         ("Measure", ["modpro.ruler", "modpro.set_real_size", "modpro.size_reference", "modpro.scale_check"]),
-        ("Model sheet", ["modpro.sheet_add", "modpro.sheet_edit", "modpro.sheet_toggle", "modpro.sheet_pick",
-                         "modpro.sheet_scale", "modpro.sheet_build_on", "modpro.sheet_bake_scale"]),
         ("Photos", ["modpro.ref_add"]),
     ],
     "editar": [
@@ -843,7 +820,7 @@ TAB_PURPOSE = {
     "cortes": "Cut holes, slots and panels into a part, then clean up",
     "acabamento": "Sharpen, bevel and SubD, then UVs, bake and export",
     "retopo": "Rebuild clean quads: draw by hand or automatic, then check",
-    "medida": "Real size, ruler and your model sheet",
+    "medida": "Real size, ruler and reference photos",
     "editar": "Edit Mode tools: extrude, inset, loops, merge, marks",
     "deformar": "Bend, taper, twist, lattice, radial array",
     "origem": "Place, align and distribute parts",

@@ -1,7 +1,7 @@
 """Workspace profiles: one click sets up Mako for a kind of work.
 
 A profile holds: the 8 favorites, the section (tab) order, the panel tone and Darkness, where the panel docks, and
-whether Maya-style keys are on. Three come built in (Hard-surface, Retopo, Sheet); "Save current as…" makes your
+whether Maya-style keys are on. Two come built in (Hard-surface, Retopo); "Save current as…" makes your
 own; Export / Import writes them to a .json file so a team can share one set-up.
 
 Profiles are kept in the onboarding store (gxui). The active profile's look (tone, Darkness, dock) is put back
@@ -41,13 +41,6 @@ BUILTIN = {
         section_order="retopo,editar,deformar,criar,cortes,medida,curvas,origem,simetria,acabamento,visual,"
                       "biblioteca",
         panel_tone='GRAPHITE', panel_darkness=0.0, panel_dock='LEFT', maya_keys=True),
-    "Sheet": dict(
-        favorites=[_fav("modpro.sheet_add"), _fav("modpro.sheet_edit"), _fav("modpro.sheet_pick"),
-                   _fav("modpro.sheet_scale"), _fav("modpro.quad_draw"), _fav("modpro.add", kind='CUBE'),
-                   _fav("modpro.ruler"), _fav("modpro.symmetrize")],
-        section_order="medida,criar,retopo,editar,cortes,deformar,curvas,origem,simetria,acabamento,visual,"
-                      "biblioteca",
-        panel_tone='ABYSS', panel_darkness=0.25, panel_dock='RIGHT', maya_keys=False),
 }
 
 

@@ -18,8 +18,7 @@ from . import tweak as tw
 CATEGORY = "Mako"
 
 MESH_BUTTONS = [('CUBE', "Cube", "cube"), ('CYLINDER', "Cylinder", "cylinder"), ('SPHERE', "Sphere", "sphere"),
-                ('PLANE', "Plane", "plane"), ('TORUS', "Torus", "torus"), ('SPRING', "Spring", "spring"),
-                ('MONKEY', "Suzanne", "monkey")]
+                ('PLANE', "Plane", "plane"), ('TORUS', "Torus", "torus"), ('SPRING', "Spring", "spring")]
 DETAIL_BUTTONS = [('BOLT', "Bolt", "bolt"), ('NUT', "Nut", "nut"), ('RIVET', "Rivet", "rivet"),
                   ('VENT', "Vent", "vent"), ('SLOT', "Slot", "slot")]
 CURVE_BUTTONS = [('C_RECT', "Rectangle", "c_rect"), ('C_CIRCLE', "Circle", "c_circle"),

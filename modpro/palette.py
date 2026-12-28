@@ -67,7 +67,9 @@ KEYWORDS = {
 }
 
 # helpers the panel or other tools call: not tools a person runs from a list
-HIDDEN = {"modpro.sheet_hud_click", "modpro.panel_modal", "modpro.step_drag", "modpro.palette",
+HIDDEN = {"modpro.sheet_add", "modpro.sheet_open", "modpro.sheet_edit", "modpro.sheet_scale", "modpro.sheet_toggle",
+          "modpro.sheet_pick", "modpro.sheet_build_on", "modpro.sheet_bake_scale", "modpro.sheet_depth",
+          "modpro.sheet_migrate", "modpro.sheet_remove", "modpro.sheet_real_scale", "modpro.sheet_hud_click", "modpro.panel_modal", "modpro.step_drag", "modpro.palette",
           "modpro.history_preview", "modpro.profile_pick", "modpro.reenter_tool",
           "modpro.maya_zoom", "modpro.marking_menu", "modpro.select_named", "modpro.ref_action"}
 

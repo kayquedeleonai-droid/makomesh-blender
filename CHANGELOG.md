@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.75.0
+
+- **Less to learn**: Suzanne and the Model Sheet (Sheet Rig) left the panel, the palette, the tour and the shortcut sheet; the Sheet's ' keys no longer take keys from Blender. (Files that already have a sheet still open.) The tour's fourth card is now Cuts & finish.
+- **Cable** can be drawn in empty space — on the ground or at the 3D cursor's depth when there's no part under the mouse — instead of a Python error.
+
 ## 0.74.3
 
 - Measure tab names say what they act on: Add Sheet, Edit Sheet, Sheet Scale, Show Sheet, Real Scale, Build On, Bake Scale, Exact Size, Scale Check (they were shortened to "Add", "Edit", "Scale", "Show"…).
