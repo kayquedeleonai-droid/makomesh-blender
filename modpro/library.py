@@ -144,6 +144,25 @@ def make_material(key):
     return m
 
 
+# the four families of the Library's materials (the A2 Library tab: one tile each, a drawer of swatches), with the
+# swatch a family tile shows while the active part uses none of its materials
+MAT_FAMILIES = (('SIMPLE', "Simple", "lightgray"), ('PLASTIC', "Plastic", "red"), ('METAL', "Metal", "steel"),
+                ('GLASS', "Glass", "glass_blue"))
+
+
+def material_key(mat):
+    """The Library key of a material that is still the Library's ("MP Steel" with its node tree), else None. A
+    material the user renamed, or rebuilt by hand, no longer counts."""
+    if mat is None or not mat.name.startswith("MP "):
+        return None
+    for k, v in MATERIALS.items():
+        if mat.name == "MP " + v[0]:
+            if v[1] == 'GLASS':
+                return k if mat.use_nodes and mat.node_tree is not None else None
+            return k if library_material(mat) else None
+    return None
+
+
 def library_material(mat):
     return mat is not None and mat.use_nodes and mat.node_tree is not None and \
         mat.node_tree.nodes.get(WEAR_NODE) is not None
@@ -228,17 +247,68 @@ PARTS = {
 }
 
 
+_SIZE_ITEMS = [('PANEL', "Panel's Size", "The M size picked in the panel (Create › Parts, right-click a part)")] + \
+    [(k, n, f"ISO {n}: a {k[1:]} mm thread") for k, n, _d in M_SIZES]
+_HEAD_ITEMS = [('KEY', "As the Part", "The head of the chosen part (Hex Bolt: hex, Round Head: round)"),
+               ('PANEL', "Panel's Choice", "The head picked in the panel (right-click Bolt in Create › Parts)"),
+               ('HEX', "Hex", "A hex head, for a wrench"), ('ROUND', "Round", "A round (button) head")]
+_SHAFT_ITEMS = [('KEY', "As the Part", "The shaft of the chosen part (only Hex Bolt (shaft) has one)"),
+                ('PANEL', "Panel's Choice", "The shaft picked in the panel (right-click Bolt in Create › Parts)"),
+                ('OFF', "No Shaft", "Only the head shows (it sits on the surface)"),
+                ('ON', "With Shaft", "A threaded shaft 2.5 times the M size long")]
+CREATE_PARTS = (("bolt_hex", "Bolt", "bolt"), ("nut", "Nut", "nut"), ("rivet", "Rivet", "rivet"),
+                ("vent", "Vent", "vent"), ("slot", "Slot", "slot"), ("spring", "Spring", "spring"))
+# the props Create's tiles call modpro.lib_part with: the Bolt follows the head / shaft picked in the panel
+CREATE_PART_PROPS = {"bolt_hex": {"key": "bolt_hex", "head": 'PANEL', "shaft": 'PANEL'}}
+
+
+def create_part_props(key):
+    return dict(CREATE_PART_PROPS.get(key, {"key": key}))
+
+
 class MODPRO_OT_lib_part(bpy.types.Operator):
-    """Add this part on the selection / 3D cursor (fasteners use the M size when Real Scale is on)"""
+    """Add this part on the selection / 3D cursor (fasteners use the M size when Real Scale is on; Size, Head and
+    Shaft stay editable in Adjust Last Operation)"""
     bl_idname = "modpro.lib_part"
     bl_label = "Add Part"
     bl_options = {'REGISTER', 'UNDO'}
 
-    key: StringProperty(name="Item", )
+    key: StringProperty(name="Item", description="The part to add (bolt_hex, nut, rivet, vent, slot, spring…)")
+    size: EnumProperty(name="Size", items=_SIZE_ITEMS, default='PANEL',
+                       description="The metric size of a bolt, nut or rivet (used when Real Scale is on)")
+    head: EnumProperty(name="Head", items=_HEAD_ITEMS, default='KEY', description="The bolt's head")
+    shaft: EnumProperty(name="Shaft", items=_SHAFT_ITEMS, default='KEY', description="The bolt's threaded shaft")
+
+    def _resolve(self, context):
+        """PANEL / KEY become the concrete choice, so Adjust Last Operation shows (and redoes) what was made."""
+        ui = context.window_manager.modpro_ui
+        _label, kind, params, _metric_, _g = PARTS[self.key]
+        if self.size == 'PANEL':
+            self.size = ui.lib_m_size
+        if kind != 'BOLT':
+            return
+        if self.head == 'PANEL':
+            self.head = getattr(ui, "lib_bolt_head", 'HEX')
+        elif self.head == 'KEY':
+            self.head = params.get("head_type", 'HEX')
+        if self.shaft == 'PANEL':
+            self.shaft = 'ON' if getattr(ui, "lib_bolt_shaft", False) else 'OFF'
+        elif self.shaft == 'KEY':
+            self.shaft = 'ON' if "shaft_length" not in params else 'OFF'
+
+    def draw(self, context):
+        lay = self.layout
+        _label, kind, _p, metric, _g = PARTS.get(self.key, (None, None, None, False, None))
+        if metric:
+            lay.prop(self, "size")
+        if kind == 'BOLT':
+            lay.prop(self, "head")
+            lay.prop(self, "shaft")
 
     def execute(self, context):
         if self.key not in PARTS:
             return {'CANCELLED'}
+        self._resolve(context)
         label, kind, params, metric, _g = PARTS[self.key]
         r = bpy.ops.modpro.add(kind=kind)
         if r != {'FINISHED'}:
@@ -247,13 +317,17 @@ class MODPRO_OT_lib_part(bpy.types.Operator):
         s = obj.modpro
         from .measure import real_unit
         vals = dict(params)
-        if metric and real_unit(context.scene):
-            m = int(context.window_manager.modpro_ui.lib_m_size[1:])
+        real = bool(metric and real_unit(context.scene))
+        m = int(self.size[1:]) if self.size[1:].isdigit() else 8
+        if real:
             vals.update(_metric(kind, m))
-            if self.key == "bolt_long":
-                vals["shaft_length"] = m / 1000.0 * 2.5
-        elif self.key == "bolt_long":
-            vals["shaft_length"] = s.height * 2.0
+        if kind == 'BOLT':
+            vals["head_type"] = self.head
+            if self.shaft == 'ON':
+                vals["shaft_length"] = m / 1000.0 * 2.5 if real else s.height * 2.0
+            else:
+                vals["shaft_length"] = 0.0
+            label = ("Hex Bolt" if self.head == 'HEX' else "Round Head") + (" (shaft)" if self.shaft == 'ON' else "")
         for k, v in vals.items():
             if hasattr(s, k):
                 setattr(s, k, v)
@@ -432,6 +506,38 @@ class MODPRO_OT_kit_remove(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class MODPRO_OT_kit_rename(bpy.types.Operator):
+    """Rename this kit in your library (its file and thumbnail)"""
+    bl_idname = "modpro.kit_rename"
+    bl_label = "Rename Kit"
+    bl_options = {'REGISTER'}
+
+    name: StringProperty(name="Kit", description="The kit to rename")
+    new_name: StringProperty(name="New Name", description="The kit's new name")
+
+    def invoke(self, context, event):
+        self.new_name = self.name
+        return context.window_manager.invoke_props_dialog(self)
+
+    def execute(self, context):
+        new = "".join(c for c in self.new_name.strip() if c.isalnum() or c in " _-")
+        d = kit_dir()
+        if not new or not os.path.isfile(os.path.join(d, self.name + ".blend")):
+            return {'CANCELLED'}
+        if new == self.name:
+            return {'FINISHED'}
+        if os.path.isfile(os.path.join(d, new + ".blend")):
+            self.report({'WARNING'}, f"A kit named '{new}' already exists")
+            return {'CANCELLED'}
+        for ext in (".blend", ".png"):
+            p = os.path.join(d, self.name + ext)
+            if os.path.isfile(p):
+                os.rename(p, os.path.join(d, new + ext))
+        _reset_kit_thumbs()
+        self.report({'INFO'}, f"Kit renamed to '{new}'")
+        return {'FINISHED'}
+
+
 class MODPRO_OT_kit_folder(bpy.types.Operator):
     """Open the folder with your kits"""
     bl_idname = "modpro.kit_folder"
@@ -450,6 +556,7 @@ def registry():
     """[(key, label, section, icon, op idname, props)] for every Mako tool the search can run."""
     from . import ui as UI
     out, seen = [], set()
+    hidden = set()
 
     def add(label, sec, ic, idname, props=None):
         key = idname + ("|" + json.dumps(props, sort_keys=True) if props else "")
@@ -458,14 +565,23 @@ def registry():
         seen.add(key)
         out.append((key, label, sec, ic, idname, props or {}))
 
+    part_kinds = {PARTS[k][1] for k, _t, _i in CREATE_PARTS}
     for kind, text, ic in UI.MESH_BUTTONS + UI.DETAIL_BUTTONS:
         add(text, "Create", ic, "modpro.add", {"kind": kind})
+        if kind in part_kinds:          # 0.79: Create › Parts adds them through lib_part (M sizes, head, shaft)
+            hidden.add(fav_key("modpro.add", {"kind": kind}))
     for kind, text, ic in getattr(UI, "CURVE_BUTTONS", []):
         add(text + " Curve", "Curves", ic, "modpro.add", {"kind": kind})
     for idname, text, ic, props in UI.EDIT_TOOLS:
         add(text, "Edit", ic, idname, props)
+    for key, text, ic in CREATE_PARTS:            # 0.79: the one home of the parts is Create › Parts
+        add(text, "Create", ic, "modpro.lib_part", create_part_props(key))
     for key, (label, _k, _p, _m, _g) in PARTS.items():
-        add(label, "Library · Parts", "lib_parts", "modpro.lib_part", {"key": key})
+        # the Library › Parts keys stay registered (old favorites and shortcuts keep running) but search shows
+        # Create's Parts only: no duplicate Bolt / Block / Cylinder / Ring
+        add(label, "Create", "lib_parts", "modpro.lib_part", {"key": key})
+        if create_part_props(key) != {"key": key} or key not in {k for k, _t, _i in CREATE_PARTS}:
+            hidden.add(fav_key("modpro.lib_part", {"key": key}))
     for key, (label, *_r) in MATERIALS.items():
         add("Material: " + label, "Library · Materials", "lib_materials", "modpro.lib_material", {"key": key})
     # every other ModPro operator that runs without settings
@@ -481,7 +597,13 @@ def registry():
             continue
         label = rna.name or name.replace("_", " ").title()
         add(label, "Mako", "search", idname)
+    SEARCH_HIDDEN.clear()
+    SEARCH_HIDDEN.update(hidden)
     return out
+
+
+# keys the registry keeps for old favorites / shortcuts but search doesn't list (a newer tile does the same job)
+SEARCH_HIDDEN = set()
 
 
 _REG = []
@@ -520,6 +642,7 @@ def _search_items(self, context):
     # Blender keeps only pointers to these strings: the list must stay alive (a new list each call shows garbage)
     global _ITEMS
     reg = _reg()
+    reg = [e for e in reg if e[0] not in SEARCH_HIDDEN]
     if len(_ITEMS) != len(reg):
         _ITEMS = [(e[0], f"{e[1]}  ·  {e[2]}", "") for e in reg]
     return _ITEMS
@@ -1001,7 +1124,7 @@ class MODPRO_OT_black_theme(bpy.types.Operator):
 
 
 classes = (MODPRO_OT_black_theme, MODPRO_OT_lib_material, MODPRO_OT_lib_part, MODPRO_OT_kit_save, MODPRO_OT_kit_add, MODPRO_OT_kit_remove,
-           MODPRO_OT_kit_folder, MODPRO_OT_tool_search, MODPRO_OT_fav_run, MODPRO_OT_focus_section,
+           MODPRO_OT_kit_rename, MODPRO_OT_kit_folder, MODPRO_OT_tool_search, MODPRO_OT_fav_run, MODPRO_OT_focus_section,
            MODPRO_OT_fav_save, MODPRO_OT_fav_load)
 
 

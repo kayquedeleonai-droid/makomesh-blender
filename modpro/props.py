@@ -477,9 +477,8 @@ class ModProUI(bpy.types.PropertyGroup):
     panel_fx: FloatProperty(default=-1.0, options={'HIDDEN'})      # floating: left edge (region px); -1 = by the gizmo
     panel_fy: FloatProperty(default=0.0, options={'HIDDEN'})       # floating: distance from the top (region px)
     panel_fh: FloatProperty(default=0.0, options={'HIDDEN'})       # floating height (0 = 78 % of the view)
-    lib_tab: EnumProperty(name="Library", default='MATERIALS', items=[
+    lib_tab: EnumProperty(name="Library", default='MATERIALS', items=[      # 0.79: Parts moved to Create
         ('MATERIALS', "Materials", "Ready materials with edge wear and dirt"),
-        ('PARTS', "Parts", "Screws, nuts, rivets and other details"),
         ('KITS', "My Kits", "Your own saved parts, in every project")])
     lib_mat_group: EnumProperty(name="Group", default='ALL', items=[
         ('ALL', "All", ""), ('SIMPLE', "Simple", ""), ('PLASTIC', "Plastic", ""), ('METAL', "Metal", ""),
@@ -487,6 +486,11 @@ class ModProUI(bpy.types.PropertyGroup):
     lib_m_size: EnumProperty(name="Metric Size", default='M8', items=[
         ('M3', "M3", ""), ('M4', "M4", ""), ('M5', "M5", ""), ('M6', "M6", ""), ('M8', "M8", ""),
         ('M10', "M10", ""), ('M12', "M12", ""), ('M16', "M16", "")])
+    lib_bolt_head: EnumProperty(name="Bolt Head", default='HEX', items=[
+        ('HEX', "Hex", "A hex head, for a wrench"), ('ROUND', "Round", "A round (button) head")],
+        description="The head of the bolts Create › Parts adds (right-click Bolt)")
+    lib_bolt_shaft: BoolProperty(name="Shaft", default=False,
+                                 description="Bolts from Create › Parts get a threaded shaft (2.5 × the M size)")
     cable_active: StringProperty(default="")
     retopo_density: EnumProperty(name="Density", default='MEDIUM', items=[
         ('LOW', "Low", "Few big quads"), ('MEDIUM', "Medium", "Balanced"), ('HIGH', "High", "More detail"),

@@ -184,6 +184,17 @@ TIPS = {
     "modpro.add@rivet": ("Rivet", "Add a rivet head. Use for panel seams; Panel Line can rivet a whole line"),
     "modpro.add@vent": ("Vent", "Add a vent grille part with editable slats. Drop it on a panel, then cut or blend"),
     "modpro.add@slot": ("Slot", "Add a rounded slot part (a pill shape). Use as a detail or as a cutter"),
+    # 0.79: Create › Parts adds through the Library's part operator (M sizes with Real scale, bolt variations)
+    "modpro.lib_part@bolt": ("Bolt", "Add a bolt: M size with Real scale, hex or round head, shaft on or off. "
+                                     "Right-click: size and head"),
+    "modpro.lib_part@nut": ("Nut", "Add a hex nut in the M size (with Real scale). Pair it with Bolt. "
+                                   "Right-click: size"),
+    "modpro.lib_part@rivet": ("Rivet", "Add a rivet head in the M size (with Real scale). Panel Line can rivet a "
+                                       "whole line. Right-click: size"),
+    "modpro.lib_part@vent": ("Vent", "Add a vent grille part with editable slats. Drop it on a panel, then cut or "
+                                     "blend"),
+    "modpro.lib_part@slot": ("Slot", "Add a rounded slot part (a pill shape). Use as a detail or as a cutter"),
+    "modpro.lib_part@spring": ("Spring", "Add a coil spring part: turns, radius and wire thickness stay editable"),
     "modpro.draw_shape@draw_shape": ("Polygon", "Draw a polygon on a surface or the ground, then pull it up. "
                                      "Keys while drawing: R rect · C circle · N n-gon · E ellipse"),
     "modpro.draw_shape#Rectangle": ("Rectangle", "Draw a rectangle on a surface or the ground and pull it into a part"),
@@ -647,14 +658,19 @@ SYNONYMS = {
     "modpro.dynamic_duplicate": "duplicate copy array instance",
     "modpro.tour": "help start tutorial onboarding getting started",
     "modpro.decal_place": "decal sticker label",
+    "modpro.lib_part": "part bolt screw nut rivet fastener hardware vent slot spring metric m3 m4 m5 m6 m8 m10 m12 m16",
+    "modpro.lib_material": "material color paint shader metal plastic glass rubber wear dirt",
+    "modpro.kit_save": "kit save asset library my parts reuse",
+    "modpro.kit_add": "kit asset library my parts insert",
 }
 
 LAYOUT = {
     "criar": [
         ("Primitives", ["modpro.add@cube", "modpro.add@cylinder", "modpro.add@sphere", "modpro.add@plane",
                         "modpro.add@torus"]),
-        ("Hard-surface parts", ["modpro.add@bolt", "modpro.add@nut", "modpro.add@rivet", "modpro.add@vent",
-                                "modpro.add@slot", "modpro.add@spring"]),
+        # 0.79: "Parts" (was "Hard-surface parts", and Library › Parts): the one home of the parts, with M sizes
+        ("Parts", ["modpro.lib_part@bolt", "modpro.lib_part@nut", "modpro.lib_part@rivet", "modpro.lib_part@vent",
+                   "modpro.lib_part@slot", "modpro.lib_part@spring"]),
         ("Draw a shape", ["modpro.draw_shape@draw_shape", "modpro.draw_shape#Rectangle", "modpro.draw_shape#Circle",
                           "modpro.draw_shape@shape_ngon", "modpro.draw_shape#Ellipse", "modpro.draw_shape#Star",
                           "modpro.draw_shape#Freehand", "modpro.draw_shape@shape_text"]),
@@ -782,7 +798,7 @@ LAYOUT = {
 PINNED = {
     "criar": ["modpro.add@cube", "modpro.add@cylinder", "modpro.add@sphere", "modpro.add@plane", "modpro.add@torus",
               "modpro.draw_shape@draw_shape", "modpro.draw_shape#Rectangle", "modpro.draw_shape#Circle",
-              "modpro.add@bolt", "modpro.add@rivet", "modpro.sdf_blend"],
+              "modpro.lib_part@bolt", "modpro.lib_part@rivet", "modpro.sdf_blend"],
     "curvas": ["modpro.add@c_circle", "modpro.add@c_line", "modpro.lathe", "modpro.loft", "modpro.sweep@sweep_tube",
                "modpro.sweep@sweep_beam", "modpro.curve_array", "modpro.pipe_draw", "modpro.cable_draw",
                "modpro.add@c_rect", "modpro.pipe"],
@@ -828,6 +844,7 @@ TAB_PURPOSE = {
     "deformar": "Bend, taper, twist, lattice, radial array",
     "origem": "Place, align and distribute parts",
     "visual": "Help, keys, viewport look, themes",
+    "biblioteca": "Materials and your kits · parts are in Create",
 }
 
 # a tile's own glyph (vicons / icon_paths), where its sidebar icon is shared with another tool of the same tab

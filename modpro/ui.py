@@ -178,13 +178,21 @@ class VIEW3D_PT_modpro_create(ModProPanel, bpy.types.Panel):
             box = layout.box()
             box.label(text="Spawns on the selection, facing out", icon='SNAP_FACE_CENTER')
             box.prop(ui, "fit", slider=True)
+        from . import library as LIB
         g = big_grid(layout, 3)
         for kind, text, ic in MESH_BUTTONS:
-            op(g, "modpro.add", text, ic, kind=kind)
-        subtitle(layout, "Details", "bolt")
+            if kind != 'SPRING':                # 0.79: Spring is one of the Parts
+                op(g, "modpro.add", text, ic, kind=kind)
+        # 0.79: Parts (was Details here and Parts in the Library): one home, with the Library's M sizes and bolt
+        # variations (right-click a part in the A2 panel, or Adjust Last Operation)
+        subtitle(layout, "Parts", "bolt")
         g = big_grid(layout, 3, 1.3)
-        for kind, text, ic in DETAIL_BUTTONS:
-            op(g, "modpro.add", text, ic, kind=kind)
+        for key, text, ic in LIB.CREATE_PARTS:
+            op(g, "modpro.lib_part", text, ic, **LIB.create_part_props(key))
+        row = layout.row(align=True)
+        row.prop(ui, "lib_m_size", text="")
+        row.prop(ui, "lib_bolt_head", text="")
+        row.prop(ui, "lib_bolt_shaft", toggle=True)
         subtitle(layout, "Draw Shape (on a surface or the ground)", "draw_shape")
         g = big_grid(layout, 4, 1.3)
         for kind, text, ic in (('POLY', "Polygon", "draw_shape"), ('RECT', "Rectangle", "shape_rect"),
@@ -403,7 +411,7 @@ class VIEW3D_PT_modpro_library(ModProPanel, bpy.types.Panel):
         layout = self.layout
         ui = context.window_manager.modpro_ui
         layout.row(align=True).prop(ui, "lib_tab", expand=True)
-        if ui.lib_tab == 'MATERIALS':
+        if ui.lib_tab == 'MATERIALS':           # (0.79: the parts live in Create › Parts)
             layout.row(align=True).prop(ui, "lib_mat_group", expand=True)
             items = [(k, v) for k, v in LIB.MATERIALS.items() if ui.lib_mat_group in {'ALL', v[1]}]
             g = layout.grid_flow(row_major=True, columns=4, even_columns=True, even_rows=False, align=False)
@@ -421,22 +429,6 @@ class VIEW3D_PT_modpro_library(ModProPanel, bpy.types.Panel):
                 col.prop(nt.nodes[LIB.DIRT_NODE].outputs[0], "default_value", text="Dirt in Corners", slider=True)
                 box.label(text="Wear and dirt show in Cycles renders", icon='INFO')
             layout.label(text="Click: whole part · Ctrl / Edit Mode: selected faces", icon='INFO')
-        elif ui.lib_tab == 'PARTS':
-            from .measure import real_unit
-            row = layout.row(align=True)
-            row.label(text="Size", icon_value=icon("real_scale"))
-            row.prop(ui, "lib_m_size", text="")
-            if not real_unit(context.scene):
-                layout.label(text="Turn on Real Scale for metric sizes", icon='INFO')
-            for group, title in (('FASTENERS', "Screws & Fasteners"), ('DETAILS', "Details"), ('SHAPES', "Base Shapes")):
-                layout.label(text=title)
-                g = layout.grid_flow(row_major=True, columns=4, even_columns=True, even_rows=False, align=False)
-                for k, v in LIB.PARTS.items():
-                    if v[4] != group:
-                        continue
-                    col = g.column(align=True)
-                    col.template_icon(icon_value=LIB.thumb("part_" + k), scale=3.2)
-                    col.operator("modpro.lib_part", text=v[0]).key = k
         else:
             row = layout.row(align=True)
             row.scale_y = 1.3

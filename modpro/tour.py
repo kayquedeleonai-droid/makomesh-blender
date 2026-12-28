@@ -38,6 +38,11 @@ CARDS = (
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.79.0": ("A Library that fits", [
+        "Library: the same tile grid as every tab: material families open small swatches, preview on hover.",
+        "My Kits: Save as Kit, your kits with thumbnails, right-click to rename, delete or open the folder.",
+        "Parts live in Create now: right-click Bolt, Nut or Rivet for size M3-M16, head and shaft.",
+    ]),
     "0.78.0": ("Snap, favorite sets, four fixes", [
         "Snap: a split button in the Pivot card: the magnet toggles snapping, the other half picks targets.",
         "Favorites: 8 fixed slots; a missing tool keeps its place as a ghost, so the other keys don't move.",

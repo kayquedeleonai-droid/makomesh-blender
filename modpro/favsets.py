@@ -32,8 +32,8 @@ BUILTIN = {
                      _fav("modpro.multicut"), _fav("modpro.panel_line"), _fav("modpro.support_loops"),
                      _fav("modpro.weld"), _fav("modpro.check_mesh")],
     "Retopo": [_fav("modpro.quad_draw"), _fav("modpro.retopo_relax"), _fav("modpro.smart_retopo"),
-               _fav("modpro.make_live"), _fav("modpro.stick_to_live"), _fav("modpro.symmetrize"),
-               _fav("modpro.retopo_compare"), _fav("modpro.check_mesh")],
+               _fav("modpro.make_live"), _fav("modpro.stick_to_live"), _fav("modpro.auto_symmetry"),
+               _fav("modpro.topo_guide"), _fav("modpro.check_mesh")],
 }
 
 _cache = {}

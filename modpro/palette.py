@@ -179,8 +179,10 @@ def entries(context=None, refresh=False):
     context = context or bpy.context
     tiles = _panel_sections(context)
     out = []
-    for key, label, sec, ic, idname, props in L._reg():
-        if idname in HIDDEN:
+    reg = L._reg()
+    hidden_keys = getattr(L, "SEARCH_HIDDEN", set())     # old keys kept for favorites (0.79: Library › Parts)
+    for key, label, sec, ic, idname, props in reg:
+        if idname in HIDDEN or key in hidden_keys:
             continue
         desc, module = _op_info(idname)
         t = tiles.get(key)
@@ -509,7 +511,7 @@ SECTION_ICON = {"Create": "create", "Curves": "curves", "Deform": "deform", "Cut
                 "Retopo": "retopo", "History": "History", "Pivot": "Origin", "Sheet Rig": "Scale Ref",
                 "Bevels": "Bevel", "Smart Inset": "Inset", "Check Mesh": "cleanup", "Export": "export_fbx",
                 "Panel": "Settings", "Keymaps": "shortcuts", "Library": "sec_biblioteca",
-                "Library · Parts": "my_parts", "Library · Materials": "sec_biblioteca", "Finish": "sec_acabamento",
+                "Library · Materials": "sec_biblioteca", "Finish": "sec_acabamento",
                 "Edit": "sec_editar", "Sculpt": "sec_sculpt", "Simulation": "sec_sim", "Rig": "sec_rig",
                 "Nature": "sec_natureza", "Display": "sec_visual", "Origin": "Origin", "Symmetry": "Mirror X",
                 "Mako": "logo_fin"}

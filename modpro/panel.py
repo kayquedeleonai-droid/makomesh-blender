@@ -660,7 +660,7 @@ def _flatten(groups):
 def count_tools(sec, context):
     if sec == "biblioteca":
         from . import library as L
-        return f"{len(L.MATERIALS) + len(L.PARTS)} items"
+        return f"{len(L.MATERIALS) + len(L.list_kits())} items"
     if sec == "editar" and context.mode != 'EDIT_MESH':
         n = state.get("edit_count")       # the real number, remembered from the last time in Edit Mode
         return (f"{n} tools · " if n else "") + "Edit Mode (Tab)"
@@ -3124,6 +3124,36 @@ def _tip_tick():
     return None
 
 
+def _draw_preview_tip(panel_x, title, preview, tx, ty, s):
+    """A picture tip beside the panel, level with what is hovered: a 52 px preview, the name (11 px, bold) and up to
+    three 10 px lines (the A2 Library's swatches: family · roughness, what a click does)."""
+    img, lines = preview
+    fs_t, fs_d = round(11 * s), round(10 * s)
+    pv, pad = round(52 * s), round(10 * s)
+    tw_ = max([tw(title, fs_t, bold=True)] + [tw(l, fs_d) for l in lines])
+    w = round(pad + pv + pad + tw_ + pad + 4 * s)
+    h = round(pv + 2 * pad)
+    reg_ = bpy.context.region or state.get("_draw_region")
+    rw_ = reg_.width if reg_ else 10000
+    pr = state.get("panel_rect_now")
+    x = panel_x - w - 8 * s
+    if x < 4 * s and pr is not None:
+        x = pr[0] + pr[2] + 8 * s if pr[0] + pr[2] + 8 * s + w <= rw_ - 4 * s else tx
+    x = round(max(4 * s, min(x, rw_ - w - 4 * s)))
+    top_free = (reg_.height - state.get("_head_off", 0.0)) if reg_ else None
+    y = round(ty - h / 2 + 12 * s)
+    y = round(max(4 * s, min(y, top_free - h - 4 * s) if reg_ else y))
+    rr(x - 1, y - 3 * s, w + 2, h + 2, 9 * s, (0, 0, 0, 0.25))
+    card(x, y, w, h, round(10 * s), hexc("17181b", 0.98), hexc("5a5e66"))
+    image(img, x + pad, y + pad, pv, pv)
+    lx = round(x + pad + pv + pad)
+    n = len(lines)
+    ty0 = round(y + h / 2 + (14 * s * n) / 2 - 8 * s)
+    text(lx, ty0, title, fs_t, hexc("ececee"), bold=True)
+    for i, l in enumerate(lines):
+        text(lx, round(ty0 - 16 * s - 14 * s * i), l, fs_d, hexc("acb2bb") if i < n - 1 else hexc("979da7"))
+
+
 def _draw_tip(c, panel_x, s):
     tip = state.pop("tip", None)
     if tip is None or c.mouse is None:
@@ -3133,6 +3163,7 @@ def _draw_tip(c, panel_x, s):
         return
     title, desc, tx, ty = tip[:4]
     tool = tip[4] if len(tip) > 4 else None
+    preview = tip[5] if len(tip) > 5 else None          # (image key, [lines]): a picture tip (Library swatches)
     fast = state.pop("tip_fast", False)
     if state.get("hover") != title:
         state["hover"], state["hover_t"] = title, time.time()
@@ -3151,6 +3182,9 @@ def _draw_tip(c, panel_x, s):
                 anim = "exp:" + k
     if anim:
         _tip_kick(1 / 8)                         # the explainer plays at 8 frames a second: this viewport only
+    if preview is not None:
+        _draw_preview_tip(panel_x, title, preview, tx, ty, s)
+        return
     desc = (desc or "").split("\n")[0]
     fs_t, fs_d = round(11 * s), round(10 * s)       # the type tokens: 11 title, 10 body
     reg0_ = bpy.context.region or state.get("_draw_region")
@@ -4266,10 +4300,7 @@ def _draw_body(context, c, sec, rec, x, top, w, s):
 # ----- Library -------------------------------------------------------------
 
 LIB_GROUPS = (('SIMPLE', "Simple"), ('PLASTIC', "Plastic"), ('METAL', "Metal"), ('GLASS', "Glass"))
-PART_GROUPS = (('FASTENERS', "Screws & bolts"), ('DETAILS', "Fasteners & details"), ('SHAPES', "Base shapes"))
-PART_SUB = {"bolt_hex": "{m} · head", "bolt_long": "{m} × {l}", "bolt_round": "{m}", "nut": "{m}", "rivet": "Ø {d} mm",
-            "vent": "5 bars", "slot": "40 mm", "spring": "8 turns", "cube": "bevelled", "cylinder": "32 sides",
-            "torus": "torus"}
+# (0.79: Library › Parts is gone: the parts live in Create › Parts, with the M sizes and bolt variations)
 
 
 def _mat_rows(ui, L):
@@ -4300,12 +4331,6 @@ def _library_height(context, w, s):
             h += 22 * s + ((len(items) + 4) // 5) * 66 * s
         if _active_libmat(context) is not None:
             h += 92 * s
-    elif ui.lib_tab == 'PARTS':
-        h += 44 * s
-        for g, _t in PART_GROUPS:
-            n = sum(1 for v in L.PARTS.values() if v[4] == g)
-            h += 22 * s + ((n + 3) // 4) * 98 * s
-        h += 46 * s
     else:
         n = len(L.list_kits())
         h += 46 * s + ((n + 2) // 3) * 104 * s + (30 * s if n == 0 else 0) + 24 * s
@@ -4338,11 +4363,10 @@ def _slider(c, x, y, w, label, value, action, s, col=ORANGE, show=None):
 
 def _draw_library(context, c, x, top, w, s):
     from . import library as L
-    from .measure import real_unit
     ui = context.window_manager.modpro_ui
     yy = top - 10 * s
     _segmented(c, x + 10 * s, yy - 30 * s, w - 20 * s, 30 * s,
-               [('MATERIALS', "Materials"), ('PARTS', "Parts"), ('KITS', "My Kits")], ui.lib_tab, "libtab", s)
+               [('MATERIALS', "Materials"), ('KITS', "My Kits")], ui.lib_tab, "libtab", s)
     yy -= 40 * s
     if ui.lib_tab == 'MATERIALS':
         cx = x + 10 * s
@@ -4392,40 +4416,6 @@ def _draw_library(context, c, x, top, w, s):
                     nt.nodes[L.WEAR_NODE].outputs[0].default_value, "wear", s)
             _slider(c, x + 22 * s, yy - 70 * s, w - 44 * s, "Dirt in corners",
                     nt.nodes[L.DIRT_NODE].outputs[0].default_value, "dirt", s)
-    elif ui.lib_tab == 'PARTS':
-        card(x + 10 * s, yy - 36 * s, w - 20 * s, 36 * s, 9 * s, CARD, LINE)
-        image("real_scale", x + 20 * s, yy - 27 * s, 18 * s, 18 * s)
-        text(x + 46 * s, yy - 22 * s, "Size", 10 * s, TXT, bold=True)
-        sizes = [i[0] for i in L.M_SIZES]
-        idx = sizes.index(ui.lib_m_size) if ui.lib_m_size in sizes else 4
-        lx, bw = x + 84 * s, w - 84 * s - 56 * s
-        c.hit(lx - 4 * s, yy - 28 * s, bw + 8 * s, 20 * s, ("slider", "msize", lx, bw))
-        rr(lx, yy - 20 * s, bw, 4 * s, 2 * s, CHIP)
-        rr(lx, yy - 20 * s, bw * idx / (len(sizes) - 1), 4 * s, 2 * s, ACC)
-        text(x + w - 20 * s, yy - 22 * s, ui.lib_m_size if real_unit(context.scene) else "auto", 10 * s, TXT, 'R', bold=True)
-        yy -= 44 * s
-        cell = (w - 20 * s - 3 * 5 * s) / 4
-        m = int(ui.lib_m_size[1:])
-        for g, title in PART_GROUPS:
-            keys = [k for k, v in L.PARTS.items() if v[4] == g]
-            yy -= 22 * s
-            lw = text(x + w / 2, yy + 7 * s, title.upper(), 7.5 * s, DIM, 'C', spacing=1.3 * s)
-            hline(x + 14 * s, x + w / 2 - lw / 2 - 8 * s, yy + 10 * s, LINE)
-            hline(x + w / 2 + lw / 2 + 8 * s, x + w - 14 * s, yy + 10 * s, LINE)
-            for i, k in enumerate(keys):
-                col, row = i % 4, i // 4
-                px_ = x + 10 * s + col * (cell + 5 * s)
-                py_ = yy - (row + 1) * 98 * s + 6 * s
-                hov = c.hit(px_, py_, cell, 92 * s, ("part", k))
-                card(px_, py_, cell, 92 * s, 9 * s, CARD_HI if hov else CARD, ACC if hov else LINE, 1.4 * s if hov else 1)
-                image("part_" + k, px_ + (cell - 54 * s) / 2, py_ + 34 * s, 54 * s, 54 * s)
-                text(px_ + cell / 2, py_ + 20 * s, L.PARTS[k][0].replace(" (shaft)", ""), 8.5 * s, TXT, 'C', bold=True)
-                sub = PART_SUB.get(k, "").format(m=ui.lib_m_size, l=int(m * 2.5), d=m) if L.PARTS[k][3] or "{" not in PART_SUB.get(k, "") else ""
-                text(px_ + cell / 2, py_ + 8 * s, sub, 7.5 * s, DIM, 'C')
-                if hov:
-                    state["tip"] = (L.PARTS[k][0], "Click: add it on the selection / 3D cursor", px_, py_)
-            yy -= ((len(keys) + 3) // 4) * 98 * s
-        _dashed_button(c, x + 10 * s, yy - 40 * s, w - 20 * s, 34 * s, "+   Save selected as a kit part (your own library)", ("kitsave",), s)
     else:
         kits = L.list_kits()
         _dashed_button(c, x + 10 * s, yy - 36 * s, w - 20 * s, 34 * s, "+   Save selected as a kit", ("kitsave",), s)
@@ -6086,8 +6076,12 @@ def do_action(context, key, act, event=None):
                         r.active_panel_category = "Mako"
                     except (AttributeError, TypeError):
                         pass
+    elif kind == "lib_set":                           # A2 Library / Create › Parts drawers: a panel setting
+        if act[1] in LIB_SETTINGS:
+            setattr(ui, act[1], act[2])
     elif kind == "libtab":
-        ui.lib_tab = act[1]
+        if act[1] in {'MATERIALS', 'KITS'}:          # (0.79: no Parts tab, an old action is ignored)
+            ui.lib_tab = act[1]
     elif kind == "chip":
         ui.lib_mat_group = act[1]
     elif kind == "mat":
@@ -6107,6 +6101,9 @@ def do_action(context, key, act, event=None):
         return "drag"
     hud.tag_redraw()
     return None
+
+
+LIB_SETTINGS = {"lib_m_size", "lib_bolt_head", "lib_bolt_shaft"}     # what a "lib_set" action may change
 
 
 def set_slider(context, act, lx):

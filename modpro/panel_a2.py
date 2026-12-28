@@ -670,11 +670,13 @@ def _pivot_h(context, area, s, nocaps=None):
 def _tiles(context, shown, extras=True):
     """[(sec, tile, family)] of the shown sections, as the A2 grid shows them. Each tab's tools come in labelled
     families in workflow order (newtools.LAYOUT), with the names, tips and homes of the panel catalog; Measure
-    without its units (they are the settings strip) and its section cut (it is in Cuts). Library and not-ready
-    sections are drawn apart. extras=False leaves the "Extras" family out (hidden until the user opens it)."""
+    without its units (they are the settings strip) and its section cut (it is in Cuts). The Library's tiles are its
+    material families and kits (0.79, _lib_tiles). extras=False leaves the "Extras" family out (hidden until the
+    user opens it)."""
     out = []
     for sec in shown:
-        if sec == "biblioteca":
+        if sec == LIB_SEC:
+            out += _lib_tiles(context)
             continue
         rows = _rec_tiles(context, sec)
         if rows is None:
@@ -807,6 +809,8 @@ def pin_rank(row):
 
 
 def tab_purpose(sec):
+    if sec == LIB_SEC:
+        return lib_purpose(bpy.context)
     NT = _cat()
     return (getattr(NT, "TAB_PURPOSE", {}) if NT else {}).get(sec, "")
 
@@ -916,21 +920,14 @@ def _grid_model(context, area, s):
                 c_, r_ = 0, r_ + 1
             more_cell = (c_, r_, "\u2212", "Less")
     rows = max([r for _i, _c, r in placed] + ([more_cell[1]] if more_cell else []) + [-1]) + 1
-    lib = "biblioteca" in shown
-    only_lib = lib and not tiles and all(k == "biblioteca" for k in shown)
-    iw = panel_width(area, s) - 2 * S(M, s)
-    h = area_h = 0
     strip_h = S(STEPS_H + 8, s) if strip else 0
-    if not only_lib:
-        area_h = S(FIXED_H, s)
-        if exp and rows:
-            area_h = max(area_h, strip_h + _rows_h(rows, heads, s))
-        h = area_h + S(4, s) + S(NOTE_H, s)
-    if lib:
-        h += (S(8, s) if h else 0) + int(math.ceil(p._library_height(context, iw, s)))
+    area_h = S(FIXED_H, s)          # 0.79: the Library too (its tiles, no classic block under the grid)
+    if exp and rows:
+        area_h = max(area_h, strip_h + _rows_h(rows, heads, s))
+    h = area_h + S(4, s) + S(NOTE_H, s)
     return {"shown": shown, "tiles": tiles, "core": core, "extra": extra, "placed": placed, "more": more_cell, "rows": rows, "strip": strip,
-            "heads": heads, "units": units, "height": h, "only_lib": only_lib, "lib": lib,
-            "area_h": 0 if only_lib else area_h, "strip_h": strip_h}
+            "heads": heads, "units": units, "height": h, "only_lib": False, "lib": False,
+            "area_h": area_h, "strip_h": strip_h}
 
 
 def _notes(context, shown):
@@ -1110,6 +1107,8 @@ def _full(context):
 def _drawer_need(context, area, bl, s):
     """How tall the box must be so an open drawer (laid over the panel under the Pivot card) fits inside it."""
     d = drawer(area)
+    if is_lib_drawer(d):                # the Materials drawer fits inside the box by itself (_lib_drawer_rect)
+        return 0
     if not d or not any(n == "pivot" for n, _h in bl):
         return 0
     rows = _drawer_spec(context, d)
@@ -1575,13 +1574,14 @@ def _draw(context, region, area, c, box, key, s, tip):
     n_layer = len(c.hits)                    # hits from here on belong to the popover (drawer / card) layer
     if dr_rect is not None:
         # focus: the whole panel dims, only its trigger (lit, selected) and the drawer stay bright
-        trig = _trigger_rect(c.hits[n_hits0:n_layer], dr_rect[4])
-        dr_rect, side = _flyout(context, region, area, (x, y, w, h), trig, dr_rect, s)
+        lib_dr = is_lib_drawer(dr_rect[4])      # the Library's Materials drawer lies over the grid, no flyout
+        trig = None if lib_dr else _trigger_rect(c.hits[n_hits0:n_layer], dr_rect[4])
+        dr_rect, side = (dr_rect, 'B') if lib_dr else _flyout(context, region, area, (x, y, w, h), trig, dr_rect, s)
         p.rr(x + 1, y + 1, w - 2, h - 2, S(R_XL, s) - 1, col("panel", 0.62))
         if trig is not None and DRAWER_ANCHOR.get(dr_rect[4]) is None:     # a Pivot trigger: drawn lit again
             _relight(context, area, trig, x0, top, iw, bl, s)
         c.top = True
-        _draw_drawer(context, c, area, dr_rect, s)
+        (_draw_lib_drawer if lib_dr else _draw_drawer)(context, c, area, dr_rect, s)
         _notch(dr_rect, side, trig, s)
         c.top = False
     if p.state.pop("a2_whatsnew_pending", False) and not card(area):
@@ -2247,6 +2247,10 @@ def _drawer_spec(context, d):
     ui = context.window_manager.modpro_ui
     edit = context.mode == 'EDIT_MESH'
     d = DRAWER_ALIAS.get(d, d)
+    if d.startswith(PART_DRAWER):           # Create › Parts (right-click a bolt, nut or rivet)
+        return _part_drawer_spec(context, d)
+    if d.startswith(KIT_DRAWER):            # Library › My Kits (right-click a kit)
+        return _kit_drawer_spec(context, d)
     if d == "align" and edit:
         d = "flatten"
     if d in EDIT_ONLY and not edit:
@@ -2391,6 +2395,10 @@ def _drawer_h(rows, s):
 def _drawer_rect(context, area, bl, x0, top, iw, s):
     """Where the open drawer goes if it can't fly out beside the panel: right under the Pivot card."""
     d = drawer(area)
+    if is_lib_drawer(d):                # the Library's Materials drawer: over the grid
+        return _lib_drawer_rect(context, area, bl, x0, top, iw, s)
+    if _stale_tab_drawer(context, area, d):
+        return None
     anchor = DRAWER_ANCHOR.get(d, "pivot")
     if not d or not any(n == anchor for n, _h in bl):
         return None
@@ -2736,6 +2744,8 @@ _FAV_GLYPHS = {}         # fav key / idname -> the glyph its tile shows in the g
 
 
 def _fav_glyph_map(context):
+    if context is None:
+        context = bpy.context                 # the sets drawer asks without one: the grid's glyphs still apply
     if not _FAV_GLYPHS and context is not None:
         from . import library as L
         try:
@@ -2764,7 +2774,7 @@ def _fav_glyph(e, context=None):
     for k in tile_keys(t):
         if k in gl and VI.has(gl[k]):
             return gl[k]
-    return VI.for_tile(e[3], e[1])
+    return VI.for_tile(e[3] if e[3] != "search" else "", e[1]) or VI.for_tile(e[3], e[1])
 
 
 def _fav_set_pill(context, c, x_right, top, s, show):
@@ -3074,7 +3084,6 @@ def _draw_grid(context, c, area, x, top, w, s, clip=None):
     shown = gm["shown"]
     cols = _cols(x, w)
     th, rg, gh = S(TILE_H, s), S(ROW_GAP, s), S(GROUP_H, s)
-    yy = top
     area_h = gm["area_h"]
     if not gm["only_lib"]:
         gy = top
@@ -3089,12 +3098,15 @@ def _draw_grid(context, c, area, x, top, w, s, clip=None):
             nh = sum(1 for r in heads if r <= row)
             return gy - (row + 1) * th - row * rg - nh * gh
 
+        parts_rows = {r_ for it_, _c, r_ in gm["placed"] if it_[0] == "tile" and _part_key(it_[2])}
         for row, title in heads.items():
             hy = cell_y(row) + th
             if clip is None or clip[1] <= hy <= clip[1] + clip[3] + gh:
                 _micro(x + S(4, s), hy + S(4, s), title, s=s)
                 tw_ = int(math.ceil(p.tw(title, S(FS_SM, s))))
                 p.rr(x + S(4, s) + tw_ + S(8, s), hy + S(8, s), w - tw_ - S(16, s), 1, 0, col("border", 0.7))
+                if row in parts_rows:                # Create › Parts: the M size chip (Real scale on)
+                    _parts_chip(context, c, x + S(4, s) + tw_ + S(6, s), hy, s)
         rooms = _label_rooms(gm["placed"], cols, s)
         for it, ci, row in gm["placed"]:
             ty = cell_y(row)
@@ -3120,11 +3132,6 @@ def _draw_grid(context, c, area, x, top, w, s, clip=None):
         used = gm["strip_h"] + _rows_h(gm["rows"], gm["heads"], s)
         spare = area_h - used                 # empty room above the line (a one-row tab): a long note wraps up
         _tip_line(context, c, gm, x, ny, w, spare, s)
-        yy = ny
-    if gm["lib"]:
-        yy -= S(8, s) if yy < top else 0
-        if clip is None or yy > clip[1]:
-            p._draw_library(context, c, x, yy, w, s)
 
 
 def _empty_state(context, c, x, y, w, h, shown, s):
@@ -3209,13 +3216,22 @@ def _tile(context, c, sec, t, title, tx, ty, colw, s, group="", room=None):
     p = P()
     ok = t["enabled"] and (t["idname"] in ALWAYS_OK or p._poll(t["idname"]))
     th = S(TILE_H, s)
-    hov = c.hit(tx, ty, colw, th, ("op", t["idname"], t["props"], ok, t["text"], t.get("icon"), sec))
+    rclick = t.get("rclick") or (PART_DRAWER + _part_key(t) if _part_key(t) else None)
+    if rclick:                       # right-click: its options (the click itself stays the tool's)
+        c.hit(tx, ty, colw, th, ("a2_drawer", rclick))
+    act = t["act"] if (t.get("act") and ok) else ("op", t["idname"], t["props"], ok, t["text"], t.get("icon"), sec)
+    hov = c.hit(tx, ty, colw, th, act)
     hxs = sec_hex(sec)
     cs = S(CELL, s)
     bx, by = tx + (colw - cs) // 2, ty + th - cs
     r = S(R_LG, s)
     on_ = bool(t.get("depress"))
-    if on_:                         # a tool that is on (a toggle): selected = brand
+    if t.get("lib") == "save":      # Library › Save as Kit: a dashed "+" tile (an empty place for a kit)
+        bg = col("hover") if hov else col("panel")
+        if hov:
+            p.rr(bx, by, cs, cs, r, bg)
+        _dashed(bx + 0.5, by + 0.5, cs - 1, cs - 1, r, col("label") if hov else col("more_line"), s)
+    elif on_:                       # a tool that is on (a toggle): selected = brand
         bg = p._mix(hx(BRAND), col("btn"), 0.20)
         _card(bx, by, cs, cs, r, bg, hx(BRAND, 0.95))
     elif hov and ok:                # hover: the category fill and a 1 px category stroke
@@ -3224,9 +3240,11 @@ def _tile(context, c, sec, t, title, tx, ty, colw, s, group="", room=None):
     else:                           # at rest: truly flat, the fill only
         bg = col("btn")
         p.rr(bx, by, cs, cs, r, bg)
-    name = _tile_glyph(sec, t)
+    name = t.get("glyph") or _tile_glyph(sec, t)
     cc = hx(hxs) if ok else col("off_icon")
-    if not (name and _tool_icon(name, bx + cs / 2, by + cs / 2, S(ICON, s), cc, bg, _is_spline(t), s)):
+    if t.get("lib") and _lib_tile_icon(t, bx, by, cs, ok, hov, s, cc):
+        pass
+    elif not (name and _tool_icon(name, bx + cs / 2, by + cs / 2, S(ICON, s), cc, bg, _is_spline(t), s)):
         isz = S(18, s)
         p.image(t["icon"] or ("sec_" + sec), bx + (cs - isz) // 2, by + (cs - isz) // 2, isz, isz, 1.0 if ok else 0.45)
     # names keep 1 px from the column's edges; a line may be set a touch tighter to use the whole column
@@ -3244,8 +3262,9 @@ def _tile(context, c, sec, t, title, tx, ty, colw, s, group="", room=None):
         why = hint_all or p._why_not(context, t["idname"])
         if not ok:
             p.state["a2_why"] = (t["idname"], why)        # a click on it toasts this same reason
-        key = key_for(t["idname"], t["props"])
-        _hover_tool(t["text"], _first_sentence(desc) if ok else "needs: " + why, key, warn=not ok)
+        key = key_for(t["idname"], t["props"]) if not t.get("lib") else ""
+        job = (_part_job(context, t) or _first_sentence(desc)) if ok else "needs: " + why
+        _hover_tool(t["text"], job, key, warn=not ok)
         _tip(t["text"], (desc if ok else "Not available now: " + why) + (f" · {key}" if key and ok else ""),
              tx, ty, (t["idname"], t["props"]))
 
@@ -4009,3 +4028,425 @@ def _hist_summary(context):
     total = n + len(mods)
     dots = [False] * min(max(total - 1, 0), 3) + ([True] if total else [])
     return dots, label
+
+
+# ---------------------------------------------------------------------------
+# Library (0.79): the same tiles, two-row grid, fonts and drawers as the other tabs. Row 1, Materials: one tile per
+# family (Simple · Plastic · Metal · Glass) + Wear & Dirt; a click opens the Materials drawer over the panel (23 px
+# swatches, the name and a big preview only on hover). Then My Kits: Place · Save as Kit · your kits · +N.
+# Library › Parts is gone: the parts live in Create › Parts (M size chip, right-click: size / head / shaft).
+# ---------------------------------------------------------------------------
+LIB_SEC = "biblioteca"
+LIB_DRAWER = "lib:"             # "lib:SIMPLE" … "lib:GLASS", "lib:WEAR": the Materials drawer on that family
+PART_DRAWER = "part:"           # "part:bolt_hex" / "part:nut" / "part:rivet": Create › Parts options
+KIT_DRAWER = "kit:"             # "kit:<name>": Delete / Rename / Open kits folder
+SWATCH = 23                     # a swatch in the drawer (was 52 px in the classic Library)
+SWATCH_PITCH = 29               # 8 a row in the 252 px panel
+SW_ROWS = 2                     # the drawer keeps room for two rows (Plastic has 10): switching never jumps
+SLIDER_H = 22
+TILE_SWATCH = 20                # the sphere inside a family tile
+PAINTABLE = {'MESH', 'CURVE', 'SURFACE', 'META', 'FONT'}     # what modpro.lib_material can paint (library.assign)
+PART_SIZED = {"bolt_hex": "Bolt", "nut": "Nut", "rivet": "Rivet"}
+DRAWER_TITLE.update({PART_DRAWER + k: v for k, v in PART_SIZED.items()})
+
+
+def _L():
+    from . import library as L
+    return L
+
+
+def is_lib_drawer(d):
+    return bool(d) and d.startswith(LIB_DRAWER)
+
+
+def _lib_paint_ok(context):
+    """'' when the Library can paint the selection, else why not (the family tiles grey out and say it)."""
+    objs = list(getattr(context, "selected_objects", None) or ())
+    ob = getattr(context, "active_object", None)
+    if ob is not None and ob not in objs:
+        objs.append(ob)
+    if not objs:
+        return "select a part"
+    if not any(o.type in PAINTABLE and o.data is not None for o in objs):
+        return "a mesh part (this one can't take a material)"
+    return ""
+
+
+def _lib_active(context):
+    """(material, library key) of the active part's material, (None, None) when it isn't one of the Library's."""
+    ob = getattr(context, "active_object", None)
+    m = getattr(ob, "active_material", None) if ob is not None else None
+    k = _L().material_key(m)
+    return (m, k) if k else (None, None)
+
+
+def _lib_users(context, mat):
+    try:
+        return sum(1 for o in context.scene.objects if o.type in PAINTABLE and
+                   any(sl.material == mat for sl in o.material_slots))
+    except (AttributeError, ReferenceError):
+        return 0
+
+
+def _fam_name(fam):
+    return next((n for f, n, _k in _L().MAT_FAMILIES if f == fam), fam.title())
+
+
+def _fam_keys(fam):
+    return [k for k, v in _L().MATERIALS.items() if v[1] == fam]
+
+
+def _mat_label(k):
+    return _L().MATERIALS[k][0]
+
+
+def _lib_wear_ok(context):
+    m, k = _lib_active(context)
+    if m is None:
+        return None, "a Library material on the active part"
+    if not _L().library_material(m):
+        return None, "a material with wear (glass has none)"
+    return m, ""
+
+
+def _lib_tiles(context):
+    """The Library tab as A2 tiles: [(sec, tile, family)] ("Materials", then "My Kits"), in the grid's order."""
+    L = _L()
+    why = _lib_paint_ok(context)
+    m, cur = _lib_active(context)
+    out = []
+    for fam, name, rep in L.MAT_FAMILIES:
+        keys = _fam_keys(fam)
+        on_ = cur is not None and L.MATERIALS[cur][1] == fam
+        if on_:
+            n = _lib_users(context, m)
+            tip = f"{_mat_label(cur)} on {n} part{'s' if n != 1 else ''} · click: the {name.lower()} swatches"
+        else:
+            tip = f"{len(keys)} {name.lower()} materials: " + ", ".join(_mat_label(k) for k in keys[:4]) + \
+                  ("…" if len(keys) > 4 else "") + " · click: the swatches"
+        out.append((LIB_SEC, dict(idname="modpro.lib_material", props={"key": cur if on_ else rep}, text=name,
+                                  orig=name, icon="lib_materials", enabled=not why, depress=on_, tip=tip,
+                                  hint=why, ckey="lib@" + fam, lib="family", swatch=cur if on_ else rep,
+                                  act=("a2_drawer", LIB_DRAWER + fam)), "Materials"))
+    wm, wwhy = _lib_wear_ok(context)
+    out.append((LIB_SEC, dict(idname="modpro.lib_material", props={}, text="Wear & Dirt", orig="Wear & Dirt",
+                              icon="lib_wear", glyph="dust", enabled=wm is not None, depress=False, hint=wwhy,
+                              ckey="lib@WEAR",
+                              tip="Edge wear and dirt in corners of the active part's Library material "
+                                  "(they show in Cycles renders)", lib="wear", act=("a2_drawer", LIB_DRAWER + "WEAR")),
+                "Materials"))
+    NT = _cat()
+    place_tip = next((e[4] for e in getattr(NT, "NEW_TOOLS", ()) if e[2] == "modpro.place_parts"),
+                     "Drag a part over any surface: it stands on the normal")
+    out.append((LIB_SEC, dict(idname="modpro.place_parts", props={}, text="Place", orig="Place on Surface",
+                              icon="Stick", glyph="place", enabled=True, depress=False, tip=place_tip,
+                              ckey="modpro.place_parts",
+                              lib="place"), "My Kits"))
+    out.append((LIB_SEC, dict(idname="modpro.kit_save", props={}, text="Save as Kit", orig="Save as Kit",
+                              icon="lib_save", enabled=True, depress=False, ckey="modpro.kit_save", lib="save",
+                              tip="Save the selected parts as a kit: it shows here in every project"), "My Kits"))
+    try:
+        kits = L.list_kits()
+    except OSError:
+        kits = []
+    for nm in kits:
+        out.append((LIB_SEC, dict(idname="modpro.kit_add", props={"name": nm}, text=nm, orig=nm, icon="lib_kits",
+                                  enabled=True, depress=False, ckey="modpro.kit_add", lib="kit", kit=nm,
+                                  rclick=KIT_DRAWER + nm,
+                                  tip="Add this kit at the 3D cursor · right-click: delete, rename, kits folder"),
+                    "My Kits"))
+    return out
+
+
+def _lib_tile_icon(t, bx, by, cs, ok, hov, s, cc=None):
+    """The picture of a Library tile inside its 32 px box. True when drawn (else the tile draws its glyph)."""
+    p = P()
+    kind = t.get("lib")
+    a = 1.0 if ok else 0.4
+    if kind == "family":
+        z = S(TILE_SWATCH, s)
+        return p.image("mat_" + t["swatch"], bx + (cs - z) // 2, by + (cs - z) // 2, z, z, a)
+    if kind == "kit":
+        z = cs - S(4, s)
+        if p.image("kit:" + t["kit"], bx + S(2, s), by + S(2, s), z, z, a):
+            return True
+        return _icon("my_parts", bx + cs / 2, by + cs / 2, S(ICON, s), cc or col("label"))   # no thumbnail yet
+    if kind == "save":
+        fs = S(FS_LG, s)
+        p.text(bx + cs // 2, base(by, cs, fs), "+", fs, col("txt") if hov else col("label"), 'C')
+        return True
+    return False
+
+
+def lib_purpose(context):
+    try:
+        kits = _L().list_kits()
+    except OSError:
+        kits = []
+    return "Materials and your kits · parts are in Create" if kits else "Your kits appear here, in every project"
+
+
+# ----- the Materials drawer ----------------------------------------------------
+
+def _lib_drawer_fam(context, d):
+    fam = d[len(LIB_DRAWER):]
+    if fam not in {f for f, _n, _k in _L().MAT_FAMILIES}:
+        _m, k = _lib_active(context)
+        fam = _L().MATERIALS[k][1] if k else 'SIMPLE'
+    return fam
+
+
+def _lib_drawer_h(s):
+    return (2 * S(8, s) + S(DR_HEAD, s) + S(8, s) + S(DR_ROW, s) + S(8, s) + SW_ROWS * S(SWATCH_PITCH, s) +
+            S(6, s) + 2 * S(SLIDER_H, s) + S(NOTE_H, s))
+
+
+def _stale_tab_drawer(context, area, d):
+    """A tab's drawer (Create › Parts options, a kit's menu, the Materials drawer) whose tab is no longer shown:
+    it shuts (else an unseen drawer would swallow the next click). True when it did."""
+    need = _drawer_tab(d)
+    if need is None or need in shown_sections(context, area):
+        return False
+    P().state.setdefault("a2_drawer", {})[_akey(area)] = None
+    return True
+
+
+def _drawer_tab(d):
+    if not d:
+        return None
+    if d.startswith(PART_DRAWER):
+        return "criar"
+    if d.startswith((LIB_DRAWER, KIT_DRAWER)):
+        return LIB_SEC
+    return None
+
+
+def _lib_drawer_rect(context, area, bl, x0, top, iw, s):
+    """The Materials drawer: over the panel from the top of the grid (the tabs stay in view); a short panel: it
+    rises rather than run past the panel's bottom edge."""
+    d = drawer(area)
+    if _stale_tab_drawer(context, area, d):
+        return None
+    yy, gtop = top, None
+    for i, (n, h) in enumerate(bl):
+        yy -= S(GAP, s) if i else 0
+        if n == "grid":
+            gtop = yy
+            break
+        yy -= h
+    if gtop is None:
+        return None
+    total = sum(h for _n, h in bl) + S(GAP, s) * (len(bl) - 1)
+    h = _lib_drawer_h(s)
+    dy = max(gtop - h, top - total)
+    return (x0, int(dy), iw, h, d, [])
+
+
+def _lib_seg(c, x, y, w, h, d, fam, s):
+    """Simple | Plastic | Metal | Glass, each with its swatch dot: switch family without closing the drawer."""
+    p = P()
+    fs = S(FS_SM, s)
+    L = _L()
+    _card(x, y, w, h, S(R_MD, s), col("btn"), col("border"))
+    fams = L.MAT_FAMILIES
+    cells = split_w(x, w, [p.tw(n, fs) + S(26, s) for _f, n, _k in fams])
+    ins = S(2, s)
+    for i, ((f, n, rep), (bx, bw)) in enumerate(zip(fams, cells)):
+        on_ = f == fam
+        hov = c.hit(bx, y, bw, h, ("a2_drawer", LIB_DRAWER + f), clipped=False)
+        if on_:
+            _sel_card(bx + ins, y + ins, bw - 2 * ins, h - 2 * ins, S(R_SM, s))
+        elif hov:
+            p.rr(bx + ins, y + ins, bw - 2 * ins, h - 2 * ins, S(R_SM, s), _hover_fill()[0])
+        elif i and fams[i - 1][0] != fam:
+            p.rr(bx, y + S(7, s), 1, h - 2 * S(7, s), 0, col("border"))
+        z = S(10, s)
+        tw_ = int(math.ceil(p.tw(n, fs)))
+        gx = bx + (bw - (z + S(5, s) + tw_)) // 2
+        p.image("mat_" + rep, gx, y + (h - z) // 2, z, z)
+        p.text(gx + z + S(5, s), base(y, h, fs), n, fs, col("txt") if (on_ or hov) else col("label"))
+        if hov:
+            _tip(f"{n} materials", ", ".join(_mat_label(k) for k in _fam_keys(f)), bx, y)
+
+
+def _lib_slider(c, x, y, w, label, value, act, s, why=""):
+    p = P()
+    fs = S(FS_SM, s)
+    h = S(SLIDER_H, s)
+    ok = act is not None
+    lab_w = S(92, s)
+    p.text(x, base(y, h, fs), label, fs, col("label") if ok else col("off"))
+    vw = S(30, s)
+    lx, bw = x + lab_w, w - lab_w - vw - S(8, s)
+    cy = y + h // 2
+    hov = c.hit(lx - S(6, s), y, bw + S(12, s), h, act, clipped=False) if ok else c.over(lx, y, bw, h)
+    p.rr(lx, cy - S(2, s), bw, S(4, s), S(2, s), col("border"))
+    v = max(0.0, min(float(value or 0.0), 1.0))
+    if ok:
+        p.rr(lx, cy - S(2, s), max(S(4, s), int(bw * v)), S(4, s), S(2, s), hx(BRAND))
+        k = S(12, s)
+        kx = int(lx + bw * v - k / 2)
+        p.rr(kx, cy - k // 2, k, k, k / 2, col("txt") if hov else hx("dfe3ea"))
+    p.text(x + w, base(y, h, fs), f"{v:.2f}" if ok else "\u2013", fs, col("txt") if ok else col("off"), 'R')
+    if hov:
+        _tip(label, ("Drag: 0 = off · shows in Cycles renders" if ok else "Needs: " + why), lx, y)
+
+
+def _draw_lib_drawer(context, c, area, rect, s):
+    """The Materials drawer (laid over the panel like the Pivot drawers): the family selector, the swatches (click:
+    apply, Ctrl / Edit Mode: the selected faces; hover: a big preview beside the panel), Edge wear and Dirt."""
+    p = P()
+    L = _L()
+    x, y, w, h, d, _rows = rect
+    fam = _lib_drawer_fam(context, d)
+    elevation(x, y, w, h, S(R_LG, s), s, 0.7)
+    _card(x, y, w, h, S(R_LG, s), col("pop"), col("hover_line"))
+    relief(x, y, w, h, S(R_LG, s), s, 0.7)
+    p.rr(x + S(R_LG, s), y + h - 2, w - 2 * S(R_LG, s), 1, 0, (1, 1, 1, 0.06))
+    c.hit(x, y, w, h, ("a2_nop",), clipped=False)
+    pad = S(8, s)
+    top = y + h - pad
+    hd = S(DR_HEAD, s)
+    fs, fsm = S(FS_MD, s), S(FS_SM, s)
+    p.text(x + pad + S(2, s), base(top - hd, hd, fs), "Materials", fs, col("txt"), bold=True)
+    xs = S(16, s)
+    cx_, cy_ = x + w - pad - xs, top - hd
+    xh = c.hit(cx_, cy_, xs, xs, ("a2_drawer", d), clipped=False)
+    if xh:
+        p.rr(cx_, cy_, xs, xs, S(R_SM, s), col("hover"))
+        _tip("Close", "Or click anywhere outside it · Esc", cx_, cy_)
+    p._xmark(cx_ + xs / 2, cy_ + xs / 2, 3 * s, col("txt") if xh else col("label"), 1.0 * s)
+    m, cur = _lib_active(context)
+    if cur is not None:
+        n = _lib_users(context, m)
+        on = f"on: {_mat_label(cur)} · {n} part{'s' if n != 1 else ''}"
+        room = w - 2 * pad - xs - S(8, s) - int(p.tw("Materials", fs, bold=True)) - S(12, s)
+        p.text(cx_ - S(8, s), base(top - hd, hd, fsm), _cut(on, fsm, room), fsm, col("muted"), 'R')
+    ry = top - hd - S(8, s) - S(DR_ROW, s)
+    _lib_seg(c, x + pad, ry, w - 2 * pad, S(DR_ROW, s), d, fam, s)
+    # the swatches: 23 px, 8 a row; the applied one wears a brand ring
+    why = _lib_paint_ok(context)
+    keys = _fam_keys(fam)
+    pitch, z = S(SWATCH_PITCH, s), S(SWATCH, s)
+    per = max(1, (w - 2 * pad) // pitch)
+    gx0 = x + pad + ((w - 2 * pad) - per * pitch) // 2
+    sy0 = ry - S(8, s)
+    for i, k in enumerate(keys):
+        col_, row_ = i % per, i // per
+        cx0 = gx0 + col_ * pitch
+        cy0 = sy0 - (row_ + 1) * pitch
+        sx, sy = cx0 + (pitch - z) // 2, cy0 + (pitch - z) // 2
+        label = _mat_label(k)
+        hov = c.hit(cx0, cy0, pitch, pitch, ("op", "modpro.lib_material", {"key": k}, not why, label,
+                                              "lib_materials", LIB_SEC), clipped=False)
+        ring = S(3, s)
+        if k == cur:
+            p.rr(sx - ring, sy - ring, z + 2 * ring, z + 2 * ring, (z + 2 * ring) / 2, hx(BRAND))
+            p.rr(sx - ring + S(2, s), sy - ring + S(2, s), z + 2 * ring - S(4, s), z + 2 * ring - S(4, s),
+                 (z + 2 * ring - S(4, s)) / 2, col("pop"))
+        elif hov and not why:
+            p.rr(sx - ring, sy - ring, z + 2 * ring, z + 2 * ring, (z + 2 * ring) / 2, col("hover_line"))
+            p.rr(sx - ring + 1, sy - ring + 1, z + 2 * ring - 2, z + 2 * ring - 2, (z + 2 * ring - 2) / 2, col("pop"))
+        p.image("mat_" + k, sx - S(1, s), sy - S(1, s), z + S(2, s), z + S(2, s), 1.0 if not why else 0.45)
+        if hov:
+            v = L.MATERIALS[k]
+            lines = [f"{_fam_name(v[1])} · rough {v[4]:.2f}" + (" · metal" if v[3] else ""),
+                     "click: apply · Ctrl: selected faces" if not why else "needs: " + why]
+            p.state["tip"] = (label, lines[0], cx0, cy0, None, ("mat_" + k, lines))
+            p.state["tip_fast"] = True
+    # Edge wear and Dirt in corners (brand, not orange): the active part's Library material
+    wm, wwhy = _lib_wear_ok(context)
+    yy = sy0 - SW_ROWS * pitch - S(6, s)
+    for label, which, node in (("Edge wear", "wear", L.WEAR_NODE), ("Dirt in corners", "dirt", L.DIRT_NODE)):
+        yy -= S(SLIDER_H, s)
+        val = wm.node_tree.nodes[node].outputs[0].default_value if wm is not None else 0.0
+        lab_w = S(92, s)
+        bw = w - 2 * pad - S(4, s) - lab_w - S(30, s) - S(8, s)
+        act = ("slider", which, x + pad + S(2, s) + lab_w, bw) if wm is not None else None
+        _lib_slider(c, x + pad + S(2, s), yy, w - 2 * pad - S(4, s), label, val, act, s, wwhy)
+    yy -= S(NOTE_H, s)
+    note = ("Click: apply · Ctrl-click: only the selected faces" if not why else "Needs: " + why) \
+        if wm is not None or why else "Wear & dirt need " + wwhy
+    p.text(x + pad + S(2, s), base(yy, S(NOTE_H, s), fsm), _cut(note, fsm, w - 2 * pad), fsm, col("muted"))
+
+
+# ----- Create › Parts: the M size chip and the right-click drawer; the kit menu --------------------------------
+
+def _part_key(t):
+    if t.get("idname") != "modpro.lib_part":
+        return None
+    k = (t.get("props") or {}).get("key")
+    return k if k in PART_SIZED else None
+
+
+def _real_on(context):
+    try:
+        from .measure import real_unit
+        return bool(real_unit(context.scene))
+    except Exception:
+        return False
+
+
+def _part_job(context, t):
+    """The tip line of a Create part: its size and variation (what a click makes) · right-click: the options."""
+    k = _part_key(t)
+    if k is None:
+        return None
+    ui = context.window_manager.modpro_ui
+    bits = [ui.lib_m_size if _real_on(context) else "size: the part under it"]
+    if k == "bolt_hex":
+        bits.append(("hex" if ui.lib_bolt_head == 'HEX' else "round") + " head")
+        if ui.lib_bolt_shaft:
+            bits.append("shaft")
+    return " · ".join(bits) + " · right-click: " + ("size, head" if k == "bolt_hex" else "size")
+
+
+def _part_drawer_spec(context, d):
+    k = d[len(PART_DRAWER):]
+    if k not in PART_SIZED:
+        return []
+    ui = context.window_manager.modpro_ui
+    real = _real_on(context)
+    DRAWER_TITLE[d] = PART_SIZED[k] + ("" if real else " · Real scale off")
+    sdesc = "Its metric size" if real else "Real scale is off: the size follows the part under it (kept for later)"
+    rows = [("", "seg", [dict(label=m_, act=("lib_set", "lib_m_size", m_), on=ui.lib_m_size == m_,
+                              title=f"Size {m_}", desc=sdesc) for m_, _n, _d in _L().M_SIZES])]
+    if k == "bolt_hex":
+        rows.append(("", "seg", [dict(label="Hex head", act=("lib_set", "lib_bolt_head", 'HEX'),
+                                      on=ui.lib_bolt_head == 'HEX', title="Hex head", desc="A hex head, for a wrench"),
+                                 dict(label="Round head", act=("lib_set", "lib_bolt_head", 'ROUND'),
+                                      on=ui.lib_bolt_head == 'ROUND', title="Round head",
+                                      desc="A round (button) head")]))
+        rows.append(("", "toggles", [dict(label="Shaft", act=("lib_set", "lib_bolt_shaft", not ui.lib_bolt_shaft),
+                                          on=bool(ui.lib_bolt_shaft), title="Shaft",
+                                          desc="A threaded shaft, 2.5 × the M size long")]))
+    return rows
+
+
+def _kit_drawer_spec(context, d):
+    nm = d[len(KIT_DRAWER):]
+    DRAWER_TITLE[d] = _cut(nm, S(FS_MD, 1.0), 160)
+    return [("", "buttons", [dict(label="Rename", act=("op", "modpro.kit_rename", {"name": nm}, True, "Rename kit"),
+                                  title="Rename kit", desc="Give this kit another name (its file and thumbnail)"),
+                             dict(label="Delete", act=("kitdel", nm), title="Delete kit",
+                                  desc="Delete this kit from your library (asks first)"),
+                             dict(label="Folder", act=("kitfolder",), title="Open kits folder",
+                                  desc="The folder with your kits (.blend + thumbnail)")])]
+
+
+def _parts_chip(context, c, x, hy, s):
+    """ "M8 ▾" after the Parts label of the expanded Create grid (Real scale on): opens the size drawer."""
+    if not _real_on(context):
+        return
+    p = P()
+    ui = context.window_manager.modpro_ui
+    fs = S(FS_SM, s)
+    lab = ui.lib_m_size + " \u25be"
+    w = int(math.ceil(p.tw(lab, fs))) + S(12, s)
+    h = S(14, s)
+    y = hy + S(1, s)
+    hov = c.hit(x, y, w, h, ("a2_drawer", PART_DRAWER + "bolt_hex"))
+    _card(x, y, w, h, h / 2, col("hover") if hov else col("btn"), col("hover_line") if hov else col("border"))
+    p.text(x + w // 2, base(y, h, fs), lab, fs, col("txt"), 'C')
+    if hov:
+        _tip("Part size", "The M size of bolts, nuts and rivets (Real scale) · also: right-click a part", x, y)

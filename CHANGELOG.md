@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.79.0
+
+- **Library redesigned**: the tab uses the same tile grid and height as every other tab (it used to grow to ~660 px). Row 1: Simple · Plastic · Metal · Glass · Wear & Dirt · Place; a family opens a drawer of small swatches with a larger preview on hover; Edge wear / Dirt sliders in the drawer. Row 2: Save as Kit, your kits with thumbnails, +N; right-click a kit: Rename, Delete, Folder.
+- **Parts live in Create only** (Library › Parts duplicated it): Bolt, Nut, Rivet, Vent, Slot, Spring; right-click Bolt / Nut / Rivet for size M3–M16, head (Hex / Round) and shaft. Old favorites to the Library parts keep working.
+- Favorite sets: every mini icon shows the tool's own glyph; the built-in Retopo set uses Auto Symmetry and Topo Guide.
+
 ## 0.78.0
 
 - **Snap button** in the Pivot card (row 2, between View and Flatten): the magnet half toggles snapping (Shift+Tab), the other half shows the target and opens a chooser (click = only that one, Shift+click = add; Base, Align Rotation, Backface Culling, More › Blender's popover). Alt+click cycles Vertex › Edge › Face › Increment. It reads and writes Blender's own snap settings; amber while a Live surface is on.
