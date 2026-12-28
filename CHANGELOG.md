@@ -2,6 +2,14 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.81.2
+
+- **Scatter › Vertex Group** follows the weights as they are now (painted after the scatter too), also after History rebuilds that change the topology.
+- **Scatter › Paint**: Esc undoes the painting session (and removes a scatter it created); a click without dragging paints; Ctrl+drag before painting no longer sends the stroke to Fill; the brush circle shows only in the view you paint in; no empty undo steps.
+- **Tooltips**: real clips for Emboss Logo, Clear Fillet and Sweep › My Profile; Sharpen, Quick Finish, Weld, Blend Detail and Panel Line clips are framed close so the effect reads (240 tools with their own clip).
+- **Panel**: a long one-word tool name breaks on two lines with a hyphen instead of being cut ("Circu-larize"); turning the add-on off and on no longer leaves sidebar panels empty.
+- Checked on Blender 4.5 LTS (the minimum): the add-on registers and the Scatter, History and live-update tests pass.
+
 ## 0.81.1
 
 - **Update notice**: while Blender stays open, Mako checks for a new release every hour (with "Check for Updates at Startup" on and Blender's online access allowed) and shows it in the panel, once per version — no click needed.

@@ -1955,8 +1955,15 @@ classes = (
 )
 
 
+def _is_focus_poll(p):
+    return getattr(getattr(p, "__func__", None), "_mp_focus", False)
+
+
 def _with_focus(cls):
-    """Section panels hide while another section is focused (tabs at the top)."""
+    """Section panels hide while another section is focused (tabs at the top). Idempotent: the add-on turned off
+    and on again in one session (the same classes) wraps the real poll once, never its own wrapper."""
+    if _is_focus_poll(cls.__dict__.get("poll")):
+        return
     orig = cls.__dict__.get("poll")
     cls._mp_orig_poll = orig            # the Mako panel in the viewport asks the real poll
 
@@ -1968,7 +1975,21 @@ def _with_focus(cls):
         if f and getattr(c, "section", "") and c.section != f:
             return False
         return orig.__func__(c, context) if orig is not None else True
+    poll._mp_focus = True
     cls.poll = classmethod(poll)
+
+
+def _without_focus(cls):
+    """Undo _with_focus: the class gets its own poll back (or none, as it was)."""
+    if not _is_focus_poll(cls.__dict__.get("poll")):
+        return
+    orig = cls.__dict__.get("_mp_orig_poll")
+    if orig is not None:
+        cls.poll = orig
+    else:
+        delattr(cls, "poll")
+    if "_mp_orig_poll" in cls.__dict__:
+        delattr(cls, "_mp_orig_poll")
 
 
 def register():
@@ -1981,3 +2002,5 @@ def register():
 def unregister():
     for c in reversed(classes):
         bpy.utils.unregister_class(c)
+        if isinstance(c, type) and issubclass(c, ModProPanel):
+            _without_focus(c)

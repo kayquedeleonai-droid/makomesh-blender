@@ -457,6 +457,8 @@ def unregister():
             bpy.utils.unregister_class(pc)
         except RuntimeError:
             pass
+        if hasattr(UI, "_without_focus"):
+            UI._without_focus(pc)
     _panel.clear()
     for c in reversed(classes):
         try:

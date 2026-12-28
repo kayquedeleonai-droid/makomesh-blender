@@ -1312,12 +1312,107 @@ def realize(obj, sc, rs, context=None):
 # History glue: after every rebuild the layers follow their steps
 # ---------------------------------------------------------------------------
 
+def _vg_indices(obj):
+    """The vertex groups (indices) a Scatter › Vertex Group step of obj reads."""
+    out = []
+    for st in obj.modpro_hist.steps:
+        if st.op == 'SCATTER' and st.sc_mode == 'VGROUP' and st.sc_vgroup:
+            vg = obj.vertex_groups.get(st.sc_vgroup)
+            if vg is not None and vg.index not in out:
+                out.append(vg.index)
+    return out
+
+
+def carry_weights(obj, bm):
+    """Scatter › Vertex Group follows the group as it is painted NOW. A History rebuild starts from the base (the mesh
+    when the History began, or the procedural shape), whose weights are old or missing: just before the rebuilt mesh
+    replaces the part, the weights of the groups a scatter reads are read off the live part and put on the new mesh by
+    position: the same vertex gets its own weight back, a new or moved one the weight interpolated on the nearest face
+    of the live part (an Inset, a Subdivide, an Extrude earlier in the History keep the painted area)."""
+    if obj is None or getattr(obj, "type", None) != 'MESH' or not len(bm.verts):
+        return False
+    gis = _vg_indices(obj)
+    if not gis:
+        return False
+    me = obj.data
+    if obj.mode == 'EDIT':
+        old, own = bmesh.from_edit_mesh(me), False
+    else:
+        old, own = bmesh.new(), True
+        old.from_mesh(me)
+    try:
+        n_old = len(old.verts)
+        if not n_old:
+            return False
+        old.verts.ensure_lookup_table()
+        old.verts.index_update()
+        dl = old.verts.layers.deform.active
+        W = {gi: [0.0] * n_old for gi in gis}
+        if dl is not None:
+            for v in old.verts:
+                d = v[dl]
+                for gi in gis:
+                    W[gi][v.index] = d.get(gi, 0.0)
+        new = list(bm.verts)
+        lo = Vector((min(v.co.x for v in old.verts), min(v.co.y for v in old.verts), min(v.co.z for v in old.verts)))
+        hi = Vector((max(v.co.x for v in old.verts), max(v.co.y for v in old.verts), max(v.co.z for v in old.verts)))
+        eps = max((hi - lo).length, 1e-6) * 1e-6
+        if len(new) == n_old and all((a.co - b.co).length_squared <= eps * eps for a, b in zip(new, old.verts)):
+            src = [((i, 1.0),) for i in range(n_old)]           # same vertices (a value changed, same topology)
+        else:
+            from mathutils import kdtree
+            from mathutils.bvhtree import BVHTree
+            from mathutils.interpolate import poly_3d_calc
+            kd = kdtree.KDTree(n_old)
+            for v in old.verts:
+                kd.insert(v.co, v.index)
+            kd.balance()
+            old.faces.ensure_lookup_table()
+            bvh = BVHTree.FromBMesh(old) if len(old.faces) else None
+            src = []
+            for v in new:
+                _c, i, dist = kd.find(v.co)
+                if dist <= eps or bvh is None:
+                    src.append(((i, 1.0),))
+                    continue
+                loc, _n, fi, _d = bvh.find_nearest(v.co)
+                if fi is None:
+                    src.append(((i, 1.0),))
+                    continue
+                fv = old.faces[fi].verts
+                ws = poly_3d_calc([x.co for x in fv], loc)
+                src.append(tuple((x.index, w) for x, w in zip(fv, ws)))
+        dn = bm.verts.layers.deform.verify()
+        for v, s in zip(bm.verts, src):
+            d = v[dn]
+            for gi in gis:
+                w = sum(W[gi][i] * f for i, f in s)
+                if w > 1e-6:
+                    d[gi] = min(1.0, w)
+                elif gi in d:
+                    del d[gi]
+        return True
+    finally:
+        if own:
+            old.free()
+
+
 def _install():
     from . import history as H
     if getattr(H, "_mako_scatter", False):
         return
     H._mako_scatter = True
     H._KEEPS_ORDER |= SC_OPS | {REAL_OP}
+    orig_w = H.write_bm
+
+    def write_bm(obj, bm, _o=orig_w):
+        try:
+            carry_weights(obj, bm)
+        except Exception as e:              # a scatter must never break the History
+            print("Mako scatter (weights):", e)
+        return _o(obj, bm)
+    H.write_bm = write_bm
+    H._mako_scatter_orig_w = orig_w
     orig = H.reconcile_mods
 
     def reconcile_mods(obj, dropped=(), _o=orig):
@@ -1336,6 +1431,9 @@ def _uninstall():
     from . import history as H
     if getattr(H, "_mako_scatter", False):
         H.reconcile_mods = H._mako_scatter_orig
+        if getattr(H, "_mako_scatter_orig_w", None) is not None:
+            H.write_bm = H._mako_scatter_orig_w
+            H._mako_scatter_orig_w = None
         H._mako_scatter = False
 
 
@@ -1615,7 +1713,7 @@ def _paint_target(context, surf, kind):
 
 class MODPRO_OT_scatter_paint(bpy.types.Operator):
     """Paint copies on the part with a brush (a live History step). Drag: paint · Ctrl: erase · Shift: bigger copies
-    · Shift+Ctrl: smaller · F / wheel: brush size · Enter or right-click: done"""
+    · Shift+Ctrl: smaller · F / wheel: brush size · Enter or right-click: done · Esc: cancel"""
     bl_idname = "modpro.scatter_paint"
     bl_label = "Scatter Paint"
     bl_options = {'REGISTER', 'UNDO'}
@@ -1667,46 +1765,113 @@ class MODPRO_OT_scatter_paint(bpy.types.Operator):
             bpy.ops.object.mode_set(mode='OBJECT')
         context.view_layer.objects.active = surf
         self._surf = surf.name
+        self._region = context.region           # the brush is drawn in this view only
+        self._rv3d = context.region_data
         self._down = False
-        self._st = None
         self._pts = []
         self._last = None
         self._mouse = (event.mouse_region_x, event.mouse_region_y)
         self._kind = self.kind
+        # the session: which scatter each brush goes to (Paint: a painted scatter; Erase / Bigger / Smaller: the
+        # scatter picked when the tool started), and what every scatter held before (Esc puts it all back)
+        self._tgt = {}
+        h = surf.modpro_hist
+        _s, i = active_step(context, surf)
+        self._picked = h.steps[i].sc_uid if i >= 0 else None
+        self._before = {s.sc_uid: s.data for s in h.steps if s.op in SC_OPS}
+        self._active0 = h.active
+        self._strokes = 0
         size = max(surf.dimensions) if max(surf.dimensions) > 0 else 1.0
         if self.radius == 0.5 and size < 4:
             self.radius = size * 0.08
         self._h = bpy.types.SpaceView3D.draw_handler_add(_draw_brush, (self,), 'WINDOW', 'POST_PIXEL')
         context.window_manager.modal_handler_add(self)
         context.workspace.status_text_set("Scatter Paint · drag: paint · Ctrl: erase · Shift: bigger · "
-                                          "Shift+Ctrl: smaller · F / wheel: size · Enter / right-click: done · Esc: undo")
+                                          "Shift+Ctrl: smaller · F / wheel: size · Enter / right-click: done · "
+                                          "Esc: cancel (takes back this session's strokes)")
         return {'RUNNING_MODAL'}
 
     def _finish(self, context, ok=True):
-        bpy.types.SpaceView3D.draw_handler_remove(self._h, 'WINDOW')
-        context.workspace.status_text_set(None)
-        context.area.tag_redraw()
+        if getattr(self, "_h", None) is not None:
+            try:
+                bpy.types.SpaceView3D.draw_handler_remove(self._h, 'WINDOW')
+            except (ValueError, RuntimeError):
+                pass
+            self._h = None
+        try:
+            context.workspace.status_text_set(None)
+        except (AttributeError, RuntimeError):
+            pass
+        if context.area is not None:
+            context.area.tag_redraw()
+
+    def _target(self, context, surf, kind):
+        """The scatter step this brush goes to in this session (made once: a session adds at most one step)."""
+        group = 'ADD' if kind == 'ADD' else 'EDIT'
+        steps = surf.modpro_hist.steps
+        uid = self._tgt.get(group)
+        if uid is None:
+            if group == 'ADD':
+                st = _paint_target(context, surf, 'ADD')
+                uid = st.sc_uid if st is not None else None
+            else:
+                uid = self._picked if self._picked is not None else self._tgt.get('ADD')
+                if uid is None:
+                    _s, i = active_step(context, surf)
+                    uid = steps[i].sc_uid if i >= 0 else None
+            if uid is None:
+                return None
+            self._tgt[group] = uid
+        return next((s for s in steps if s.op in SC_OPS and s.sc_uid == uid), None)
 
     def _commit(self, context):
         surf = bpy.data.objects.get(self._surf)
         if surf is None or not self._pts:
+            self._pts = []
             return
         kind = self._kind
-        if self._st is None:
-            st = _paint_target(context, surf, kind)
-            if st is None:
-                self._pts = []
-                return
-            self._st = (st.sc_uid,)
-        st = next((s for s in surf.modpro_hist.steps if s.op in SC_OPS and s.sc_uid == self._st[0]), None)
+        st = self._target(context, surf, kind)
         if st is None:
+            self._pts = []
+            self.report({'WARNING'}, "Pick a scatter first (its History step)")
             return
         add_stroke(st, self._pts, self.radius / _scales(surf), kind, self.strength)
+        self._strokes += len(self._pts)
         self._pts = []
         sync(surf, context=context)
 
+    def _cancel(self, context):
+        """Esc: every stroke of this session taken back, a scatter made by it removed."""
+        from . import history as H
+        self._pts = []
+        surf = bpy.data.objects.get(self._surf)
+        if surf is None:
+            return
+        h = surf.modpro_hist
+        dropped = set()
+        for i in range(len(h.steps) - 1, -1, -1):
+            st = h.steps[i]
+            if st.op not in SC_OPS:
+                continue
+            if st.sc_uid not in self._before:
+                dropped |= _mods(st)
+                h.steps.remove(i)
+            elif st.data != self._before[st.sc_uid]:
+                prev = H._guard
+                H._guard = True
+                try:
+                    st.data = self._before[st.sc_uid]
+                finally:
+                    H._guard = prev
+        h.active = min(self._active0, len(h.steps) - 1)
+        H.replay(surf, check_manual=False)
+        if dropped:
+            H.reconcile_mods(surf, dropped)
+        sync(surf, context=context)
+
     def modal(self, context, event):
-        context.area.tag_redraw()
+        if context.area is not None:
+            context.area.tag_redraw()
         surf = bpy.data.objects.get(self._surf)
         if surf is None:
             self._finish(context)
@@ -1723,28 +1888,26 @@ class MODPRO_OT_scatter_paint(bpy.types.Operator):
         if t in {'RET', 'NUMPAD_ENTER', 'RIGHTMOUSE', 'SPACE'} and event.value == 'PRESS':
             self._commit(context)
             self._finish(context)
-            return {'FINISHED'}
+            return {'FINISHED'} if self._strokes else {'CANCELLED'}     # nothing painted: no undo step
         if t == 'ESC' and event.value == 'PRESS':
-            self._commit(context)
+            self._cancel(context)
             self._finish(context)
-            return {'FINISHED'}
+            return {'CANCELLED'}
         self._mouse = (event.mouse_region_x, event.mouse_region_y)
         if t == 'LEFTMOUSE':
             if event.value == 'PRESS':
                 self._down = True
+                self._last = None
                 self._kind = ('SHRINK' if event.ctrl else 'GROW') if event.shift else \
                     ('ERASE' if event.ctrl else self.kind)
-                if self._kind != 'ADD' and self._st is None:
-                    _s, i = active_step(context, surf)
-                    if i >= 0:
-                        self._st = (surf.modpro_hist.steps[i].sc_uid,)
-            elif event.value == 'RELEASE':
+                self._sample(context, surf)         # a click alone paints a dab
+            elif event.value == 'RELEASE' and self._down:
                 self._down = False
                 self._sample(context, surf)
                 self._commit(context)
                 self._last = None
             return {'RUNNING_MODAL'}
-        if t == 'MOUSEMOVE' and self._down:
+        if t in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'} and self._down:
             self._sample(context, surf)
             if len(self._pts) >= 6:
                 self._commit(context)
@@ -1752,7 +1915,11 @@ class MODPRO_OT_scatter_paint(bpy.types.Operator):
         return {'RUNNING_MODAL'} if t in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'} else {'PASS_THROUGH'}
 
     def _sample(self, context, surf):
-        loc, _n = _ray_to_surface(context, surf, context.region, context.region_data, self._mouse)
+        region = context.region or getattr(self, "_region", None)
+        rv3d = context.region_data or getattr(self, "_rv3d", None)
+        if region is None or rv3d is None:
+            return
+        loc, _n = _ray_to_surface(context, surf, region, rv3d, self._mouse)
         if loc is None:
             return
         r = self.radius / _scales(surf)
@@ -1762,36 +1929,62 @@ class MODPRO_OT_scatter_paint(bpy.types.Operator):
         self._pts.append(loc)
 
 
+BRUSH_COLORS = {'ADD': (0.24, 0.88, 0.69, 0.9), 'ERASE': (1.0, 0.4, 0.35, 0.9)}
+BRUSH_OTHER = (0.6, 0.75, 1.0, 0.9)            # Bigger / Smaller
+
+
+def brush_circle(op, context, region, rv3d):
+    """The brush outline in region pixels (49 points), its colour and its radius in pixels."""
+    x, y = op._mouse
+    surf = bpy.data.objects.get(op._surf)
+    if surf is None:
+        return None
+    from bpy_extras import view3d_utils
+    loc, _n = _ray_to_surface(context, surf, region, rv3d, (x, y))
+    rpx = 40.0
+    if loc is not None:
+        w = surf.matrix_world @ loc
+        side = rv3d.view_rotation @ Vector((1, 0, 0))
+        a = view3d_utils.location_3d_to_region_2d(region, rv3d, w)
+        b = view3d_utils.location_3d_to_region_2d(region, rv3d, w + side * op.radius)
+        if a is not None and b is not None:
+            rpx = max(4.0, (b - a).length)
+    pts = [(x + rpx * math.cos(t * 2 * pi / 48), y + rpx * math.sin(t * 2 * pi / 48)) for t in range(49)]
+    col = BRUSH_COLORS.get(op._kind if op._down else op.kind, BRUSH_OTHER)
+    return pts, col, rpx
+
+
+_brush_err = [None]
+
+
 def _draw_brush(op):
     try:
-        import blf  # noqa: F401
-        x, y = op._mouse
-        surf = bpy.data.objects.get(op._surf)
-        if surf is None:
-            return
-        from bpy_extras import view3d_utils
         ctx = bpy.context
-        loc, _n = _ray_to_surface(ctx, surf, ctx.region, ctx.region_data, (x, y))
-        rpx = 40.0
-        if loc is not None:
-            w = surf.matrix_world @ loc
-            side = ctx.region_data.view_rotation @ Vector((1, 0, 0))
-            a = view3d_utils.location_3d_to_region_2d(ctx.region, ctx.region_data, w)
-            b = view3d_utils.location_3d_to_region_2d(ctx.region, ctx.region_data, w + side * op.radius)
-            if a is not None and b is not None:
-                rpx = max(4.0, (b - a).length)
-        pts = [(x + rpx * math.cos(t * 2 * pi / 48), y + rpx * math.sin(t * 2 * pi / 48)) for t in range(49)]
+        mine = getattr(op, "_region", None)
+        region = ctx.region
+        if region is not None and mine is not None and region != mine:
+            return                                  # another 3D view: the brush is only where you paint
+        region = region or mine
+        rv3d = ctx.region_data or getattr(op, "_rv3d", None)
+        if region is None or rv3d is None:
+            return
+        got = brush_circle(op, ctx, region, rv3d)
+        if got is None:
+            return
+        pts, col, _r = got
         sh = gpu.shader.from_builtin('UNIFORM_COLOR')
-        col = {'ADD': (0.24, 0.88, 0.69, 0.9), 'ERASE': (1.0, 0.4, 0.35, 0.9)}.get(op._kind if op._down else op.kind,
-                                                                                    (0.6, 0.75, 1.0, 0.9))
         gpu.state.blend_set('ALPHA')
         b = batch_for_shader(sh, 'LINE_STRIP', {"pos": pts})
         sh.bind()
         sh.uniform_float("color", col)
         b.draw(sh)
         gpu.state.blend_set('NONE')
-    except Exception:
-        pass
+    except ReferenceError:
+        pass                                        # the operator ended between two redraws
+    except Exception as e:
+        if _brush_err[0] != str(e):                 # said once, not every redraw
+            _brush_err[0] = str(e)
+            print("Mako scatter brush:", e)
 
 
 class MODPRO_OT_scatter_sources(bpy.types.Operator):

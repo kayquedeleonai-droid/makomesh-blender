@@ -1369,7 +1369,23 @@ def _label_lines_(txt, room, s, hard=None):
     single = " " not in txt and "-" not in txt and "/" not in txt
     if single:
         sp = _fit_spacing(txt, size, hard, s)
-        return ([(txt, sp)] if sp is not None else [(_cut(txt, size, hard), 0.0)]), size
+        if sp is not None:
+            return [(txt, sp)], size
+        # one long word (Circularize): break it on two lines with a hyphen, between syllables when it can
+        vow = set("aeiouyAEIOUY")
+        best = None
+        for k in range(3, len(txt) - 2):
+            l1, l2 = txt[:k] + "-", txt[k:]
+            s1, s2 = _fit_spacing(l1, size, hard, s), _fit_spacing(l2, size, hard, s)
+            if s1 is None or s2 is None:
+                continue
+            syl = txt[k - 1] in vow and txt[k] not in vow         # Circu-larize, not Circul-arize
+            cost = max(p.tw(l1, size), p.tw(l2, size)) - 6 * syl
+            if best is None or cost < best[0]:
+                best = (cost, [(l1, s1), (l2, s2)])
+        if best:
+            return best[1], size
+        return [(_cut(txt, size, hard), 0.0)], size
     toks = [t for t in re.split(r"(?<=[ /\-])", txt) if t]       # break after spaces, hyphens and slashes
     best = None
     for k in range(1, len(toks)):

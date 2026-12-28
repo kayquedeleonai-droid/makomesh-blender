@@ -43,10 +43,9 @@ NO_CLIP = {
 }
 
 
-# single tiles still without a clip (a known gap, not a rule): the generator can't show them yet
-PENDING = {"modpro_emboss-mode-RAISE-source-LOGO": "the raised logo doesn't show in the headless Workbench render",
-           "modpro_variable_fillet-clear-True": "headless, Clear doesn't take the fillet off the demo part yet",
-           "modpro_sweep-mode-ADD-profile-SELECTED": "headless, the sweep with your own profile renders empty"}
+# single tiles still without a clip (a known gap, not a rule): the generator can't show them yet.
+# key -> why. Empty since 0.82: Emboss Logo, Clear Fillet and Sweep › My Profile got their clips.
+PENDING = {}
 
 
 def wants_clip(idname, props=None):

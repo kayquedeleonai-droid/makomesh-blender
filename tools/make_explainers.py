@@ -8,6 +8,7 @@ background, 64-colour PNG.
 Run headless (Blender as the `bpy` module):
     python3 make_explainers.py                      # every clip
     python3 make_explainers.py --only bevel align   # clips whose key contains any of these words
+    python3 make_explainers.py --keys modpro_sharpen modpro_finish   # exactly these keys
     python3 make_explainers.py --list               # the keys it can make
     python3 make_explainers.py --shard 1/3          # a third of them (run 1/3, 2/3, 3/3 side by side)
     MAKO_ROOT=/path/with/modpro  MAKO_OUT=/some/dir   (defaults: the folder above tools/, the add-on's explainers/)
@@ -456,10 +457,60 @@ def ease(t):
     return 0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, t)))
 
 
+def wire_eval(o, col=DARK, r=0.006):
+    """Like wire(), but of what o shows (its modifiers applied): the edges a modifier adds (a bevel's rows) show."""
+    objmode()
+    C.view_layer.update()
+    dg = C.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), depsgraph=dg)
+    ob = bpy.data.objects.new("wire", me)
+    C.collection.objects.link(ob)
+    ob.matrix_world = o.matrix_world
+    ob["mp_overlay"] = 1
+    ob["mp_noframe"] = 1
+    m = ob.modifiers.new("w", 'WIREFRAME')
+    m.thickness = 2 * r / max(min(o.matrix_world.to_scale()), 1e-6)
+    m.use_replace = True
+    m.use_even_offset = False
+    m.offset = 0.0
+    m.use_relative_offset = False
+    me.materials.clear()
+    me.materials.append(mat("c%.2f_%.2f_%.2f" % col, col))
+    for p_ in me.polygons:
+        p_.material_index = 0
+    return ob
+
+
+def quantize(strip, colors=64):
+    """64-colour PNG. A plain median cut gives the palette to the big areas (background, the blue part), and a thin
+    orange line (a selected edge, a logo outline) came out grey: the coloured pixels get extra weight first."""
+    from PIL import Image
+    import numpy as np
+    a = np.asarray(strip).reshape(-1, 3).astype(np.int16)
+    sat = a.max(1) - a.min(1)
+    blue = (a[:, 2] > a[:, 0] + 25)                    # the part's own blues have enough palette already
+    hot = a[(sat > 60) & ~blue]
+    src = strip
+    if len(hot):
+        reps = max(1, int(0.15 * len(a) / len(hot)))
+        extra = np.tile(hot, (reps, 1))[: int(0.25 * len(a))].astype(np.uint8)
+        rows = max(1, -(-len(extra) // strip.width))
+        pad = np.zeros((rows * strip.width, 3), np.uint8)
+        pad[: len(extra)] = extra
+        pad[len(extra):] = np.asarray(strip)[0, 0]
+        src = Image.new("RGB", (strip.width, strip.height + rows))
+        src.paste(strip, (0, 0))
+        src.paste(Image.fromarray(pad.reshape(rows, strip.width, 3)), (0, strip.height))
+    pal = src.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    return strip.quantize(palette=pal, dither=Image.Dither.NONE)
+
+
 def render_frames(name, build, change=None, anim=None, direction=(1.0, -1.25, 0.85), margin=1.25, orbit=24,
-                  hold=HOLD, frame=None, post=None, steps=None):
+                  hold=HOLD, frame=None, post=None, steps=None, box=None):
     """build() -> ctx (anything). change(ctx): the tool, at frame `hold`. anim(ctx, t): a setting sweeping 0 → 1.
-    post(ctx): after change (hide cutters, draw marks). frame(ctx) -> the objects to frame (default: all visible)."""
+    post(ctx): after change (hide cutters, draw marks). frame(ctx) -> the objects to frame (default: all visible).
+    box: ((x, y, z), (x, y, z)) world bounds to frame instead (a close-up on a small detail: the rest of the part
+    runs out of the picture)."""
     from PIL import Image
     reset()
     ctx = build()
@@ -467,7 +518,9 @@ def render_frames(name, build, change=None, anim=None, direction=(1.0, -1.25, 0.
     C.view_layer.update()
     objs = frame(ctx) if frame else renderables()
     lo, hi = bbox(objs)
-    if change is not None or anim is not None:          # frame the "after" too
+    if box is not None:
+        lo, hi = Vector(box[0]), Vector(box[1])
+    if (change is not None or anim is not None) and box is None:          # frame the "after" too
         try:
             if change is not None:
                 change(ctx)
@@ -510,7 +563,7 @@ def render_frames(name, build, change=None, anim=None, direction=(1.0, -1.25, 0.
     strip = Image.new("RGB", (W * FRAMES, H))
     for i, f in enumerate(frames):
         strip.paste(f, (i * W, 0))
-    q = strip.quantize(colors=64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    q = quantize(strip)
     q.save(os.path.join(OUT, name + ".png"), optimize=True)
     print("explainer", name, flush=True)
 
@@ -1470,8 +1523,48 @@ def _sweep(profile, mode):
         direction=(1.0, -1.25, 1.0))
 
 
-for _p in ('ROUND_TUBE', 'I_BEAM', 'L_ANGLE', 'U_CHANNEL', 'RAIL', 'MOLDING', 'SEAL'):   # SELECTED: explainers.PENDING
+for _p in ('ROUND_TUBE', 'I_BEAM', 'L_ANGLE', 'U_CHANNEL', 'RAIL', 'MOLDING', 'SEAL'):
     _sweep(_p, 'ADD')
+
+# your own profile: a "hat" section, about 1 × 1 like the presets (the sweep scales it by Size)
+_HAT = [(-0.5, -0.5), (-0.25, -0.5), (-0.25, 0.2), (0.25, 0.2), (0.25, -0.5), (0.5, -0.5), (0.5, -0.3),
+        (0.42, -0.3), (0.42, 0.45), (-0.42, 0.45), (-0.42, -0.3), (-0.5, -0.3)]
+
+
+def _sweep_my_build():
+    """The path (orange) and your profile curve. The profile must be a bare curve: the first clip gave it a display
+    bevel to make it visible, and a bevelled curve reaches the sweep as a mesh, so the sweep came out empty. Here
+    the real profile stays bare (and hidden) and a filled green copy stands next to the path to show it."""
+    path = poly_curve(_PATH, name="Path")
+    show_curve(path, 0.03)
+    pr = poly_curve([(x, y, 0) for x, y in _HAT], closed=True, name="MyProfile", col=GREEN)
+    pr.data.dimensions = '2D'
+    pr.data.fill_mode = 'NONE'
+    pr.hide_render = True
+    pr.location = (-2.4, 0.6, 0.4)
+    shown = pr.copy()
+    shown.data = pr.data.copy()
+    C.collection.objects.link(shown)
+    shown.data.fill_mode = 'BOTH'
+    shown.data.extrude = 0.03
+    shown.scale = (0.8, 0.8, 0.8)
+    shown.rotation_euler = (math.pi / 2, 0, 0.65)
+    shown.hide_render = False
+    paint(shown, GREEN)
+    select(pr, path, active=path)
+    return {"o": path, "pr": pr, "shown": shown}
+
+
+def _sweep_my(ctx):
+    o = ctx["o"]
+    select(ctx["pr"], o, active=o)
+    o.data.bevel_depth = 0
+    op("modpro.sweep", profile='SELECTED', mode='ADD', size=0.35)
+    paint(o, STEEL)
+
+
+add("modpro.sweep", {"profile": 'SELECTED', "mode": 'ADD'}, _sweep_my_build, change=_sweep_my, margin=1.2,
+    direction=(1.0, -1.25, 1.0))
 for _p in ('V_GROOVE', 'U_GROOVE'):
     _sweep(_p, 'CUT')
 
@@ -1816,14 +1909,45 @@ def _pl(rivets=False, hatch=False):
             pts = [Vector((-0.6, -0.5, 1)), Vector((0.6, -0.5, 1)), Vector((0.6, 0.5, 1)), Vector((-0.6, 0.5, 1))]
         else:
             pts = [Vector((-1, -0.3, 1)), Vector((0.1, -0.3, 1)), Vector((0.5, 0.4, 1)), Vector((1, 0.4, 1))]
-        c = PL.make_panel_line(C, o, pts, closed=hatch, hatch=hatch, rivets=rivets)
+        # rivets: about 3× the automatic sizes (the Settings card's Width / Rivet Size / Spacing): the automatic
+        # ones (8 mm groove, 6 mm rivets on a 2 m block) are under 2 px at 224
+        kw = dict(width=0.02, depth=0.012, rivet_size=0.024, rivet_spacing=0.1, rivet_offset=0.05) if rivets else {}
+        c = PL.make_panel_line(C, o, pts, closed=hatch, hatch=hatch, rivets=rivets, **kw)
         if c is not None:
             c.hide_render = True
+        if rivets:
+            r = next((x for x in C.scene.objects if x.name.startswith("Panel Line Rivets")), None)
+            if r is not None:
+                paint(r, STEEL)
+            _groove_lines(o, pts, kw["width"])
     return ch
 
 
-for _pp, _kw in (({}, {}), ({"rivets": True}, {"rivets": True}), ({"hatch": True}, {"hatch": True})):
+def _groove_lines(o, pts, width):
+    """The groove drawn dark along its line: its floor faces up like the top, so a 1.6 cm groove shades like the
+    surface around it (the cut is there: the part's evaluated mesh has it)."""
+    mw = o.matrix_world
+    w = [mw @ (p + Vector((0, 0, 0.001))) for p in pts]
+    return tubes(list(zip(w[:-1], w[1:])), DARK, r=width / 2, name="groove")
+
+
+for _pp, _kw in (({}, {}), ({"hatch": True}, {"hatch": True})):
     add("modpro.panel_line_draw", _pp or None, _target, change=_pl(**_kw), margin=1.3, direction=(0.6, -1.0, 1.4))
+# with rivets: a close-up on the bend of the line, looking down at the top (rivets are a few mm on a 2 m block)
+_PL_PTS = [Vector((-1, -0.3, 1)), Vector((0.1, -0.3, 1)), Vector((0.5, 0.4, 1)), Vector((1, 0.4, 1))]
+
+
+def _pl_rivet_build():
+    """The part and, in orange, the line you click (it becomes the groove)."""
+    d = _target()
+    w = [p + Vector((0, 0, 0.004)) for p in _PL_PTS]
+    tubes(list(zip(w[:-1], w[1:])), ORANGE, r=0.008, name="clicks")
+    return d
+
+
+add("modpro.panel_line_draw", {"rivets": True}, _pl_rivet_build,
+    change=lambda ctx: (overlays_clear(), _pl(rivets=True)(ctx)),
+    box=((-0.3, -0.62, 0.95), (0.95, 0.6, 1.0)), margin=1.0, direction=(0.5, -1.0, 1.05), orbit=20)
 
 
 def _plc_build():
@@ -1876,7 +2000,53 @@ def _emb(mode, source):
 
 _emb('RAISE', 'TEXT')
 _emb('ENGRAVE', 'TEXT')
-# _emb('RAISE', 'LOGO'): see explainers.PENDING (the raised logo doesn't render headless yet)
+
+
+def _emb_logo_build():
+    """A star logo curve over the top of a slab. Its orange outline (a display copy) shows the curve you selected."""
+    from modpro import shape as SH
+    o = cube(2, scale=(1.4, 1, 0.4))
+    lg = SH.make_shape(C, Matrix.Translation((0, 0, 0.42)), 'STAR', radius=0.7, output='CURVE',
+                       extra={"sides": 5, "inner": 0.45})
+    lg.data.bevel_depth = 0.0
+    ln = lg.copy()
+    ln.data = lg.data.copy()
+    C.collection.objects.link(ln)
+    ln["mp_overlay"] = 1
+    show_curve(ln, 0.024, ORANGE)
+    lg.hide_render = True
+    # Emboss without a mouse (Enter / right click) places it at the 3D cursor's nearest point of the part: the
+    # cursor at the world centre is as near the bottom as the top, and the logo went under the slab (why this clip
+    # was missing). The cursor goes over the top, where you'd put it.
+    C.scene.cursor.location = (0, 0, 1.0)
+    select(lg, o, active=o)
+    return {"o": o, "logo": lg, "line": ln}
+
+
+def _emb_logo(ctx):
+    o = ctx["o"]
+    select(ctx["logo"], o, active=o)
+    op("modpro.emboss", mode='RAISE', source='LOGO')
+    ctx["line"].hide_render = True
+    ctx["line"].hide_set(True)
+    from modpro import emboss as EM
+    ctx["mod"] = EM.emboss_mods(o)[-1]
+    ctx["h"] = EM.get_input(ctx["mod"], "Height")
+
+
+def _emb_logo_rise(k):
+    """Frames after the click: the logo rises to the Height the operator gave it (a growing-in, then it holds)."""
+    def fn(ctx):
+        from modpro import emboss as EM
+        EM.set_input(ctx["mod"], "Height", ctx["h"] * EMB_LOGO_H * k)
+        ctx["o"].update_tag()
+    return fn
+
+
+EMB_LOGO_H = 1.0
+add("modpro.emboss", {"mode": 'RAISE', "source": 'LOGO'}, _emb_logo_build, change=lambda ctx: (_emb_logo(ctx), _emb_logo_rise(0.35)(ctx)),
+    steps=[(HOLD + 1, _emb_logo_rise(0.7)), (HOLD + 2, _emb_logo_rise(1.0))], margin=1.1,
+    direction=(0.35, -1.2, 0.85), orbit=16)
 
 
 def _sec_build():
@@ -1954,8 +2124,26 @@ def _obj_op(name, **props):
     return lambda ctx: (select(ctx["o"]), op(name, **props))
 
 
-add("modpro.sharpen", None, _blk, change=_obj_op("modpro.sharpen"), margin=0.75, direction=(1.0, -0.9, 0.9))
-add("modpro.finish", None, _blk, change=_obj_op("modpro.finish"), margin=0.75, direction=(1.0, -0.9, 0.9))
+def _bevel_lit(name, **props):
+    """The tool, then the faces its bevel made in orange (the bevel's own 'Material' slot: a display choice of the
+    clip, the result is the same): a 3 cm bevel on a 2 m block is 6 px at 224, the colour makes it read."""
+    def ch(ctx):
+        o = ctx["o"]
+        select(o)
+        op(name, **props)
+        paint(o, ORANGE, slot=1)
+        for m in o.modifiers:
+            if m.type == 'BEVEL':
+                m.material = 1
+    return ch
+
+
+# close-up on the cut corner: hard edges meeting at three angles, where the bevel shows best
+_CORNER = ((0.1, -1.0, 0.0), (1.0, -0.3, 1.0))
+add("modpro.sharpen", None, _blk, change=_bevel_lit("modpro.sharpen"), box=_CORNER, margin=1.3,
+    direction=(1.0, -0.8, 0.75), orbit=18)
+add("modpro.finish", None, _blk, change=_bevel_lit("modpro.finish"), box=_CORNER, margin=1.3,
+    direction=(1.0, -0.8, 0.75), orbit=18)
 add("modpro.clean_bevel", None, lambda: {"o": _cut_part()["o"]}, change=_obj_op("modpro.clean_bevel"), margin=1.3,
     direction=(0.8, -1.2, 1.2))
 
@@ -1966,7 +2154,8 @@ def _sharpened():
     return {"o": o}
 
 
-add("modpro.sharpen_step", None, _sharpened, change=_obj_op("modpro.sharpen_step"), margin=0.75, direction=(1.0, -0.9, 0.9))
+add("modpro.sharpen_step", None, _sharpened, change=_bevel_lit("modpro.sharpen_step"), box=_CORNER, margin=1.3,
+    direction=(1.0, -0.8, 0.75), orbit=18)       # the old bevel is applied (blue), the new, smaller one is orange
 add("modpro.sharpen_clear", None, _sharpened, change=_obj_op("modpro.sharpen_clear"), margin=1.3)
 
 
@@ -2036,8 +2225,31 @@ def _vf_build():
     return {"o": o}
 
 
-_unused_vf_clear = (_vf_build,
-    lambda ctx: (editmode(ctx["o"]), op("modpro.variable_fillet", clear=True)))   # see explainers.PENDING
+def _vf_clear_build():
+    """The filleted edge with its rows of bevel edges drawn (dark) and the selected chain in orange. Headless the
+    Clear did work (the bevel's weights go to 0); what hid it was the shading: the fillet makes the chain's faces
+    smooth and Clear leaves them smooth, so the sharp corner still shades round. The wire and the silhouette show
+    the fillet go."""
+    d = _vf_build()
+    o = d["o"]
+    wire_eval(o)
+    edge_lines(o, lambda e, me: e.select, ORANGE, r=0.026, name="chain")
+    select(o)
+    return d
+
+
+def _vf_clear(ctx):
+    o = ctx["o"]
+    editmode(o)
+    op("modpro.variable_fillet", clear=True)
+    objmode()
+    overlays_clear()
+    wire_eval(o)
+    edge_lines(o, lambda e, me: e.select, ORANGE, r=0.026, name="chain")
+
+
+add("modpro.variable_fillet", {"clear": True}, _vf_clear_build, change=_vf_clear, margin=1.3,
+    direction=(1.0, -1.25, 0.7))
 
 
 def _subd_cube():
@@ -2263,6 +2475,14 @@ def _weld_scene():
     return {"plate": plate, "tube": tube}
 
 
+def _weld_tee():
+    """A rib standing on a plate (a T-joint): two straight seams, open at the plate's edge."""
+    plate = cube(1, scale=(1.2, 1.2, 0.08), col=STEEL)
+    rib = cube(1, scale=(1.2, 0.08, 0.6), loc=(0, 0, 0.3), col=STEEL)
+    select(plate, rib, active=rib)
+    return {"plate": plate, "tube": rib}
+
+
 def _weld_style(style):
     def ch(ctx):
         from modpro import weld as WL
@@ -2271,13 +2491,21 @@ def _weld_style(style):
         w = C.active_object
         paint(w, ORANGE)
         m = WL.weld_mod(w)
-        if style == 'BEADS':
-            try:
-                WL.set_input(m, "Bead Size", 0.03)
-            except Exception:
-                pass
-    add("modpro.weld", {"style": style}, _weld_scene, change=ch, margin=0.9, direction=(1, -1.3, 0.9),
-        frame=lambda ctx: [ctx["plate"], ctx["tube"]])
+        try:          # the automatic bead is 1 cm on this 1.2 m plate: the Bead Size a user sets for a thick seam
+            WL.set_input(m, "Bead Size", 0.03 if style == 'BEADS' else 0.045)
+        except Exception:
+            pass
+    if style == 'BEADS':
+        add("modpro.weld", {"style": style}, _weld_scene, change=ch, margin=0.9, direction=(1, -1.3, 0.9),
+            frame=lambda ctx: [ctx["plate"], ctx["tube"]])
+    else:             # Smooth / Square: a T-joint seen from the end of the seam, where the bead's section shows
+        def ch2(ctx):
+            from modpro import weld as WL
+            select(ctx["plate"], ctx["tube"], active=ctx["tube"])
+            op("modpro.weld", style=style)
+            WL.set_input(WL.weld_mod(C.active_object), "Bead Size", 0.045)
+        add("modpro.weld", {"style": style}, _weld_tee, change=ch2, box=((0.3, -0.32, -0.05), (0.62, 0.32, 0.4)),
+            margin=1.15, direction=(1.0, -0.4, 0.3), orbit=14)
 
 
 for _s in ('BEADS', 'SMOOTH', 'SQUARE'):
@@ -2962,8 +3190,29 @@ def _bd(skirt):
     return ch
 
 
-add("modpro.blend_detail", {"skirt": False}, _bd_build, change=_bd(False), margin=1.3, direction=(1.0, -1.25, 0.5))
-add("modpro.blend_detail", {"skirt": True}, _bd_build, change=_bd(True), margin=1.3, direction=(1.0, -1.25, 0.5))
+def _bd_curved():
+    """A boss with a flat bottom on a round tank (on a flat floor nothing would change): before, its base shows
+    gaps where the tank curves away; after, the base follows the curve."""
+    tank = cyl(1.0, 3.0, loc=(0, 0, -1.0), verts=128, col=GREY, rot=(math.pi / 2, 0, 0))
+    for p in tank.data.polygons:
+        p.use_smooth = len(p.vertices) == 4
+    part = cyl(0.42, 0.55, loc=(0, 0, 0.275), verts=48, col=BLUE)
+    bm = bmesh.new()                       # rings up the side: the blend band is the lowest few, the rest stays
+    bm.from_mesh(part.data)
+    side = [e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > 0.3]
+    bmesh.ops.subdivide_edges(bm, edges=side, cuts=10, use_grid_fill=False)
+    bm.to_mesh(part.data)
+    bm.free()
+    select(part)
+    return {"o": part, "f": tank}
+
+
+_BD_BOX = ((-0.8, -0.5, -0.3), (0.8, 0.5, 0.65))
+add("modpro.blend_detail", {"skirt": False}, _bd_curved, change=_bd(False), box=_BD_BOX, margin=1.05,
+    direction=(0.2, -1.3, 0.2), orbit=16)
+add("modpro.blend_detail", {"skirt": True}, _bd_curved, change=_bd(True), box=((-0.8, -0.5, -0.3), (0.8, 0.5, 0.85)),
+    margin=1.05,
+    direction=(0.2, -1.3, 0.2), orbit=16)
 
 
 def axes(o, size=1.3):
@@ -3171,11 +3420,19 @@ def main():
         a_, n_ = args[i + 1].split("/")
         shard = (int(a_) - 1, int(n_))
         del args[i:i + 2]
-    if "--only" in args:
+    keys = []
+    if "--keys" in args:                     # --keys k1 k2: exactly these keys (as --list prints them)
+        keys = args[args.index("--keys") + 1:]
+        unknown = [k for k in keys if k not in CLIPS]
+        if unknown:
+            print("unknown keys:", " ".join(unknown), flush=True)
+    elif "--only" in args:
         only = args[args.index("--only") + 1:]
     fails = []
     for j, k in enumerate(sorted(CLIPS)):
         if only and not any(w.lower() in k.lower() for w in only):
+            continue
+        if keys and k not in keys:
             continue
         if shard and j % shard[1] != shard[0]:
             continue
