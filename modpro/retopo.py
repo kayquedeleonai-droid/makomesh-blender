@@ -316,6 +316,49 @@ def make_manifold(me):
     return ok
 
 
+QF_MIN_EDGE = 1e-4      # QuadriFlow's own check: an edge whose ends are this close on every axis counts as zero length
+
+
+def quadriflow_ready(me):
+    """True when Blender's QuadriFlow will take this mesh (the same test it runs: every edge has exactly two faces
+    that walk it in opposite directions, and no edge is shorter than QF_MIN_EDGE on all three axes)."""
+    import numpy as np
+    ne, nl = len(me.edges), len(me.loops)
+    if not ne or not nl:
+        return False
+    le = np.empty(nl, np.int64)
+    lv = np.empty(nl, np.int64)
+    me.loops.foreach_get("edge_index", le)
+    me.loops.foreach_get("vertex_index", lv)
+    if (np.bincount(le, minlength=ne) != 2).any():
+        return False
+    order = np.argsort(le, kind="stable")
+    v2 = lv[order].reshape(-1, 2)                     # the two corners of each edge start at different vertices
+    if (v2[:, 0] == v2[:, 1]).any():
+        return False
+    ev = np.empty(ne * 2, np.int64)
+    me.edges.foreach_get("vertices", ev)
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    ev = ev.reshape(-1, 2)
+    d = np.abs(co[ev[:, 0]] - co[ev[:, 1]])
+    return not (d <= QF_MIN_EDGE).all(axis=1).any()
+
+
+def weld_short_edges(me, dist=QF_MIN_EDGE * 1.5):
+    """Collapse the edges QuadriFlow would call zero length."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    short = [e for e in bm.edges if all(abs(a - b) <= dist for a, b in zip(e.verts[0].co, e.verts[1].co))]
+    if short:
+        bmesh.ops.collapse(bm, edges=short, uvs=False)
+        bmesh.ops.dissolve_degenerate(bm, dist=dist * 0.1, edges=bm.edges[:])
+        bm.to_mesh(me)
+        me.update()
+    bm.free()
+
+
 def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', relax=6, seed=0, _mode='SYM',
                  voxel_div=5.0, steer=None):
     """Build '<name> Retopo' from the design. Returns (object, report) or (None, error message).
@@ -400,6 +443,14 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
         if steer:
             vox = voxel0 * f
             carve_guides(me, steer, vox * GROOVE[0], vox * GROOVE[1])
+        if not quadriflow_ready(me):
+            # QuadriFlow refuses a grid with edges shorter than 1e-4 (voxel copies have a few), and then prints
+            # "the mesh needs to be manifold…" even though the part is manifold (rev13 3.7): weld them first, and
+            # if the grid still isn't fit, go to the next one without calling it
+            weld_short_edges(me)
+            make_manifold(me)
+            if not me.polygons or not quadriflow_ready(me):
+                continue
         use_sym = symmetry != 'NONE' and _mode == 'SYM'
         me.use_mirror_x = use_sym and symmetry == 'X'
         me.use_mirror_y = use_sym and symmetry == 'Y'

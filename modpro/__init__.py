@@ -10,7 +10,7 @@ from . import bevels, duplicate, place, validate, looks, keymap_maya, weldtools,
 from . import smart_inset
 from . import sheet, sheet_draw, sheet_editor, sheet_ops  # Mako Sheet Rig
 from . import softsel, qc_profiles, bridge, subdpreview, topoguard, decals  # Maya parity (newtools.py)
-from . import palette, shortcuts_overlay, tour, profiles, histpreview  # onboarding & discoverability
+from . import palette, shortcuts_overlay, tour, favsets, profiles, histpreview  # onboarding & discoverability
 from . import quadcage, topoguide  # Quad Cage + Topology Guide
 from . import autoquads, patterns, bake, uvtools, autosave  # retopo + texturing pipeline
 from . import fieldquads  # field-aligned quad layout (Quad Cage / Auto Quads)
@@ -24,7 +24,7 @@ modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods,
            bevels, duplicate, place, validate, looks, keymap_maya, weldtools, autosym, instantcut, smart_inset,
            sheet, sheet_draw, sheet_editor, sheet_ops,
            softsel, qc_profiles, bridge, subdpreview, topoguard, decals,
-           palette, shortcuts_overlay, tour, profiles, histpreview,
+           palette, shortcuts_overlay, tour, favsets, profiles, histpreview,
            quadcage, topoguide,
            autoquads, patterns, bake, uvtools, autosave,
            hsteps, drawcut, sharpen, chamfer, boolclean, blendunion,

@@ -323,9 +323,104 @@ def mirror_map(bm, axis=0, seed_edge=None, tol=None):
             continue
         if not _flood(queue, vmap, fmap, side_a):
             ok = False
+    # loose parts off the plane (Suzanne's eyes, teeth, buttons): each one is the mirror twin of another loose part
+    if len(fmap) < len(bm.faces):
+        _pair_islands(bm, axis, vmap, fmap, side_a, tol)
     if len(fmap) < len(bm.faces):
         ok = False
     return vmap, side_a, ok
+
+
+def _face_islands(faces):
+    """Connected pieces (through edges) of a set of faces."""
+    left = set(faces)
+    out = []
+    while left:
+        f0 = left.pop()
+        isl, stack = [f0], [f0]
+        while stack:
+            f = stack.pop()
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g in left:
+                        left.discard(g)
+                        isl.append(g)
+                        stack.append(g)
+        out.append(isl)
+    return out
+
+
+def _isl_center(faces):
+    vs = {v for f in faces for v in f.verts}
+    return sum((v.co for v in vs), Vector()) / max(len(vs), 1), vs
+
+
+def _match_island(A, B, axis, tol):
+    """Pair island A (+ side) with island B through the topology: (vmap, fmap, side_a) or None. Seeds are tried on
+    faces of B near the mirror of a face of A (positions only rank the seeds, so a twin that was moved or edited
+    still pairs); among the pairings that cover both islands, the one that fits the mirrored shape best wins."""
+    ca, vsa = _isl_center(A)
+    cb, _vsb = _isl_center(B)
+    shift = cb - _mir(ca, axis)            # the twin may sit a little off its mirrored place
+    bset = set(B)
+    fa = max(A, key=lambda f: ((f.calc_center_median() - ca).length, len(f.verts)))
+    n = len(fa.verts)
+    target = _mir(fa.calc_center_median(), axis) + shift
+    cands = sorted((f for f in B if len(f.verts) == n), key=lambda f: (f.calc_center_median() - target).length)[:6]
+    la = fa.loops[0]
+    trials = []
+    for fb in cands:
+        for lb in fb.loops:
+            err, a, b = 0.0, la, lb
+            for _k in range(n):
+                err += (_mir(a.vert.co, axis) + shift - b.vert.co).length
+                a, b = a.link_loop_next, b.link_loop_prev
+            trials.append((err, fb, lb))
+    trials.sort(key=lambda t: t[0])
+    best = None
+    tries = 0
+    for _err, fb, lb in trials:
+        if tries >= 4:
+            break
+        vm, fm, sa = {}, {}, {}
+        queue = deque()
+        if not _pair_faces(fa, fb, la, lb, vm, fm, queue, sa) or not _flood(queue, vm, fm, sa):
+            continue
+        if len(fm) != len(A) + len(B) or any(fm.get(f) not in bset for f in A):
+            continue
+        tries += 1
+        err = sum((_mir(v.co, axis) + shift - vm[v].co).length for v in vsa if v in vm)
+        if best is None or err < best[0]:
+            best = (err, vm, fm, sa)
+        if err <= tol * len(vsa):
+            break
+    return None if best is None else best[1:]
+
+
+def _pair_islands(bm, axis, vmap, fmap, side_a, tol):
+    """Loose parts that no center line reaches: pair each + side part with its mirror twin (same face and vertex
+    count, nearest to its mirrored place). Parts with no twin stay unmatched (the caller then says no)."""
+    isl = []
+    for faces in _face_islands([f for f in bm.faces if f not in fmap]):
+        c, vs = _isl_center(faces)
+        isl.append((faces, c, len(faces), len(vs)))
+    used = set()
+    plus = sorted((k for k, t in enumerate(isl) if t[1][axis] > tol), key=lambda k: -isl[k][2])
+    for k in plus:
+        A, ca, nf, nv = isl[k]
+        want = _mir(ca, axis)
+        cands = sorted((j for j, t in enumerate(isl) if j != k and j not in used and j not in plus
+                        and t[2] == nf and t[3] == nv), key=lambda j: (isl[j][1] - want).length)
+        for j in cands[:4]:
+            got = _match_island(A, isl[j][0], axis, tol)
+            if got is not None:
+                vm, fm, sa = got
+                vmap.update(vm)
+                fmap.update(fm)
+                for v, s_ in sa.items():
+                    side_a.setdefault(v, s_)
+                used.add(j)
+                break
 
 
 def symmetry_report(bm, axis=0):
@@ -885,7 +980,7 @@ class MODPRO_OT_check_select(bpy.types.Operator):
 class MODPRO_OT_mirror_topology(bpy.types.Operator):
     """Mirror one half onto the other through the topology across X, keeping every vertex ID (order and count
 don't change: blend shapes, skin weights and UVs keep working). Needs a topologically symmetric mesh with a center
-line on X = 0"""
+line on X = 0; loose parts off the center (eyes, teeth) are paired with their mirror twin"""
     bl_idname = "modpro.mirror_topology"
     bl_label = "Mirror (keep vertex IDs)"
     bl_options = {'REGISTER', 'UNDO'}
@@ -913,7 +1008,8 @@ line on X = 0"""
                 o.data.update()
             bm.free()
         if n < 0:
-            self.report({'WARNING'}, "The topology isn't symmetric across X (or there is no center line at X = 0)")
+            self.report({'WARNING'}, "The topology isn't symmetric across X (no center line at X = 0, or a loose part has no mirror "
+                                   "twin)")
             return {'CANCELLED'}
         self.report({'INFO'}, f"Mirrored: {n} vertices moved, vertex IDs kept")
         return {'FINISHED'}

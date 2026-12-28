@@ -1689,7 +1689,7 @@ def draw_panel(context, region, area=None, mouse=None, tip=True):
     # favourites
     from . import library as L
     favs = L.favourites(context)
-    if not favs:
+    if not any(e is not None for e in favs):
         fh = 26 * s
         state["_has_favs"] = False
         dragging = bool(state.get("drag_tool"))
@@ -1753,7 +1753,7 @@ def _draw_favs(c, favs, x, yy, w, t, s):
     for i in range(8):
         fx = x + PAD * s + i * (t + 5 * s)
         fy = yy - t
-        if i < len(favs):
+        if i < len(favs) and favs[i] is not None:
             e = favs[i]
             hov = c.hit(fx, fy, t, t, ("fav", i), clipped=False)
             card(fx, fy, t, t, 8 * s, CARD_HI if hov else CARD, LINE_HI if hov else LINE)
@@ -5759,7 +5759,17 @@ def do_action(context, key, act, event=None):
             A2.picked(_key_area(context, key), sec)
     elif kind == "a2_drawer":                         # A2 Pivot: open / close the options under the buttons
         area_ = _key_area(context, key)
-        if act[1] in A2.EDIT_ONLY and context.mode != 'EDIT_MESH':
+        if act[1] == "snap" and event is not None and getattr(event, "alt", False) \
+                and getattr(event, "type", 'LEFTMOUSE') == 'LEFTMOUSE':
+            from . import snapbtn as SB               # Alt+click the target: next one, nothing opens
+            if SB.live_on(context):
+                toast("Live holds the snap · stop Live to change it")
+            else:
+                nxt = SB.cycle(context)
+                if nxt:
+                    toast(f"Snap to {SB.label(nxt)}")
+            invalidate()
+        elif act[1] in A2.EDIT_ONLY and context.mode != 'EDIT_MESH':
             toast("Flatten tools work on points: Edit Mode (Tab)")
         elif act[1]:
             A2.set_drawer(area_, act[1])
@@ -5866,6 +5876,10 @@ def do_action(context, key, act, event=None):
         else:
             toast("Mirror an axis first")
         invalidate()
+    elif kind in ("snap_toggle", "snap_el", "snap_base", "snap_opt", "snap_more"):
+        _snap_action(context, key, act, event)
+    elif kind in ("fset_load", "fset_update", "fset_save", "fset_import", "fset_export", "fset_undo"):
+        _fset_action(context, key, act)
     elif kind == "mirror_space":
         context.window_manager.modpro_ui.mirror_pivot = act[1]
         toast(f"Mirror: {dict((v, n) for v, n, _d in MIRROR_SPACES)[act[1]]}")
@@ -5925,14 +5939,10 @@ def do_action(context, key, act, event=None):
             run_op(context, key, "modpro.tool_search", {"mode": 'RUN'}, "Search")
     elif kind == "favadd":
         run_op(context, key, "modpro.tool_search", {"mode": 'FAV'}, "Favorite")
-    elif kind == "fav_del":
-        favs = L.favourites(context)
-        i = act[1]
-        if 0 <= i < len(favs):
-            keys = [e[0] for e in favs]
-            keys.pop(i)
-            L._save_favs(context, keys)
-            toast(f"{favs[i][1]} removed from favorites")
+    elif kind == "fav_del":                           # the slot empties: the keys after it don't move
+        e = L.clear_favourite(context, act[1])
+        if e is not None:
+            toast(f"{e[1]} cleared from key {act[1] + 1}" if L.is_ghost(e) else f"{e[1]} removed from favorites")
     elif kind == "fav_save":
         run_op(context, key, "modpro.fav_save", {}, "Save Favorites")
     elif kind == "fav_load":
@@ -5940,9 +5950,11 @@ def do_action(context, key, act, event=None):
     elif kind == "fav":
         favs = L.favourites(context)
         i = act[1]
-        if i < len(favs):
+        if i < len(favs) and favs[i] is not None:
             if event is not None and event.ctrl:
                 return do_action(context, key, ("fav_del", i), None)
+            elif L.is_ghost(favs[i]):
+                toast(f"{favs[i][1]} is not in this version · right-click: clear")
             else:
                 e = favs[i]
                 run_op(context, key, e[4], e[5], e[1])
@@ -6308,6 +6320,81 @@ def close_overlays():
     return was
 
 
+def _snap_action(context, key, act, event):
+    """The Pivot's Snap button and its drawer: Blender's own tool settings, nothing kept by Mako."""
+    from . import snapbtn as SB
+    kind = act[0]
+    if not SB.mode_ok(context) and kind != "snap_more":
+        toast("Snap works in Object and Edit Mode")
+    elif kind == "snap_toggle":
+        on = SB.toggle(context)
+        if on is not None:
+            toast("Snap " + ("on · " + SB.summary(context).split(" · ", 1)[-1] if on else "off") + " · Shift Tab")
+    elif kind == "snap_more":
+        A2.close_all()
+        area, region = _area_region(context, key)
+        try:
+            if area is not None:
+                with context.temp_override(area=area, region=region):
+                    bpy.ops.wm.call_panel(name="VIEW3D_PT_snapping", keep_open=True)
+            else:
+                bpy.ops.wm.call_panel(name="VIEW3D_PT_snapping", keep_open=True)
+        except (RuntimeError, TypeError) as e:
+            toast(f"Snapping: {str(e).splitlines()[-1].replace('Error: ', '')[:60]}")
+    elif SB.live_on(context):
+        toast("Live holds the snap · stop Live to change it")
+    elif kind == "snap_el":
+        els = SB.pick(context, act[1], add=bool(event is not None and getattr(event, "shift", False)))
+        if els:
+            toast("Snap to " + " + ".join(SB.label(e) for e in SB.state(context)["els"]))
+    elif kind == "snap_base":
+        if SB.set_base(context, act[1]):
+            toast(f"Snap base: {act[1].title()}")
+    elif kind == "snap_opt":
+        v = SB.toggle_opt(context, act[1])
+        if v is not None:
+            toast(("Align Rotation" if act[1] == "align" else "Backface Culling") + (" on" if v else " off"))
+    invalidate()
+
+
+def _fset_action(context, key, act):
+    """The Favorite sets drawer (favsets.py)."""
+    from . import favsets as FS
+    kind = act[0]
+    if kind == "fset_load":
+        msg = FS.load_set(context, act[1])
+        A2.close_all()
+        if msg:
+            toast(msg + " · Undo in the sets")
+    elif kind == "fset_update":
+        n = FS.update_active(context)
+        toast(f"{n} updated" if n else "No set is active: Save as new")
+    elif kind == "fset_undo":
+        toast(FS.undo_load(context) or "Nothing to undo")
+    else:
+        A2.close_all()
+        op = {"fset_save": "modpro.fav_set_save", "fset_import": "modpro.fav_set_import",
+              "fset_export": "modpro.fav_set_export"}[kind]
+        run_op(context, key, op, {}, {"fset_save": "Save as new", "fset_import": "Import sets",
+                                      "fset_export": "Export sets"}[kind])
+    invalidate()
+
+
+def _fset_menu(context, key, name):
+    """Right-click a set in the drawer: Rename, Delete (Reset to built-in), Use in Edit Mode."""
+    from . import favsets as FS
+    FS.open_menu(name)
+    area, region = _area_region(context, key)
+    try:
+        if area is not None and region is not None:
+            with context.temp_override(area=area, region=region):
+                bpy.ops.wm.call_menu(name="MODPRO_MT_fav_set")
+        else:
+            bpy.ops.wm.call_menu(name="MODPRO_MT_fav_set")
+    except (RuntimeError, TypeError) as e:
+        toast(f"Sets: {str(e).splitlines()[-1].replace('Error: ', '')[:60]}")
+
+
 def _fav_key_slot(context, event, over_panel=False):
     """The favorite (index) a number key runs here, or None when the key keeps its Blender meaning. One policy
     over the panel and over the view: 'VIEWPORT' (default): 1–8 over a 3D view (in Edit Mode 1/2/3 stay Blender's
@@ -6343,8 +6430,9 @@ def _fav_key_slot(context, event, over_panel=False):
         if not take:
             return None                     # Blender's 1/2/3 select modes win in Edit Mode
     from . import library as L
-    if i >= len(L.favourites(context)):
-        return None                         # empty slot: the key keeps its Blender meaning
+    favs = L.favourites(context)
+    if i >= len(favs) or favs[i] is None or L.is_ghost(favs[i]):
+        return None                         # empty slot (or a tool not in this version): the key stays Blender's
     return i
 
 
@@ -6578,7 +6666,7 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                     icon, label = (act[5] if len(act) > 5 else None), act[4]
                 else:
                     favs = L.favourites(context)
-                    e = favs[act[1]] if act[1] < len(favs) else None
+                    e = favs[act[1]] if act[1] < len(favs) else None     # (None: an empty slot)
                     icon, label = (e[3], e[1]) if e else (None, "")
                 state["drag_tool"] = {"icon": icon, "label": label, "pos": (rlx, rly)}
                 state["mouse"] = {dkey: (rlx, rly)}
@@ -6609,9 +6697,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         sec = act[6] if len(act) > 6 else ""
                         msg = L.add_favourite(context, act[1], act[2], act[4], (act[5] if len(act) > 5 else "") or "",
                                               SECTIONS[sec][1] if sec in SECTIONS else "Mako", idx)
-                    else:
-                        n = len(L.favourites(context))
-                        msg = L.move_favourite(context, act[1], n - 1 if idx is None or idx >= n else idx)
+                    else:                                       # slots are fixed: a move swaps two of them
+                        msg = L.move_favourite(context, act[1], act[1] if idx is None else idx)
                     if msg:
                         toast(msg)
             invalidate()
@@ -7094,6 +7181,13 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
             do_action(context, key, ("fav", i_), types.SimpleNamespace(ctrl=False, alt=False, shift=False))
             return {'RUNNING_MODAL'}
         if event.type == 'RIGHTMOUSE' and event.value == 'PRESS':
+            top_ = next((act for hx, hy, hw, hh, act in reversed(lay["hits"])
+                         if hx <= lx <= hx + hw and hy <= ly <= hy + hh), None)
+            if top_ is not None and top_[0] == "fset_load":     # a favorite set: its menu
+                _fset_menu(context, key, top_[1])
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
             dr_ = next((act for hx, hy, hw, hh, act in reversed(lay["hits"])
                         if act[0] == "a2_drawer" and hx <= lx <= hx + hw and hy <= ly <= hy + hh), None)
             if dr_ is not None:              # A2 Pivot: right-click a button opens its options

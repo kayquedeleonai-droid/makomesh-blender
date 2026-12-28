@@ -58,7 +58,7 @@ NEW_TOOLS += [   # Maya parity (live.py, softsel.py, qc_profiles.py, bridge.py, 
      "Soft Selection: on/off. Hold B and drag in Edit Mode = radius. Surface / Volume / Global falloff, "
      "curve presets and X symmetry in Adjust Last Operation"),
     ("editar", "Bridge", "modpro.bridge", "bridge",
-     "Faces between two selected border loops: segments, twist, smoothness"),
+     "Faces between two selected border loops: segments, twist, smoothness. Editable History step"),
     ("editar", "Append to Polygon", "modpro.append_polygon", "face",
      "Click a border edge, then points (or border vertices): Enter builds the face"),
     ("visual", "SubD Preview", "modpro.subd_preview", "Subdivision",
@@ -434,8 +434,10 @@ TIPS = {
     "modpro.smart_inset": ("Smart Inset", "Inset that never folds over itself. Mouse = thickness, Ctrl = depth, "
                            "B or I = individual / region, O = outset"),
     "modpro.bevel": ("Bevel", "Bevel the selected edges (or vertices). Editable step"),
-    "modpro.bridge": ("Bridge", "Faces between two selected border loops: segments, twist, smoothness"),
-    "modpro.step|op=BRIDGE": ("Quick Bridge", "Blender's Bridge Edge Loops, kept as a History step"),
+    "modpro.bridge": ("Bridge", "Faces between two selected border loops: segments, twist, smoothness. Editable "
+                      "History step"),
+    "modpro.step|op=BRIDGE": ("Bridge", "Faces between two selected border loops, kept as a History step (the same "
+                              "as Bridge)"),
     "modpro.step|op=GRID_FILL": ("Grid Fill", "Fill the selected border loop with a grid of quads"),
     "modpro.step|op=FILL": ("Fill", "Fill the selected border with faces (Blender's Fill)"),
     "modpro.step|op=SUBDIVIDE": ("Subdiv", "Subdivide the selected faces or edges (Blender's Subdivide)"),
@@ -521,7 +523,8 @@ TIPS = {
     "modpro.align|action=RESET_ROT": ("Clear Rotation", "Clear the part's rotation (stand it up straight)"),
     "modpro.align|action=APPLY_SCALE": ("Apply Scale", "Apply the part's scale (bevels and modifiers behave again)"),
     "modpro.align|action=APPLY_ROT": ("Apply Rotation", "Apply the part's rotation"),
-    "modpro.face_to_face": ("Face to Face", "Snap a part onto another, face to face"),
+    "modpro.face_to_face": ("Face to Face", "Snap a part onto another, face to face: select both parts, click a "
+                            "face on the part to move, then one on the target. Gap and Spin after"),
     "modpro.distribute|axis=X": ("Distribute X", "Space the selected parts evenly along X (the ends stay)"),
     "modpro.distribute|axis=Y": ("Distribute Y", "Space the selected parts evenly along Y (the ends stay)"),
     "modpro.distribute|axis=Z": ("Distribute Z", "Space the selected parts evenly along Z (the ends stay)"),
@@ -740,7 +743,8 @@ LAYOUT = {
         ("Parts", ["modpro.copy_into#Copy Into", "modpro.copy_into#Move Into", "modpro.split_loose",
                    "modpro.surface_edges"]),
         ("Live surface", ["modpro.soft_select", "modpro.live_all_tools", "modpro.live_stick_selection"]),
-        ("Extras", ["modpro.step|op=BRIDGE"]),
+        # Quick Bridge (modpro.step op=BRIDGE) merged into Bridge in 0.83: the same History step. It stays registered
+        # (old favorites, the E pie) but has no tile of its own
     ],
     "deformar": [
         ("Deform", ["modpro.deform@bend", "modpro.deform@taper", "modpro.deform@twist", "modpro.deform@stretch"]),

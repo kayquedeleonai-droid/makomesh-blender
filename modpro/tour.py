@@ -38,6 +38,13 @@ CARDS = (
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.78.0": ("Snap, favorite sets, four fixes", [
+        "Snap: a split button in the Pivot card: the magnet toggles snapping, the other half picks targets.",
+        "Favorites: 8 fixed slots; a missing tool keeps its place as a ghost, so the other keys don't move.",
+        "Favorite sets: name, switch, import and export your 1-8; a set can load by itself in Edit Mode.",
+        "Fixes: Edge Cutter closes the part, Bridge is a History step, Face to Face works in Object Mode.",
+        "Mirror by ID accepts loose symmetric islands; Smart Retopo no longer shows a false warning.",
+    ]),
     "0.77.1": ("Updates without a restart", [
         "Update: a Mako tool left open is closed cleanly, and its overlay, cursor and header go away.",
         "Update: old timers stop, the panel stays clickable, and your settings backup is saved first.",

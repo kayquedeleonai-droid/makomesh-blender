@@ -332,10 +332,14 @@ def _startup_check():
 # section order, theme, keys, everything in its preferences) in its own user folder, which updates don't touch,
 # and puts them back when it starts with preferences that are not the ones it saved last.
 _SKIP_PREFS = {"rna_type", "bl_idname", "settings_stamp"}
+_KEEP_KEYS = ("updated_from", "updated_to", "favorite_sets")   # not preferences: a rewrite of the file keeps them
+SETTINGS_PATHS = None          # tests point this somewhere else
 _last_saved = None
 
 
 def _settings_paths():
+    if SETTINGS_PATHS:
+        return list(SETTINGS_PATHS)
     out = []
     try:
         out.append(os.path.join(bpy.utils.extension_path_user(__package__, path="", create=True), SETTINGS_FILE))
@@ -375,8 +379,8 @@ def save_settings(context=None, force=False):
         return None
     stamp = f"{time.time():.3f}"
     data = {"mako_settings": 1, "version": version_str(), "stamp": stamp, "prefs": vals}
-    old = load_settings_file() or {}
-    for k in ("updated_from", "updated_to"):        # an update in progress: keep its note for the new version
+    old = _read_raw() or {}
+    for k in _KEEP_KEYS:        # an update in progress keeps its note; the favorite sets stay where they are
         if old.get(k):
             data[k] = old[k]
     written = None
@@ -394,6 +398,42 @@ def save_settings(context=None, force=False):
         except AttributeError:
             pass
     return written
+
+
+def _read_raw():
+    """The settings file as it is (also one that holds only favorite sets so far), or None."""
+    for path in _settings_paths():
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                return data
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def settings_get(key, default=None):
+    """A value kept in the settings file beside the preferences (favorite sets): updates don't touch it."""
+    data = _read_raw() or {}
+    return data.get(key, default)
+
+
+def settings_put(key, value):
+    """Writes one key into the settings file(s), keeping everything else in them. True if one was written."""
+    data = _read_raw() or {"mako_settings": 1}
+    data[key] = value
+    ok = False
+    for path in _settings_paths():
+        try:
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=1)
+            os.replace(tmp, path)
+            ok = True
+        except OSError:
+            pass
+    return ok
 
 
 def load_settings_file():

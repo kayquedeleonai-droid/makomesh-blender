@@ -2,6 +2,17 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.78.0
+
+- **Snap button** in the Pivot card (row 2, between View and Flatten): the magnet half toggles snapping (Shift+Tab), the other half shows the target and opens a chooser (click = only that one, Shift+click = add; Base, Align Rotation, Backface Culling, More › Blender's popover). Alt+click cycles Vertex › Edge › Face › Increment. It reads and writes Blender's own snap settings; amber while a Live surface is on.
+- **Favorites keep their keys**: 8 fixed slots. A favorite whose tool is gone stays in its slot as a ghost (right-click to clear) instead of shifting every key after it. Ctrl+1–8 puts a tool exactly in that slot.
+- **Favorite sets**: hover the favorites row for the set name; click for your sets with their icons, Update, Save as new, Import / Export (.json), Undo load. Right-click a set: rename, delete, Edit Mode (loads by itself in Edit Mode). Profiles now point to a set. Sets survive updates.
+- **Edge Cutter** leaves a closed part (Round, Chamfer, Continuous) on cubes, cylinders, bevelled blockouts and booleaned parts.
+- **Bridge** records a History step (Cuts, Twist, Smooth) you can change later; Quick Bridge merged into it.
+- **Face to Face** works in Object Mode: click a face on the part to move, then a face on the target.
+- **Mirror by ID** pairs loose symmetric islands (eyes, teeth).
+- **Smart Retopo / Auto Quads**: tiny edges are welded first, no more false "needs to be manifold" warning.
+
 ## 0.77.1
 
 - **Updating with Blender open**: a Mako modal tool that is running when the update installs is closed cleanly (its overlay, crosshair cursor and header no longer stay on screen); leftover timers are removed; turning the add-on off and on keeps the panel clickable; the settings backup is saved before unregister.

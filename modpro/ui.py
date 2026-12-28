@@ -27,7 +27,7 @@ EDIT_TOOLS = [
     ("modpro.extrude", "Extrude", "extrude", {}),
     ("modpro.inset", "Inset", "inset", {}),
     ("modpro.bevel", "Bevel", "bevel", {}),
-    ("modpro.step", "Bridge", "bridge", {"op": 'BRIDGE'}),
+    ("modpro.bridge", "Bridge", "bridge", {}),             # one Bridge (a History step); Quick Bridge merged in
     ("modpro.step", "Grid Fill", "gridfill", {"op": 'GRID_FILL'}),
     ("modpro.step", "Fill", "fill", {"op": 'FILL'}),
     ("modpro.step", "Subdivide", "subdivide", {"op": 'SUBDIVIDE'}),
@@ -155,8 +155,13 @@ class VIEW3D_PT_modpro(bpy.types.Panel):
         row = layout.row(align=True)
         row.scale_y = 1.3
         for i, e in enumerate(favs):
-            row.operator("modpro.fav_run", text="", icon_value=icon(e[3]) or icon("fav_add")).index = i
-        if len(favs) < 8:
+            if e is None:
+                row.label(text="", icon='BLANK1')         # an empty slot keeps its place (key i + 1)
+                continue
+            sub = row.row(align=True)
+            sub.active = not LIB.is_ghost(e)              # a tool not in this version: dimmed, in its slot
+            sub.operator("modpro.fav_run", text="", icon_value=icon(e[3]) or icon("fav_add")).index = i
+        if len(favs) < 8 or None in favs:
             row.operator("modpro.tool_search", text="" if favs else "Favorites  +",
                          icon_value=icon("fav_add")).mode = 'FAV'
 
@@ -782,7 +787,7 @@ class VIEW3D_PT_modpro_live(ModProPanel, bpy.types.Panel):
         row = layout.row()
         row.scale_y = 1.3
         row.operator("modpro.face_to_face", icon_value=icon("face_to_face"))
-        layout.label(text="Edit both parts, pick a face on each (target active)", icon='INFO')
+        layout.label(text="Select both parts, click a face on each (mover first)", icon='INFO')
 
 
 # 4 ---------------------------------------------------------------------------

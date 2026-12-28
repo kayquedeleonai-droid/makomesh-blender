@@ -305,7 +305,7 @@ def note_recent(key):
 def fav_keys(context=None):
     try:
         from . import library as L
-        return [e[0] for e in L.favourites(context or bpy.context)]
+        return [e[0] if e is not None else None for e in L.favourites(context or bpy.context)]   # by slot
     except Exception:
         return []
 

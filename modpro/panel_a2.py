@@ -48,7 +48,10 @@ PV_W = 26               # Origin / Cursor button width
 PV_GAP = 4              # inside a cluster
 PV_CLUSTER = 8          # between clusters
 PV_ROWGAP = 4
-PV_TOOL_W = 40          # Flatten / Gizmo / Align
+PV_TOOL_W = 32          # Flatten / Gizmo / Align (0.80: 40 -> 32, the Snap button joined row 2)
+PV_SNAP_W = 46          # Snap: [magnet | target] split button
+PV_SNAP_L = 26          # its magnet half
+PV_GAP2 = 6             # between the clusters of row 2 (View 70 · Snap 46 · 3 x 32 · gaps 6 = 236)
 SEG_ICON = 22           # the options cell at the head of a segmented control
 CAPTION_H = 14          # the caption line under each row of Pivot buttons (fixed: never wraps)
 FAV = 28                # favourite slot (28 x 28)
@@ -237,12 +240,14 @@ def graphite():
 # per-viewport A2 state (kept in panel.state, keyed by the area)
 # ---------------------------------------------------------------------------
 
-DRAWER_NAMES = ("origin", "cursor", "mirror", "apply", "view", "flatten", "gizmo", "align")
+DRAWER_NAMES = ("origin", "cursor", "mirror", "apply", "view", "snap", "flatten", "gizmo", "align")   # (+ "favsets": the favorites row's pill)
 DRAWER_ALIAS = {"local": "flatten"}          # Local lives inside the Flatten drawer
 EDIT_ONLY = {"flatten", "local"}
 DRAWER_TITLE = {"origin": "Origin to", "cursor": "3D cursor to", "mirror": "Mirror options",
                 "apply": "Apply transforms", "view": "View & selection", "flatten": "Flatten points",
-                "gizmo": "Gizmo axes", "align": "Align & spread"}
+                "gizmo": "Gizmo axes", "align": "Align & spread", "snap": "Snap", "favsets": "Favorite sets"}
+DRAWER_KEY = {"snap": "Shift Tab", "favsets": "keys 1–8"}       # a hint beside the drawer's close button
+DRAWER_ANCHOR = {"favsets": "favs"}          # the block a drawer opens under (the others: the Pivot card)
 
 
 def _akey(area):
@@ -577,7 +582,17 @@ def sig(area):
     st = P().state
     return (drawer(area), expanded(area), more_open(area), hist_open(), steps_on(),
             time.time() - st.get("hist_confirm", 0.0) < 3.0, st.get("hist_drag"), st.get("a2_card"),
-            st.get("a2_extras", False))
+            st.get("a2_extras", False), _live_sig())
+
+
+def _live_sig():
+    """What the panel shows from outside its own state: Blender's snapping (Shift Tab, the header) and the
+    favorite sets (pill name, blue dot): a change redraws the cached panel image."""
+    try:
+        from . import snapbtn as SB, favsets as FS
+        return (SB.sig(bpy.context), FS.state(bpy.context))
+    except Exception:
+        return None
 
 
 def more_sections():
@@ -986,7 +1001,7 @@ def blocks(context, area, s, avail=None):
     if av and not p._minimised(area) and any(n == "grid" for n, _h in out):
         from . import library as L
         try:
-            no_favs = not L.favourites(context)
+            no_favs = not any(e is not None for e in L.favourites(context))
         except Exception:
             no_favs = False
         row = S(TILE_H + 8, s)
@@ -1563,7 +1578,7 @@ def _draw(context, region, area, c, box, key, s, tip):
         trig = _trigger_rect(c.hits[n_hits0:n_layer], dr_rect[4])
         dr_rect, side = _flyout(context, region, area, (x, y, w, h), trig, dr_rect, s)
         p.rr(x + 1, y + 1, w - 2, h - 2, S(R_XL, s) - 1, col("panel", 0.62))
-        if trig is not None:
+        if trig is not None and DRAWER_ANCHOR.get(dr_rect[4]) is None:     # a Pivot trigger: drawn lit again
             _relight(context, area, trig, x0, top, iw, bl, s)
         c.top = True
         _draw_drawer(context, c, area, dr_rect, s)
@@ -1823,6 +1838,7 @@ JOB = {"Origin": ("move the origin · center, base, top, cursor…", ""),
        "X-Ray": ("see and select through", "Alt Z"),
        "Flatten": ("press points flat · Edit Mode", ""),
        "Gizmo": ("pick the move / scale gizmo's axes", ""),
+       "Snap": ("magnet: on / off · target: what it snaps to", "Shift Tab"),
        "Align": ("line parts up or space them evenly", "")}
 
 
@@ -1869,6 +1885,7 @@ def _pivot_specs(context, area):
              "Plain shaded parts · Z: shading pie · right-click: more view options"),
             ("X-Ray", None, ("view_toggle", "xray"), "view", bool(vs[2]), True, "X-Ray",
              "See and select through the parts · Alt Z · right-click: more view options"),
+            _snap_spec(context, dr),
             ("Flatten", None, None, "flatten", dr == "flatten" and edit, edit, "Flatten",
              "Press the selected points flat: Auto, View, a world or a local axis" if edit
              else "Flattens points: Edit Mode only (Tab)"),
@@ -1879,6 +1896,118 @@ def _pivot_specs(context, area):
              "Line the selected parts up or lay them in a row" if not edit else
              "In Edit Mode, aligning points flattens them: world or local axes, Min / Mid / Max")]
     return row1, row2
+
+
+def _snap_spec(context, dr):
+    from . import snapbtn as SB
+    st = SB.state(context)
+    if not st["ok"]:
+        desc = "Snap works in Object and Edit Mode"
+    elif st["live"]:
+        desc = "Live holds the snap (Face Project) · stop Live to change the target"
+    else:
+        desc = "Magnet: on / off (Shift Tab) · target: what it snaps to · Alt+click: next target"
+    return ("Snap", None, ("snap_toggle",), "snap", st["on"], st["ok"], "Snap", desc)
+
+
+def _snap_glyph(kind, cx, cy, size, c, s=1.0):
+    """Small drawn glyphs for the snap targets (like Blender's: a dot on a corner, an edge, a face…)."""
+    p = P()
+    h = size / 2
+    lw = max(1.2, size / 8)
+    dim = (c[0], c[1], c[2], c[3] * 0.45)
+
+    def dot(x_, y_, r_):
+        r_ = max(1.5, r_)
+        p.rr(int(round(x_ - r_)), int(round(y_ - r_)), int(round(2 * r_)), int(round(2 * r_)), r_, c)
+
+    if kind == "Vertex":
+        p._aa_line([(cx - h, cy - h), (cx - h, cy + h), (cx + h, cy + h)], dim, lw, closed=False)
+        dot(cx - h, cy + h, lw * 1.3)
+    elif kind == "Edge":
+        p._aa_line([(cx - h, cy - h), (cx + h, cy + h)], c, lw * 1.2, closed=False)
+    elif kind == "Edge Center":
+        p._aa_line([(cx - h, cy - h), (cx + h, cy + h)], dim, lw, closed=False)
+        dot(cx, cy, lw * 1.5)
+    elif kind == "Perpendicular":
+        p._aa_line([(cx - h, cy - h), (cx + h, cy - h)], dim, lw, closed=False)
+        p._aa_line([(cx, cy - h), (cx, cy + h)], c, lw, closed=False)
+    elif kind == "Face":
+        p.rr(int(cx - h), int(cy - h), int(2 * h), int(2 * h), 1, (c[0], c[1], c[2], c[3] * 0.3))
+        p._aa_line([(cx - h, cy - h), (cx + h, cy - h), (cx + h, cy + h), (cx - h, cy + h)], c, lw)
+    elif kind in ("Face Project", "Face Nearest"):
+        p._aa_line([(cx - h, cy - h), (cx + h, cy - h), (cx + h, cy + h * 0.2), (cx - h, cy + h * 0.2)], c, lw)
+        if kind == "Face Project":
+            p._aa_line([(cx, cy + h * 0.2), (cx, cy + h)], c, lw, closed=False)
+        else:
+            dot(cx, cy + h * 0.7, lw * 1.2)
+    elif kind in ("Increment", "Grid"):
+        for i in (-1, 1):
+            p._aa_line([(cx + i * h / 2, cy - h), (cx + i * h / 2, cy + h)], c, lw * 0.85, closed=False)
+            p._aa_line([(cx - h, cy + i * h / 2), (cx + h, cy + i * h / 2)], c, lw * 0.85, closed=False)
+        if kind == "Grid":
+            dot(cx + h / 2, cy + h / 2, lw * 1.2)
+    elif kind == "Volume":
+        _ring(cx, cy, h, 0, 2 * math.pi, c, lw)
+        dot(cx, cy, lw * 1.1)
+
+
+def _draw_snap(context, c, area, geo, s, b):
+    """[magnet | target]: the magnet turns snapping on / off (brand when on, amber while Live holds it); the
+    target shows what it snaps to (+N for more) and opens the Snap drawer; Alt+click there: next target."""
+    p = P()
+    from . import snapbtn as SB
+    st = SB.state(context)
+    ok, on_ = st["ok"], st["on"]
+    live = st["live"] and on_
+    bx, by, bw, bh = geo["snap"]
+    lx, _y, lw_, _h = geo["snap_l"]
+    rx, _y, rw, _h = geo["snap_r"]
+    c.hit(bx, by, bw, bh, ("a2_drawer", "snap"), clipped=False)        # right-click anywhere on it: the drawer
+    hl = c.hit(lx, by, lw_, bh, ("snap_toggle",), clipped=False)
+    hr = c.hit(rx, by, rw, bh, ("a2_drawer", "snap"), clipped=False)
+    open_ = drawer(area) == "snap"
+    r = S(R_MD, s)
+    ins = S(2, s)
+    _card(bx, by, bw, bh, r, col("btn"), col("border"))
+    if live:
+        _card(lx + ins, by + ins, lw_ - 2 * ins, bh - 2 * ins, S(R_SM, s), p._mix(hx(G["warn"]), col("btn"), 0.18),
+              hx(G["warn"], 0.9))
+    elif on_ and ok:
+        _sel_card(lx + ins, by + ins, lw_ - 2 * ins, bh - 2 * ins, S(R_SM, s))
+    elif hl and ok:
+        p.rr(lx + ins, by + ins, lw_ - 2 * ins, bh - 2 * ins, S(R_SM, s), _hover_fill()[0])
+    if open_:
+        _sel_card(rx + 1, by + ins, rw - ins - 1, bh - 2 * ins, S(R_SM, s))
+    elif hr and ok:
+        p.rr(rx + 1, by + ins, rw - ins - 1, bh - 2 * ins, S(R_SM, s), _hover_fill()[0])
+    else:
+        p.rr(rx, by + S(7, s), 1, bh - 2 * S(7, s), 0, col("border"))
+    mc = col("off_icon") if not ok else (col("txt") if (on_ or hl) else col("label"))
+    _icon("Snap", lx + lw_ / 2, by + bh / 2, S(ICON_PV, s), mc)
+    els = st["els"] or ["INCREMENT"]
+    kind = "Face Project" if live else SB.GLYPH.get(els[0], "Vertex")
+    if not ok:
+        tc = col("off_icon", 0.7)
+    elif live:
+        tc = hx(G["warn"])
+    else:
+        tc = hx(BRAND2) if on_ else col("muted")
+    gs = S(10, s)
+    more = len(els) - 1 if not live else 0
+    gx_ = rx + rw / 2 - (S(2, s) if more else 0)
+    _snap_glyph(kind, gx_, by + bh / 2 + (S(1, s) if more else 0), gs, tc, s)
+    if more:
+        p.text(rx + rw - S(3, s), by + S(4, s), f"+{more}", S(FS_XS, s), tc, 'R', bold=True)
+    _corner_mark(bx, by, bw, s, col("muted", 0.8) if ok else col("off_icon", 0.6))
+    if hl:
+        _tip("Snap " + ("on" if on_ else "off"), (b[7] if not ok or live else
+                                                  "Click: snapping on / off · Shift Tab · right-click: options"), lx, by)
+    elif hr:
+        names = " + ".join(SB.label(e) for e in els)
+        _tip("Snap to: " + ("Face Project (Live)" if live else names),
+             b[7] if not ok or live else "Click: choose targets · Alt+click: Vertex › Edge › Face › Increment", rx, by)
+    return hl or hr
 
 
 def _pivot_geom(x, top, w, s, nocaps=False):
@@ -1893,7 +2022,6 @@ def _pivot_geom(x, top, w, s, nocaps=False):
     r2y = c1y - S(PV_ROWGAP, s) - bh
     c2y = r2y - cg_ - ch
     bw, g, cg = S(PV_W, s), S(PV_GAP, s), S(PV_CLUSTER, s)
-    tw_ = S(PV_TOOL_W, s)
     full = S(W - 2 * M - 2 * PV_PAD, s)
     if iw < full:
         # a narrower panel (small view): the gaps and the fixed buttons give way before the segmented groups
@@ -1901,19 +2029,38 @@ def _pivot_geom(x, top, w, s, nocaps=False):
         f = iw / full
         cg = max(S(4, s), int(round(cg * f)))
         bw = max(S(22, s), int(round(bw * f)))
-        tw_ = max(S(26, s), int(round(tw_ * f)))
     aw = 2 * bw + g
     rest = iw - aw - 2 * cg
     m_w = rest // 2
     a_w = rest - m_w
     geo = {"origin": (ix, r1y, bw, bh), "cursor": (ix + bw + g, r1y, bw, bh),
            "mirror": (ix + aw + cg, r1y, m_w, bh), "apply": (ix + aw + cg + m_w + cg, r1y, a_w, bh)}
-    sw = iw - 3 * tw_ - 3 * cg
+    # row 2: View · Snap · Flatten · Gizmo · Align (a narrower panel: gaps and buttons give way by the same
+    # factor, Snap never under 40 px, View takes what is left)
+    g2, snw, tw2 = S(PV_GAP2, s), S(PV_SNAP_W, s), S(PV_TOOL_W, s)
+    if iw < full:
+        f = iw / full
+        g2 = max(S(3, s), int(round(g2 * f)))
+        snw = max(S(40, s), int(round(snw * f)))
+        tw2 = max(S(24, s), int(round(tw2 * f)))
+    sw = iw - snw - 3 * tw2 - 4 * g2
+    while sw < S(54, s) and (tw2 > S(20, s) or g2 > S(2, s)):    # very narrow: View keeps 3 x 18 px cells
+        if tw2 > S(20, s):
+            tw2 -= 1
+            sw += 3
+        else:
+            g2 -= 1
+            sw += 4
     geo["shade"] = (ix, r2y, sw, bh)
-    tx = ix + sw + cg
+    tx = ix + sw + g2
+    sl = int(round(snw * PV_SNAP_L / PV_SNAP_W))
+    geo["snap"] = (tx, r2y, snw, bh)
+    geo["snap_l"] = (tx, r2y, sl, bh)
+    geo["snap_r"] = (tx + sl, r2y, snw - sl, bh)
+    tx += snw + g2
     for k in ("flatten", "gizmo", "align"):
-        geo[k] = (tx, r2y, tw_, bh)
-        tx += tw_ + cg
+        geo[k] = (tx, r2y, tw2, bh)
+        tx += tw2 + g2
     geo["pivot"] = (ix, r1y, aw, bh)
     geo["caption1"] = (ix, c1y, iw, ch)
     geo["caption"] = (ix, c2y, iw, ch)
@@ -1921,7 +2068,7 @@ def _pivot_geom(x, top, w, s, nocaps=False):
 
 
 ROW1_CAPS = (("Pivot", "pivot"), ("Mirror", "mirror"), ("Apply", "apply"))
-ROW2_CAPS = (("View", "shade"), ("Flatten", "flatten"), ("Gizmo", "gizmo"), ("Align", "align"))
+ROW2_CAPS = (("View", "shade"), ("Snap", "snap"), ("Flatten", "flatten"), ("Gizmo", "gizmo"), ("Align", "align"))
 ROW1_NAMES = {"Origin", "Cursor", "Mirror", "Mirror X", "Mirror Y", "Mirror Z", "Apply", "Apply Location",
               "Apply Rotation", "Apply Scale"}
 
@@ -1968,6 +2115,9 @@ def _draw_pivot(context, c, area, x, top, w, s):
     r_ = _segmented(c, bx, by, bw, bh, [spec["Wire"], spec["Solid"], spec["X-Ray"]], s)
     if r_:
         hover(r_)
+    # Snap [magnet | target]
+    if _draw_snap(context, c, area, geo, s, spec["Snap"]):
+        hover(spec["Snap"])
     # the captions: the cluster names under each row; the hovered row's line says what the control does
     b = hovered[-1] if hovered else None
     for caps, gk_line, row_names in (() if nocaps else ((ROW1_CAPS, "caption1", ROW1_NAMES), (ROW2_CAPS, "caption", None))):
@@ -1979,6 +2129,9 @@ def _draw_pivot(context, c, area, x, top, w, s):
             job, key = JOB.get(b[0], (b[7].split(" · ")[0], ""))
             if b[0] == "Flatten" and not b[5]:
                 job = "Edit Mode only (Tab)"
+            if b[0] == "Snap":                      # the state, read from Blender: "on · Vertex + Edge Center"
+                from . import snapbtn as SB
+                job = SB.summary(context)
             t_ = b[6].rstrip("…")
             tw_ = int(math.ceil(p.tw(t_, fs, bold=True)))
             p.text(cx0, bl_, t_, fs, col("txt"), bold=True)
@@ -2154,6 +2307,10 @@ def _drawer_spec(context, d):
         curg = "FIT" if slot.type not in {'GLOBAL', 'LOCAL', 'NORMAL'} else slot.type
         return [("", "seg", [dict(label=n, act=("gizmo", v), on=curg == v, title=f"Gizmo: {n}", desc=ds)
                              for v, n, ds in p.GIZMO_BTNS])]
+    if d == "snap":
+        return _snap_rows(context)
+    if d == "favsets":
+        return _favset_rows(context)
     if d == "align":
         ok = p._arrange_ok(context)
         why = "Select two or more parts in Object Mode"
@@ -2172,15 +2329,70 @@ def _drawer_spec(context, d):
     return []
 
 
+def _snap_rows(context):
+    """The Snap drawer: targets (click: only this one, Shift+click: add / take away), Base, two options, More."""
+    from . import snapbtn as SB
+    st = SB.state(context)
+    ok = st["ok"] and not st["live"]
+    why = ("Snap works in Object and Edit Mode" if not st["ok"] else
+           "Live holds the snap: stop Live (Make Live) to change it")
+    items = [dict(label=lab, glyph=SB.GLYPH.get(k, "Vertex"), act=("snap_el", k), on=k in st["els"], ok=ok,
+                  title=f"Snap to {lab}", desc="Click: only this · Shift+click: add or take away" if ok else why)
+             for k, lab in SB.available()]
+    rows = [("", "head", [dict(label="Snap to", right="Shift-click: more than one")])]
+    rows += [("", "toggles", items[i:i + 3]) for i in range(0, len(items), 3)]
+    names = {"CLOSEST": "Closest", "CENTER": "Center", "MEDIAN": "Median", "ACTIVE": "Active"}
+    descs = {"CLOSEST": "The point of the selection nearest the target", "CENTER": "The middle of the selection",
+             "MEDIAN": "The average of the selected points", "ACTIVE": "The active part or point"}
+    rows.append(("", "head", [dict(label="Base · the point of the selection that snaps")]))
+    rows.append(("", "seg", [dict(label=names[v], act=("snap_base", v) if ok else None, on=st["target"] == v,
+                                  title=f"Base: {names[v]}", desc=descs[v] if ok else why) for v in SB.BASES]))
+    rows.append(("", "toggles", [dict(label="Align Rotation", act=("snap_opt", "align"), on=st["align"], ok=ok,
+                                      title="Align Rotation", desc="Turn what you move to the target's surface"
+                                      if ok else why),
+                                 dict(label="Backface Culling", act=("snap_opt", "backface"), on=st["backface"], ok=ok,
+                                      title="Backface Culling", desc="Ignore faces that look away from you"
+                                      if ok else why)]))
+    rows.append(("", "foot", [dict(label="Ctrl while moving: invert", right="More ›", act=("snap_more",),
+                                   title="More snapping", desc="Blender's snapping options: Affect, Exclude…")]))
+    return rows
+
+
+def _favset_rows(context):
+    """The Favorite sets drawer: one row per set (its 8 icons), Update / Save as new…, Import… / Export… / Undo."""
+    from . import favsets as FS
+    a, dirty, undo, tag, names = FS.state(context)
+    rows = [("", "set", [dict(name=n, on=n == a, dirty=dirty and n == a, tag="Edit" if n == tag else "",
+                              act=("fset_load", n), slots=FS.get(n))]) for n in names]
+    upd = f"Update “{a}”" if a else "Update"
+    rows.append(("", "buttons", [dict(label=upd, act=("fset_update",), ok=bool(a), color=BRAND2 if dirty else None,
+                                      title=upd, desc="Save 1–8 into the active set" if a else "Load or save a set first"),
+                                 dict(label="Save as new…", act=("fset_save",), title="Save as new",
+                                      desc="1–8 as a new set with a name")]))
+    rows.append(("", "buttons", [dict(label="Import…", act=("fset_import",), title="Import sets",
+                                      desc="Sets from a .json file (a name you have gets (2))"),
+                                 dict(label="Export…", act=("fset_export",), title="Export sets",
+                                      desc="Your sets to a .json file: another computer, or your team"),
+                                 dict(label="Undo load", act=("fset_undo",), ok=undo, title="Undo load",
+                                      desc="The favorites you had before the last load" if undo else "Nothing to undo")]))
+    rows.append(("", "foot", [dict(label="Right-click a set: rename · delete · Edit Mode")]))
+    return rows
+
+
+def _row_h(kind, s):
+    return S(14, s) if kind in ("head", "foot") else S(DR_ROW, s)
+
+
 def _drawer_h(rows, s):
     n = len(rows)
-    return 2 * S(8, s) + S(DR_HEAD, s) + S(8, s) + n * S(DR_ROW, s) + max(n - 1, 0) * S(4, s)
+    return 2 * S(8, s) + S(DR_HEAD, s) + S(8, s) + sum(_row_h(r[1], s) for r in rows) + max(n - 1, 0) * S(4, s)
 
 
 def _drawer_rect(context, area, bl, x0, top, iw, s):
     """Where the open drawer goes if it can't fly out beside the panel: right under the Pivot card."""
     d = drawer(area)
-    if not d or not any(n == "pivot" for n, _h in bl):
+    anchor = DRAWER_ANCHOR.get(d, "pivot")
+    if not d or not any(n == anchor for n, _h in bl):
         return None
     rows = _drawer_spec(context, d)
     if not rows:
@@ -2188,7 +2400,7 @@ def _drawer_rect(context, area, bl, x0, top, iw, s):
     yy = top
     for i, (n, h) in enumerate(bl):
         yy -= (S(GAP, s) if i else 0) + h
-        if n == "pivot":
+        if n == anchor:
             break
     h = _drawer_h(rows, s)
     dy = max(yy - S(4, s) - h, S(8, s))     # a short view: it rises (over the Pivot card) rather than leave the view
@@ -2324,11 +2536,14 @@ def _draw_drawer(context, c, area, rect, s):
         p.rr(cx_, cy_, xs, xs, S(R_SM, s), col("hover"))
         _tip("Close", "Or click anywhere outside it · Esc", cx_, cy_)
     p._xmark(cx_ + xs / 2, cy_ + xs / 2, 3 * s, col("txt") if xh else col("label"), 1.0 * s)
+    hint = DRAWER_KEY.get(DRAWER_ALIAS.get(d, d))
+    if hint:
+        p.text(cx_ - S(6, s), base(top - hd, hd, S(FS_SM, s)), hint, S(FS_SM, s), col("muted"), 'R')
     ry = top - hd - S(8, s)
     has_lab = any(lab for lab, _k, _i in rows)
     lab_w = S(DR_LAB, s) if has_lab else 0
-    rh = S(DR_ROW, s)
     for lab, kind, items in rows:
+        rh = _row_h(kind, s)
         ry -= rh
         if lab:
             _micro(x + pad + S(2, s), base(ry, rh, S(FS_SM, s)), lab.capitalize(), s=s)
@@ -2337,9 +2552,81 @@ def _draw_drawer(context, c, area, rect, s):
             _gap_row(context, c, bx, ry, bw, rh, s)
         elif kind == "seg":
             _text_seg(c, bx, ry, bw, rh, items, s)
+        elif kind in ("head", "foot"):
+            _head_row(c, bx, ry, bw, rh, items[0], s)
+        elif kind == "set":
+            _set_row(context, c, bx, ry, bw, rh, items[0], s)
         else:
             _text_buttons(c, bx, ry, bw, rh, items, s, toggles=kind == "toggles")
         ry -= S(4, s)
+
+
+def _head_row(c, x, y, w, h, it, s):
+    """A micro label line inside a drawer ("Snap to"), with a hint or a link on the right ("More ›")."""
+    p = P()
+    fs = S(FS_SM, s)
+    bl_ = base(y, h, fs)
+    right = it.get("right")
+    rw = int(math.ceil(p.tw(right, fs))) if right else 0
+    _micro(x + S(2, s), bl_, _cut(it["label"], fs, w - rw - S(10, s)), s=s)
+    if right:
+        act = it.get("act")
+        hov = c.hit(x + w - rw - S(4, s), y, rw + S(4, s), h, act, clipped=False) if act else False
+        p.text(x + w, bl_, right, fs, hx(BRAND2) if act else col("muted"), 'R')
+        if act and hov:
+            p.rr(x + w - rw, y + S(1, s), rw, 1, 0, hx(BRAND2, 0.8))
+            _tip(it.get("title", right), it.get("desc", ""), x + w - rw, y)
+
+
+def _set_row(context, c, x, y, w, h, it, s):
+    """One favorite set: its name (blue dot: 1–8 changed since saved; "Edit": loads in Edit Mode) and its 8
+    icons, so you know it by its tools. Click: load it · right-click: rename · delete · Edit Mode."""
+    p = P()
+    from . import library as L
+    act = it["act"]
+    hov = c.hit(x, y, w, h, act, clipped=False)
+    if it.get("on"):
+        _sel_card(x, y, w, h, S(R_MD, s), col("pop"))
+    elif hov:
+        _hover_card(x, y, w, h, S(R_MD, s))
+    else:
+        _card(x, y, w, h, S(R_MD, s), col("btn"), col("border"))
+    fs = S(FS_SM, s)
+    isz, pitch = S(12, s), S(14, s)
+    icons_w = 8 * pitch
+    ix0 = x + w - S(6, s) - icons_w
+    by_ = {e[0]: e for e in L._reg()}
+    for i, item in enumerate(it.get("slots") or []):
+        cx_, cy_ = ix0 + i * pitch + pitch / 2, y + h / 2
+        if item is None:
+            p.rr(int(cx_ - S(1, s)), int(cy_ - S(1, s)), S(2, s), S(2, s), S(1, s), col("dot"))
+            continue
+        e = L._entry_of(item, by_)
+        if e is None or L.is_ghost(e):
+            _dashed(cx_ - isz / 2, cy_ - isz / 2, isz, isz, S(2, s), hx(G["warn"], 0.8), s)
+            continue
+        name = _fav_glyph(e, context)
+        if not (name and _icon(name, cx_, cy_, isz, hx(fav_hex(e[2])))):
+            p.rr(int(cx_ - S(2, s)), int(cy_ - S(2, s)), S(4, s), S(4, s), S(2, s), hx(fav_hex(e[2])))
+    tx = x + S(8, s)
+    room = ix0 - tx - S(6, s)
+    tag = it.get("tag")
+    tag_w = int(math.ceil(p.tw(tag, S(FS_XS, s)))) + S(8, s) if tag else 0
+    dot_w = S(8, s) if it.get("dirty") else 0
+    nm = _cut(it["name"], fs, room - tag_w - dot_w)
+    p.text(tx, base(y, h, fs), nm, fs, col("txt") if (it.get("on") or hov) else col("label"), bold=bool(it.get("on")))
+    ex = tx + int(math.ceil(p.tw(nm, fs, bold=bool(it.get("on")))))
+    if dot_w:
+        p.rr(ex + S(3, s), y + h // 2 - S(2, s), S(4, s), S(4, s), S(2, s), hx(BRAND2))
+        ex += dot_w
+    if tag:
+        th = S(13, s)
+        _card(ex + S(4, s), y + (h - th) // 2, tag_w, th, th // 2, col("inset"), col("border"))
+        p.text(ex + S(4, s) + tag_w // 2, base(y + (h - th) // 2, th, S(FS_XS, s)), tag, S(FS_XS, s), col("label"), 'C')
+    if hov:
+        n = sum(1 for i_ in (it.get("slots") or []) if i_ is not None)
+        _tip(it["name"], f"Click: load its {n} favorites (Undo load puts yours back) · right-click: rename · delete · "
+                         "Edit Mode" + (" · 1–8 changed since saved" if it.get("dirty") else ""), x, y)
 
 
 def _item_text_col(it, hov, on_):
@@ -2354,7 +2641,10 @@ def _item_text_col(it, hov, on_):
 def _text_buttons(c, x, y, w, h, items, s, toggles=False):
     p = P()
     fs = S(FS_SM, s)
-    for it, (bx, bw) in zip(items, split(x, w, len(items), S(4, s))):
+    glyphs = any(it.get("glyph") for it in items)
+    cells = (split_w(x, w, [p.tw(it["label"], fs) + S(18, s) for it in items], S(4, s)) if glyphs
+             else split(x, w, len(items), S(4, s)))
+    for it, (bx, bw) in zip(items, cells):
         ok = it.get("ok", True)
         on_ = bool(it.get("on"))
         act = it.get("act")
@@ -2366,7 +2656,16 @@ def _text_buttons(c, x, y, w, h, items, s, toggles=False):
         else:
             _card(bx, y, bw, h, S(R_MD, s), col("btn"), col("border"))
         tc = col("txt") if on_ and not it.get("color") else _item_text_col(it, hov and ok, on_)
-        p.text(bx + bw // 2, base(y, h, fs), _cut(it["label"], fs, bw - S(6, s)), fs, tc, 'C', bold=bool(it.get("color")))
+        if it.get("glyph"):                    # a snap target: its glyph, then the name
+            gs = S(10, s)
+            lab = _cut(it["label"], fs, bw - gs - S(9, s))
+            tot = gs + S(5, s) + int(math.ceil(p.tw(lab, fs)))
+            gx0 = bx + (bw - tot) / 2
+            _snap_glyph(it["glyph"], gx0 + gs / 2, y + h / 2, gs, hx(BRAND2) if on_ and ok else tc, s)
+            p.text(int(gx0 + gs + S(5, s)), base(y, h, fs), lab, fs, tc)
+        else:
+            p.text(bx + bw // 2, base(y, h, fs), _cut(it["label"], fs, bw - S(6, s)), fs, tc, 'C',
+                   bold=bool(it.get("color")))
         if hov:
             extra = (act[1], act[2]) if act is not None and act[0] == "op" else None
             _tip(it.get("title", it["label"]), it.get("desc", ""), bx, y, extra)
@@ -2433,19 +2732,98 @@ def _gap_row(context, c, x, y, w, h, s):
 
 # ----- favourites ----------------------------------------------------------
 
+_FAV_GLYPHS = {}         # fav key / idname -> the glyph its tile shows in the grid (built once per load)
+
+
+def _fav_glyph_map(context):
+    if not _FAV_GLYPHS and context is not None:
+        from . import library as L
+        try:
+            for sec in tab_sections():
+                for _s, t, _g in (_rec_tiles(context, sec) or []):
+                    gl = _tile_glyph(sec, t)
+                    if gl and gl != sec_icon(sec):
+                        _FAV_GLYPHS.setdefault(L.fav_key(t["idname"], t.get("props") or {}), gl)
+                        _FAV_GLYPHS.setdefault(t["idname"], gl)
+        except Exception:
+            pass
+        _FAV_GLYPHS.setdefault("", None)
+    return _FAV_GLYPHS
+
+
+def _fav_glyph(e, context=None):
+    """A favorite's vector icon: the glyph its tile shows in the grid, else the catalog's, else by icon / name.
+    (Tools the search lists by operator only had the magnifier.)"""
+    m = _fav_glyph_map(context)
+    g = m.get(e[0]) or m.get(e[4])
+    if g and VI.has(g):
+        return g
+    NT = _cat()
+    gl = getattr(NT, "GLYPHS", {}) if NT else {}
+    t = {"idname": e[4], "props": e[5], "text": e[1], "icon": e[3] if e[3] != "search" else ""}
+    for k in tile_keys(t):
+        if k in gl and VI.has(gl[k]):
+            return gl[k]
+    return VI.for_tile(e[3], e[1])
+
+
+def _fav_set_pill(context, c, x_right, top, s, show):
+    """The active favorite set's name as a small pill over the row's top-right corner (blue dot: 1–8 changed
+    since it was saved). Click: the Favorite sets drawer. Returns its rect (also when not shown)."""
+    p = P()
+    from . import favsets as FS
+    a, dirty, _u, _t, _n = FS.state(context)
+    lab = a or "Sets"
+    fs = S(FS_XS, s)
+    ph = S(14, s)
+    dot = S(7, s) if dirty else 0
+    wd = int(math.ceil(p.tw(lab, fs))) + S(22, s) + dot
+    rect = (int(x_right - wd), int(top - S(2, s)), wd, ph)
+    if not show:
+        return rect
+    px, py = rect[:2]
+    hov = c.hit(px, py, wd, ph, ("a2_drawer", "favsets"), clipped=False)
+    open_ = drawer(p._drawing_area) == "favsets" if getattr(p, "_drawing_area", None) is not None else False
+    if open_:
+        _sel_card(px, py, wd, ph, ph // 2, col("inset"))
+    else:
+        _card(px, py, wd, ph, ph // 2, col("hover") if hov else col("inset"), col("hover_line") if hov else col("border"))
+    tx = px + S(8, s)
+    p.text(tx, base(py, ph, fs), lab, fs, col("txt") if (hov or open_) else col("label"))
+    ex = tx + int(math.ceil(p.tw(lab, fs)))
+    if dirty:
+        p.rr(ex + S(3, s), py + ph // 2 - S(2, s), S(4, s), S(4, s), S(2, s), hx(BRAND2))
+        ex += dot
+    k = S(2, s) + 0.5
+    ccx, ccy = ex + S(7, s), py + ph / 2
+    p._aa_line([(ccx - k, ccy + k / 2), (ccx, ccy - k / 2), (ccx + k, ccy + k / 2)],
+               col("txt") if hov else col("muted"), 1.1 * s, closed=False)
+    if hov:
+        _tip("Favorite sets", (f"{a} is active" + (" · 1–8 changed since saved" if dirty else "") if a
+                               else "Save 1–8 as a set, load another") + " · click: sets", px, py)
+    return rect
+
+
 def _draw_favs(context, c, x, top, w, s):
     p = P()
     from . import library as L
     favs = L.favourites(context)
-    p.state["_has_favs"] = bool(favs)
+    has = any(e is not None for e in favs)
+    p.state["_has_favs"] = has
     fh = S(FAV, s)
     fy = top - fh
     dragging = bool(p.state.get("drag_tool"))
     if dragging:
         p._drop_glow(x, fy, w, fh, s)
-    row_hov = c.over(x, fy, w, fh + S(GAP, s))
+    pill = _fav_set_pill(context, c, x + w, top, s, False)
+    try:
+        dr_open = drawer(p._drawing_area) == "favsets"
+    except Exception:
+        dr_open = False
+    row_hov = c.over(x, fy, w, fh + S(GAP, s)) or c.over(*pill)
+    show_pill = (row_hov or dr_open) and not dragging
     r = S(R_MD, s)
-    if not favs and not dragging:                 # empty: one quiet slot, not eight loud ones
+    if not has and not dragging:                  # empty: one quiet slot, not eight loud ones
         hov = c.hit(x, fy, w, fh, ("favadd", 0), clipped=False)
         _dashed(x + 0.5, fy + 0.5, w - 1, fh - 1, r, col("label") if hov else col("more_line"), s)
         fs = S(FS_SM, s)
@@ -2454,15 +2832,29 @@ def _draw_favs(context, c, x, top, w, s):
         if hov:
             _tip("Add a favorite", "Click: pick a tool · or drag any tool here · it runs on its key (1–8)", x, fy)
             _hover_tool("Favorites", "click or drag a tool here · keys 1–8")
-        if row_hov:
-            p._fav_file_buttons(c, x + w, top + S(2, s), s, size=S(FS_XS, s), pill=True)
+        if show_pill:
+            _fav_set_pill(context, c, x + w, top, s, True)
         return
     for i, (fx, t) in enumerate(split(x, w, 8, S(4, s))):
-        if i < len(favs):
-            e = favs[i]
+        e = favs[i] if i < len(favs) else None
+        if e is not None and L.is_ghost(e):       # a tool not in this version: its slot stays, its key is empty
+            hov = c.hit(fx, fy, t, fh, ("fav", i), clipped=False)
+            if hov and dragging:
+                _card(fx, fy, t, fh, r, hx(BRAND, 0.3), hx(BRAND, 0.9))
+            else:
+                _dashed(fx + 0.5, fy + 0.5, t - 1, fh - 1, r, hx(G["warn"], 0.9 if hov else 0.6), s)
+            name = _fav_glyph(e, context)
+            if not (name and _icon(name, fx + t / 2, fy + fh / 2, S(ICON, s), col("off_icon", 0.45))):
+                p.rr(int(fx + t / 2 - S(5, s)), int(fy + fh / 2 - S(5, s)), S(10, s), S(10, s), S(2, s), col("off_icon", 0.3))
+            p.rr(int(fx + S(3, s)), int(fy + fh - S(7, s)), S(4, s), S(4, s), S(2, s), hx(G["warn"]))
+            if hov and not dragging:
+                _tip(f"Missing tool · key {i + 1}", f"“{e[1]}” is not in this version. The key stays empty, the others "
+                     "don't move. Drop a tool here to replace it · right-click: clear", fx, fy)
+                _hover_tool(e[1], "not in this version · right-click: clear", str(i + 1), warn=True)
+        elif e is not None:
             hov = c.hit(fx, fy, t, fh, ("fav", i), clipped=False)
             _btn(fx, fy, t, fh, r, hov, s=s)
-            name = VI.for_tile(e[3], e[1])
+            name = _fav_glyph(e, context)
             hxc = fav_hex(e[2])
             if not (name and _icon(name, fx + t / 2, fy + fh / 2, S(ICON, s), hx(hxc))):
                 if not (e[3] and p.image(e[3], fx + t // 2 - S(8, s), fy + fh // 2 - S(8, s), S(16, s), S(16, s))):
@@ -2471,8 +2863,10 @@ def _draw_favs(context, c, x, top, w, s):
             if dragging and hov:
                 p.rr(fx, fy, t, fh, r, hx(BRAND, 0.35))
             if hov and not dragging:
-                _tip(e[1], f"{e[2]} · key {i + 1} (pointer over the panel) · right-click: remove · drag to reorder",
-                     fx, fy, (e[4], e[5]))
+                from . import favsets as FS
+                a = FS.active()
+                _tip(e[1], (f"{a} · " if a else "") + f"{e[2]} · key {i + 1} (pointer over the panel) · "
+                     "right-click: remove · drag to reorder", fx, fy, (e[4], e[5]))
                 _hover_tool(e[1], f"favorite · {e[2]}", str(i + 1))
                 xr = S(6, s)
                 xcx, xcy = fx + t - S(2, s), fy + fh - S(2, s)
@@ -2495,8 +2889,8 @@ def _draw_favs(context, c, x, top, w, s):
         if not dragging:                          # the key number, always shown: you see which key runs each tool
             p.text(fx + t - S(3, s), fy + S(3, s), str(i + 1), S(FS_XS, s),
                    col("label") if row_hov else col("muted"), 'R')
-    if row_hov and not dragging:
-        p._fav_file_buttons(c, x + w, top + S(2, s), s, size=S(FS_XS, s), pill=True)
+    if show_pill:
+        _fav_set_pill(context, c, x + w, top, s, True)
 
 
 # ----- tabs ----------------------------------------------------------------

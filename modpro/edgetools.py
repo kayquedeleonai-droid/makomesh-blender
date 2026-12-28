@@ -549,6 +549,7 @@ Shift: fine). Bends the selected faces, or the flat area under the mouse. A Hist
 # ---------------------------------------------------------------------------
 
 EC_KEY = "modpro_edgecut_data"
+EC_LIFT, EC_STEP = 2e-3, 2e-2      # (x width) the section's ends off the faces / corner sections off the vertex
 
 
 def _chain_data(bm, edges):
@@ -595,34 +596,46 @@ def _chain_data(bm, edges):
 
 
 def _profile(ta, na, tb, nb, w, mode, segments):
-    """Offset vectors (perpendicular to the edge) of the cut's cross-section."""
+    """Offset vectors (perpendicular to the edge) of the cut's cross-section: out beyond the edge, then the
+    rounded / flat side from face B (pb) to face A (pa)."""
     pa, pb = ta * w, tb * w
     out_dir = (na + nb).normalized()
     o = out_dir * w * 1.2
     ext = (pa - pb).normalized() * w * 0.04
+    head = [pa + ext, o, pb - ext]
     if mode == 'CHAMFER':
-        return [pa + ext, o, pb - ext]
-    if mode == 'CONTINUOUS':
-        # superellipse corner (G2): K + pa*(1-x) + pb*(1-y), K = the edge itself (origin here)
+        # pb and pa as real points of the section: without them the cut line was where the cutter's long faces
+        # crossed the part, and on curved loops (a cylinder rim) it left pairs of points 1e-6 apart at every corner
+        side = [pb, pa]
+    elif mode == 'CONTINUOUS':
+        # superellipse corner (G2): K + pa*(1-x) + pb*(1-y), K = the edge itself (origin here). pb -> pa, the same
+        # way round as the arc: the other way the section crossed itself (a bow tie) and the boolean left the part
+        # open (8 open edges on a cube, rev13 3.1)
         from .corners import corner_point, G2_EXPONENT
-        pts = [pa + ext, o, pb - ext]
-        for k in range(segments, -1, -1):
+        side = []
+        for k in range(segments + 1):
             x, y = corner_point(k / segments, G2_EXPONENT)
-            pts.append(pa * (1 - x) + pb * (1 - y))
-        return pts
-    # round: arc tangent to both faces
-    dn = nb - na
-    s = (pb - pa).dot(dn) / max(dn.length_squared, 1e-12)
-    c = pa - na * s
-    ra, rb = pa - c, pb - c
-    phi = ra.angle(rb, 0.0)
-    pts = [pa + ext, o, pb - ext]
-    if phi < 1e-6:
-        return pts
-    for k in range(segments, -1, -1):
-        t = k / segments
-        pts.append(c + ra * (sin((1 - t) * phi) / sin(phi)) + rb * (sin(t * phi) / sin(phi)))
-    return pts
+            side.append(pa * (1 - x) + pb * (1 - y))
+    else:
+        # round: arc tangent to both faces
+        dn = nb - na
+        s = (pb - pa).dot(dn) / max(dn.length_squared, 1e-12)
+        c = pa - na * s
+        ra, rb = pa - c, pb - c
+        phi = ra.angle(rb, 0.0)
+        if phi < 1e-6:
+            return head
+        side = []
+        for k in range(segments, -1, -1):
+            t = k / segments
+            side.append(c + ra * (sin((1 - t) * phi) / sin(phi)) + rb * (sin(t * phi) / sin(phi)))
+    # the two ends sit a hair off their faces (outside): a section that only touches a face along a line left
+    # slivers and doubled points on tilted faces (bevelled blockouts); crossing it cleanly leaves none. 1e-3 of the
+    # width (plus a float step) is far below anything you can see
+    lift = w * EC_LIFT + 1e-6
+    side[0] = side[0] + nb * lift
+    side[-1] = side[-1] + na * lift
+    return head + side
 
 
 def _miter(u1, d1, u2, d2):
@@ -664,6 +677,13 @@ def build_cutter_mesh(me, data, width, segments, mode):
                     ring = [p + push for p in ring]
             else:
                 ring = [base + _miter(profs[i0][k], dirs[i0], profs[i1][k], dirs[i1]) for k in range(len(profs[i0]))]
+                # the corner's section a hair along the chain, off the part's vertex: in the miter plane it ran
+                # along the part's own edges there (a cylinder's or a box's side edges) and the cut left pairs of
+                # points 1e-8 apart; off it, those edges cross the cutter cleanly. Far below anything you can see
+                bis = dirs[i0] + dirs[i1]
+                if bis.length > 1e-6:
+                    step = bis.normalized() * (width * EC_STEP + 2e-6)
+                    ring = [p + step for p in ring]
             rings.append([bm.verts.new(p) for p in ring])
         k = len(rings[0])
         pairs = [(rings[j], rings[j + 1]) for j in range(n - 1)]

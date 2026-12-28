@@ -491,6 +491,7 @@ def _reg():
     global _REG
     if not _REG:
         try:
+            _OPOK.clear()           # a new registry: which tools exist is asked again
             _REG = registry()
         except Exception as e:
             print("Mako registry:", e)
@@ -499,7 +500,7 @@ def _reg():
 
 
 def run_entry(entry):
-    _key, label, _sec, _ic, idname, props = entry
+    _key, label, _sec, _ic, idname, props = entry[:6]
     mod, fn = idname.split(".")
     op = getattr(getattr(bpy.ops, mod), fn)
     try:
@@ -530,61 +531,134 @@ def prefs(context):
 
 
 FAV_MAX = 8
+GHOST = "ghost"        # the 7th field of a favorite whose tool is not in this version (kept in its slot)
+
+
+def _norm_item(it):
+    """A stored favorite (a tool key, or a dict for tools the search doesn't list), or None (an empty slot)."""
+    if isinstance(it, str) and it:
+        return it
+    if isinstance(it, dict) and isinstance(it.get("idname"), str) and it["idname"]:
+        return it
+    return None
+
+
+def norm_slots(items):
+    """Any saved favorites (the old compact list, or 8 fixed slots with holes) → exactly 8 slots (None: empty).
+    The old list simply fills slots 1..n, so old settings load unchanged."""
+    out = [_norm_item(i) for i in (items if isinstance(items, list) else [])[:FAV_MAX]]
+    return out + [None] * (FAV_MAX - len(out))
+
+
+def _trim(slots):
+    slots = list(slots[:FAV_MAX])
+    while slots and slots[-1] is None:
+        slots.pop()
+    return slots
 
 
 def _fav_raw(context):
+    """The stored favorites by slot (None: an empty slot), without empty slots at the end."""
     p = prefs(context)
     raw = getattr(p, "favorites", "") if p else ""
     try:
         items = json.loads(raw) if raw else []
     except ValueError:
         items = []
-    return [i for i in items if isinstance(i, str) or (isinstance(i, dict) and i.get("idname"))]
+    return _trim(norm_slots(items))
 
 
 def fav_key(idname, props):
     return idname + ("|" + json.dumps(props, sort_keys=True) if props else "")
 
 
+# tools merged into another one: an old favourite of the first opens the second
+FAV_ALIASES = {'modpro.step|{"op": "BRIDGE"}': "modpro.bridge"}     # Quick Bridge → Bridge (0.83)
+
+
+def _split_key(key):
+    idname, _sep, rest = key.partition("|")
+    try:
+        props = json.loads(rest) if rest else {}
+    except ValueError:
+        props = {}
+    return idname, props if isinstance(props, dict) else {}
+
+
+_OPOK = {}             # idname -> registered? (asked once per load of the add-on, never every frame)
+
+
+def _op_ok(idname):
+    v = _OPOK.get(idname)
+    if v is None:
+        v = _OPOK[idname] = _op_exists(idname)
+    return v
+
+
+def _pretty(idname, props):
+    name = idname.split(".")[-1].replace("_", " ").strip().capitalize() or idname
+    kind = props.get("kind") if isinstance(props, dict) else None
+    return f"{name} ({str(kind).replace('_', ' ').lower()})" if isinstance(kind, str) else name
+
+
+def is_ghost(e):
+    return e is not None and len(e) > 6 and e[6] == GHOST
+
+
 def _entry_of(item, by):
-    """A stored favourite (a tool key, or a dict for tools the search doesn't list) → registry-style entry."""
+    """A stored favourite → registry-style entry; a tool this version doesn't have → a ghost entry (it keeps its
+    slot: the keys after it don't move); None for an empty slot."""
+    if item is None:
+        return None
     if isinstance(item, str):
-        return by.get(item)
-    props = item.get("props") or {}
-    return (fav_key(item["idname"], props), item.get("label") or item["idname"], item.get("section", "Mako"),
-            item.get("icon") or "", item["idname"], props)
+        e = by.get(item) or by.get(FAV_ALIASES.get(item, ""))
+        if e is not None:
+            return e
+        idname, props = _split_key(item)
+        label, sec, ic = _pretty(idname, props), "Mako", ""
+    else:
+        idname, props = item["idname"], item.get("props") or {}
+        label = item.get("label") or _pretty(idname, props)
+        sec, ic = item.get("section", "Mako"), item.get("icon") or ""
+    e = (fav_key(idname, props), label, sec, ic, idname, props)
+    return e if _op_ok(idname) else e + (GHOST,)
+
+
+def fav_slots(context):
+    """The 8 favorite slots: an entry, a ghost entry (is_ghost) or None (empty). Key n runs slot n."""
+    by = {e[0]: e for e in _reg()}
+    out, seen = [], set()
+    for it in norm_slots(_fav_raw(context)):
+        e = _entry_of(it, by)
+        if e is not None and e[0] in seen:
+            e = None                          # the same tool twice: the second slot is empty
+        if e is not None:
+            seen.add(e[0])
+        out.append(e)
+    return out
 
 
 def favourites(context):
-    by = {e[0]: e for e in _reg()}
-    out = []
-    for it in _fav_raw(context):
-        e = _entry_of(it, by)
-        if e is not None and e[0] not in [o[0] for o in out]:
-            out.append(e)
-    return out[:FAV_MAX]
+    """The favorites by slot, without the empty slots at the end: favourites()[i] is what key i + 1 runs (None:
+    an empty slot, a ghost entry: a tool not in this version)."""
+    return _trim(fav_slots(context))
+
+
+def live_favourites(context):
+    """Only the favorites that run (no empty slots, no ghosts)."""
+    return [e for e in fav_slots(context) if e is not None and not is_ghost(e)]
 
 
 def _item_of(entry, by):
-    if entry[0] in by:
+    if entry is None:
+        return None
+    if entry[0] in by and not is_ghost(entry):
         return entry[0]
-    _k, label, sec, ic, idname, props = entry
+    _k, label, sec, ic, idname, props = entry[:6]
     return {"idname": idname, "props": props, "label": label, "icon": ic, "section": sec}
 
 
-def _save_favs(context, keys):
-    """Saves favourites given as keys or entries; keys of tools the search doesn't list keep their details."""
-    p = prefs(context)
-    if p is None:
-        return
-    by = {e[0]: e for e in _reg()}
-    cur = {e[0]: e for e in favourites(context)}
-    items = []
-    for k in keys:
-        e = k if isinstance(k, tuple) else (by.get(k) or cur.get(k))
-        if e is not None:
-            items.append(_item_of(e, by))
-    p.favorites = json.dumps(items[:FAV_MAX])
+def _notify_favs():
     try:                                    # the favourites row changed: the panel's cached image is redrawn
         from . import panel as _P
         _P.invalidate()
@@ -593,43 +667,89 @@ def _save_favs(context, keys):
         pass
 
 
+def save_slots(context, items):
+    """Writes the 8 slots as stored items (str / dict / None) exactly where they are."""
+    p = prefs(context)
+    if p is None:
+        return
+    p.favorites = json.dumps(_trim(norm_slots(list(items))))
+    _notify_favs()
+
+
+def _save_favs(context, keys):
+    """Saves favourites given as keys, entries or None by slot (keys of tools the search doesn't list keep their
+    details; ghosts keep what was stored)."""
+    p = prefs(context)
+    if p is None:
+        return
+    by = {e[0]: e for e in _reg()}
+    cur = {e[0]: e for e in fav_slots(context) if e is not None}
+    raw = {(_entry_of(i, by) or (None,))[0]: i for i in norm_slots(_fav_raw(context)) if i is not None}
+    items = []
+    for k in list(keys)[:FAV_MAX]:
+        if k is None:
+            items.append(None)
+            continue
+        e = k if isinstance(k, tuple) else (by.get(k) or cur.get(k))
+        if e is None:
+            items.append(None)
+        elif is_ghost(e) and e[0] in raw:
+            items.append(raw[e[0]])
+        else:
+            items.append(_item_of(e, by))
+    save_slots(context, items)
+
+
 def add_favourite(context, idname, props, label, icon="", section="Mako", index=None):
-    """Adds (or moves) a tool to the favourites, at index if given. Returns a short message."""
+    """Adds (or moves) a tool to the favourites, at slot index if given (a tool or ghost there is replaced; a
+    move swaps the two slots: no other key changes). Returns a short message."""
     props = dict(props or {})
     key = fav_key(idname, props)
     by = {e[0]: e for e in _reg()}
     entry = by.get(key) or (key, label, section, icon, idname, props)
-    favs = favourites(context)
-    keys = [e[0] for e in favs]
+    slots = fav_slots(context)
+    keys = [e[0] if e is not None else None for e in slots]
     if key in keys:
         old = keys.index(key)
         if index is None or index == old:
             return f"{entry[1]} is already a favorite"
-        favs.pop(old)
-        favs.insert(min(index, len(favs)), entry)
-        _save_favs(context, favs)
-        return f"{entry[1]} moved to {min(index, len(favs) - 1) + 1}"
-    if len(favs) >= FAV_MAX:
-        if index is None:
+        j = max(0, min(index, FAV_MAX - 1))
+        slots[old], slots[j] = slots[j], slots[old]
+        _save_favs(context, slots)
+        return f"{entry[1]} moved to {j + 1}"
+    if index is None:
+        free = [i for i, e in enumerate(slots) if e is None]
+        if not free:
             return "8 favorites at most: drop it on one to replace it"
-        i = min(index, FAV_MAX - 1)
-        favs[i] = entry
-        _save_favs(context, favs)
-        return f"{entry[1]} is favorite {i + 1}"
-    i = len(favs) if index is None else min(index, len(favs))
-    favs.insert(i, entry)
-    _save_favs(context, favs)
+        i = free[0]
+    else:
+        i = max(0, min(index, FAV_MAX - 1))
+    slots[i] = entry
+    _save_favs(context, slots)
     return f"{entry[1]} is favorite {i + 1}"
 
 
 def move_favourite(context, i, j):
-    favs = favourites(context)
-    if not (0 <= i < len(favs)) or i == j:
+    """Swaps slots i and j (the others keep their keys)."""
+    slots = fav_slots(context)
+    j = max(0, min(j, FAV_MAX - 1))
+    if not (0 <= i < FAV_MAX) or i == j or slots[i] is None:
         return None
-    e = favs.pop(i)
-    favs.insert(min(j, len(favs)), e)
-    _save_favs(context, favs)
-    return f"{e[1]} moved to {min(j, len(favs) - 1) + 1}"
+    e = slots[i]
+    slots[i], slots[j] = slots[j], slots[i]
+    _save_favs(context, slots)
+    return f"{e[1]} moved to {j + 1}"
+
+
+def clear_favourite(context, i):
+    """Empties slot i (the keys after it don't move). Returns the entry that was there, or None."""
+    slots = fav_slots(context)
+    if not (0 <= i < FAV_MAX) or slots[i] is None:
+        return None
+    e = slots[i]
+    slots[i] = None
+    _save_favs(context, slots)
+    return e
 
 
 class MODPRO_OT_fav_save(bpy.types.Operator, ExportHelper):
@@ -646,12 +766,12 @@ class MODPRO_OT_fav_save(bpy.types.Operator, ExportHelper):
 
     def execute(self, context):
         items = _fav_raw(context)
-        if not items:
+        if not any(i is not None for i in items):
             self.report({'WARNING'}, "No favorites to save yet")
             return {'CANCELLED'}
         with open(self.filepath, "w", encoding="utf-8") as f:
             json.dump({"mako_favorites": 1, "items": items}, f, indent=1)
-        self.report({'INFO'}, f"{len(items)} favorites saved")
+        self.report({'INFO'}, f"{sum(1 for i in items if i is not None)} favorites saved")
         return {'FINISHED'}
 
 
@@ -673,30 +793,40 @@ class MODPRO_OT_fav_load(bpy.types.Operator, ImportHelper):
             self.report({'ERROR'}, f"Could not read the file: {e}")
             return {'CANCELLED'}
         items = data.get("items") if isinstance(data, dict) else data
+        if isinstance(data, dict) and items is None and isinstance(data.get("sets"), dict) and data["sets"]:
+            items = next(iter(data["sets"].values()))         # a sets file (v2): its first set
         if not isinstance(items, list):
             self.report({'ERROR'}, "This is not a Mako favorites file")
             return {'CANCELLED'}
+        new = norm_slots(items)
         by = {e[0]: e for e in _reg()}
-        new = []
-        skipped = 0
-        for it in items:
-            e = _entry_of(it, by) if isinstance(it, (str, dict)) and (isinstance(it, str) or it.get("idname")) else None
-            if e is None or not _op_exists(e[4]):
-                skipped += 1
-                continue
-            new.append(e)
-        cur = favourites(context) if self.mode == 'ADD' else []
-        keys = [e[0] for e in cur]
-        for e in new:
-            if e[0] not in keys:
-                cur.append(e)
-                keys.append(e[0])
-        _save_favs(context, cur[:FAV_MAX])
-        msg = f"{min(len(cur), FAV_MAX)} favorites loaded"
-        if skipped:
-            msg += f" · {skipped} not found in this version"
-        if len(cur) > FAV_MAX:
-            msg += f" · {len(cur) - FAV_MAX} left out (8 at most)"
+        ghosts = sum(1 for it in new if it is not None and is_ghost(_entry_of(it, by)))
+        try:
+            from . import favsets as FS
+            FS.remember_undo(context)
+        except Exception:
+            pass
+        if self.mode == 'ADD':
+            cur = norm_slots(_fav_raw(context))
+            have = {(_entry_of(i, by) or (None,))[0] for i in cur if i is not None}
+            left = 0
+            for it in new:
+                if it is None or (_entry_of(it, by) or (None,))[0] in have:
+                    continue
+                free = [i for i, c in enumerate(cur) if c is None]
+                if not free:
+                    left += 1
+                    continue
+                cur[free[0]] = it
+            new = cur
+        else:
+            left = max(0, len([i for i in items if _norm_item(i) is not None]) - FAV_MAX)
+        save_slots(context, new)
+        msg = f"{sum(1 for i in new if i is not None)} favorites loaded"
+        if ghosts:
+            msg += f" · {ghosts} not in this version"
+        if left:
+            msg += f" · {left} left out (8 at most)"
         self.report({'INFO'}, msg)
         return {'FINISHED'}
 
@@ -728,13 +858,12 @@ class MODPRO_OT_tool_search(bpy.types.Operator):
         if entry is None:
             return {'CANCELLED'}
         if self.mode == 'FAV':
-            keys = [e[0] for e in favourites(context)]
-            if entry[0] not in keys:
-                if len(keys) >= 8:
+            slots = fav_slots(context)
+            if entry[0] not in [e[0] for e in slots if e is not None]:
+                if all(e is not None for e in slots):
                     self.report({'WARNING'}, "8 favorites at most: Ctrl+click one to remove it")
                     return {'CANCELLED'}
-                keys.append(entry[0])
-                _save_favs(context, keys)
+                add_favourite(context, entry[4], entry[5], entry[1], entry[3], entry[2])
             return {'FINISHED'}
         res = run_entry(entry)
         if isinstance(res, str):
@@ -753,20 +882,24 @@ class MODPRO_OT_fav_run(bpy.types.Operator):
 
     @classmethod
     def description(cls, context, props):
-        favs = favourites(context)
-        if 0 <= props.index < len(favs):
-            return f"{favs[props.index][1]} ({favs[props.index][2]}) · Ctrl+click: remove"
+        favs = fav_slots(context)
+        if 0 <= props.index < len(favs) and favs[props.index] is not None:
+            e = favs[props.index]
+            if is_ghost(e):
+                return f"{e[1]} is not in this version · Ctrl+click: clear"
+            return f"{e[1]} ({e[2]}) · Ctrl+click: remove"
         return "Favorite"
 
     def invoke(self, context, event):
-        favs = favourites(context)
-        if not (0 <= self.index < len(favs)):
+        favs = fav_slots(context)
+        if not (0 <= self.index < len(favs)) or favs[self.index] is None:
             return {'CANCELLED'}
         if event.ctrl:
-            keys = [e[0] for e in favs]
-            keys.pop(self.index)
-            _save_favs(context, keys)
+            clear_favourite(context, self.index)
             return {'FINISHED'}
+        if is_ghost(favs[self.index]):
+            self.report({'WARNING'}, f"{favs[self.index][1]} is not in this version")
+            return {'CANCELLED'}
         res = run_entry(favs[self.index])
         if isinstance(res, str):
             self.report({'WARNING'}, f"{favs[self.index][1]}: {res}")

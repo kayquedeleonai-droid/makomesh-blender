@@ -74,14 +74,15 @@ def bridge(bm, edges, segments=1, twist=0, smooth=0.0):
 
 
 class MODPRO_OT_bridge(bpy.types.Operator):
-    """Bridge: faces between two selected border loops, with segments and twist"""
+    """Bridge: faces between two selected border loops (or around selected faces), with segments, twist and
+smoothness. Kept as a History step, editable later (the same step as Quick Bridge)"""
     bl_idname = "modpro.bridge"
     bl_label = "Bridge"
     bl_options = {'REGISTER', 'UNDO'}
 
-    segments: IntProperty(name="Segments", default=1, min=1, max=64)
-    twist: IntProperty(name="Twist", default=0, min=-1000, max=1000)
-    smooth: FloatProperty(name="Smoothness", default=0.0, min=0.0, max=2.0)
+    segments: IntProperty(name="Segments", default=1, min=1, max=33)
+    twist: IntProperty(name="Twist", default=0, min=-64, max=64)
+    smooth: FloatProperty(name="Smoothness", default=0.0, min=0.0, max=3.0)
 
     @classmethod
     def poll(cls, context):
@@ -89,6 +90,25 @@ class MODPRO_OT_bridge(bpy.types.Operator):
 
     def execute(self, context):
         obj = context.edit_object
+        from . import history as H
+        if not H.not_editable(obj):
+            bm = bmesh.from_edit_mesh(obj.data)
+            if not any(f.select for f in bm.faces):
+                n = len(edge_groups([e for e in bm.edges if e.select]))
+                if n != 2:                     # the step would bridge nothing: say why, record nothing
+                    self.report({'WARNING'}, f"Select two border loops (found {n} group(s))")
+                    return {'CANCELLED'}
+            # one operation with Quick Bridge (modpro.step op=BRIDGE): a History step with Cuts/Smooth/Twist, so
+            # it can be edited and replayed like Extrude or Bevel (rev13 3.3: this tile used to leave no step)
+            st = H.add_step(context, 'BRIDGE', bridge_cuts=max(0, min(32, self.segments - 1)),
+                            bridge_twist=max(-64, min(64, self.twist)), bridge_smooth=max(0.0, min(3.0, self.smooth)))
+            if st is None:
+                self.report({'WARNING'}, H.last_error[0] or "Bridge: select two border loops (or faces)")
+                return {'CANCELLED'}
+            n = sum(1 for f in bmesh.from_edit_mesh(obj.data).faces if f.select)
+            self.report({'INFO'}, f"Bridge: {n} faces (History step)")
+            return {'FINISHED'}
+        # a part whose History can't change (linked from a library): plain bridge, no step
         bm = bmesh.from_edit_mesh(obj.data)
         sel = [e for e in bm.edges if e.select]
         try:
