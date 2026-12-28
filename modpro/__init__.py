@@ -70,6 +70,14 @@ def register():
 
 def unregister():
     import traceback
+    try:                                      # a tool still running (an update installs while you work): end it
+        modalkeys.stop_running()              # first, while its class and context still exist
+    except Exception:
+        traceback.print_exc()
+    try:                                      # the settings backup, while the preferences still exist (the
+        support.save_settings(force=True)     # preferences class goes before support's own unregister runs)
+    except Exception:
+        traceback.print_exc()
     for m in reversed(modules):
         try:
             m.unregister()

@@ -156,7 +156,9 @@ def tex(key):
         if not _load_pending:
             _load_pending = True
             keys = list(_wanted)
-            bpy.app.timers.register(lambda: _load_images(keys), first_interval=0.01)
+            _t = lambda: _load_images(keys)     # noqa: E731 (kept in _ticks: unregister removes it)
+            _ticks.add(_t)
+            bpy.app.timers.register(_t, first_interval=0.01)
         return None
     c = _tex.get(key)
     if c is not None and c[0] == img.as_pointer():
@@ -980,6 +982,7 @@ def _clear_focus_later():
             pass
         return None
     _focus_clear_pending = True
+    _ticks.add(_do)
     bpy.app.timers.register(_do, first_interval=0.05)
 
 
@@ -5624,7 +5627,9 @@ def toast(msg, area=_AUTO):
     if not pref("reduce_motion"):
         try:
             _anim_redraw(0.2)                 # the rise / fade in
-            bpy.app.timers.register(lambda: _anim_redraw(0.2), first_interval=max(0.0, TOAST_S - 0.18))
+            _t = lambda: _anim_redraw(0.2)      # noqa: E731 (kept in _ticks: unregister removes it)
+            _ticks.add(_t)
+            bpy.app.timers.register(_t, first_interval=max(0.0, TOAST_S - 0.18))
         except (AttributeError, ValueError):
             pass
     try:                                   # it goes away by itself: one redraw when it expires, no polling
@@ -5676,6 +5681,9 @@ def run_op(context, key, idname, props, label=""):
                 res = op('INVOKE_DEFAULT', **props)
         else:
             res = op('INVOKE_DEFAULT', **props)
+    except AttributeError:                 # a favorite kept from an older Mako whose tool is gone
+        toast(f"{label or idname}: not in this version of Mako")
+        return {'CANCELLED'}
     except (RuntimeError, TypeError) as e:
         toast(f"{label or idname}: {str(e).splitlines()[-1].replace('Error: ', '')[:60]}")
         return {'CANCELLED'}
@@ -6353,7 +6361,9 @@ def _fav_key_here(context, event):
     try:
         with context.temp_override(area=area, region=reg):
             getattr(getattr(bpy.ops, mod), fn)('INVOKE_DEFAULT', **e[5])
-    except (RuntimeError, TypeError, AttributeError) as ex:
+    except AttributeError:                  # a favorite kept from an older Mako whose tool is gone
+        toast(f"{e[1]}: not in this version of Mako", area=area)
+    except (RuntimeError, TypeError) as ex:
         toast(f"{e[1]}: {str(ex).splitlines()[-1].replace('Error: ', '')[:60]}", area=area)
     hud.tag_redraw()
     return True
@@ -7431,8 +7441,12 @@ def _palette_from_prefs():
 
 
 def register():
-    global _draw_handle, _retired, _token
+    global _draw_handle, _retired, _token, _start_pending, _load_pending, _jump_pending, _focus_clear_pending
     _retired = False                        # enabled again without a reload (same module): events are ours again
+    # timers that were pending when it was disabled were removed: their "pending" flags must not stay set, or the
+    # panel never starts / loads its images / animates again until File > New (disable + enable, same module)
+    _start_pending = _load_pending = _jump_pending = _focus_clear_pending = False
+    state["anim_tick_on"] = False
     _token = object()                       # ...but a modal left from before stops (no two panels handling clicks)
     bpy.app.timers.register(_palette_from_prefs, first_interval=0.3)
     bpy.app.timers.register(_check_updated_flag, first_interval=0.8)
@@ -7532,7 +7546,10 @@ def unregister():
         except (ReferenceError, RuntimeError):
             pass
     _keymaps.clear()
-    for _t in (_sync_nav, _preload_step, _geo_settle_tick, *list(_ticks)):   # timers still pending must not fire after disable
+    for _t in (_sync_nav, _preload_step, _geo_settle_tick, _anim_tick, _dock_anim_tick, _tip_tick, _toast_end,
+               _jump_now, _palette_from_prefs, _check_updated_flag, load_section_layout, migrate_names,
+               persist_restore, _restore_blender_gizmo,
+               *list(_ticks)):   # timers still pending must not fire after disable (nor after an update)
         try:
             if bpy.app.timers.is_registered(_t):
                 bpy.app.timers.unregister(_t)

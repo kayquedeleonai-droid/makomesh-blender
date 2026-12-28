@@ -506,6 +506,10 @@ def run_entry(entry):
         return op('INVOKE_DEFAULT', **props)
     except RuntimeError as e:
         return str(e).split("\n")[-1] or "could not run"
+    except AttributeError:          # a favorite / recent tool that a newer Mako no longer has (kept from before)
+        return "not in this version of Mako (Ctrl+click the favorite to remove it)"
+    except TypeError as e:          # ...or whose options changed
+        return str(e).split("\n")[-1][:80] or "could not run"
 
 
 _ITEMS = []

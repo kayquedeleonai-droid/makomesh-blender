@@ -38,6 +38,11 @@ CARDS = (
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.77.1": ("Updates without a restart", [
+        "Update: a Mako tool left open is closed cleanly, and its overlay, cursor and header go away.",
+        "Update: old timers stop, the panel stays clickable, and your settings backup is saved first.",
+        "Update: a refused zip shows an error instead of Installed; the updated card shows once, also via Blender.",
+    ]),
     "0.77.0": ("A History you can trust", [
         "History: Round Hole, Extrude and Boolean Cleanup rebuild the same every time; bevels keep all their edges.",
         "Support Loops: no more collapsed loops, stray points or zero-area faces at tight corners.",

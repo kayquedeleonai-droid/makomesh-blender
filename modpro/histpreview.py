@@ -309,6 +309,8 @@ def register():
 
 
 def unregister():
+    if bpy.app.timers.is_registered(_compute_later):     # a pending ghost build must not run on a disabled add-on
+        bpy.app.timers.unregister(_compute_later)
     hide()
     clear_cache()
     if _on_load in bpy.app.handlers.load_post:

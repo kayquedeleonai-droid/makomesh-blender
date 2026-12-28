@@ -772,5 +772,7 @@ def unregister():
         overlay_off()
     except Exception:
         pass
+    if bpy.app.timers.is_registered(_refresh):            # a pending refresh must not run on a disabled add-on
+        bpy.app.timers.unregister(_refresh)
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

@@ -56,9 +56,13 @@ def pass_view_events(cls):
         return cls
 
     def modal(self, context, event):
+        _live[id(self)] = self                  # running: stop_running() can end it if the add-on goes away
         if view_only(event):
             return {'PASS_THROUGH'}
-        return m(self, context, event)
+        r = m(self, context, event)
+        if r and ('FINISHED' in r or 'CANCELLED' in r):
+            _live.pop(id(self), None)
+        return r
     modal._mako_view_pass = True
     modal.__doc__ = m.__doc__
     cls.modal = modal
@@ -238,9 +242,167 @@ class HudHandle:
         self.h = None
 
 
+# ---------------------------------------------------------------------------
+# a tool still running when the add-on is disabled or updated (the in-app update installs while you work)
+# ---------------------------------------------------------------------------
+# Blender frees a running modal when its class is unregistered WITHOUT calling cancel ("whoever unregisters the
+# operator will clean up"): its draw handlers, timers, modal cursor and header text would stay until a restart,
+# drawing the half-finished tool (or raising "StructRNA ... has been removed" on every redraw). So before Mako's
+# classes go, every Mako modal still running gets an Esc (the tool's own cancel: nothing is left behind), then
+# any draw handler it still holds is removed, and the cursor / header / status text are given back.
+
+_live = {}                                      # id -> running Mako modal (filled by the modal wrapper above)
+SKIP_STOP = {"MODPRO_OT_panel_modal", "MODPRO_OT_hud_modal", "MODPRO_OT_sheet_hud_click"}   # the panel's own
+
+
+class _Esc:
+    """A plain Esc press (what a tool gets when it must stop now)."""
+    type = 'ESC'
+    value = 'PRESS'
+    type_prev = value_prev = 'NONE'
+    direction = 'ANY'
+    unicode = ascii = ""
+    shift = ctrl = alt = oskey = is_repeat = is_tablet = is_mouse_absolute = False
+    pressure = 1.0
+    tilt = (0.0, 0.0)
+
+    def __getattr__(self, k):                   # mouse_x, mouse_region_y, mouse_prev_x... : 0
+        return 0
+
+
+def _ours(op):
+    t = type(op)
+    return (t.__name__.startswith("MODPRO_OT_") and (t.__module__ or "").startswith(__package__ or "modpro")
+            and t.__name__ not in SKIP_STOP)
+
+
+def _held(op):
+    """Draw handles kept in the operator's own attributes (read without RNA: it may be freed). Event timers are
+    left alone: one the tool already removed can't be told from a live one, and removing it twice isn't safe."""
+    import gc
+    out = []
+
+    def walk(v, depth):
+        if type(v).__name__ == "PyCapsule":
+            out.append(v)
+        elif depth and isinstance(v, dict):
+            for x in list(v.values()):
+                walk(x, depth - 1)
+        elif depth and isinstance(v, (list, tuple, set)):
+            for x in list(v):
+                walk(x, depth - 1)
+    for v in gc.get_referents(op):          # its __dict__ (or, inline, the attribute values themselves)
+        walk(v, 3)
+    return out
+
+
+def _release(op):
+    n = 0
+    for h in _held(op):
+        try:
+            bpy.types.SpaceView3D.draw_handler_remove(h, 'WINDOW')   # (one removed already: ValueError)
+            n += 1
+        except (ValueError, TypeError, RuntimeError, ReferenceError, AttributeError):
+            pass                                # already removed by the tool itself
+    return n
+
+
+def running():
+    """[(window or None, op)] Mako modals still running."""
+    out, seen = [], set()
+    try:
+        wins = list(bpy.context.window_manager.windows)
+    except (AttributeError, ReferenceError):
+        wins = []
+    for win in wins:
+        try:
+            ops = list(getattr(win, "modal_operators", ()))
+        except (ReferenceError, RuntimeError, TypeError):
+            continue
+        for op in ops:
+            if _ours(op) and id(op) not in seen:
+                seen.add(id(op))
+                out.append((win, op))
+    for op in list(_live.values()):
+        if id(op) not in seen and _ours(op):
+            seen.add(id(op))
+            out.append((None, op))
+    return out
+
+
+def _view_of(win):
+    try:
+        for area in win.screen.areas:
+            if area.type == 'VIEW_3D':
+                return area, next((r for r in area.regions if r.type == 'WINDOW'), None)
+    except (AttributeError, ReferenceError):
+        pass
+    return None, None
+
+
+def stop_running():
+    """Ends every Mako tool still running (called first thing when Mako is disabled / updated). Returns how many."""
+    n = 0
+    try:
+        wins = list(bpy.context.window_manager.windows)
+    except (AttributeError, ReferenceError):
+        wins = []
+    for win, op in running():
+        n += 1
+        win = win or (wins[0] if wins else None)
+        area, region = _view_of(win) if win is not None else (None, None)
+        try:
+            kw = {k: v for k, v in (("window", win), ("area", area), ("region", region)) if v is not None}
+            with bpy.context.temp_override(**kw):
+                op.modal(bpy.context, _Esc())      # the tool's own Esc: its preview / temp objects go
+        except Exception:
+            pass                                # freed already, or its Esc failed: what it holds still goes
+        _release(op)
+    _live.clear()
+    if n:
+        for win in wins:
+            try:
+                win.cursor_modal_restore()
+            except (AttributeError, ReferenceError, RuntimeError):
+                pass
+            try:
+                for area in win.screen.areas:
+                    if area.type == 'VIEW_3D':
+                        area.header_text_set(None)
+                        area.tag_redraw()
+                win.workspace.status_text_set(None)
+            except (AttributeError, ReferenceError, RuntimeError, TypeError):
+                pass
+    return n
+
+
+def sweep_orphans():
+    """Draw handles left by a Mako tool that was running when an OLDER version was disabled or updated
+    (versions before this one didn't stop their tools): the freed tool still draws until a restart. Found by its
+    class name among live objects; only tools whose operator is gone (RNA freed) are touched. Returns how many."""
+    import gc
+    n = 0
+    for o in gc.get_objects():
+        t = type(o)
+        if not t.__name__.startswith("MODPRO_OT_") or not _ours(o):
+            continue
+        try:
+            o.bl_idname                         # a live operator: not ours to touch
+            continue
+        except ReferenceError:
+            pass
+        except Exception:
+            continue
+        n += _release(o)
+    return n
+
+
 def register():
-    pass
+    try:
+        sweep_orphans()
+    except Exception as e:
+        print("Mako: cleanup of an older version's tool:", e)
 
 
 def unregister():
-    pass
+    _live.clear()

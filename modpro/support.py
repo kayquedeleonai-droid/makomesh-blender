@@ -558,13 +558,21 @@ def _install_step():
             pass
         return None
     _mark_updated(version_str(), update.get("version", ""))
+    pkg_before = sys.modules.get(__package__)
     try:
-        bpy.ops.extensions.package_install_files(filepath=path, repo='user_default', enable_on_install=True,
-                                                 overwrite=True)
+        res = bpy.ops.extensions.package_install_files(filepath=path, repo='user_default', enable_on_install=True,
+                                                       overwrite=True)
     except Exception as ex:
         update.update(state="available", error=str(ex)[:160])
         _mark_updated("", "")
         _note(f"Install failed: {ex} · the zip is at {path}")
+        return None
+    if 'FINISHED' not in res or sys.modules.get(__package__) is pkg_before:
+        # Blender refused the zip (it says why in the console): it still answers FINISHED, but a real install
+        # always swaps the add-on (this module is then the old one, no longer in sys.modules)
+        update.update(state="available", error="Blender could not install the download")
+        _mark_updated("", "")
+        _note(f"Update not installed: Blender could not install the download · the zip is at {path}")
         return None
     # the new version is now loaded (this module is the old one): it shows the "updated" card itself
     update["state"] = "installed"
@@ -582,10 +590,13 @@ def _note(msg):
     print("Mako update:", msg)
 
 
-def _mark_updated(old, new):
-    """Tells the new version (through the settings file) that it was just installed by an update."""
+def _mark_updated(old, new, seen=None):
+    """Tells the new version (through the settings file) that it was just installed by an update.
+    seen: the version that has now shown its "updated" card (so it isn't shown again on the next start)."""
     data = load_settings_file() or {"mako_settings": 1, "prefs": {}}
     data["updated_from"], data["updated_to"] = old, new
+    if seen:
+        data["version"] = seen
     for p in _settings_paths():
         try:
             with open(p, "w", encoding="utf-8") as f:
@@ -594,16 +605,30 @@ def _mark_updated(old, new):
             pass
 
 
+ANY_UPDATE = [not bpy.app.background]   # also notice updates made by Blender (Extensions, drag and drop)
+
+
 def take_updated_flag():
-    """(from, to) when this version starts right after an update; cleared once read."""
+    """(from, to) when this version starts right after an update; cleared once read. The in-app updater leaves
+    a note; an update through Blender's Extensions / Install from Disk is told by the version the settings
+    backup was last written by (older than this one)."""
     data = load_settings_file()
-    if not data or not data.get("updated_to"):
+    cur = version_str()
+    if not data or not cur:
         return None
-    if vtuple(data["updated_to"]) != vtuple(version_str()):
-        return None
-    got = (data.get("updated_from", ""), data["updated_to"])
-    _mark_updated("", "")
-    return got
+    if data.get("updated_to"):
+        if data.get("updated_from") and vtuple(data["updated_from"]) == vtuple(cur):
+            return None                 # still the version that started the update (not installed yet)
+        # the zip installed may carry another number than the update file said (its "latest" fallback): the
+        # card names the version really running, and the note is cleared either way (it never lingers)
+        got = (data.get("updated_from", ""), cur)
+        _mark_updated("", "", seen=cur)
+        return got
+    prev = str(data.get("version", "") or "")
+    if ANY_UPDATE[0] and prev and vtuple(prev) < vtuple(cur):
+        _mark_updated("", "", seen=cur)
+        return (prev, cur)
+    return None
 
 
 def busy():
@@ -798,7 +823,7 @@ def draw_support(layout, prefs, context):
     st = update["state"]
     msg = {"idle": "Not checked yet", "off": "Off (no address, or online access is off)",
            "checking": "Checking…", "latest": f"You have the latest ({version_str()})",
-           "available": f"Mako {update['version']} is available", "installed": "Installed · restart Blender",
+           "available": f"Mako {update['version']} is available", "installed": "Installed · up to date",
            "error": "Could not check: " + update.get("error", "")}.get(st, st)
     # its own line under the button (beside it, half a row cut the message off at larger UI scales)
     icon = {"latest": 'CHECKMARK', "available": 'IMPORT', "error": 'ERROR', "checking": 'SORTTIME'}.get(st, 'INFO')

@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.77.1
+
+- **Updating with Blender open**: a Mako modal tool that is running when the update installs is closed cleanly (its overlay, crosshair cursor and header no longer stay on screen); leftover timers are removed; turning the add-on off and on keeps the panel clickable; the settings backup is saved before unregister.
+- A favorite pointing to a tool that left the panel shows a short note instead of a console error, and stays saved.
+- Updater: a refused zip reports an error instead of "Installed"; the "updated" card shows the version actually running, once, also after an update through Blender's Extensions or drag and drop; "Installed · up to date".
+
 ## 0.77.0
 
 - **History rebuilds the same every time**: Round Hole / Circle, Extrude edge order and Boolean Cleanup no longer depend on memory order.
