@@ -3539,8 +3539,8 @@ def _tour_chip(c, x, ny, w, s):
                  col("txt"))
     p.text(cx + S(13, s), base(ny + S(1, s), nh - S(2, s), fs), lab, fs, col("txt"))
     if hov:
-        _tip("Take the tour", "Four cards, one minute: the panel, favorites & keys, Quad Draw, Sheet Rig", cx, ny)
-        _hover_tool("Take the tour", "one minute: the panel, keys, Quad Draw, Sheet Rig")
+        _tip("Take the tour", "A short walk through the panel: Pivot, favorites, every tab, the History", cx, ny)
+        _hover_tool("Take the tour", "a short walk through the panel and every tab")
     return cw + S(6, s)
 
 

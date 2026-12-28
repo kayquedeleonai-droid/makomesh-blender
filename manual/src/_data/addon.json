@@ -3,7 +3,7 @@
  "manifest": {
   "schema_version": "1.0.0",
   "id": "modpro",
-  "version": "0.79.2",
+  "version": "0.80.0",
   "name": "Mako Mesh",
   "tagline": "Hard-surface modeling with procedural parts and editable history",
   "maintainer": "Mako Mesh",
@@ -16396,7 +16396,7 @@
   },
   "modpro.tour": {
    "label": "Mako Tour",
-   "desc": "Show the Mako tour (four cards) or what's new in this version"
+   "desc": "Show the Mako tour (one card per part of the panel and per tab) or what's new in this version"
   },
   "modpro.transfer_by_id": {
    "label": "Transfer by ID",

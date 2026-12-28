@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.80.0
+
+- **Take the Tour, rewritten**: 20 cards — Welcome, the header, the Pivot card (two cards), favorites 1–8 and Favorite sets, one card per tab saying what it's for and its families and main buttons, then History, Search and Help. Every picture is drawn by the panel's own code from live data, so the tour always matches the panel; click a progress dot to jump to a card.
+
 ## 0.79.2
 
 - **Manual in sync with the panel**: Sheet Rig, Photo References, Suzanne, the More drawer and Library › Parts are gone from the manual; the two tab rows, Snap button, fixed favorite slots, Favorite sets, the new Library, Create › Parts sizes, Blend Union, Bridge in the History, Face to Face in Object Mode and more are documented. Every page is rebuilt from the add-on with one command, and a check fails when the manual and the panel disagree.

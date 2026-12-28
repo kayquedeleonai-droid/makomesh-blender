@@ -1,8 +1,13 @@
 """First-run tour and "What's new".
 
-Right after Mako is installed, four cards are laid over the 3D view, once: the panel, favorites & keys, Quad Draw,
-Sheet Rig. Next / Back / Skip (Enter, ← →, Esc). After an update, one card lists the top lines of the new version's
-changelog instead. Both can be opened again any time (modpro.tour, mode TOUR or WHATS_NEW).
+Right after Mako is installed, the tour is laid over the 3D view, once: a welcome card, the header, the Pivot card
+(two cards), favorites 1–8 and favorite sets, one card for each tab of the panel (its two rows, read at import), then
+the History, Search and where to get help. Next / Back / Skip (Enter, ← →, Esc), or click a dot to jump. After an
+update, one card lists the top lines of the new version's changelog instead. Both can be opened again any time
+(modpro.tour, mode TOUR or WHATS_NEW).
+
+Every picture is drawn by the panel's own code (panel_a2: tabs, tiles, Pivot card, drawers, History rows) with the
+live data of this Blender, so a card shows exactly what the panel shows: the same glyphs, colours, names and order.
 
 The flags live in the onboarding store (gxui: a small JSON file next to the Mako settings), so they survive Blender
 restarts and add-on updates: "tour_done" (the version the tour was finished or skipped in) and "seen_version" (the
@@ -10,34 +15,294 @@ last version whose What's new was shown)."""
 
 import os
 import time
+from contextlib import contextmanager
 
 import bpy
 from bpy.props import EnumProperty
 
 from . import gxui as U
 
-CARDS = (
-    dict(key="panel", kicker="1 · The panel", title="Everything sits in one card",
-         body="The Mako panel lives in the 3D view. Pivot on top, then your favorites and six tabs in the order of "
-              "the job: Create, Curves, Cuts, Finish, Retopo, Measure. Hover any tool: the line under the grid says "
-              "what it does.",
-         keys=(("Ctrl+Shift+Alt+Space", "show / hide"), ("N", "sidebar settings"))),
-    dict(key="favs", kicker="2 · Favorites & keys", title="Your 8 tools, on 1–8",
-         body="Drag any tool onto the favorites row, or press Ctrl+1–8 on it in the command palette. Keys 1–8 run "
-              "them over any 3D view. Alt+Space searches every tool; hold ? to see every shortcut.",
-         keys=(("Alt+Space", "palette"), ("1–8", "favorites"), ("?", "all keys"))),
-    dict(key="quad", kicker="3 · Quad Draw", title="Retopology that feels like drawing",
-         body="Retopo › Quad Draw over a high-poly part: click dots, Shift+click to fill quads, Shift+drag to relax, "
-              "Ctrl+click for a loop, F to patch a hole. X mirrors as you go. Esc when you're done.",
-         keys=(("LMB", "dot"), ("Shift+LMB", "quad"), ("F", "patch"))),
-    dict(key="cuts", kicker="4 · Cuts & finish", title="Cut, sharpen, change your mind",
-         body="Cuts › Draw Cutter: draw a box, circle or polygon on the surface and pull its depth; the cut stays live. "
-              "Finish › Sharpen adds the bevel, smoothing and weighted normals in one step you can edit later.",
-         keys=(("M", "cut mode"), ("T", "through all"), ("Shift+Q", "smart menu"))),
+# One card per part of the panel, top to bottom, then one per tab in the panel's order (panel_a2.ALL_CATS).
+# key: the picture (_illustration) · sec: the tab it explains · names: (tab section, tile name) of every panel tool
+# the text names (tests/test_v84_tour_truth.py checks each one is a tile of that tab) · keys: (combo, what) chips.
+# The cards before and after the tab cards. "{tabs}" in a text: how many tabs the panel has (read at import).
+_BEFORE = (
+    dict(key="intro", kicker="Welcome", title="Mako Mesh: hard-surface modeling in one panel",
+         body="The Mako panel sits in the corner of your 3D view. Top to bottom: the header, the Pivot card, your "
+              "8 favorites, {tabs} tabs of tools in the order of the job, and the History of the selected part. "
+              "This tour shows each part in turn. Esc skips it; Display › Help › Take the Tour brings it back.",
+         names=(("visual", "Take the Tour"),),
+         keys=(("Ctrl+Shift+Alt+Space", "show / hide the panel"), ("← →", "next / back"), ("Esc", "skip"))),
+    dict(key="header", kicker="The header", title="Fold, About, Search and the panel's place",
+         body="Click the fin to fold the panel down to the header and the Pivot card; click it again for the tools. "
+              "Click MAKO Mesh for About: What's New, the Shortcut Sheet, this tour, Profiles and updates. On the "
+              "right: Search, Update, Settings, Float / Dock and Collapse, which tucks the panel into a tab on the "
+              "edge of the view.",
+         keys=(("Alt+Space", "search"), ("Ctrl+Shift+Alt+Space", "show / hide"))),
+    dict(key="pivot1", kicker="Pivot card · row 1", title="Origin, 3D cursor, mirror and apply",
+         body="The Pivot card stays on top whatever the tab. Origin moves the part's origin and Cursor the 3D cursor: "
+              "to the center, base, top, selection or world. Mirror X, Y, Z mirrors the part across its own axis; "
+              "the cell before them holds Bisect, Flip side and Around. Apply L, R, S bakes location, rotation or "
+              "scale. A small corner wedge means the button has more options.",
+         keys=(("RMB", "options of a button"),)),
+    dict(key="pivot2", kicker="Pivot card · row 2", title="View, snap, flatten, gizmo and align",
+         body="View switches Wire, Solid and X-Ray (right-click: Material, Rendered, select through). Snap is split: "
+              "the magnet turns snapping on or off, the right half picks Vertex, Edge, Face and more. Flatten "
+              "presses points flat in Edit Mode. Gizmo sets the move / scale axes: Fit, Normal, Local or Global. "
+              "Align lines parts up or spreads them evenly.",
+         keys=(("Shift+Tab", "snap on / off"), ("Z", "shading pie"), ("Alt+Z", "X-Ray"))),
+    dict(key="favs", kicker="Favorites", title="Your 8 favorite tools, on keys 1–8",
+         body="Put the tools you use most in the 8 slots under the Pivot card: drag a tool there, or press Ctrl+1–8 "
+              "on it in Search. Keys 1–8 then run them over any 3D view; in Edit Mode 1/2/3 stay vertex / edge / "
+              "face. The small number in each slot is its key. Right-click a slot to remove it, drag to reorder.",
+         keys=(("1–8", "run a favorite"), ("Ctrl+1–8", "in Search: make it a favorite"))),
+    dict(key="favsets", kicker="Favorite sets", title="One set of favorites per job",
+         body="Hover the favorites row: a pill shows the active set. Click it for the sets drawer: load a set "
+              "(Hard-surface and Retopo come built in), Update it, Save as new, Import or Export them for your team. "
+              "Right-click a set to rename or delete it, or tag it Use in Edit Mode: it then loads by itself when "
+              "you press Tab, and your other favorites come back after.",
+         keys=(("Tab", "an Edit Mode set loads"),)),
 )
+
+_AFTER = (
+    dict(key="history", kicker="History", title="Every Mako edit stays editable",
+         body="Mako edits become steps in the History at the bottom of the panel. Click it to open the steps of the "
+              "selected part. Pick a step to change its values in its balloon; hover one to see the part at that "
+              "step. Drag a step to reorder it, the eye turns it off, × deletes it. Record turns hand edits into a "
+              "step. Delete History asks twice.",
+         keys=(("Del", "delete the step under the mouse"), ("RMB", "rename, Bake up to Here…"))),
+    dict(key="search", kicker="Search", title="Find any tool by name",
+         body="Press Alt+Space over the 3D view, or click Search in the header, and type a few letters: bevel, loop, "
+              "cut. Enter runs the highlighted tool and Ctrl+1–8 makes it a favorite. In the panel, hover any tile: "
+              "the tip line under the grid says its name, what it does and its key.",
+         keys=(("Alt+Space", "search"), ("Enter", "run"), ("Ctrl+1–8", "favorite"))),
+    dict(key="help", kicker="Help", title="Help is always one click away",
+         body="Hold ? (or F1) for every Mako key of the mode you are in; a quick tap pins the sheet. Display › Help "
+              "has Take the Tour, Shortcut Sheet, Edit Keys, Report a Bug, Contact Us and Updates. Click MAKO Mesh "
+              "in the header for What's New. That's it: start with Create, then Cuts and Finish.",
+         names=(("visual", "Take the Tour"), ("visual", "Shortcut Sheet"), ("visual", "Edit Keys"),
+                ("visual", "Report a Bug"), ("visual", "Contact Us"), ("visual", "Updates")),
+         keys=(("?", "hold: shortcut sheet"), ("F1", "the same"))),
+)
+
+# One card per tab, by section key, in the panel's order (panel_a2.CATS + CATS2). A tab of the panel that has no
+# text here (a new one) still gets a card made from its purpose line and its families (_tab_card), so the tour
+# always covers every tab and never names one the panel doesn't have.
+TAB_CARDS = {
+    "criar": dict(title="Create: block out the part",
+         body="Where every part starts. Primitives: Cube, Cylinder, Sphere, Plane, Torus. Parts: Bolt, Nut, Rivet, "
+              "Vent, Slot, Spring; right-click a Bolt, Nut or Rivet for its M size, head and shaft. Draw a shape: "
+              "Polygon, Rectangle or Circle drawn on the ground or a face, then pulled up. SDF Blend melts parts "
+              "into one smooth form, like clay.",
+         names=(("criar", "Cube"), ("criar", "Cylinder"), ("criar", "Sphere"), ("criar", "Plane"), ("criar", "Torus"),
+                ("criar", "Bolt"), ("criar", "Nut"), ("criar", "Rivet"), ("criar", "Vent"), ("criar", "Slot"),
+                ("criar", "Spring"), ("criar", "Polygon"), ("criar", "Rectangle"), ("criar", "Circle"),
+                ("criar", "SDF Blend")),
+         keys=(("Tab", "in Edit Mode: adds into the mesh"),)),
+    "curvas": dict(title="Curves: profiles and paths",
+         body="Build round and long parts from curves. Curves adds a Circle Curve, Line Curve, Rect Curve or "
+              "Polygon Curve to draw from. Lathe spins a profile around an axis; Loft builds a surface through "
+              "profiles. Sweep a profile: "
+              "Tube, I-Beam, L Angle, U Channel or Rail along a path. Along a curve: Curve Array, Draw Pipe, "
+              "Draw Cable. They stay live: edit the curve later.",
+         names=(("curvas", "Circle Curve"), ("curvas", "Line Curve"), ("curvas", "Rect Curve"),
+                ("curvas", "Polygon Curve"), ("curvas", "Lathe"), ("curvas", "Loft"), ("curvas", "Tube"),
+                ("curvas", "I-Beam"), ("curvas", "L Angle"), ("curvas", "U Channel"), ("curvas", "Rail"),
+                ("curvas", "Curve Array"), ("curvas", "Draw Pipe"), ("curvas", "Draw Cable")),
+         keys=()),
+    "cortes": dict(title="Cuts: holes, slots and panels",
+         body="Draw Cutter: draw a box, circle, polygon or lasso on a face and pull its depth; the cut stays live "
+              "(Adjust Cutter changes it later). Instant Cut cuts through at once. Cutters adds Cube, Cylinder, "
+              "Slot or Sphere cutters; Apply Cuts bakes them. Clean up: Boolean Cleanup, Quad Cage. Also Panel Line, "
+              "Emboss and section views.",
+         names=(("cortes", "Draw Cutter"), ("cortes", "Adjust Cutter"), ("cortes", "Instant Cut"),
+                ("cortes", "Apply Cuts"), ("cortes", "Boolean Cleanup"), ("cortes", "Quad Cage"),
+                ("cortes", "Panel Line"), ("cortes", "Emboss")),
+         keys=(("M", "cut mode"), ("T", "through all"), ("Alt+Shift+R", "Repeat Cut"))),
+    "acabamento": dict(title="Finish: bevel, SubD, UVs and export",
+         body="Sharpen marks hard edges by angle and adds a live bevel, smooth shading and weighted normals in one "
+              "step you can edit later. Bevel & fillet: Variable Bevel, Vertex Bevel, To Fillet, To Chamfer. SubD: "
+              "Support Loops and crease sets. Then UV & bake (Auto Seams, Bake to Low) and Export: GLB, FBX, OBJ, "
+              "STL Print, USD Cage.",
+         names=(("acabamento", "Sharpen"), ("acabamento", "Variable Bevel"), ("acabamento", "Vertex Bevel"),
+                ("acabamento", "To Fillet"), ("acabamento", "To Chamfer"), ("acabamento", "Support Loops"),
+                ("acabamento", "Auto Seams"), ("acabamento", "Bake to Low"), ("acabamento", "GLB"),
+                ("acabamento", "OBJ"), ("acabamento", "STL Print"), ("acabamento", "USD Cage")),
+         keys=()),
+    "retopo": dict(title="Retopo: clean quads over a sculpt or scan",
+         body="Follow the strip on top: select the sculpt, Make Live, then Quad Draw. Click dots; Shift+click fills "
+              "a quad; Shift+drag relaxes; Ctrl+click adds a loop; F patches a hole; Esc when done. Automatic: "
+              "Auto Quads, Smart Retopo, Clean to Quads. Check Mesh and Topo Guide grade the result; Rig-ready "
+              "keeps vertex order.",
+         names=(("retopo", "Make Live"), ("retopo", "Quad Draw"), ("retopo", "Auto Quads"),
+                ("retopo", "Smart Retopo"), ("retopo", "Clean to Quads"), ("retopo", "Check Mesh"),
+                ("retopo", "Topo Guide")),
+         keys=(("Shift+LMB", "quad"), ("Shift+drag", "relax"), ("F", "patch"))),
+    "medida": dict(title="Measure: work at real size",
+         body="The Real scale strip sets 1 unit to m, cm or mm (none: Mako's classic sizes). Ruler measures "
+              "distances and angles anywhere. Exact Size scales a part to the size you type; bevels keep their look. "
+              "Human Scale shows a 1.75 m person at the 3D cursor. Scale Check finds unapplied scale, odd sizes and "
+              "bevels bigger than the part.",
+         names=(("medida", "Ruler"), ("medida", "Exact Size"), ("medida", "Human Scale"), ("medida", "Scale Check")),
+         keys=()),
+    "origem": dict(title="Origin: place, align and distribute",
+         body="Attach puts a part on another surface: it follows the mouse, standing on the normal. Drop to Floor, "
+              "Orient to Face, Face to Face and Part to Cursor place it in one click. The Origin and 3D Cursor "
+              "families move them to Center, Base, Top… Align to active lines parts up on X, Y or Z; Distribute X "
+              "spaces them evenly.",
+         names=(("origem", "Attach"), ("origem", "Drop to Floor"), ("origem", "Orient to Face"),
+                ("origem", "Face to Face"), ("origem", "Part to Cursor"), ("origem", "Center"), ("origem", "Base"),
+                ("origem", "Top"), ("origem", "Distribute X")),
+         keys=()),
+    "editar": dict(title="Edit: modeling in Edit Mode",
+         body="Press Tab (or Edit Mesh) and this tab fills with Edit Mode tools: Extrude, Inset, Bevel, Bridge, "
+              "Multi-Cut, Quick Loops, Grid Fill, Circularize, Target Weld, edge marks and symmetry. Each edit is a "
+              "History step you can change later. In Object Mode it keeps the tools that work there, like Smart "
+              "Inset and Auto Mirror.",
+         names=(("editar", "Edit Mesh"), ("editar", "Extrude"), ("editar", "Inset"), ("editar", "Bevel"),
+                ("editar", "Bridge"), ("editar", "Multi-Cut"), ("editar", "Quick Loops"), ("editar", "Grid Fill"),
+                ("editar", "Circularize"), ("editar", "Target Weld"), ("editar", "Smart Inset"),
+                ("editar", "Auto Mirror")),
+         keys=(("Tab", "Edit Mode"),)),
+    "deformar": dict(title="Deform: reshape a whole part",
+         body="Shape a part without moving its points by hand. Bend, Taper, Twist and Stretch add a live deformer "
+              "you can adjust. Lattice puts a cage around the part: move its points to deform. Conform presses parts "
+              "or decals onto a surface. Radial Array repeats a part in a circle, like bolts around a wheel.",
+         names=(("deformar", "Bend"), ("deformar", "Taper"), ("deformar", "Twist"), ("deformar", "Stretch"),
+                ("deformar", "Lattice"), ("deformar", "Conform"), ("deformar", "Radial Array")),
+         keys=()),
+    "visual": dict(title="Display: help, view and themes",
+         body="Help: Take the Tour, Shortcut Sheet, Edit Keys, Report a Bug, Contact Us, Updates. View: Viewport "
+              "Look cycles clay, glossy and curvature; SubD Preview, Smart Menu, Maya Keys and Profiles. Studio "
+              "light, Blender theme, and Reset Layout if the panel gets lost. Ctrl+wheel over the panel makes it "
+              "darker.",
+         names=(("visual", "Take the Tour"), ("visual", "Shortcut Sheet"), ("visual", "Edit Keys"),
+                ("visual", "Report a Bug"), ("visual", "Contact Us"), ("visual", "Updates"),
+                ("visual", "Viewport Look"), ("visual", "SubD Preview"), ("visual", "Smart Menu"),
+                ("visual", "Maya Keys"), ("visual", "Profiles"), ("visual", "Reset Layout")),
+         keys=(("Shift+Q", "Smart Menu"), ("Ctrl+wheel", "panel darkness"))),
+    "biblioteca": dict(title="Library: materials and your kits",
+         body="Materials: click Simple, Plastic, Metal or Glass for its swatches; hover one to preview it. Wear & "
+              "Dirt adds edge wear and dirt in corners (Cycles). My Kits: Place drags a part over any surface; Save "
+              "as Kit keeps the selected parts for every project. Right-click a kit to rename or delete it. Parts "
+              "like bolts are in Create.",
+         names=(("biblioteca", "Simple"), ("biblioteca", "Plastic"), ("biblioteca", "Metal"),
+                ("biblioteca", "Glass"), ("biblioteca", "Wear & Dirt"), ("biblioteca", "Place"),
+                ("biblioteca", "Save as Kit")),
+         keys=()),
+}
+# ---------------------------------------------------------------------------
+# flags
+# ---------------------------------------------------------------------------
+
+def should_show(store, version, prior=None):
+    """'TOUR' on the first run, 'WHATS_NEW' when the version is newer than the last one seen, else None.
+    prior: the version an older Mako left in its settings backup — someone who used Mako before this tour existed
+    gets What's new (they know the panel), not the beginner tour."""
+    if not store.get("tour_done"):
+        if prior and U.vtuple(prior) < U.vtuple(version):
+            return 'WHATS_NEW'
+        return 'TOUR'
+    seen = store.get("seen_version") or store.get("tour_done")
+    if U.vtuple(version) > U.vtuple(seen):
+        return 'WHATS_NEW'
+    return None
+
+
+def mark_tour_done(version=None):
+    v = version or U.version()
+    d = U.load()
+    d["tour_done"] = v
+    d["seen_version"] = v if U.vtuple(v) > U.vtuple(d.get("seen_version", "0")) else d.get("seen_version", v)
+    U.save(d)
+
+
+def mark_seen(version=None):
+    """What's new was shown. Someone who got What's new instead of the tour knows the panel: the tour counts as
+    done too (it stays one click away: Take the tour, or the palette)."""
+    v = version or U.version()
+    d = U.load()
+    d["seen_version"] = v
+    d.setdefault("tour_done", v)
+    U.save(d)
+
+
+def reset_flags():
+    d = U.load()
+    d.pop("tour_done", None)
+    d.pop("seen_version", None)
+    U.save(d)
+
+
+# ---------------------------------------------------------------------------
+# What's new: the newest section of CHANGELOG.md
+# ---------------------------------------------------------------------------
+
+def _changelog_path():
+    here = os.path.dirname(__file__)
+    for p in (os.path.join(here, "CHANGELOG.md"), os.path.join(os.path.dirname(here), "CHANGELOG.md")):
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def parse_changelog(text, version, n=5):
+    """(title, [lines]) of '## <version>: title' — the top n bullets, each cut to its first sentence."""
+    title, lines, inside = None, [], False
+    for raw in text.splitlines():
+        ln = raw.strip()
+        if ln.startswith("## "):
+            if inside:
+                break
+            head = ln[3:]
+            v, _, t = head.partition(":")
+            if v.strip() == version:
+                inside, title = True, t.strip()
+            continue
+        if inside and ln.startswith("- "):
+            item = ln[2:].strip()
+            cut = item.find(". ")
+            if 0 < cut < 150:
+                item = item[:cut + 1]
+            elif len(item) > 150:
+                item = item[:147].rsplit(" ", 1)[0] + "…"
+            lines.append(item)
+            if len(lines) >= n:
+                break
+    return (title, lines) if title is not None else None
+
+
+def whats_new(version=None, n=5):
+    version = version or U.version()
+    p = _changelog_path()
+    if p:
+        try:
+            with open(p, encoding="utf-8") as f:
+                got = parse_changelog(f.read(), version, n)
+            if got:
+                return got
+        except OSError:
+            pass
+    if version in WHATS_NEW:
+        t, lines = WHATS_NEW[version]
+        return t, lines[:n]
+    older = [v for v in WHATS_NEW if U.vtuple(v) <= U.vtuple(version)       # a fix release (0.69.1): the notes
+             and U.vtuple(v)[:2] == U.vtuple(version)[:2]]                    # of its line (0.69.0)
+    if older:
+        t, lines = WHATS_NEW[max(older, key=U.vtuple)]
+        return t, lines[:n]
+    return ("Mako was updated", ["Your settings, favorites and kits were kept."])
+
+
+# ---------------------------------------------------------------------------
+
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.80.0": ("A tour of every tab", [
+        "Tour: 20 cards: the header, the Pivot card, favorites and sets, one card per tab, History, Search, Help.",
+        "Tour: every picture is drawn by the panel itself, so it always matches what you see.",
+    ]),
     "0.79.1": ("Tabs in colour, lined up", [
         "Tabs: every tab shows its colour; the second row sits on the first row's columns.",
         "Folded panel: its tab shows the same MAKO fin as the header.",
@@ -151,209 +416,727 @@ WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one l
 }
 
 
-# ---------------------------------------------------------------------------
-# flags
-# ---------------------------------------------------------------------------
-
-def should_show(store, version, prior=None):
-    """'TOUR' on the first run, 'WHATS_NEW' when the version is newer than the last one seen, else None.
-    prior: the version an older Mako left in its settings backup — someone who used Mako before this tour existed
-    gets What's new (they know the panel), not the beginner tour."""
-    if not store.get("tour_done"):
-        if prior and U.vtuple(prior) < U.vtuple(version):
-            return 'WHATS_NEW'
-        return 'TOUR'
-    seen = store.get("seen_version") or store.get("tour_done")
-    if U.vtuple(version) > U.vtuple(seen):
-        return 'WHATS_NEW'
-    return None
-
-
-def mark_tour_done(version=None):
-    v = version or U.version()
-    d = U.load()
-    d["tour_done"] = v
-    d["seen_version"] = v if U.vtuple(v) > U.vtuple(d.get("seen_version", "0")) else d.get("seen_version", v)
-    U.save(d)
-
-
-def mark_seen(version=None):
-    """What's new was shown. Someone who got What's new instead of the tour knows the panel: the tour counts as
-    done too (it stays one click away: Take the tour, or the palette)."""
-    v = version or U.version()
-    d = U.load()
-    d["seen_version"] = v
-    d.setdefault("tour_done", v)
-    U.save(d)
-
-
-def reset_flags():
-    d = U.load()
-    d.pop("tour_done", None)
-    d.pop("seen_version", None)
-    U.save(d)
-
-
-# ---------------------------------------------------------------------------
-# What's new: the newest section of CHANGELOG.md
-# ---------------------------------------------------------------------------
-
-def _changelog_path():
-    here = os.path.dirname(__file__)
-    for p in (os.path.join(here, "CHANGELOG.md"), os.path.join(os.path.dirname(here), "CHANGELOG.md")):
-        if os.path.isfile(p):
-            return p
-    return None
-
-
-def parse_changelog(text, version, n=5):
-    """(title, [lines]) of '## <version>: title' — the top n bullets, each cut to its first sentence."""
-    title, lines, inside = None, [], False
-    for raw in text.splitlines():
-        ln = raw.strip()
-        if ln.startswith("## "):
-            if inside:
-                break
-            head = ln[3:]
-            v, _, t = head.partition(":")
-            if v.strip() == version:
-                inside, title = True, t.strip()
-            continue
-        if inside and ln.startswith("- "):
-            item = ln[2:].strip()
-            cut = item.find(". ")
-            if 0 < cut < 150:
-                item = item[:cut + 1]
-            elif len(item) > 150:
-                item = item[:147].rsplit(" ", 1)[0] + "…"
-            lines.append(item)
-            if len(lines) >= n:
-                break
-    return (title, lines) if title is not None else None
-
-
-def whats_new(version=None, n=5):
-    version = version or U.version()
-    p = _changelog_path()
-    if p:
-        try:
-            with open(p, encoding="utf-8") as f:
-                got = parse_changelog(f.read(), version, n)
-            if got:
-                return got
-        except OSError:
-            pass
-    if version in WHATS_NEW:
-        t, lines = WHATS_NEW[version]
-        return t, lines[:n]
-    older = [v for v in WHATS_NEW if U.vtuple(v) <= U.vtuple(version)       # a fix release (0.69.1): the notes
-             and U.vtuple(v)[:2] == U.vtuple(version)[:2]]                    # of its line (0.69.0)
-    if older:
-        t, lines = WHATS_NEW[max(older, key=U.vtuple)]
-        return t, lines[:n]
-    return ("Mako was updated", ["Your settings, favorites and kits were kept."])
-
 
 # ---------------------------------------------------------------------------
 # drawing
 # ---------------------------------------------------------------------------
 
 CARD_W = 520
-ILLU_H = 148
+ILLU_H = 278            # every tour card keeps this picture height (two tab rows + two tile rows of the panel), so
+ILLU_NEW = 96           # Next / Back never move while you page through. What's new: a smaller picture
+LEGEND_GAP = 16
+BODY_LINES = 6          # a card's words: at most this many lines (tests/test_gx_tour.py checks none is cut)
 
 _st = {"on": False, "region": None, "mode": 'TOUR', "i": 0, "hits": {}, "hover": None, "t0": 0.0}
 _handle = [None]
+_errors = []            # (card, error) of a picture that failed: the card still shows its words (tests: empty)
+_missing = set()        # glyph names a picture asked for that vicons doesn't have (tests: must stay empty)
+_wrap_cache = {}
 
 
-def _illustration(key, x, y, w, h, s):
-    """A small drawing per card, in the panel's own shapes and colours."""
+def A2():
+    return U.A2
+
+
+def tab_name(sec):
+    return A2().CAT_NAME.get(sec, sec)
+
+
+class _Area:
+    """The pictures' own 'viewport' for the panel's drawing code: no drawer open, no flags, nothing hovered."""
+    type = 'VIEW_3D'
+
+    def as_pointer(self):
+        return -7402026
+
+
+_AREA = _Area()
+
+
+def _hits(s):
+    return U.P().Ctx(s, None, None)          # no mouse: nothing lights up, no tooltips
+
+
+@contextmanager
+def _as_panel():
+    """The panel's palette (Black / Graphite / Abyss + Darkness) and full-size tab rows while a picture draws."""
+    a2 = A2()
+    cur, names = set(a2._CUR), a2._TAB_NAMES_ALL
+    a2._CUR.clear()
+    try:
+        with a2.graphite():
+            yield
+    finally:
+        a2._CUR.clear()
+        a2._CUR.update(cur)
+        a2._TAB_NAMES_ALL = names
+
+
+def _ico(name, cx, cy, size, c):
+    ok = A2()._icon(name, cx, cy, size, c)
+    if not ok:
+        _missing.add(name)
+    return ok
+
+
+def _shell(x, y, w, h, s):
+    """The panel's body, as panel_a2._draw lays it: shadow, edge, gradient, relief, the top highlight."""
+    a2, p = A2(), U.P()
+    r = U.S(U.R_XL, s)
+    a2.elevation(x, y, w, h, r, s, 1.0, 0.8)
+    p.rr(x, y, w, h, r, a2.col("border"))
+    a2._rr_grad(x + 1, y + 1, w - 2, h - 2, r - 1, a2.col("panel_top", 0.985), a2.col("panel", 0.985))
+    a2.relief(x, y, w, h, r, s)
+    p.rr(x + r, y + h - 2, w - 2 * r, 1, 0, (1, 1, 1, 0.05))
+
+
+def _dim(x, y, w, h, s, r=None):
+    """The panel's focus look (an open drawer dims the rest): what the card isn't about steps back."""
+    U.P().rr(int(x), int(y), int(w), int(h), U.S(U.R_LG, s) if r is None else r, A2().col("panel", 0.62))
+
+
+def _pw(s):
+    return U.S(A2().W, s)
+
+
+def _iw(s):
+    return _pw(s) - 2 * U.S(A2().M, s)
+
+
+# ----- the panel's blocks, drawn by the panel's code -----------------------------------------------------------
+
+HEAD_PARTS = ("fin", "wordmark", "search", "update", "settings", "dock", "collapse")
+
+
+def _head(x, top, w, s):
+    """The header row (panel_a2._draw_head without its clicks, tooltips and update announcements). Returns the
+    centre of each part (HEAD_PARTS)."""
+    a2, p = A2(), U.P()
+    hb = U.S(a2.HEAD, s)
+    by = top - U.S(a2.HEAD_TOP, s) - hb
+    x0 = x + U.S(a2.M, s)
+    lg = U.S(20, s)
+    a2._draw_logo(x0 + (hb - lg) // 2, by + (hb - lg) // 2, lg, False)
+    out = {"fin": (x0 + hb / 2, by + hb / 2)}
+    fs = U.S(U.FS_MD, s)
+    wx = x0 + hb + U.S(4, s)
+    bl_ = a2.base(by, hb, fs)
+    sp_ = U.S(1.5, s) or 1
+    wm = sum(p.tw(ch, fs, bold=True) for ch in a2.WORDMARK) + sp_ * (len(a2.WORDMARK) - 1)
+    p.text(wx, bl_, a2.WORDMARK, fs, a2.col("txt"), bold=True, spacing=sp_)
+    p.text(wx + int(wm + 0.999) + U.S(4, s), bl_, a2.WORDMARK_SUB, fs, a2.col("label"))
+    out["wordmark"] = (wx + wm / 2, by + hb / 2)
+    bw, gap = hb, U.S(4, s)
+    bx = x + w - U.S(a2.M, s) - bw
+    c = _hits(s)
+    for key in ("collapse", "dock", "settings", "update", "search"):
+        cc = a2.col("label")
+        if key == "collapse":
+            a2._chevrons(bx + bw / 2, by + bw / 2, 3 * s, cc, 1, s)
+        elif key == "update":
+            a2._draw_update_btn(c, bx, by, bw, False, s)
+        else:                                    # docked by default (top right): its button offers Float
+            _ico({"dock": "Float", "settings": "Settings", "search": "Search"}[key], bx + bw / 2, by + bw / 2,
+                 U.S(a2.ICON_SM, s), cc)
+        out[key] = (bx + bw / 2, by + bw / 2)
+        bx -= bw + gap
+    return out
+
+
+def _head_h(s):
+    a2 = A2()
+    return U.S(a2.HEAD_TOP, s) + U.S(a2.HEAD, s)
+
+
+def mini_tabs(context, c, x, top, w, s, active=None):
+    """Both tab rows (panel_a2._draw_tabs) with `active` picked: the tabs' own glyphs, colours and names."""
+    a2, p = A2(), U.P()
+    th = a2._tab_h(s)
+    ty, ty2 = top - th, top - 2 * th
+    cells, cells2 = a2._tab_cells(x, w), a2._tab_cells2(x, w)
+    p.rr(x, ty2, w, 1, 0, a2.col("border"))
+    a2._TAB_NAMES_ALL = a2._tab_names_fit(min(cells[0][1], cells2[0][1]), s)
+    on = None
+    for row, cl, yy in ((a2.CATS, cells, ty), (a2.CATS2, cells2, ty2)):
+        for i, (cat, sec, name) in enumerate(row):
+            if i >= len(cl):
+                break
+            tx, tw_ = cl[i]
+            if a2._tab(context, c, cat, sec, name, tx, yy, tw_, sec == active, s):
+                on = (tx, tw_, yy)
+    if on:                                       # the picked tab's 2 px underline (the panel's, without its glide)
+        ins = U.S(6, s)
+        p.rr(on[0] + ins, on[2], on[1] - 2 * ins, U.S(2, s), 1, a2.hx(a2.BRAND))
+    return 2 * th
+
+
+def tab_grid(context, sec):
+    """What the panel's tool area shows for one tab: panel_a2._grid_model with only `sec` open, not expanded
+    (two rows, its strip, +N). dict(tiles, core, placed, more, strip, units, every)."""
+    a2 = A2()
+    every = a2._tiles(context, [sec])
+    core = [r for r in every if not a2.is_extra(r)]
+    tiles = [r for _k, r in sorted(((a2.pin_rank(r), i), r) for i, r in enumerate(core))]
+    items = a2._items(tiles)
+    units = a2._unit_tiles(context, [sec])
+    strip = "units" if units and sec == "medida" else ("steps" if sec == "retopo" and a2.steps_on() else None)
+    max_rows = 1 if strip else 2
+    plain = a2._flow(items)
+    more = None
+    if ((plain[-1][2] + 1) if plain else 0) > max_rows:
+        placed = a2._flow(items, max_rows, reserve_last=True)
+        hidden = len(core) - sum(a2._tools_in(it) for it, _c, _r in placed)
+        more = (a2.COLS - 1, max_rows - 1, f"+{hidden}", "More")
+    else:
+        placed = plain
+    return dict(tiles=tiles, core=core, placed=placed, more=more, strip=strip, units=units, every=every)
+
+
+def families(sec):
+    """A tab's labelled families, in the panel's order (newtools.LAYOUT; the Library: its two groups)."""
+    a2 = A2()
+    NT = a2._cat()
+    fams = [f for f, _k in (getattr(NT, "LAYOUT", {}) if NT else {}).get(sec, [])]
+    if not fams and sec == a2.LIB_SEC:
+        fams = ["Materials", "My Kits"]
+    return fams
+
+
+def mini_grid(context, c, sec, x, top, w, s):
+    """The tool area of one tab as the panel draws it (strip, two rows of tiles, +N) and its tip line."""
+    a2, p = A2(), U.P()
+    gm = tab_grid(context, sec)
+    cols = a2._cols(x, w)
+    th, rg = U.S(a2.TILE_H, s), U.S(a2.ROW_GAP, s)
+    if gm["strip"] == "steps":
+        a2._draw_steps(context, c, x, top, w, s)
+    elif gm["strip"] == "units":
+        a2._units_strip(context, c, "medida", gm["units"], x, top, w, s)
+    gy = top - (U.S(a2.STEPS_H + 8, s) if gm["strip"] else 0)
+
+    def cell_y(row):
+        return gy - (row + 1) * th - row * rg
+
+    rooms = a2._label_rooms(gm["placed"], cols, s)
+    for it, ci, row in gm["placed"]:
+        ty, tx = cell_y(row), cols[ci][0]
+        if it[0] == "units":
+            tw_ = cols[ci + it[4] - 1][0] + cols[ci + it[4] - 1][1] - tx
+            a2._units_tile(context, c, it[1], it[2], it[3], tx, ty, tw_, s)
+        else:
+            a2._tile(context, c, it[1], it[2], it[3], tx, ty, cols[ci][1], s, it[3], rooms.get((row, ci)))
+    if gm["more"] is not None:
+        ci, row, big, small = gm["more"]
+        a2._more_tile(c, cols[ci][0], cell_y(row), cols[ci][1], big, small, len(gm["core"]), _AREA, s)
+    area_h = U.S(a2.FIXED_H, s)
+    if not gm["tiles"]:
+        a2._empty_state(context, c, x, top - area_h, w, area_h, [sec], s)
+    nh, fs = U.S(a2.NOTE_H, s), U.S(U.FS_SM, s)          # the tip line, nothing hovered: what the tab is for
+    ny = top - area_h - U.S(4, s) - nh
+    bl_ = a2.base(ny, nh, fs)
+    line = a2.tab_purpose(sec)
+    rows_ = max([r for _i, _c, r in gm["placed"]] + ([gm["more"][1]] if gm["more"] else []) + [-1]) + 1
+    spare = area_h - (U.S(a2.STEPS_H + 8, s) if gm["strip"] else 0) - a2._rows_h(rows_, {}, s)
+    if p.tw(line, fs) > w - U.S(8, s) and spare >= U.S(a2.LINE_H, s):   # room above (one row): it wraps, as there
+        lines = p.wrap(line, fs, w - U.S(8, s), 2)
+        for i, ln in enumerate(lines):
+            p.text(x + U.S(4, s), bl_ + (len(lines) - 1 - i) * U.S(a2.LINE_H + 1, s), ln, fs, a2.col("muted"))
+    else:
+        sp = a2._fit_spacing(line, fs, w - U.S(8, s), s * 0.5)
+        line = line if sp is not None else a2._cut(line, fs, w - U.S(8, s))
+        p.text_condensed(x + U.S(4, s), bl_, line, fs, a2.col("muted"), spacing=sp or 0.0)
+    return area_h + U.S(4, s) + nh
+
+
+def _grid_h(s):
+    a2 = A2()
+    return U.S(a2.FIXED_H, s) + U.S(4, s) + U.S(a2.NOTE_H, s)
+
+
+def example_favs(context=None):
+    """The built-in Hard-surface favorite set as favorite entries (None where a tool is missing)."""
+    from . import favsets as FS, library as L
+    by = {e[0]: e for e in L._reg()}
+    out = [L._entry_of(it, by) for it in L.norm_slots(list(FS.BUILTIN["Hard-surface"]))]
+    return (out + [None] * 8)[:8]
+
+
+def _fav_pill(x_right, top, label, s, open_=False):
+    """The favorite-set pill (panel_a2._fav_set_pill as it shows while the row is hovered, or its drawer open)."""
+    a2, p = A2(), U.P()
+    fs, ph = U.S(U.FS_XS, s), U.S(14, s)
+    wd = int(p.tw(label, fs) + 0.999) + U.S(22, s)
+    px, py = int(x_right - wd), int(top - U.S(2, s))
+    if open_:
+        a2._sel_card(px, py, wd, ph, ph // 2, a2.col("inset"))
+    else:
+        a2._card(px, py, wd, ph, ph // 2, a2.col("inset"), a2.col("border"))
+    tx = px + U.S(8, s)
+    p.text(tx, a2.base(py, ph, fs), label, fs, a2.col("txt") if open_ else a2.col("label"))
+    ex = tx + int(p.tw(label, fs) + 0.999)
+    k = U.S(2, s) + 0.5
+    ccx, ccy = ex + U.S(7, s), py + ph / 2
+    p._aa_line([(ccx - k, ccy + k / 2), (ccx, ccy - k / 2), (ccx + k, ccy + k / 2)], a2.col("muted"), 1.1 * s,
+               closed=False)
+
+
+def mini_favs(context, x, top, w, s, favs):
+    """The favorites row (panel_a2._draw_favs with the row hovered): 8 slots, each tool's grid glyph in its tab's
+    colour, its key in the corner; an empty slot is a dashed +."""
+    a2, p = A2(), U.P()
+    from . import library as L
+    fh = U.S(a2.FAV, s)
+    fy = top - fh
+    r = U.S(U.R_MD, s)
+    for i, (fx, t) in enumerate(a2.split(x, w, 8, U.S(4, s))):
+        e = favs[i] if i < len(favs) else None
+        if e is not None and not L.is_ghost(e):
+            a2._btn(fx, fy, t, fh, r, False, s=s)
+            name = a2._fav_glyph(e, context)
+            if not (name and _ico(name, fx + t / 2, fy + fh / 2, U.S(a2.ICON, s), a2.hx(a2.fav_hex(e[2])))):
+                p.text(fx + t // 2, a2.base(fy, fh, U.S(U.FS_XS, s)), e[1].split()[-1][:4], U.S(U.FS_XS, s),
+                       a2.col("txt"), 'C', bold=True)
+        else:
+            a2._dashed(fx + 0.5, fy + 0.5, t - 1, fh - 1, r, a2.col("more_line"), s)
+            fs = U.S(U.FS_LG, s)
+            p.text(fx + t // 2, a2.base(fy, fh, fs), "+", fs, a2.col("muted"), 'C')
+        p.text(fx + t - U.S(3, s), fy + U.S(3, s), str(i + 1), U.S(U.FS_XS, s), a2.col("label"), 'R')
+    return fh
+
+
+# ----- the words beside a picture -----------------------------------------------------------------------------
+
+def _legend(rows, x, top, w, s, pitch=30):
+    """rows: (glyph name | callable(cx, cy, size) | None, title, job): title bold, job muted under it."""
+    a2, p = A2(), U.P()
+    fs = U.S(U.FS_SM, s)
+    gsz = U.S(16, s)
+    y = top
+    for g, title, job in rows:
+        y -= U.S(pitch, s)
+        cx, cy = x + gsz / 2, y + U.S(pitch, s) - U.S(9, s)
+        if callable(g):
+            g(cx, cy, gsz)
+        elif g:
+            _ico(g, cx, cy, gsz, a2.col("label"))
+        tx = x + (gsz + U.S(8, s) if g else 0)
+        room = x + w - tx
+        p.text(tx, y + U.S(pitch, s) - U.S(13, s), a2._cut(title, fs, room, bold=True), fs, a2.col("txt"), bold=True)
+        if job:
+            p.text(tx, y + U.S(pitch, s) - U.S(26, s), a2._cut(job, fs, room), fs, a2.col("muted"))
+    return top - y
+
+
+def _bullets(lines, x, top, w, s, color=None):
+    """Short lines, each with a 5 px dot (the What's new card's style); a long one wraps to 2 lines."""
+    a2, p = A2(), U.P()
+    fs = U.S(U.FS_SM, s)
+    y = top
+    for ln in lines:
+        for j, part in enumerate(p.wrap(ln, fs, w - U.S(12, s), 2)):
+            y -= U.S(15, s)
+            if j == 0:
+                p.rr(x, y + U.S(4, s), U.S(5, s), U.S(5, s), U.S(3, s), color or a2.hx(a2.BRAND))
+            p.text(x + U.S(12, s), y + U.S(2, s), part, fs, a2.col("label"))
+        y -= U.S(6, s)
+    return top - y
+
+
+# ----- the pictures --------------------------------------------------------------------------------------------
+
+def _pic_intro(context, x, y, w, h, s):
+    a2, p = A2(), U.P()
+    pw = _pw(s)
+    cx = x + w / 2
+    lg = U.S(36, s)
+    fl = U.S(U.FS_LG + 5, s)
+    sp_ = U.S(2, s) or 1
+    wm = sum(p.tw(ch, fl, bold=True) for ch in a2.WORDMARK) + sp_ * (len(a2.WORDMARK) - 1)
+    tot = lg + U.S(12, s) + wm + U.S(8, s) + p.tw(a2.WORDMARK_SUB, fl)
+    lx = int(cx - tot / 2)
+    ly = y + h - U.S(26, s) - lg
+    a2._draw_logo(lx, ly, lg, False)
+    tx = lx + lg + U.S(12, s)
+    p.text(tx, ly + U.S(12, s), a2.WORDMARK, fl, a2.col("txt"), bold=True, spacing=sp_)
+    p.text(tx + int(wm) + U.S(8, s), ly + U.S(12, s), a2.WORDMARK_SUB, fl, a2.col("label"))
+    fs = U.S(U.FS_SM, s)
+    p.text(cx, ly - U.S(22, s), f"v{U.version()} · the first tool of the Mako Suite", fs, a2.col("muted"), 'C')
+    th2 = 2 * a2._tab_h(s)                       # the panel's tab rows, none picked: every tab in its colour
+    sh = th2 + 2 * U.S(a2.M, s)
+    sx, sy = int(cx - pw / 2), int(y + U.S(34, s))
+    _shell(sx, sy, pw, sh, s)
+    mini_tabs(context, _hits(s), sx + U.S(a2.M, s), sy + sh - U.S(a2.M, s), _iw(s), s, None)
+    p.text(cx, y + U.S(12, s), f"{len(a2.ALL_CATS)} tabs, in the order of the job", fs, a2.col("muted"), 'C')
+
+
+def _pic_header(context, x, y, w, h, s):
+    a2, p = A2(), U.P()
+    pw = _pw(s)
+    sh = _head_h(s) + U.S(a2.M, s)
+    sx = x + U.S(8, s)
+    sy = int(y + h / 2 - sh / 2 + U.S(12, s))
+    _shell(sx, sy, pw, sh, s)
+    pos = _head(sx, sy + sh, pw, s)
+    fs = U.S(U.FS_XS, s)
+    d = U.S(14, s)
+
+    def badge(n, cx, cy):
+        p.rr(int(cx - d / 2), int(cy - d / 2), d, d, d / 2, a2.col("btn"))
+        p.text(cx, a2.base(cy - d / 2, d, fs), str(n), fs, a2.col("label"), 'C')
+
+    for n, k in enumerate(HEAD_PARTS):           # a number under each part, the same as in the legend
+        badge(n + 1, pos[k][0], sy - U.S(14, s))
+    rows = [(lambda cx, cy, z, n=n: badge(n, cx, cy), title, job) for n, (title, job) in enumerate((
+        ("Fin", "fold to the header + Pivot card"),
+        ("MAKO Mesh", "About, What's New, updates"),
+        ("Search", "any tool by name · Alt Space"),
+        ("Update", "check for a newer Mako, install it"),
+        ("Settings", "the add-on preferences"),
+        ("Float / Dock", "let it float, or dock it to the corner"),
+        ("Collapse", "tuck it into a tab on the edge")), 1)]
+    lx = sx + pw + U.S(LEGEND_GAP, s)
+    _legend(rows, lx, y + h / 2 + U.S(34, s) * len(rows) / 2, x + w - lx - U.S(4, s), s, pitch=34)
+
+
+def _pic_pivot(context, x, y, w, h, s, row):
+    a2 = A2()
+    pw, iw = _pw(s), _iw(s)
+    ph = a2._pivot_h(context, _AREA, s, nocaps=False)
+    sh = _head_h(s) + U.S(a2.GAP, s) + ph + U.S(a2.M, s)
+    sx = x + U.S(8, s)
+    sy = int(y + h / 2 - sh / 2)
+    _shell(sx, sy, pw, sh, s)
+    top = sy + sh
+    _head(sx, top, pw, s)
+    ptop = top - _head_h(s) - U.S(a2.GAP, s)
+    x0 = sx + U.S(a2.M, s)
+    a2._draw_pivot(context, _hits(s), _AREA, x0, ptop, iw, s)
+    geo = a2._pivot_geom(x0, ptop, iw, s)
+    _dim(sx + 1, ptop + 1, pw - 2, top - ptop - 2, s, U.S(U.R_XL, s) - 1)        # the header steps back
+    split_y = geo["caption1"][1] - U.S(a2.PV_ROWGAP, s) // 2
+    if row == 1:
+        _dim(x0, ptop - ph, iw, split_y - (ptop - ph), s)
+    else:
+        _dim(x0, split_y, iw, ptop - split_y, s)
+    J = a2.JOB                                     # the panel's own caption lines where they are short enough
+    if row == 1:
+        rows = [("Origin", "Origin", "to center, base, top, cursor…"),
+                ("Cursor", "Cursor", "the 3D cursor, the same way"),
+                ("Mirror X", "Mirror X · Y · Z", "across an axis · first cell: options"),
+                ("apply", "Apply L · R · S", "bake location, rotation, scale")]
+    else:
+        rows = [("Solid", "View", "Wire · Solid · X-Ray"), ("Snap", "Snap", "magnet on / off · its targets"),
+                ("Flatten", "Flatten", J["Flatten"][0]), ("Gizmo", "Gizmo", "Fit · Normal · Local · Global"),
+                ("Align", "Align", "line parts up or spread them")]
+    pitch = 38 if row == 1 else 34
+    lx = sx + pw + U.S(LEGEND_GAP, s)
+    _legend(rows, lx, y + h / 2 + U.S(pitch, s) * len(rows) / 2, x + w - lx - U.S(4, s), s, pitch=pitch)
+
+
+def _pic_favs(context, x, y, w, h, s):
+    a2, p = A2(), U.P()
+    pw, iw = _pw(s), _iw(s)
+    favs = example_favs(context)
+    fh = U.S(a2.FAV, s)
+    sh = U.S(a2.M, s) + U.S(14, s) + fh + U.S(a2.M, s)
+    sx = x + U.S(8, s)
+    sy = int(y + h / 2 - sh / 2 + U.S(10, s))
+    _shell(sx, sy, pw, sh, s)
+    x0 = sx + U.S(a2.M, s)
+    rtop = sy + U.S(a2.M, s) + fh
+    mini_favs(context, x0, rtop, iw, s, favs)
+    _fav_pill(x0 + iw, rtop + U.S(14, s), "Hard-surface", s)
+    fs = U.S(U.FS_SM, s)
+    p.text(sx + pw / 2, sy - U.S(22, s), "The built-in Hard-surface set", fs, a2.col("muted"), 'C')
+    lx = sx + pw + U.S(LEGEND_GAP, s)              # the legend: key · tool
+    ly = y + h - U.S(12, s)
+    kh = U.S(18, s)
+    for i, e in enumerate(favs):
+        ly -= U.S(31, s)
+        U.keycap(lx, ly, str(i + 1), s, h=kh)
+        nm = e[1] if e is not None else "empty"
+        p.text(lx + kh + U.S(8, s), a2.base(ly, kh, fs), a2._cut(nm, fs, x + w - lx - kh - U.S(12, s)), fs,
+               a2.col("label") if e is not None else a2.col("muted"))
+
+
+def _pic_favsets(context, x, y, w, h, s):
+    a2 = A2()
+    pw, iw = _pw(s), _iw(s)
+    rows = list(a2._favset_rows(context))
+    rows = [r for r in rows if r[1] == "set"][:3] + [r for r in rows if r[1] != "set"]   # room for three sets
+    dh = a2._drawer_h(rows, s)
+    fh = U.S(a2.FAV, s)
+    sh = U.S(a2.M, s) + U.S(14, s) + fh + U.S(a2.M, s)
+    sx = x + U.S(8, s)
+    sy = int(y + h - U.S(14, s) - sh)
+    _shell(sx, sy, pw, sh, s)
+    x0 = sx + U.S(a2.M, s)
+    rtop = sy + U.S(a2.M, s) + fh
+    mini_favs(context, x0, rtop, iw, s, example_favs(context))
+    _dim(x0, rtop - fh, iw, fh, s, U.S(U.R_MD, s))
+    _fav_pill(x0 + iw, rtop + U.S(14, s), "Hard-surface", s, open_=True)
+    dy = max(int(sy - U.S(6, s) - dh), int(y + U.S(2, s)))
+    a2._draw_drawer(context, _hits(s), _AREA, (x0, dy, iw, dh, "favsets", rows), s)
+    lx = sx + pw + U.S(LEGEND_GAP, s)
+    _bullets(["Click a set: its 8 tools land on 1–8",
+              "Update saves 1–8 into the active set",
+              "Import / Export: sets as a .json file",
+              "Right-click a set: rename, delete, Use in Edit Mode",
+              "Undo load brings back the favorites you had"],
+             lx, y + h - U.S(20, s), x + w - lx - U.S(4, s), s)
+
+
+def _pic_tab(context, x, y, w, h, s, sec):
+    a2, p = A2(), U.P()
+    pw, iw = _pw(s), _iw(s)
+    th2 = 2 * a2._tab_h(s)
+    sh = U.S(a2.M, s) + th2 + U.S(a2.GAP, s) + _grid_h(s) + U.S(a2.M, s)
+    sx = x + U.S(8, s)
+    sy = int(y + h / 2 - sh / 2)
+    _shell(sx, sy, pw, sh, s)
+    x0 = sx + U.S(a2.M, s)
+    top = sy + sh - U.S(a2.M, s)
+    c = _hits(s)
+    mini_tabs(context, c, x0, top, iw, s, sec)
+    mini_grid(context, c, sec, x0, top - th2 - U.S(a2.GAP, s), iw, s)
+    hx_ = a2.hx(a2.sec_hex(sec))                   # beside it: the tab's glyph and name, then its families
+    lx = sx + pw + U.S(LEGEND_GAP, s)
+    lw = x + w - lx - U.S(4, s)
+    ly = sy + sh - U.S(6, s)
+    gs = U.S(20, s)
+    _ico(a2.sec_icon(sec), lx + gs / 2, ly - gs / 2, gs, hx_)
+    p.text(lx + gs + U.S(8, s), ly - gs / 2 - U.S(5, s), tab_name(sec), U.S(U.FS_LG, s), a2.col("txt"), bold=True)
+    ly -= gs + U.S(16, s)
+    fs = U.S(U.FS_SM, s)
+    a2._micro(lx, ly, "Families", s=s)
+    ly -= U.S(6, s)
+    for fam in families(sec):
+        ly -= U.S(17, s)
+        extra = fam == "Extras"
+        p.rr(lx, ly + U.S(2, s), U.S(6, s), U.S(6, s), U.S(2, s), a2.hx(a2.sec_hex(sec), 0.45 if extra else 0.9))
+        p.text(lx + U.S(14, s), ly, a2._cut(fam + (" (hidden until +N)" if extra else ""), fs, lw - U.S(14, s)), fs,
+               a2.col("muted") if extra else a2.col("label"))
+
+
+HIST_TOOLBAR = (("up", "Move up"), ("down", "Move down"), ("copy", "Copy"), ("trash", "Delete"), ("record", "Record"))
+
+
+def _pic_history(context, x, y, w, h, s):
+    """The open History of a part, drawn with the History card's own pieces (rows, glyphs, toolbar)."""
+    a2, p = A2(), U.P()
+    from . import geomops as GO
+    pw, iw = _pw(s), _iw(s)
+    fs, fm = U.S(U.FS_SM, s), U.S(U.FS_MD, s)
+    hh, rh, bs = U.S(a2.HIST_H, s), U.S(a2.HROW_A2, s), U.S(a2.HTOOL, s)
+    rows = [(-1, "Base: Cube", "proc", False, ""), (0, GO.TITLES['INSET'], GO.ICONS['INSET'], False, ""),
+            (1, GO.TITLES['EXTRUDE'], GO.ICONS['EXTRUDE'], False, ""),
+            (2, GO.TITLES['BEVEL'], GO.ICONS['BEVEL'], True, ""),
+            (("m", "Cut Cylinder"), "Cut Cylinder", p.MOD_ICONS.get('BOOLEAN', "proc"), False, "live")]
+    H = hh + U.S(4, s) + len(rows) * rh + U.S(8, s) + bs + U.S(6, s) + U.S(14, s) + U.S(8, s)
+    sh = H + 2 * U.S(a2.M, s)
+    sx = x + U.S(8, s)
+    sy = int(y + h / 2 - sh / 2)
+    _shell(sx, sy, pw, sh, s)
+    hx0, top = sx + U.S(a2.M, s), sy + sh - U.S(a2.M, s)
+    a2._inset_card(hx0, top - H, iw, H, U.S(U.R_LG, s))
+    _ico("History", hx0 + U.S(16, s), top - hh / 2, U.S(a2.ICON_SM, s), a2.hx(a2.BRAND2))
+    p.text(hx0 + U.S(30, s), a2.base(top - hh, hh, fm), "History", fm, a2.col("txt"), bold=True)
+    p.text(hx0 + iw - U.S(26, s), a2.base(top - hh, hh, fs), "3 steps · 1 modifier", fs, a2.col("muted"), 'R')
+    p.text(hx0 + U.S(30, s) + int(p.tw("History", fm, bold=True) + 0.999) + U.S(8, s), a2.base(top - hh, hh, fs),
+           "Cube", fs, a2.col("muted"))
+    p.chevron(hx0 + iw - U.S(14, s), top - hh / 2, 3.5 * s, a2.col("label"), True)
+    yy = top - hh - U.S(4, s)
+    for idx, name, ic, sel, tag in rows:
+        yy -= rh
+        rx, rw = hx0 + U.S(6, s), iw - U.S(12, s)
+        is_mod = isinstance(idx, tuple)
+        if is_mod:                                  # a hairline where the steps end and the modifiers start
+            p.rr(rx + U.S(6, s), yy + rh - 1, rw - U.S(12, s), 1, 0, a2.col("border"))
+        if sel:
+            a2._sel_card(rx, yy + U.S(1, s), rw, rh - U.S(2, s), U.S(U.R_MD, s), a2.col("inset"))
+            _ico("grip", rx + U.S(8, s), yy + rh / 2, U.S(12, s), a2.col("muted"))
+        elif is_mod:
+            p.text(rx + U.S(8, s), a2.base(yy, rh, fs), "M", fs, a2.hx("b69cff"), 'C', bold=True)
+        elif idx >= 0:
+            p.text(rx + U.S(8, s), a2.base(yy, rh, fs), str(idx + 1), fs, a2.col("muted"), 'C')
+        p._row_icon(ic, name, rx + U.S(18, s), int(yy + (rh - U.S(16, s)) / 2), U.S(16, s), 1.0,
+                    "b69cff" if is_mod else a2.BRAND2)
+        right = rx + rw - U.S(26, s) - (U.S(22, s) if sel else 0)
+        if tag:
+            tw_ = int(p.tw(tag, fs) + 0.999)
+            tx_ = right - tw_ - U.S(12, s)
+            a2._card(tx_, yy + (rh - U.S(16, s)) // 2, tw_ + U.S(10, s), U.S(16, s), U.S(8, s), a2.col("btn"),
+                     a2.col("border"))
+            p.text(tx_ + U.S(5, s), a2.base(yy + (rh - U.S(16, s)) // 2, U.S(16, s), fs), tag, fs, a2.col("muted"))
+            right = tx_ - U.S(4, s)
+        p.text(rx + U.S(40, s), a2.base(yy, rh, fs), a2._cut(name, fs, right - (rx + U.S(40, s))), fs,
+               a2.col("txt") if sel else a2.col("label"))
+        if sel:
+            _ico("close", rx + rw - U.S(37, s), yy + rh / 2, U.S(12, s), a2.col("muted"))
+        if idx != -1:
+            p._eye(rx + rw - U.S(13, s), yy + rh / 2, 6 * s, a2.col("label"), True)
+    yy -= U.S(8, s) + bs
+    bx = hx0 + U.S(8, s)
+    c = _hits(s)
+    for icon, title in HIST_TOOLBAR:
+        a2._ibtn(c, bx, yy, bs, bs, icon, ("hist", title), title, "", s)
+        bx += bs + U.S(4, s)
+    rest_x = bx + U.S(4, s)
+    rw_ = hx0 + iw - U.S(8, s) - rest_x
+    a2._card(rest_x, yy, rw_, bs, U.S(U.R_MD, s), p._mix(a2.hx(a2.G["danger"]), a2.col("btn"), 0.10),
+             a2.hx(a2.G["danger"], 0.7))
+    lab = "Delete History" if rw_ >= p.tw("Delete History", fs) + U.S(16, s) else "Delete all"
+    p.text(rest_x + rw_ // 2, a2.base(yy, bs, fs), lab, fs, a2.hx("ff8a90"), 'C', bold=True)
+    yy -= U.S(6, s) + U.S(14, s)
+    a2._micro(hx0 + iw // 2, a2.base(yy, U.S(14, s), fs), "Drag a step to reorder it · its values: balloon",
+              align='C', s=s)
+    lx = sx + pw + U.S(LEGEND_GAP, s)
+    _bullets(["Click a step: change its values in its balloon",
+              "Hover a step: see the part as it was then",
+              "Drag the grip to reorder · eye: off · ×: delete",
+              "Record turns hand edits into a step",
+              "Right-click: rename, turn off, Bake up to Here",
+              "M rows are live modifiers, after the steps"],
+             lx, y + h / 2 + U.S(100, s), x + w - lx - U.S(4, s), s)
+
+
+def search_rows(query="bevel", n=4):
+    from . import palette as PL
+    try:
+        return PL.search(query, recent=[], favs=[], limit=n)
+    except Exception:
+        return []
+
+
+def _pic_search(context, x, y, w, h, s):
+    """The command palette (palette.draw_overlay's own rows and colours) for “bevel”, the first result picked."""
+    from . import palette as PL
+    a2, p = A2(), U.P()
+    lst = search_rows()
+    pw = min(w - U.S(16, s), U.S(440, s))
+    ih, rh, fh = U.S(PL.INPUT_H, s), U.S(PL.ROW_H, s), U.S(36, s)
+    ch = ih + U.S(4, s) + len(lst) * rh + U.S(4, s) + fh
+    cx0 = int(x + w / 2 - pw / 2)
+    cy0 = int(y + h / 2 - ch / 2)
+    U.panel_card(cx0, cy0, pw, ch, s)
+    pad = U.S(12, s)
+    iy = cy0 + ch - ih
+    fsl = U.S(U.FS_LG, s)
+    _ico("Search", cx0 + pad + U.S(8, s), iy + ih / 2, U.S(16, s), a2.hx(a2.BRAND))
+    tx = cx0 + pad + U.S(24, s)
+    p.text(tx, a2.base(iy, ih, fsl), "bevel", fsl, a2.col("txt"))
+    p.rr(tx + int(p.tw("bevel", fsl)) + 1, iy + U.S(13, s), max(1, U.S(1.5, s)), ih - U.S(26, s), 0,
+         a2.hx(a2.BRAND))
+    p.text(cx0 + pw - pad, a2.base(iy, ih, U.S(U.FS_SM, s)), f"{len(search_rows('bevel', 999))} tools",
+           U.S(U.FS_SM, s), a2.col("muted"), 'R')
+    p.rr(cx0 + 1, iy, pw - 2, 1, 0, a2.col("border"))
+    ry = iy - U.S(4, s)
+    for i, e in enumerate(lst):
+        ry -= rh
+        sel = i == 0
+        if sel:
+            U.card(cx0 + U.S(6, s), ry + 1, pw - U.S(12, s), rh - 2, U.S(U.R_LG, s), a2.col("hover"),
+                   a2.col("hover_line"))
+            p.rr(cx0 + U.S(6, s), ry + U.S(9, s), U.S(2, s), rh - U.S(18, s), 0, a2.hx(a2.BRAND))
+        shx = PL._sec_hex(e["section"])
+        bx = cx0 + pad + U.S(2, s)
+        cs = U.S(24, s)
+        p.rr(bx, ry + (rh - cs) // 2, cs, cs, U.S(U.R_MD, s), a2.col("btn"))
+        PL._entry_icon(e, bx + cs / 2, ry + rh / 2, U.S(16, s), a2.hx(shx))
+        lf, gf = U.S(U.FS_MD, s), U.S(U.FS_SM, s)
+        right = cx0 + pw - pad
+        p.text(right, a2.base(ry, rh, gf), e["section"], gf, a2.hx(shx, 0.9) if sel else a2.col("muted"), 'R')
+        room = right - p.tw(e["section"], gf) - U.S(16, s) - (bx + cs + U.S(10, s))
+        p.text(bx + cs + U.S(10, s), a2.base(ry, rh, lf), a2._cut(e["label"], lf, room), lf,
+               a2.col("txt") if sel else a2.col("label"))
+    fy = cy0 + U.S(4, s)
+    p.rr(cx0 + 1, fy + fh - U.S(4, s), pw - 2, 1, 0, a2.col("border"))
+    kx, kh = cx0 + pad, U.S(16, s)
+    ky = fy + (fh - U.S(4, s) - kh) // 2
+    for combo, what in (("↑ ↓", "move"), ("Enter", "run"), ("Ctrl+1–8", "favorite"), ("Esc", "close")):
+        kx += U.draw_keycaps(kx, ky, combo, s, h=kh)
+        kx += U.text(kx + U.S(2, s), a2.base(ky, kh, U.S(U.FS_XS, s)), what, U.S(U.FS_XS, s),
+                     a2.col("muted")) + U.S(14, s)
+
+
+def help_tiles(context):
+    """Display › Help: the panel's tiles of that family, in its order."""
+    return [r for r in A2()._tiles(context, ["visual"]) if r[2] == "Help"]
+
+
+def _pic_help(context, x, y, w, h, s):
+    a2, p = A2(), U.P()
+    pw, iw = _pw(s), _iw(s)
+    rows = help_tiles(context)
+    th, nh, gh = U.S(a2.TILE_H, s), U.S(a2.NOTE_H, s), U.S(a2.GROUP_H, s)
+    sh = U.S(a2.M, s) + gh + th + U.S(4, s) + nh + U.S(a2.M, s)
+    sx = x + U.S(8, s)
+    sy = int(y + h / 2 - sh / 2 + U.S(24, s))
+    _shell(sx, sy, pw, sh, s)
+    x0 = sx + U.S(a2.M, s)
+    top = sy + sh - U.S(a2.M, s)
+    title = "Help"                                   # the expanded grid's family label and rule
+    a2._micro(x0 + U.S(4, s), top - gh + U.S(4, s), title, s=s)
+    tw_ = int(p.tw(title, U.S(U.FS_SM, s)) + 0.999)
+    p.rr(x0 + U.S(4, s) + tw_ + U.S(8, s), top - gh + U.S(8, s), iw - tw_ - U.S(16, s), 1, 0, a2.col("border", 0.7))
+    cols = a2._cols(x0, iw)
+    c = _hits(s)
+    placed = [(("tile", r[0], r[1], r[2], 1), i, 0) for i, r in enumerate(rows[:a2.COLS])]
+    rooms = a2._label_rooms(placed, cols, s)
+    ty = top - gh - th
+    for it, ci, row in placed:
+        a2._tile(context, c, it[1], it[2], it[3], cols[ci][0], ty, cols[ci][1], s, it[3], rooms.get((row, ci)))
+    ny = ty - U.S(4, s) - nh                          # the tip line while Take the Tour is hovered
+    fs = U.S(U.FS_SM, s)
+    if rows:
+        t = rows[0][1]
+        tw2 = int(p.tw(t["text"], fs, bold=True) + 0.999)
+        p.text(x0 + U.S(4, s), a2.base(ny, nh, fs), t["text"], fs, a2.col("txt"), bold=True)
+        p.text(x0 + U.S(4, s) + tw2 + U.S(6, s), a2.base(ny, nh, fs),
+               a2._cut(a2._first_sentence(t.get("tip") or ""), fs, iw - tw2 - U.S(14, s)), fs, a2.col("label"))
+    ky = sy - U.S(40, s)                              # under it: the keys of the shortcut sheet
+    kx = sx + U.S(4, s)
+    kx += U.draw_keycaps(kx, ky, "?", s)
+    kx += U.text(kx + U.S(4, s), a2.base(ky, U.S(18, s), fs), "or", fs, a2.col("muted")) + U.S(10, s)
+    kx += U.draw_keycaps(kx, ky, "F1", s)
+    U.text(kx + U.S(6, s), a2.base(ky, U.S(18, s), fs), "hold: every key · tap: pin", fs, a2.col("muted"))
+    lx = sx + pw + U.S(LEGEND_GAP, s)
+    _bullets(["Hover any tool: its name, job and key on the tip line",
+              "Shortcut Sheet: every Mako key of your mode",
+              "Report a Bug sends your system details with it",
+              "MAKO Mesh in the header: What's New",
+              "Start: Create › Cuts › Finish"],
+             lx, y + h / 2 + U.S(84, s), x + w - lx - U.S(4, s), s)
+
+
+def _illustration(key, x, y, w, h, s, card=None):
+    """A card's picture, drawn with the panel's own pieces and colours on the inset well."""
     U.rr(x, y, w, h, U.S(U.R_LG, s), U.col("inset"))
     cx, cy = x + w / 2, y + h / 2
-    A2 = U.A2
-    if key == "panel":
-        pw, ph = U.S(136, s), h - U.S(20, s)
-        px, py = int(cx - pw / 2), int(cy - ph / 2)
-        m, cw, g = U.S(8, s), U.S(16, s), U.S(4, s)
-        U.card(px, py, pw, ph, U.S(U.R_LG, s), U.col("panel"), U.col("border"))
-        t = py + ph
-        U.rr(px + m, t - U.S(16, s), U.S(10, s), U.S(8, s), 2, U.hx(U.BRAND))                 # logo + wordmark
-        U.rr(px + m + U.S(14, s), t - U.S(14, s), U.S(34, s), U.S(4, s), 2, U.col("label"))
-        U.rr(px + m, t - U.S(38, s), pw - 2 * m, U.S(16, s), U.S(4, s), U.col("btn"))          # pivot card
-        for i in range(3):
-            U.rr(px + m + U.S(4 + i * 14, s), t - U.S(34, s), U.S(10, s), U.S(8, s), 2,
-                 U.hx(("ff3352", "8bdc00", "2890ff")[i], 0.85))
-        for i in range(6):                                                                     # favourites
-            U.rr(px + m + i * (cw + g + U.S(1, s)), t - U.S(58, s), cw, U.S(14, s), U.S(3, s), U.col("btn"))
-        for i, (_k, sec, _n) in enumerate(A2.CATS):                                           # tabs
-            U.rr(px + m + i * (cw + g + U.S(1, s)), t - U.S(66, s), cw, U.S(2, s), 1,
-                 U.hx(A2.sec_hex(sec)) if i == 0 else U.col("hover_line"))
-        for r_ in range(2):                                                                    # tool tiles
-            for c_ in range(6):
-                bx = px + m + c_ * (cw + g + U.S(1, s))
-                by = t - U.S(88 + r_ * 20, s)
-                U.rr(bx, by, cw, cw, U.S(4, s), U.col("btn"))
-                U.rr(bx + U.S(5, s), by + U.S(5, s), U.S(6, s), U.S(6, s), U.S(2, s),
-                     U.hx(A2.sec_hex(A2.CATS[0][1]), 0.9))
-        U.rr(px + m, py + U.S(6, s), pw - 2 * m, U.S(8, s), U.S(3, s), U.col("btn"))          # History bar
-        U.rr(px + m, py + U.S(6, s), U.S(44, s), U.S(8, s), U.S(3, s), U.hx(U.BRAND, 0.85))
-    elif key == "favs":
-        n, sz, g = 8, U.S(36, s), U.S(8, s)
-        tw_ = n * sz + (n - 1) * g
-        x0, y0 = int(cx - tw_ / 2), int(cy - sz / 2 + U.S(10, s))
-        names = ("Bevel", "Inset", "Boolean", "Quad Draw", "Multi-Cut", "Mirror X", "Ruler", "Tube")
-        for i in range(n):
-            bx = x0 + i * (sz + g)
-            hi = i == 2
-            U.card(bx, y0, sz, sz, U.S(U.R_LG, s), U.col("hover" if hi else "btn"),
-                   U.hx(U.BRAND) if hi else U.col("border"))
-            sec = A2.CATS[i % 6][1]
-            U.icon(names[i], bx + sz / 2, y0 + sz / 2, U.S(18, s), U.hx(A2.sec_hex(sec)))
-            U.keycap(bx + (sz - U.S(18, s)) // 2, y0 - U.S(26, s), str(i + 1), s, hi=hi)
-    elif key == "quad":
-        # a grid of quads being drawn over a soft surface, with dots
-        cols, rows, q = 6, 3, U.S(26, s)
-        x0, y0 = int(cx - cols * q / 2), int(cy - rows * q / 2)
-        U.rr(x0 - U.S(18, s), y0 - U.S(14, s), cols * q + U.S(36, s), rows * q + U.S(28, s), U.S(40, s),
-             U.col("btn"))
-        line = U.hx(A2.sec_hex("retopo"), 0.9)
-        for r_ in range(rows + 1):
-            U.rr(x0, y0 + r_ * q, (cols - (1 if r_ == rows else 0)) * q, 1, 0, line)
-        for c_ in range(cols + 1):
-            U.rr(x0 + c_ * q, y0, 1, rows * q if c_ < cols else (rows - 1) * q, 0, line)
-        U.rr(x0 + (cols - 1) * q + 1, y0 + (rows - 1) * q + 1, q - 1, q - 1, 0,
-             U.P()._mix(U.hx(U.BRAND), U.col("btn"), 0.35))
-        for r_ in range(rows + 1):
-            for c_ in range(cols + 1):
-                if r_ == rows and c_ == cols:
-                    continue
-                U.rr(x0 + c_ * q - U.S(2, s), y0 + r_ * q - U.S(2, s), U.S(5, s), U.S(5, s), U.S(3, s), U.hx("ececee"))
-        dx, dy = x0 + cols * q + U.S(14, s), y0 + rows * q + U.S(10, s)
-        U.rr(dx - U.S(4, s), dy - U.S(4, s), U.S(9, s), U.S(9, s), U.S(5, s), U.hx(U.BRAND))
-    elif key == "sheet":
-        names = ("Front", "Side", "Top", "Back")
-        fw, fh, g = U.S(92, s), h - U.S(40, s), U.S(12, s)
-        x0 = int(cx - (4 * fw + 3 * g) / 2)
-        y0 = int(y + U.S(14, s))
-        for i, nm in enumerate(names):
-            bx = x0 + i * (fw + g)
-            U.card(bx, y0, fw, fh, U.S(U.R_MD, s), U.col("panel"), U.col("hover_line"))
-            mid = bx + fw / 2
-            c_ = U.hx("8a909a")
-            if nm in ("Front", "Back"):
-                U.rr(mid - U.S(14, s), y0 + U.S(28, s), U.S(28, s), U.S(40, s), U.S(8, s), c_)
-                U.rr(mid - U.S(9, s), y0 + U.S(70, s), U.S(18, s), U.S(18, s), U.S(9, s), c_)
-            elif nm == "Side":
-                U.rr(mid - U.S(9, s), y0 + U.S(28, s), U.S(18, s), U.S(40, s), U.S(7, s), c_)
-                U.rr(mid - U.S(9, s), y0 + U.S(70, s), U.S(18, s), U.S(18, s), U.S(9, s), c_)
-            else:
-                U.rr(mid - U.S(20, s), y0 + U.S(36, s), U.S(40, s), U.S(30, s), U.S(14, s), c_)
-            U.rr(bx + U.S(6, s), y0 + U.S(24, s), fw - U.S(12, s), 1, 0, U.hx(U.BRAND, 0.85))
-            U.rr(bx + U.S(6, s), y0 + U.S(90, s), fw - U.S(12, s), 1, 0, U.hx(U.BRAND, 0.85))
-            ff = U.S(U.FS_XS, s)
-            U.text(mid, y0 + U.S(8, s), nm, ff, U.col("label"), 'C')
-    elif key == "new":
-        U.icon("Update", cx, cy + U.S(6, s), U.S(40, s), U.hx(U.BRAND))
+    if key == "new":
+        _ico("Update", cx, cy + U.S(6, s), U.S(40, s), U.hx(U.BRAND))
         U.text(cx, cy - U.S(36, s), "v" + U.version(), U.S(U.FS_LG, s), U.col("txt"), 'C')
+        return
+    context = bpy.context
+    pics = {"intro": _pic_intro, "header": _pic_header, "favs": _pic_favs, "favsets": _pic_favsets,
+            "history": _pic_history, "search": _pic_search, "help": _pic_help}
+    try:
+        with _as_panel():
+            if key in pics:
+                pics[key](context, x, y, w, h, s)
+            elif key in ("pivot1", "pivot2"):
+                _pic_pivot(context, x, y, w, h, s, 1 if key == "pivot1" else 2)
+            elif key == "tab":
+                _pic_tab(context, x, y, w, h, s, card["sec"])
+    except Exception as e:                      # a picture must never take the tour down: the words still show
+        _errors.append(((card or {}).get("sec") or key, repr(e)))
+        print("Mako tour picture:", key, e)
+    finally:
+        try:
+            import gpu
+            gpu.state.scissor_test_set(False)
+        except Exception:
+            pass
 
 
 def card_rect(region, s, h):
@@ -376,31 +1159,45 @@ def _draw():
         print("Mako tour draw:", e)
 
 
+def card_lines(i, bf, width):
+    """The words of tour card i wrapped to `width`, every line (the card shows BODY_LINES at most)."""
+    k = (i, bf, int(width))
+    if k not in _wrap_cache:
+        _wrap_cache[k] = U.wrap(CARDS[i]["body"], bf, width, 99)
+    return _wrap_cache[k]
+
+
 def _content(region, s, lean=False):
-    """lean: a view too short even at the smallest scale: no key row, no illustration."""
+    """lean: a view too short even at the smallest scale: no key row, no picture. Every tour card gets the height
+    of the tallest one, so the buttons stay put while you page through."""
     st = _st
     pad = U.S(24, s)
     tf, bf = U.S(U.FS_LG, s), U.S(U.FS_MD, s)
     w0 = min(U.S(CARD_W, s), region.width - U.S(32, s))
     tour = st["mode"] == 'TOUR'
+    lh = U.S(18, s)
+    cd = None
     if tour:
-        cd = CARDS[st["i"]]
-        kicker, title, body, keys, ill = cd["kicker"], cd["title"], cd["body"], cd["keys"], cd["key"]
-        blines = U.wrap(body, bf, w0 - 2 * pad, 6)
+        i = max(0, min(st["i"], len(CARDS) - 1))
+        cd = CARDS[i]
+        kicker = f"{i + 1} / {len(CARDS)} · {cd['kicker']}"
+        title, keys, ill = cd["title"], cd["keys"], cd["key"]
+        blines = card_lines(i, bf, w0 - 2 * pad)[:BODY_LINES]
+        n_lines = max(min(len(card_lines(j, bf, w0 - 2 * pad)), BODY_LINES) for j in range(len(CARDS)))
+        any_keys = any(c_["keys"] for c_ in CARDS)
         items = []
     else:
         ttl, items = whats_new()
         kicker, title, keys, ill = "What's new · " + U.version(), ttl, (), "new"
-        blines = []
-    illu_h = U.S(ILLU_H if tour else 96, s)
+        blines, n_lines, any_keys = [], 0, False
+    illu_h = U.S(ILLU_H if tour else ILLU_NEW, s)
     if lean:
-        keys, illu_h = (), U.S(4, s)
-    lh = U.S(18, s)
+        keys, any_keys, illu_h = (), False, U.S(4, s)
     item_lines = [U.wrap(it, bf, w0 - 2 * pad - U.S(14, s), 2) for it in items]
-    h = (pad // 2 + illu_h + U.S(20, s) + U.S(18, s) + U.S(24, s) + len(blines) * lh
+    h = (pad // 2 + illu_h + U.S(20, s) + U.S(18, s) + U.S(24, s) + n_lines * lh
          + sum(len(L) * lh + U.S(6, s) for L in item_lines)
-         + (U.S(36, s) if keys else 0) + U.S(20, s) + U.S(32, s) + pad)
-    return h, (pad, tf, bf, tour, kicker, title, keys, ill, blines, illu_h, lh, item_lines)
+         + (U.S(36, s) if (keys or any_keys) else 0) + U.S(20, s) + U.S(32, s) + pad)
+    return h, (pad, tf, bf, tour, kicker, title, keys, ill, blines, illu_h, lh, item_lines, cd)
 
 
 def fit_scale(region, s):
@@ -422,13 +1219,23 @@ def _fits(region, s, lean):
     return _content(region, s, lean)[0] <= region.height - U.S(16, s)
 
 
+def kicker_hex(cd):
+    """A tab's card says its name in the tab's colour; the others in the brand blue."""
+    if cd is not None and cd.get("sec"):
+        try:
+            return A2().sec_hex(cd["sec"])
+        except Exception:
+            pass
+    return U.BRAND2
+
+
 def draw_card(region, s):
     st = _st
     U.tone()
     hits = st["hits"] = {}
     s = fit_scale(region, s)
     lean = not _fits(region, s, False)
-    h, (pad, tf, bf, tour, kicker, title, keys, ill, blines, illu_h, lh, item_lines) = _content(region, s, lean)
+    h, (pad, tf, bf, tour, kicker, title, keys, ill, blines, illu_h, lh, item_lines, cd) = _content(region, s, lean)
     h = min(h, region.height - U.S(16, s))
     x, y, w, h = card_rect(region, s, h)
     hits["card"] = (x, y, w, h)
@@ -436,10 +1243,10 @@ def draw_card(region, s):
     U.panel_card(x, y, w, h, s)
     top = y + h - pad // 2
     if not lean:                               # (a very short view: the words, no picture)
-        _illustration(ill, x + pad // 2, top - illu_h, w - pad, illu_h, s)
+        _illustration(ill, x + pad // 2, top - illu_h, w - pad, illu_h, s, cd)
     cy = top - illu_h - U.S(20, s)
     kf = U.S(U.FS_SM, s)
-    U.text(x + pad, cy - U.S(4, s), kicker.upper(), kf, U.hx(U.BRAND2))
+    U.text(x + pad, cy - U.S(4, s), kicker.upper(), kf, U.hx(kicker_hex(cd)))
     cy -= U.S(18, s)
     U.text(x + pad, cy - U.S(14, s), title, tf, U.col("txt"))
     cy -= U.S(24, s)
@@ -453,24 +1260,37 @@ def draw_card(region, s):
                 U.rr(x + pad, cy + U.S(8, s), U.S(5, s), U.S(5, s), U.S(3, s), U.hx(U.BRAND))
             U.text(x + pad + U.S(14, s), cy + U.S(4, s), ln, bf, U.col("label"))
         cy -= U.S(6, s)
-    if keys:
-        cy -= U.S(36, s)
-        kx = x + pad
-        for combo, what in keys:
-            kx += U.draw_keycaps(kx, cy + U.S(8, s), combo, s)
-            kx += U.text(kx + U.S(3, s), U.base(cy + U.S(8, s), U.S(18, s), U.S(U.FS_SM, s)), what,
-                         U.S(U.FS_SM, s), U.col("muted")) + U.S(18, s)
-    # footer: dots · Skip / Back · Next
     by = y + pad - U.S(4, s)
     bh = U.S(32, s)
+    if keys:                                   # the key row sits at the same place on every card
+        ky = by + bh + U.S(22, s)
+        kx = x + pad
+        for combo, what in keys:
+            kw_ = U.keycaps_width(combo, s) + U.tw(what, U.S(U.FS_SM, s)) + U.S(3, s)
+            if kx + kw_ > x + w - pad:
+                break                          # a narrow card: the chips that fit, whole
+            kx += U.draw_keycaps(kx, ky, combo, s)
+            kx += U.text(kx + U.S(3, s), U.base(ky, U.S(18, s), U.S(U.FS_SM, s)), what,
+                         U.S(U.FS_SM, s), U.col("muted")) + U.S(18, s)
+    # footer: progress dots (click one to jump; the tab cards' in their tab colours) · Skip / Back · Next
     hov = st.get("hover")
     if tour:
         n = len(CARDS)
+        dw_off, dw_on, dg = U.S(5, s), U.S(14, s), U.S(4, s)
+        dx = x + pad
         for i in range(n):
             on = i == st["i"]
-            dw = U.S(18 if on else 6, s)
-            dx = x + pad + sum(U.S(18 if j == st["i"] else 6, s) + U.S(6, s) for j in range(i))
-            U.rr(dx, by + bh // 2 - U.S(3, s), dw, U.S(6, s), U.S(3, s), U.hx(U.BRAND) if on else U.col("hover_line"))
+            dw = dw_on if on else dw_off
+            hv = hov == f"dot{i}"
+            if on:
+                c_ = U.hx(U.BRAND)
+            elif CARDS[i].get("sec"):
+                c_ = U.hx(kicker_hex(CARDS[i]), 0.95 if hv else 0.5)
+            else:
+                c_ = U.col("label") if hv else U.col("hover_line")
+            U.rr(dx, by + bh // 2 - U.S(2.5, s), dw, U.S(5, s), U.S(2.5, s), c_)
+            hits[f"dot{i}"] = (dx - dg // 2, by, dw + dg, bh)
+            dx += dw + dg
         last = st["i"] == n - 1
         nw = U.S(112, s)
         U.button(hits, x + w - pad - nw, by, nw, bh, "Start modeling" if last else "Next", s, primary=True,
@@ -492,6 +1312,46 @@ def draw_card(region, s):
                  key="tour")
 
 
+# ---------------------------------------------------------------------------
+# the cards, in the panel's order
+# ---------------------------------------------------------------------------
+
+def _tab_card(sec, name):
+    """A tab's card: its text from TAB_CARDS, or (a tab added later) one made from its purpose and families."""
+    t = TAB_CARDS.get(sec)
+    if t is not None:
+        return dict(t)
+    try:
+        pur = A2().tab_purpose(sec) or ""
+    except Exception:
+        pur = ""
+    fams = [f for f in families(sec) if f != "Extras"]
+    body = (pur.rstrip(".") + ". " if pur else "") + \
+        (f"Its families: {', '.join(fams)}. " if fams else "") + \
+        "Hover any tile: the tip line under the grid says what it does and its key."
+    return dict(title=f"{name}: " + (pur.split(":")[0].split(",")[0].lower() if pur else "its tools"),
+                body=body, names=(), keys=())
+
+
+def build_cards():
+    """The tour: the fixed cards, one card per tab of the panel (panel_a2.CATS + CATS2, as they are now), then the
+    History, Search and Help cards. Texts may say {tabs}: the number of tabs."""
+    cats = A2().ALL_CATS
+    fill = {"tabs": len(cats)}
+    out = [dict(c, body=c["body"].format(**fill)) for c in _BEFORE]
+    for _k, sec, name in cats:
+        out.append(dict(_tab_card(sec, name), key="tab", sec=sec, kicker=f"{name} tab"))
+    out += [dict(c, body=c["body"].format(**fill)) for c in _AFTER]
+    for c in out:
+        c.setdefault("names", ())
+    return tuple(out)
+
+
+CARDS = build_cards()
+
+
+def card_index(key, sec=None):
+    return next((i for i, c in enumerate(CARDS) if c["key"] == key and (sec is None or c.get("sec") == sec)), None)
 def show(context, region, mode='TOUR'):
     try:                                     # one layer at a time: the panel's drawers / cards close
         from . import panel as _P
@@ -515,7 +1375,7 @@ def hide():
 
 
 def act(what):
-    """Next / Back / Skip / Tour. Returns True when the overlay closes."""
+    """Next / Back / Skip / Tour / dotN (jump to card N). Returns True when the overlay closes."""
     st = _st
     if what == "next":
         if st["mode"] == 'TOUR' and st["i"] < len(CARDS) - 1:
@@ -541,15 +1401,18 @@ def act(what):
         mark_seen()
         st.update(mode='TOUR', i=0)
         return False
+    if what.startswith("dot") and what[3:].isdigit():      # a progress dot: jump to that card
+        st["i"] = max(0, min(int(what[3:]), len(CARDS) - 1))
+        return False
     return False
 
 
 class MODPRO_OT_tour(bpy.types.Operator):
-    """Show the Mako tour (four cards) or what's new in this version"""
+    """Show the Mako tour (one card per part of the panel and per tab) or what's new in this version"""
     bl_idname = "modpro.tour"
     bl_label = "Mako Tour"
 
-    mode: EnumProperty(name="Mode", items=[('TOUR', "Tour", "The four-card tour"),
+    mode: EnumProperty(name="Mode", items=[('TOUR', "Tour", "A short walk through the panel"),
                               ('WHATS_NEW', "What's New", "What this version added")], default='TOUR')
 
     @classmethod
@@ -604,7 +1467,7 @@ class MODPRO_OT_tour(bpy.types.Operator):
                 return {'RUNNING_MODAL'}
         elif t in {'RET', 'NUMPAD_ENTER', 'RIGHT_ARROW', 'SPACE'}:
             what = "next"
-        elif t == 'LEFT_ARROW':
+        elif t in {'LEFT_ARROW', 'BACK_SPACE'}:
             what = "back"
         elif t == 'ESC':
             what = "skip"
