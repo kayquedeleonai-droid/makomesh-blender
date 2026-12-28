@@ -2,6 +2,14 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.81.3
+
+- **Update**: Update Now on the panel's update card installs right away; Blender's extra "Update Mako?" popup no longer comes as a third question (it still asks once when the update is started from elsewhere).
+- **Clear Fillet** puts the corner's shading back as it was (a flat cube comes back flat).
+- **Sweep** works with a profile curve that has a bevel, extrude or fill (it turns the profile's own bevel off and says so); the profile stays live.
+- **Emboss Logo** without a click goes on the face toward the view when the 3D cursor is inside the part; F9 after a click keeps the clicked spot.
+- **Weld Square** has crisp corners and caps, so it reads different from Smooth.
+
 ## 0.81.2
 
 - **Scatter › Vertex Group** follows the weights as they are now (painted after the scatter too), also after History rebuilds that change the topology.

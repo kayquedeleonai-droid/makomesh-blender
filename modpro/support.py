@@ -692,7 +692,12 @@ class MODPRO_OT_update_install(bpy.types.Operator):
     bl_idname = "modpro.update_install"
     bl_label = "Update Mako"
 
+    confirm: bpy.props.BoolProperty(default=True, options={'SKIP_SAVE', 'HIDDEN'},
+                                    description="Ask before installing (the panel's update card already asked)")
+
     def invoke(self, context, event):
+        if not self.confirm:                    # Update Now on the panel's card: that card was the question
+            return self.execute(context)
         return context.window_manager.invoke_confirm(
             self, event, title=f"Update Mako to {update['version']}?",
             message="It downloads and installs the new version. Your settings are kept.", confirm_text="Update")

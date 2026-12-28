@@ -10,7 +10,7 @@ scale the handle to move, turn and scale the text. Text, font, size, height and 
 
 import bpy
 from .editcheck import guard_poll
-from bpy.props import EnumProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, FloatVectorProperty, StringProperty
 from bpy_extras import view3d_utils
 from bpy_extras.io_utils import ImportHelper
 from mathutils import Matrix, Vector
@@ -392,15 +392,62 @@ def surface_hit(context, target, mouse):
     return None
 
 
-def nearest_to_cursor(context, target):
+def _view_dir(context):
+    """World direction the 3D view looks along, or None (no 3D view: headless, a script)."""
+    rv3d = getattr(context, "region_data", None)
+    if rv3d is None or not hasattr(rv3d, "view_rotation"):
+        sd = getattr(context, "space_data", None)
+        rv3d = getattr(sd, "region_3d", None) if sd is not None and getattr(sd, "type", "") == 'VIEW_3D' else None
+    if rv3d is None or not hasattr(rv3d, "view_rotation"):
+        return None
+    return (rv3d.view_rotation @ Vector((0, 0, -1))).normalized()
+
+
+def facing_face(context, target, view_dir=None):
+    """(location, normal) in world of the face that looks at the viewer, through the part's centre; without a view,
+    the top face (world +Z). None if the part has no surface there."""
     dg = context.evaluated_depsgraph_get()
     ev = target.evaluated_get(dg)
-    inv = target.matrix_world.inverted()
-    ok, loc, nrm, _i = ev.closest_point_on_mesh(inv @ context.scene.cursor.location)
-    if not ok:
-        return target.matrix_world.translation.copy(), Vector((0, 0, 1))
     mw = target.matrix_world
-    return mw @ loc, (mw.inverted().transposed().to_3x3() @ nrm).normalized()
+    inv = mw.inverted()
+    nmat = inv.transposed().to_3x3()
+    bb = [Vector(c) for c in ev.bound_box]
+    centre = sum(bb, Vector()) / 8.0
+    reach = max((bb[6] - bb[0]).length, 1e-6) * 2.0 + 1.0
+    dirs = [d for d in (view_dir, Vector((0, 0, -1))) if d is not None]
+    for d in dirs:
+        dl = (inv.to_3x3() @ d)
+        if dl.length < 1e-12:
+            continue
+        dl.normalize()
+        ok, loc, nrm, _i = ev.ray_cast(centre - dl * reach, dl, distance=reach * 2.0)
+        if ok:
+            n = (nmat @ nrm).normalized()
+            if n.dot(d) > 0:                     # open mesh seen from behind: face it to the viewer
+                n = -n
+            return mw @ loc, n
+    return None
+
+
+def nearest_to_cursor(context, target):
+    """Where Enter / right click / F9 put the text: the point of the part nearest the 3D cursor when the cursor is on
+    or outside the part. With the cursor inside it (at its centre, say) every face is about as near and the nearest
+    one can be the bottom: then the face that looks at the viewer (or, with no view, the top face)."""
+    dg = context.evaluated_depsgraph_get()
+    ev = target.evaluated_get(dg)
+    mw = target.matrix_world
+    inv = mw.inverted()
+    cur = inv @ context.scene.cursor.location
+    ok, loc, nrm, _i = ev.closest_point_on_mesh(cur)
+    if not ok:
+        return mw.translation.copy(), Vector((0, 0, 1))
+    size = max(max(ev.dimensions), 1e-6) / max(mw.to_3x3().median_scale, 1e-9)
+    inside = (cur - loc).dot(nrm) < -1e-4 * size
+    if inside:
+        hit = facing_face(context, target, _view_dir(context))
+        if hit is not None:
+            return hit
+    return mw @ loc, (inv.transposed().to_3x3() @ nrm).normalized()
 
 
 @guard_poll
@@ -413,6 +460,10 @@ class MODPRO_OT_emboss(bpy.types.Operator):
     mode: EnumProperty(name="Mode", items=[('RAISE', "Emboss", "Raised letters"), ('ENGRAVE', "Engrave", "Letters cut in")])
     source: EnumProperty(name="Source", items=[('TEXT', "Text", ""), ('LOGO', "Logo", "The selected curve / flat mesh")])
     text: StringProperty(name="Text", default="TEXT")
+    # the clicked point, kept for Redo (F9) so a redo stays where you clicked; not reused by the next run
+    use_hit: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+    hit_location: FloatVectorProperty(size=3, subtype='XYZ', options={'HIDDEN', 'SKIP_SAVE'})
+    hit_normal: FloatVectorProperty(size=3, subtype='XYZ', default=(0.0, 0.0, 1.0), options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, props):
@@ -453,7 +504,10 @@ class MODPRO_OT_emboss(bpy.types.Operator):
         if self.source == 'LOGO' and self._logo(context) is None:
             self.report({'WARNING'}, "Select the logo curve, then the part (active)")
             return {'CANCELLED'}
-        loc, nrm = nearest_to_cursor(context, context.active_object)
+        if self.use_hit and Vector(self.hit_normal).length > 1e-9:
+            loc, nrm = Vector(self.hit_location), Vector(self.hit_normal).normalized()
+        else:
+            loc, nrm = nearest_to_cursor(context, context.active_object)
         return self._make(context, loc, nrm)
 
     def invoke(self, context, event):
@@ -480,7 +534,9 @@ class MODPRO_OT_emboss(bpy.types.Operator):
                 self.report({'INFO'}, "Click on the part")
                 return {'RUNNING_MODAL'}
             self._end(context)
-            return self._make(context, *hit)
+            self.use_hit = True
+            self.hit_location, self.hit_normal = hit
+            return self.execute(context)
         if event.type in {'RIGHTMOUSE', 'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS':
             self._end(context)
             return self.execute(context)

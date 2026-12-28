@@ -17,6 +17,10 @@ from bpy.props import FloatProperty, IntProperty, EnumProperty, BoolProperty, Po
 T_ATTR = "modpro_vfillet_t"
 W_ATTR = "modpro_vfillet_w"
 MOD_NAME = "MP Variable Fillet"
+# shading before the first fillet (1 = flat / sharp, 2 = smooth; 0 = made later): Clear gives it back
+FS_ATTR = "modpro_vfillet_fsmooth"
+ES_ATTR = "modpro_vfillet_esmooth"
+HARD_ANGLE = 0.52        # ~30°: a corner this sharp or sharper is a hard edge
 
 PROFILES = [
     ('LINEAR', "Linear", "Straight change from start to end"),
@@ -225,6 +229,56 @@ def mark_chain(bm, edges, resolution=24):
     return n
 
 
+def store_shading(bm):
+    """Keep the faces' smooth flags and the edges' sharp marks as they were before the first fillet (a later fillet
+    on the same part keeps the first record)."""
+    if bm.faces.layers.int.get(FS_ATTR) is None:
+        lf = bm.faces.layers.int.new(FS_ATTR)
+        for f in bm.faces:
+            f[lf] = 2 if f.smooth else 1
+    if bm.edges.layers.int.get(ES_ATTR) is None:
+        le = bm.edges.layers.int.new(ES_ATTR)
+        for e in bm.edges:
+            e[le] = 2 if e.smooth else 1
+
+
+def _hard(e):
+    return len(e.link_faces) == 2 and e.calc_face_angle(0.0) > HARD_ANGLE
+
+
+def clear_chain(bm, edges):
+    """Take the fillet off these edges and give the shading back. When no fillet is left on the part, faces and
+    edges get exactly the shading they had before it; while other chains still have one (their faces must stay
+    smooth), the cleared edges that are hard corners are marked sharp so they don't shade round."""
+    lt = bm.edges.layers.float.get(T_ATTR)
+    if lt is None:
+        return 0
+    n = 0
+    for e in edges:
+        if e[lt] >= 0.0:
+            n += 1
+        e[lt] = -1.0
+    left = any(e[lt] >= 0.0 for e in bm.edges)
+    lf = bm.faces.layers.int.get(FS_ATTR)
+    le = bm.edges.layers.int.get(ES_ATTR)
+    if not left and lf is not None and le is not None:
+        for f in bm.faces:
+            if f[lf]:
+                f.smooth = f[lf] == 2
+        for e in bm.edges:
+            if e[le]:
+                e.smooth = e[le] == 2
+            elif _hard(e):           # made after the record (the chain's subdivision): sharp if it is a corner
+                e.smooth = False
+        bm.faces.layers.int.remove(lf)
+        bm.edges.layers.int.remove(bm.edges.layers.int.get(ES_ATTR))
+    else:
+        for e in edges:
+            if _hard(e):
+                e.smooth = False
+    return n
+
+
 class MODPRO_OT_variable_fillet(bpy.types.Operator):
     """Round the selected edge chain with a radius that changes from one end to the other.
 Select a chain of edges in Edit Mode (e.g. one edge of a box, or a loop). The radius, the way it changes and the direction stay editable"""
@@ -247,12 +301,11 @@ Select a chain of edges in Edit Mode (e.g. one edge of a box, or a loop). The ra
         bm = bmesh.from_edit_mesh(obj.data)
         sel = [e for e in bm.edges if e.select]
         if self.clear:
-            lt = bm.edges.layers.float.get(T_ATTR)
-            if lt is not None:
-                for e in sel:
-                    e[lt] = -1.0
+            n = clear_chain(bm, sel)
             bmesh.update_edit_mesh(obj.data)
             refresh(obj)
+            if n:
+                self.report({'INFO'}, f"Variable fillet cleared from {n} edges")
             return {'FINISHED'}
         if not sel:
             self.report({'WARNING'}, "Select a chain of edges first")
@@ -260,8 +313,9 @@ Select a chain of edges in Edit Mode (e.g. one edge of a box, or a loop). The ra
         chain_ids = {e.index for e in sel}
         # smooth fillet, flat faces: hard edges (not the chain) are marked sharp, faces smooth
         sharp = [e.index for e in bm.edges if e.index not in chain_ids and len(e.link_faces) == 2
-                 and e.calc_face_angle(0.0) > 0.52]
+                 and e.calc_face_angle(0.0) > HARD_ANGLE]
         n = mark_chain(bm, sel, self.resolution)
+        store_shading(bm)
         bm.edges.ensure_lookup_table()
         for i in sharp:
             if i < len(bm.edges):

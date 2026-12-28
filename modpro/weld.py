@@ -13,7 +13,8 @@ from bpy.props import EnumProperty
 from .nature import S, _math, _new_group, get_input, set_input, enabled_sockets
 
 GROUP = "Mako Weld"
-GROUP_V = GROUP + " v2"        # v2: parts that only touch get a seam too (files with v1 keep theirs)
+GROUP_V = GROUP + " v3"        # v2: parts that only touch get a seam too; v3: Square bead shaded sharp
+                               # (files with an older one keep theirs)
 SLOTS = 4
 WELD_KEY = "modpro_weld"
 STYLES = [('BEADS', "Beads", "Stacked ripples, like a TIG/MIG weld"), ('SMOOTH', "Smooth", "A smooth round bead"),
@@ -181,6 +182,30 @@ def weld_group():
     smat.inputs["Material"].default_value = weld_material()
     shade = N.new('GeometryNodeSetShadeSmooth')
     L.new(smat.outputs[0], shade.inputs["Geometry"])
+    if S(shade.inputs, "Shade Smooth") is not None:
+        S(shade.inputs, "Shade Smooth").default_value = True
+    shade_out = shade.outputs[0]
+    # Square: smooth by angle, so its four long corners (and the caps) read sharp, unlike the round Smooth bead.
+    # The edges of a Square bead that turn more than ~35° get flat shading; the bead still curves smoothly
+    # along a curved seam. (No Compare node here: a math Greater Than, so every Compare stays an INT one.)
+    try:
+        sharp = N.new('GeometryNodeSetShadeSmooth')
+        sharp.domain = 'EDGE'
+        ang = N.new('GeometryNodeInputMeshEdgeAngle')
+        steep = _math(g, 'GREATER_THAN', S(ang.outputs, "Unsigned Angle"), 0.6)
+        both = N.new('FunctionNodeBooleanMath')
+        both.operation = 'AND'
+        L.new(is_sq.outputs[0], both.inputs[0])
+        L.new(steep, both.inputs[1])
+        L.new(shade_out, sharp.inputs["Geometry"])
+        L.new(both.outputs[0], S(sharp.inputs, "Selection"))
+        S(sharp.inputs, "Shade Smooth").default_value = False
+        shade_out = sharp.outputs[0]
+    except (AttributeError, TypeError, KeyError):
+        # older Blender without the Edge domain: flat faces for the Square bead
+        flat = _math(g, 'SUBTRACT', 1.0, is_sq.outputs[0])
+        if S(shade.inputs, "Shade Smooth") is not None:
+            L.new(flat, S(shade.inputs, "Shade Smooth"))
     # heat marks: two ribbons across the seam (along its normal and binormal), pressed onto the parts'
     # surfaces and tinted by the distance to the seam
     seam_pts = N.new('GeometryNodeCurveToPoints')
@@ -253,7 +278,7 @@ def weld_group():
     L.new(S(gi.outputs, "Heat Marks"), sw_heat.inputs["Switch"])
     L.new(hmat.outputs[0], sw_heat.inputs["True"])
     out = N.new('GeometryNodeJoinGeometry')
-    L.new(shade.outputs[0], out.inputs[0])
+    L.new(shade_out, out.inputs[0])
     L.new(sw_heat.outputs[0], out.inputs[0])
     L.new(out.outputs[0], go.inputs[0])
     return g

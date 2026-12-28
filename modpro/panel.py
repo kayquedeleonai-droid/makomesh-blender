@@ -5749,7 +5749,7 @@ def do_action(context, key, act, event=None):
             if A2.on():
                 A2.set_card(_key_area(context, key), "update")     # the update card says what's in it first
             else:
-                run_op(context, key, "modpro.update_install", {}, "Update")
+                run_op(context, key, "modpro.update_install", {"confirm": False}, "Update")   # no second question
         else:
             if not SUP.online_ok():
                 toast("Turn on Allow Online Access (Preferences → System → Network)")
@@ -5943,7 +5943,7 @@ def do_action(context, key, act, event=None):
             toast(f"Profiles: {str(e).splitlines()[-1][:60]}")
     elif kind == "a2_upd_install":
         A2.close_drawer(_key_area(context, key))
-        run_op(context, key, "modpro.update_install", {}, "Update")
+        run_op(context, key, "modpro.update_install", {"confirm": False}, "Update")   # no second question
     elif kind == "a2_hist_clear":                     # A2: Delete History asks once more (a second click within 3 s)
         if time.time() - state.get("hist_confirm", 0.0) < A2.CONFIRM_S:
             state["hist_confirm"] = 0.0

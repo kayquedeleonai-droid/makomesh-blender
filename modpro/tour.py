@@ -312,6 +312,11 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.81.3": ("Fixes", [
+        "Update: Update Now on the card installs right away, no second question.",
+        "Clear Fillet gives the corner its shading back; Sweep works with a bevelled profile curve.",
+        "Emboss Logo without a click goes on the face toward you; Weld Square has crisp corners.",
+    ]),
     "0.81.2": ("Fixes", [
         "Scatter: follows the vertex group as you paint it now; Paint: Esc undoes the session, a click paints.",
         "Tooltips: clips for Emboss Logo, Clear Fillet, Sweep My Profile; closer clips for Sharpen, Weld and more.",

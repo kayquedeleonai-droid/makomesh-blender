@@ -84,6 +84,34 @@ def profile_is_cw(obj):
     return len(pts) > 2 and _area(pts) < 0
 
 
+def profile_makes_mesh(obj):
+    """True when a profile curve has its own Bevel / Extrude / 2D fill: Blender then hands the sweep a mesh (the
+    beveled tube), not the curve, and the sweep comes out empty."""
+    if obj is None or obj.type != 'CURVE':
+        return False
+    cu = obj.data
+    bev_obj = getattr(cu, "bevel_mode", 'ROUND') == 'OBJECT' and cu.bevel_object is not None
+    filled = cu.dimensions == '2D' and cu.fill_mode != 'NONE' and any(sp.use_cyclic_u for sp in cu.splines)
+    return cu.bevel_depth > 0.0 or bev_obj or cu.extrude > 0.0 or filled
+
+
+def strip_profile_bevel(obj):
+    """Turn off the profile's own Bevel / Extrude / fill so the sweep reads its spline points (the shape stays
+    live: edit the curve and the sweep follows). The old values are kept on the curve ("modpro_sweep_bevel")."""
+    if not profile_makes_mesh(obj):
+        return False
+    cu = obj.data
+    cu["modpro_sweep_bevel"] = {"bevel_depth": cu.bevel_depth, "extrude": cu.extrude, "fill_mode": cu.fill_mode,
+                                "bevel_object": cu.bevel_object.name if cu.bevel_object else ""}
+    cu.bevel_depth = 0.0
+    cu.extrude = 0.0
+    if getattr(cu, "bevel_mode", None) == 'OBJECT':
+        cu.bevel_object = None
+    if cu.dimensions == '2D':
+        cu.fill_mode = 'NONE'
+    return True
+
+
 def _clean(pts):
     out = []
     for p in pts:
@@ -223,6 +251,7 @@ def sweep_mod(obj):
 def add_sweep(path_obj, profile_obj, size, holder=None):
     """holder: the object that gets the modifier (default: the path itself; a mesh for cutters)."""
     holder = holder or path_obj
+    strip_profile_bevel(profile_obj)
     m = sweep_mod(holder) or holder.modifiers.new(MOD, 'NODES')
     m.node_group = sweep_group()
     set_input(m, "Profile", profile_obj)
@@ -331,6 +360,7 @@ Cut makes a groove in the other selected part. Everything stays editable: profil
             if target is None:
                 self.report({'WARNING'}, "Cut: select the part to cut too (the path last)")
                 return {'CANCELLED'}
+        stripped = self.profile == 'SELECTED' and profile_makes_mesh(prof)
         size = self.size or default_size(context, path)
         if self.mode == 'CUT' and self.profile in {'I_BEAM', 'L_ANGLE', 'T_BAR', 'U_CHANNEL', 'BOX_TUBE',
                                                    'ROUND_TUBE', 'RAIL', 'MOLDING', 'SEAL'}:
@@ -357,6 +387,9 @@ Cut makes a groove in the other selected part. Everything stays editable: profil
         else:
             add_sweep(path, prof, size)
             sel = path
+        if stripped:
+            self.report({'INFO'}, f"Profile \"{prof.name}\": its own Bevel / Extrude / Fill was turned off so the sweep "
+                                  "can read the curve (it would hand the sweep a mesh)")
         for o in context.selected_objects:
             o.select_set(False)
         sel.select_set(True)
@@ -383,6 +416,10 @@ def draw_settings(layout, obj):
     from .nature import input_ref
     box = layout.box()
     box.label(text="Sweep", icon='CURVE_PATH')
+    prof = get_input(m, "Profile")
+    if profile_makes_mesh(prof):
+        box.label(text=f"\"{prof.name}\" has a Bevel / Extrude / Fill: the sweep is empty", icon='ERROR')
+        box.label(text="Turn them off on the profile curve (Curve > Geometry)")
     for name in ("Profile", "Flip Normals", "Size", "Width Scale", "Rotation", "Twist", "Taper End", "Offset X", "Offset Y",
                  "Corner Radius", "Corner Segments", "Fill Caps"):
         data, prop = input_ref(m, name)
