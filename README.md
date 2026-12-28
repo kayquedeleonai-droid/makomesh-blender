@@ -9,17 +9,17 @@ Blender 4.5 LTS+ · tested on 4.5, 5.0–5.3 · GPL-3.0-or-later</p>
 
 ---
 
-Mako Mesh puts a fast, compact panel inside the 3D view and turns every Edit Mode action into a step you can change later. Model a part, go back to the third step, make the extrude deeper — everything after it rebuilds. Around that core: live cuts, smart bevels, an inset that never folds, Quad Draw retopology and a Sheet Rig for modeling on a model sheet.
+Mako Mesh puts a fast, compact panel inside the 3D view and turns every Edit Mode action into a step you can change later. Model a part, go back to the third step, make the extrude deeper — everything after it rebuilds. Around that core: live cuts, smart bevels, an inset that never folds, Quad Draw retopology, and a Library of materials and your own kits.
 
 ## Highlights
 
 - **Editable History** — extrude, inset, bevel, flatten, bridge… each one a step. Change values, reorder, turn off, copy to other parts; hover a step to see a ghost of the part at that point.
 - **Smart Inset** — Blender's inset, minus the overlaps: short edges merge, crowded vertices stop before crossing.
 - **Quad Draw** — dots, quads, loops, strips, relax brush, patches, contours, live symmetry, on a sculpt or on a plane.
-- **Sheet Rig** — one model sheet in; front, side, back and top split onto their axes, each visible only in its view.
 - **Instant Cut & live cutters** — draw a cut and it's done; or keep the cutter live and move it later. Clean + Bevel fixes boolean leftovers.
 - **Check Mesh & Export Ready** — rig-ready checks with Select buttons; one-click GLB / FBX (Unity, Unreal) / STL / OBJ / USD and Alembic cages.
-- **Find anything** — **Alt+Space** command palette, **?** shortcut sheet, favorites on **1–8**, workspace profiles you can share with a team.
+- **Find anything** — **Alt+Space** command palette, **?** shortcut sheet, favorites on **1–8** with favorite sets, workspace profiles you can share with a team.
+- **One panel, every tool one click away** — two rows of tabs (Create · Curves · Cuts · Finish · Retopo · Measure / Origin · Edit · Deform · Display · Library), a Pivot card with a Snap button.
 
 ## Install
 
@@ -29,7 +29,7 @@ Mako Mesh puts a fast, compact panel inside the 3D view and turns every Edit Mod
 
 ## Updates
 
-Mako checks for new versions when Blender starts (needs *Preferences › System › Network › Allow Online Access*). A banner in the panel offers **Update**: it installs in the same session and keeps your favorites, profiles, theme and preferences. After an update, a card lists what's new.
+Mako checks for new versions when Blender starts (needs *Preferences › System › Network › Allow Online Access*). A banner in the panel offers **Update**: it installs in the same session, with no restart, and keeps your favorites, favorite sets, profiles, theme and preferences. After an update, a card lists what's new.
 
 You can also add the repository to Blender: *Get Extensions › Repositories › + › Add Remote Repository*:
 
@@ -39,10 +39,9 @@ https://kayquedeleonai-droid.github.io/makomesh-blender/index.json
 
 ## Learn
 
-- [Manual](https://kayquedeleonai-droid.github.io/makomesh-blender/manual/) — one page per area, every tool, every shortcut (also as PDF on each release). Source: `docs/manual/src/`.
+- [Manual](https://kayquedeleonai-droid.github.io/makomesh-blender/manual/) — one page per area, every tool, every shortcut; `manual/print.html` is the whole manual on one page. Source: `manual/src/pages/*.md`, rebuilt with `python3 manual/src/build.py`.
 - Hold **?** (or **F1**) over the viewport for every key, with the ones for your mode highlighted.
-- One-minute videos: History · Sheet Rig · Smart Inset · Quad Draw · Instant Cut · Dense meshes.
-- Demo scene: `python docs/tools/make_demo_scene.py` (run with Blender) builds a model sheet and a half-modeled prop to practise on.
+- One-minute videos: History · Smart Inset · Quad Draw · Instant Cut · Dense meshes.
 
 ## Shortcuts you'll use daily
 
@@ -52,7 +51,6 @@ https://kayquedeleonai-droid.github.io/makomesh-blender/index.json
 | **1–8** | Favorites |
 | **? / F1** | Shortcut sheet |
 | **E · I · Ctrl+B** | Extrude · Smart Inset · Bevel as History steps |
-| **'** | Hide the model sheet in this viewport |
 | **Shift+Alt+A** | Pie menu |
 
 ## For developers

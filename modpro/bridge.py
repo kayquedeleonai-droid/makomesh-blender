@@ -75,7 +75,7 @@ def bridge(bm, edges, segments=1, twist=0, smooth=0.0):
 
 class MODPRO_OT_bridge(bpy.types.Operator):
     """Bridge: faces between two selected border loops (or around selected faces), with segments, twist and
-smoothness. Kept as a History step, editable later (the same step as Quick Bridge)"""
+smoothness. Kept as a History step, editable later"""
     bl_idname = "modpro.bridge"
     bl_label = "Bridge"
     bl_options = {'REGISTER', 'UNDO'}

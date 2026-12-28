@@ -540,7 +540,7 @@ TIPS = {
     "modpro.distribute|axis=Y": ("Distribute Y", "Space the selected parts evenly along Y (the ends stay)"),
     "modpro.distribute|axis=Z": ("Distribute Z", "Space the selected parts evenly along Z (the ends stay)"),
     # ---- Display ----------------------------------------------------------------------------------------
-    "modpro.tour": ("Take the Tour", "Four cards: the panel, favorites & keys, Quad Draw, Sheet Rig. Or what's new"),
+    "modpro.tour": ("Take the Tour", "A walk through the panel, tab by tab. Or what's new"),
     "modpro.shortcut_sheet": ("Shortcut Sheet", "Every Mako key on one sheet (hold ? or F1 over the 3D view)"),
     "modpro.shortcuts": ("Edit Keys", "See and change every Mako shortcut"),
     "modpro.bug_report": ("Report a Bug", "Copy your system info and Mako's last errors to the clipboard for a "

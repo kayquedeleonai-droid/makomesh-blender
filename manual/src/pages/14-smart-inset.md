@@ -13,7 +13,7 @@ Blender's Inset moves every new vertex by the full thickness along a fixed direc
 :::tool modpro.smart_inset key="I" keyop=modpro.step_drag desc="An inset that never folds over itself: every vertex keeps its own inner vertex, and rounded corners stay rounded in proportion. With nothing to fix, the result is exactly Blender's Inset."
 #### Steps
 1. Edit Mode: select faces.
-2. Press [[I]] (or click **Smart Inset** in *More › Edit*) and move the mouse for the thickness.
+2. Press [[I]] (or click **Smart Inset** in the **Edit** tab) and move the mouse for the thickness.
 3. Click or [[Enter]] to confirm. The inset is a [History](history.html) step: change it any time.
 
 #### Keys while dragging

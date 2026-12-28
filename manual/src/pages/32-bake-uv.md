@@ -6,7 +6,7 @@ cat: finish
 summary: Seams where a texture artist would put them, even texel density, and normal / AO maps baked from your sculpt onto the retopo — each in one click.
 ---
 
-The UV and bake tools are in *More › Finish › UV & Bake* and among the Finish section's newer tools.
+The UV and bake tools are the **UV & bake** family of the **Finish** tab: **Auto Seams**, **Auto UV**, **Smart UV**, **Box UV**, **UV Checker**, **Bake to Low** and **Bake Live**.
 
 ## UVs
 
@@ -32,9 +32,9 @@ The UV and bake tools are in *More › Finish › UV & Bake* and among the Finis
 :::
 
 :::tool modpro.studio look=GREY title="Studio Light"
-**Studio Grey**, **Studio Dark** and **Studio White** (*More › Display*) set product-photo lighting for checking a bake or making a store image.
+**Studio Grey**, **Studio Dark** and **Studio White** (*Display › Studio light*) set product-photo lighting for checking a bake or making a store image.
 :::
 
 ## Every UV & Bake tool
 
-:::tools section=acabamento groups="UV & Bake"
+:::tools section=acabamento groups="UV & bake"

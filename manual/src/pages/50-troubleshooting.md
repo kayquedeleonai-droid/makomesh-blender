@@ -16,7 +16,7 @@ summary: Quick answers to the questions people ask most, how to report a bug, an
 
 **A tile is grey.** It can't run right now: it needs a selection, Edit Mode, or a second part. Hover it — the tip line says why.
 
-**I pulled sections out and lost them.** *More › Display › Reset Layout*.
+**I pulled sections out and lost them.** *Display › Reset Layout*.
 
 ## Keys
 
@@ -42,6 +42,10 @@ summary: Quick answers to the questions people ask most, how to report a bug, an
 
 **No update banner appears.** Mako only checks with Blender's *Allow Online Access* on (*Preferences › System › Network*). You can also install a newer zip over the old one at any time: settings are kept.
 
+**Do I need to restart Blender after an update?** No. The new version loads in the running Blender: a Mako tool that was still running is closed cleanly, the panel stays clickable and shows the new version, and a card lists what's new. If an update is refused, the card says so instead of “Installed”.
+
+**A favorite slot looks dim and does nothing.** It's a **ghost**: the tool it points to isn't in this version (an older set or profile). Its slot and key stay put; right-click it to clear the slot, or drag another tool onto it.
+
 ## Report a bug
 
 :::tool modpro.bug_report
@@ -61,5 +65,5 @@ Set a **Support e-mail** in *Preferences › Updates & Help* to send it there; e
 :::
 
 :::note title="Where is it?"
-**Send Feedback** is in *More › Display › Help & Updates* and in the command palette (“feedback”).
+**Contact Us** is in *Display › Help*, **Send Feedback** in the About card (click the **MAKO Mesh** wordmark), and both in the command palette (“feedback”).
 :::

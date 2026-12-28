@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.79.2
+
+- **Manual in sync with the panel**: Sheet Rig, Photo References, Suzanne, the More drawer and Library › Parts are gone from the manual; the two tab rows, Snap button, fixed favorite slots, Favorite sets, the new Library, Create › Parts sizes, Blend Union, Bridge in the History, Face to Face in Object Mode and more are documented. Every page is rebuilt from the add-on with one command, and a check fails when the manual and the panel disagree.
+- Take the Tour and Bridge tooltips updated.
+
 ## 0.79.1
 
 - **Tabs**: every tab shows its category colour (the open one at full strength); the second row sits on the first row's columns, and all tab names use one size and baseline.

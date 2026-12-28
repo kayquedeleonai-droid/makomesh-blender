@@ -6,9 +6,9 @@ cat: finish
 summary: From a raw boolean to a finished hard-surface part — Sharpen in one click, bevels per edge, chamfers turned into fillets and back, support loops and creases for Subdivision.
 ---
 
-The finishing tools live in **More › Finish**. Bevel itself ([[Ctrl+B]]) is a History step in Edit Mode — see [Edit Mode tools](edit-mode.html).
+The finishing tools live in the **Finish** tab, in the order of the job: **Sharpen**, **Bevel & fillet**, **SubD**, **Shading**, **Add modifier**, **UV & bake** and **Export**; weld beads, decals and the studio light wait in **Extras**. Bevel itself ([[Ctrl+B]]) is a History step in Edit Mode — see [Edit Mode tools](edit-mode.html).
 
-![The Finish section (More tab), all tools shown.](img/panel/tab_acabamento_all.png "More › Finish, expanded."){.narrow}
+![The Finish tab, all tools shown.](img/panel/tab_acabamento_all.png "Finish, expanded."){.narrow}
 
 ## The one-click finish
 
@@ -38,6 +38,9 @@ Choose what to clear: **Sharp**, **Bevel Weight**, **Crease**, **Seam**, and **R
 :::tool modpro.clean_bevel
 :::
 
+:::tool modpro.finish
+:::
+
 ## Bevels per edge and per corner
 
 :::tool modpro.variable_bevel
@@ -53,10 +56,15 @@ Off in the History hides its modifier; Delete removes it.
 :::
 
 :::tool modpro.variable_fillet
+In Edit Mode, **Clear Fillet** removes the variable fillet from the selected edges.
 :::
 
-:::planned id=bevel_width_drag title="Bevel width by dragging an edge"
-Drag a beveled edge in the viewport to change its width directly. This section is filled in when the feature ships.
+:::tool modpro.bevel_width
+Select one or more beveled parts, click **Bevel Width** and drag: every part's bevel grows or shrinks together, each relative to its own size.
+:::
+
+:::tool modpro.strip_width
+Select a chamfer or fillet strip in Edit Mode and drag: the strip gets wider or narrower, keeping its profile and its UVs.
 :::
 
 :::tip title="Round corners: G2 or G1"
@@ -65,7 +73,7 @@ Drag a beveled edge in the viewport to change its width directly. This section i
 
 ## Chamfer ↔ fillet
 
-![Chamfer to fillet, fillet to chamfer, and unchamfer.](img/models/chamfer_fillet_unchamfer.png "Left: a chamfered rim. Middle: the same chamfer after To Fillet. Right: a beveled cube with one strip removed by Unchamfer — that edge is a sharp corner again.")
+![Chamfer to fillet, fillet to chamfer, and Remove Chamfer.](img/models/chamfer_fillet_unchamfer.png "Left: a chamfered rim. Middle: the same chamfer after To Fillet. Right: a beveled cube with one strip removed by Remove Chamfer — that edge is a sharp corner again.")
 
 :::tool modpro.to_fillet
 #### Keys
@@ -77,7 +85,7 @@ Drag a beveled edge in the viewport to change its width directly. This section i
 :::tool modpro.to_chamfer
 :::
 
-:::tool modpro.unchamfer
+:::tool modpro.unchamfer title="Remove Chamfer"
 :::
 
 ## Subdivision: support loops, creases, preview
@@ -86,16 +94,18 @@ Drag a beveled edge in the viewport to change its width directly. This section i
 :::
 
 :::tool modpro.smooth_preview mode=3 title="Smooth Preview" key="Alt+3"
-**1 Cage**, **2 Both** and **3 Smooth** in the SubD group switch the preview of the selected parts: the real (low) mesh, the smooth surface with the cage on top, or only the smooth surface. The keys are [[Alt+1]] [[Alt+2]] [[Alt+3]] (or [[1]] [[2]] [[3]] with **Smooth Preview keys** set to *1 / 2 / 3*), and [[Page Up]] / [[Page Down]] change the level. The preview is a *Smooth Preview* Subdivision modifier shown in the viewport only — apply it to keep it in renders and exports.
+**SubD Cage**, **Cage + Smooth** and **SubD Smooth** in the SubD family switch the preview of the selected parts: the real (low) mesh, the smooth surface with the cage on top, or only the smooth surface. The keys are [[Alt+1]] [[Alt+2]] [[Alt+3]] (or [[1]] [[2]] [[3]] with **Smooth Preview keys** set to *1 / 2 / 3*), and [[Page Up]] / [[Page Down]] change the level. The preview is a *Smooth Preview* Subdivision modifier shown in the viewport only — apply it to keep it in renders and exports.
 :::
 
 :::tool modpro.crease_set_new source=SELECTED title="Crease Sets"
-Named sets of creased edges, saved in the part: **New Crease Set** from the selected edges or from every hard edge of the part. A lighter alternative to support loops when your renderer reads creases.
+Named sets of creased edges, saved in the part: **Crease Set** from the selected edges, **Crease Hard** from every hard edge of the part; **Delete Set** removes the active one. In Edit Mode more buttons add to, take from, select and refind a set. A lighter alternative to support loops when your renderer reads creases.
 :::
 
-## Shading, weld and modifiers
+## Shading, modifiers and weld
 
-:::tools section=acabamento groups="Shading,Weld,Modifiers"
+:::tools section=acabamento groups="Shading,Add modifier"
+
+**Weld Beads**, **Smooth Weld** and **Square Weld** (Extras) draw weld seams along the selected edges.
 
 :::tool modpro.decal_place
 Presets: **Panel Line**, **Vent Grille**, **Warning Stripe** (no image files needed), or your own image.

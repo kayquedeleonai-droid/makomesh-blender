@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.71.0</span>
+  <span class="ver">v0.79.2</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -45,7 +45,6 @@
 </ul></div>
 <div class="ng"><p>Retopology</p><ul>
 <li><a href="retopo.html"><i style="--c:#ff70d0;--cl:#e00097"></i>Retopo</a></li>
-<li><a href="sheet-rig.html"><i style="--c:#bbff51;--cl:#508400"></i>Sheet Rig</a></li>
 </ul></div>
 <div class="ng"><p>Pipeline</p><ul>
 <li><a href="export-qc.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Export &amp; Studio QC</a></li>
@@ -57,7 +56,7 @@
 <li><a href="keymaps.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Keymaps</a></li>
 </ul></div>
 <div class="ng"><p>Reference</p><ul>
-<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>More Modules</a></li>
+<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>Display, Library &amp; Extra Modules</a></li>
 <li><a href="troubleshooting.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Troubleshooting &amp; FAQ</a></li>
 <li><a href="changelog.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Changelog</a></li>
 <li><a href="license.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>License &amp; Credits</a></li>
@@ -65,14 +64,14 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.49-6.01 M2.5 3v4h4 M12 7.5V12l3 2"/></svg><span>Mako Mesh 0.71.0 · Blender 4.2.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.49-6.01 M2.5 3v4h4 M12 7.5V12l3 2"/></svg><span>Mako Mesh 0.79.2 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Getting Started</h1>
     <p class="lede">Install Mako Mesh, take the four-card tour and learn the panel&#x27;s anatomy. Five minutes, then you&#x27;re modeling.</p>
   </div>
   <div class="content">
 <h2 id="requirements"><a class="anchor" href="#requirements" aria-hidden="true">#</a>Requirements</h2>
 <ul>
-<li><strong>Blender 4.2 or later</strong> (the add-on is a Blender extension). This manual was checked against <strong>Blender 5.3.1</strong>.</li>
+<li><strong>Blender 4.5 LTS or later</strong> (the add-on is a Blender extension; Blender 4.2–4.4 users can keep Mako Mesh 0.71). This manual was checked against <strong>Blender 5.3.1</strong>.</li>
 <li>Windows, macOS or Linux — anything Blender runs on. Mako draws its panel with Blender's own GPU module.</li>
 <li><em>Optional:</em> <strong>Allow Online Access</strong> (<em>Edit › Preferences › System › Network</em>) if you want Mako to tell you about updates.</li>
 </ul>
@@ -82,18 +81,19 @@
 <li>In Blender: <em>Edit › Preferences › Get Extensions</em>, open the <strong>⌄</strong> menu in the top-right corner and pick <strong>Install from Disk…</strong> Choose the zip.</li>
 <li>Close Preferences. The Mako panel appears in the 3D view, and a short tour opens once.</li>
 </ol>
-<aside class="co co-tip"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z M9.5 19h5 M10.5 21.5h3"/></svg><b>Drag and drop works too</b></div><p>In Blender 4.2 and later you can drop the zip straight onto Blender's window to install it.</p></aside>
-<p>To update later, install the newer zip the same way: your favorites, profiles, theme and preferences are kept. If online access is on, Mako checks for a newer version when Blender starts and shows an <strong>Update</strong> button in the panel header; after an update, a card lists what's new.</p>
+<aside class="co co-tip"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z M9.5 19h5 M10.5 21.5h3"/></svg><b>Drag and drop works too</b></div><p>In Blender 4.5 and later you can drop the zip straight onto Blender's window to install it.</p></aside>
+<p>To update later, install the newer zip the same way: your favorites, favorite sets, profiles, theme and preferences are kept. If online access is on, Mako checks for a newer version when Blender starts and shows an <strong>Update</strong> button in the panel header; after an update, a card lists what's new.</p>
+<p>Updates install <strong>with Blender open, no restart</strong>: a Mako tool that is still running is closed cleanly, the panel reloads with the new version and stays clickable, and your settings are backed up first.</p>
 <aside class="co co-note"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 11v5.5 M12 7.6v.1"/></svg><b>Why the package says “modpro”</b></div><p>Blender lists the extension as <strong>Mako Mesh</strong>. Inside the zip, the add-on's folder and its settings keep the id <code>modpro</code>, so files and preferences from earlier versions keep working. You never need to type it.</p></aside>
 <h2 id="the-four-card-tour"><a class="anchor" href="#the-four-card-tour" aria-hidden="true">#</a>The four-card tour</h2>
-<p>The first time Mako starts, four cards explain the essentials: <strong>the panel</strong>, <strong>favorites &amp; keys</strong>, <strong>Quad Draw</strong> and the <strong>Sheet Rig</strong>. Skip it any time; open it again from the command palette (<span class="kc"><kbd>Alt</kbd><kbd>Space</kbd></span>, type “tour”) or from the About card (click the <strong>MAKO</strong> wordmark › <strong>Tour</strong>).</p>
+<p>The first time Mako starts, four cards explain the essentials: <strong>the panel</strong>, <strong>favorites &amp; keys</strong>, <strong>Quad Draw</strong> and <strong>Cuts &amp; finish</strong>. Skip it any time; open it again from the command palette (<span class="kc"><kbd>Alt</kbd><kbd>Space</kbd></span>, type “tour”) or from the About card (click the <strong>MAKO Mesh</strong> wordmark › <strong>Tour</strong>).</p>
 <div class="row2">
 <figure class="shot"><a href="img/ui/tour_1.png" class="zoom"><img alt="Tour card 1: the panel." src="img/ui/tour_1.png" loading="lazy"></a><figcaption>Card 1 · The panel</figcaption></figure>
 <figure class="shot"><a href="img/ui/tour_2.png" class="zoom"><img alt="Tour card 2: favorites and keys." src="img/ui/tour_2.png" loading="lazy"></a><figcaption>Card 2 · Favorites &amp; keys</figcaption></figure>
 </div>
 <h2 id="panel-anatomy"><a class="anchor" href="#panel-anatomy" aria-hidden="true">#</a>Panel anatomy</h2>
 <p>The <strong>Mako panel</strong> is a compact card drawn inside every 3D view (it is not Blender's N sidebar). It docks to the right edge by default; drag its header to float it or dock it left.</p>
-<div class="anatomy"><div class="an-img"><img src="img/panel/panel_black.png" alt="The Mako panel, Black tone"><span class="pin" style="left:4%;top:8.5%">1</span><span class="pin" style="left:4%;top:24%">2</span><span class="pin" style="left:4%;top:38.5%">3</span><span class="pin" style="left:4%;top:47%">4</span><span class="pin" style="left:4%;top:62%">5</span><span class="pin" style="left:4%;top:84%">6</span><span class="pin" style="left:4%;top:91%">7</span></div><ol class="an-legend"><li><span class='pin'>1</span><div><b>Header</b><span>Fin logo and wordmark (click: About), Search, Update, Settings, Dock / Float, Collapse.</span></div></li><li><span class='pin'>2</span><div><b>Pivot bar</b><span>Origin and 3D cursor, Mirror X Y Z, Apply L R S; View, Flatten (Edit Mode), Gizmo, Align. A corner wedge = more options.</span></div></li><li><span class='pin'>3</span><div><b>Favorites</b><span>Drag any tool here. Keys 1–8 run them over the 3D view.</span></div></li><li><span class='pin'>4</span><div><b>Tabs</b><span>Create · Curves · Deform · Cuts · Measure · Retopo, and More (Edit, Finish, Origin, Display, Library…).</span></div></li><li><span class='pin'>5</span><div><b>Tool grid</b><span>Two rows of tiles; “+N More” shows every tool of the tab. Grey = needs a selection or another mode.</span></div></li><li><span class='pin'>6</span><div><b>Tip line</b><span>Hover a tile: its name, what it does and its key.</span></div></li><li><span class='pin'>7</span><div><b>History bar</b><span>The steps of the active part. Click it to open the History card.</span></div></li></ol></div>
+<div class="anatomy"><div class="an-img"><img src="img/panel/panel_black.png" alt="The Mako panel, Black tone"><span class="pin" style="left:4%;top:8%">1</span><span class="pin" style="left:4%;top:22%">2</span><span class="pin" style="left:4%;top:36.5%">3</span><span class="pin" style="left:4%;top:51%">4</span><span class="pin" style="left:4%;top:74%">5</span><span class="pin" style="left:4%;top:92%">6</span></div><ol class="an-legend"><li><span class='pin'>1</span><div><b>Header</b><span>MAKO Mesh wordmark (click: About), Search, Update, Settings, Dock / Float, Collapse.</span></div></li><li><span class='pin'>2</span><div><b>Pivot card</b><span>Pivot (origin, 3D cursor), Mirror X Y Z, Apply L R S; View, Snap, Flatten (Edit Mode), Gizmo, Align. A corner wedge = more options.</span></div></li><li><span class='pin'>3</span><div><b>Favorites</b><span>Eight fixed slots: drag any tool here, keys 1–8 run them. Hover the row for your favorite sets.</span></div></li><li><span class='pin'>4</span><div><b>Tabs</b><span>Create · Curves · Cuts · Finish · Retopo · Measure, then Origin · Edit · Deform · Display · Library.</span></div></li><li><span class='pin'>5</span><div><b>Tool grid</b><span>Two rows of tiles; “+N More” shows every family of the tab. Grey = needs a selection or another mode. Hover a tile: the tip line says what it does and its key.</span></div></li><li><span class='pin'>6</span><div><b>History bar</b><span>The steps of the active part. Click it to open the History card.</span></div></li></ol></div>
 <h3 id="show-hide-dock"><a class="anchor" href="#show-hide-dock" aria-hidden="true">#</a>Show, hide, dock</h3>
 <div class="tw"><table>
 <thead>
@@ -112,16 +112,20 @@
 <td><strong>Collapse</strong> (») in the header: a small tab stays on the edge; click it to bring the panel back</td>
 </tr>
 <tr>
+<td>Keep only the header and the Pivot card</td>
+<td>Click the fin logo left of the <strong>MAKO Mesh</strong> wordmark; click it again to bring the tools back</td>
+</tr>
+<tr>
 <td>Dock or float</td>
 <td>Drag the header: near the left or right edge it docks (a cyan bar shows where), anywhere else it floats. The <strong>Dock</strong> / <strong>Float</strong> button switches between docked (top right) and floating.</td>
 </tr>
 <tr>
 <td>Darker or lighter</td>
-<td><span class="kc"><kbd>Ctrl</kbd><kbd>Wheel</kbd></span> over the panel, or <em>More › Display › Panel tone</em> (Black, Graphite, Abyss) and the <strong>Darkness</strong> slider</td>
+<td><span class="kc"><kbd>Ctrl</kbd><kbd>Wheel</kbd></span> over the panel, or <strong>Panel Tone</strong> (Black, Graphite, Abyss) and <strong>Darkness</strong> in Blender's sidebar (<span class="kc"><kbd>N</kbd></span>) › <em>Mako › Display</em></td>
 </tr>
 <tr>
 <td>Pull a tab out</td>
-<td>Drag a tab out of the panel: it becomes a floating window. Rest it on a viewport edge to make an edge bar of icons; drop it back on the panel to put it back. <strong>Reset Layout</strong> (<em>More › Display</em>) puts everything back.</td>
+<td>Drag a tab out of the panel: it becomes a floating window. Rest it on a viewport edge to make an edge bar of icons; drop it back on the panel to put it back. <strong>Reset Layout</strong> (<em>Display</em> tab) puts everything back.</td>
 </tr>
 </tbody>
 </table></div>
@@ -143,19 +147,19 @@
 <figure class="shot"><a href="img/panel/tip_drawcutter.png" class="zoom"><img alt="The tip line naming the hovered tool." src="img/panel/tip_drawcutter.png" loading="lazy"></a><figcaption>Hover a tile: name · what it does · key. Here, Draw Cutter in the Cuts tab.</figcaption></figure>
 <h2 id="your-first-five-minutes"><a class="anchor" href="#your-first-five-minutes" aria-hidden="true">#</a>Your first five minutes</h2>
 <ol>
-<li>Press <span class="kc"><kbd>Alt</kbd><kbd>Space</kbd></span> over the viewport and type what you want — “bevel”, “quad”, “sheet”. <span class="kc"><kbd>Enter</kbd></span> runs it.</li>
+<li>Press <span class="kc"><kbd>Alt</kbd><kbd>Space</kbd></span> over the viewport and type what you want — “bevel”, “quad”, “hole”. <span class="kc"><kbd>Enter</kbd></span> runs it.</li>
 <li>Hold <span class="kc"><kbd>?</kbd></span> (that's <span class="kc"><kbd>Shift</kbd><kbd>/</kbd></span>) or <span class="kc"><kbd>F1</kbd></span> over the viewport: every Mako key, with the ones for your current mode highlighted. Tap it to pin the sheet.</li>
 <li><strong>Create › Cube</strong>. Type a size in the balloon next to the part, then press ✓ or click away.</li>
 <li><span class="kc"><kbd>Tab</kbd></span> into Edit Mode, select the top face, press <span class="kc"><kbd>E</kbd></span> and drag: that extrude is now a <strong>History step</strong>. Press <span class="kc"><kbd>I</kbd></span> for a Smart Inset step, <span class="kc"><kbd>Ctrl</kbd><kbd>B</kbd></span> for a bevel step.</li>
 <li>Open the <strong>History</strong> bar at the bottom of the panel, click the first Extrude and drag its Distance: everything after it rebuilds. That's the whole idea. Read <a href="history.html">History</a> next.</li>
 </ol>
-<aside class="co co-tip"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z M9.5 19h5 M10.5 21.5h3"/></svg><b>A practice file</b></div><p>The Superhive download includes a demo scene (<code>Mako-Mesh-Demo.blend</code>) with a model sheet and a half-modeled prop to practice on.</p></aside>
+<aside class="co co-tip"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z M9.5 19h5 M10.5 21.5h3"/></svg><b>A practice file</b></div><p>The Superhive download includes a demo scene (<code>Mako-Mesh-Demo.blend</code>) with a half-modeled prop to practice on.</p></aside>
   </div>
   <nav class="pn"><a class="prev" href="index.html"><span>Previous</span>Mako Mesh Manual</a><a class="next" href="create.html"><span>Next</span>Create</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.71.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.79.2 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
-    <p><a href="Mako-Mesh-Manual-0.71.0.pdf">Download as PDF</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
+    <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>
 </main>
 <aside class="toc"><p>On this page</p><ul><li><a href="#requirements">Requirements</a></li><li><a href="#install">Install</a></li><li><a href="#the-four-card-tour">The four-card tour</a></li><li><a href="#panel-anatomy">Panel anatomy</a></li><li><a href="#your-first-five-minutes">Your first five minutes</a></li></ul></aside>

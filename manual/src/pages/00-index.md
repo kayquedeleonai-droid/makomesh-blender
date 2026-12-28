@@ -6,9 +6,9 @@ cat: brand
 summary: Hard-surface modeling and retopology for Blender, with a History you can edit. Find a tool, learn its keys, get the workflow.
 ---
 
-Mako Mesh puts a compact panel inside the 3D view and turns your Edit Mode actions into **steps you can change later**. Model a part, go back to the third step, make the extrude deeper — everything after it rebuilds. Around that core: live cutters you draw on the surface, one-click bevel finishing, an inset that never folds, quad retopology from hand-drawn to fully automatic, and a Sheet Rig for modeling over a model sheet.
+Mako Mesh puts a compact panel inside the 3D view and turns your Edit Mode actions into **steps you can change later**. Model a part, go back to the third step, make the extrude deeper — everything after it rebuilds. Around that core: live cutters you draw on the surface, one-click bevel finishing, an inset that never folds, quad retopology from hand-drawn to fully automatic, and a material and kit Library.
 
-![The Mako panel in the 3D view: Pivot bar, favorites, six tool tabs and the History bar.](img/panel/panel_black.png "The Mako panel (Black tone, UI scale 2). Everything runs from here, from the command palette (Alt+Space) and from Blender's F3 search."){.narrow}
+![The Mako panel in the 3D view: Pivot card, favorites, two rows of tabs and the History bar.](img/panel/panel_black.png "The Mako panel (Black tone, UI scale 2). Everything runs from here, from the command palette (Alt+Space) and from Blender's F3 search."){.narrow}
 
 
 ## Start here
@@ -21,19 +21,19 @@ Mako Mesh puts a compact panel inside the 3D view and turns your Edit Mode actio
 
 ## Tools by tab
 
-The panel has six tabs and **More**. Each page below covers one area, with every tool's keys, options and tips.
+The panel has two rows of tabs: **Create · Curves · Cuts · Finish · Retopo · Measure**, then **Origin · Edit · Deform · Display · Library**. Every tab is one click away. Each page below covers one area, with every tool's keys, options and tips.
 
 | Area | What you do there |
 |---|---|
-| [Create](create.html) | Primitives that stay editable, hardware (bolts, nuts, rivets, vents), drawn shapes, splines, SDF blends |
+| [Create](create.html) | Primitives that stay editable, parts (bolts, nuts, rivets, vents, slots, springs), drawn shapes, splines, SDF blends |
 | [Curves & Deform](curves-deform.html) | Lathe, loft, sweeps, cables, pipes; bend, taper, twist, conform, radial array |
-| [Cuts](cuts.html) | Draw Cutter, Instant Cut, live cutters, Boolean Cleanup, Quad Cage, panel lines, section view |
-| [Bevels & Finish](finish.html) | Sharpen, Variable Bevel, Clean + Bevel, To Fillet / To Chamfer / Unchamfer, support loops, creases, shading |
+| [Cuts](cuts.html) | Draw Cutter, Repeat Cut, Instant Cut, live cutters, Boolean Cleanup, Blend Union, Quad Cage, panel lines, section view |
+| [Bevels & Finish](finish.html) | Sharpen, Variable Bevel, Bevel Width, Strip Width, To Fillet / To Chamfer / Remove Chamfer, support loops, creases, shading |
 | [Smart Inset](smart-inset.html) | The inset that never folds over itself |
 | [Edit Mode tools](edit-mode.html) | Extrude, Bridge, Multi-Cut, Quick Loops, Target Weld, Soft Select, Auto Symmetry and more |
-| [Retopo](retopo.html) | Make Live, Quad Draw, Auto Quads, Quad Cage, Patch Patterns, Topology Guide, Check Mesh |
-| [Sheet Rig](sheet-rig.html) | One model sheet, split into its views, each on its own axis |
-| [Measure, Pivot & Align](measure-pivot.html) | Real scale, exact size, ruler, origin, 3D cursor, mirror, apply, flatten, gizmo, align |
+| [Retopo](retopo.html) | Make Live, Quad Draw, Auto Quads, Patch Fill, Topo Guide, Check Mesh, Mirror by ID |
+| [Measure, Pivot & Align](measure-pivot.html) | Real scale, exact size, ruler; the Pivot card (origin, 3D cursor, mirror, apply, view, snap, flatten, gizmo, align); the Origin tab |
+| [Display, Library & Extra Modules](more-modules.html) | Help, viewport look, Blender themes; materials and your kits; Sculpt, Simulation, Rig and Nature |
 | [Export & Studio QC](export-qc.html) | One-click exports for engines, print and film, with studio checks |
 | [Bake & UV](bake-uv.html) | Auto Seams + UV, Auto UV, Bake from Live, Bake High → Low |
 

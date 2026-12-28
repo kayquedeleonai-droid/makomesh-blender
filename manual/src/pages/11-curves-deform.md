@@ -10,9 +10,12 @@ summary: Curves that stay editable — lathe, loft, sweeps, cables, pipes, curve
 
 ![The Curves tab, all tools shown.](img/panel/tab_curvas_all.png "Curves, expanded."){.narrow}
 
+The tab's families: **Curves**, **Lathe & Loft**, **Sweep a profile** and **Along a curve**; **Molding** and **Rubber Seal** wait in **Extras**.
+
 A curve has its own History: its shape (Base), what makes it solid (**Tube** or **Ribbon**) and its modifiers. The eye turns Tube / Ribbon off and remembers its size; **+ Tube** / **+ Ribbon** add what isn't there; **To Mesh** converts the curve into an editable mesh.
 
-:::tool modpro.add kind=C_RECT title="Rectangle curve" desc="A rectangle curve whose corners you round one by one; it stays editable in its balloon."
+:::tool modpro.add kind=C_RECT title="Rect Curve" desc="A rectangle curve whose corners you round one by one; it stays editable in its balloon."
+**Circle Curve**, **Line Curve**, **Rect Curve** and **Polygon Curve** start an editable curve.
 The balloon has **Corner Radius**, the corner **Blend** — **G2 · Smooth** (curvature-continuous) or G1 — **Corner Segs**, and four corner switches ↖ ↗ ↙ ↘ to round only some corners.
 :::
 
@@ -26,7 +29,7 @@ After moving or editing the profiles, **Update Loft** rebuilds it; **Edit Profil
 :::
 
 :::tool modpro.sweep profile=MOLDING mode=ADD title="Sweep"
-A profile along a curve (or along selected edges): **I-Beam**, **L Angle**, **U Channel**, **Tube**, **Rail**, **Molding**, **Rubber Seal**, **My Profile** (your own curve), and **Groove V** / **Groove U**, which cut into the part (select the part, then the curve).
+A profile along a curve (or along selected edges): **Tube**, **I-Beam**, **L Angle**, **U Channel**, **Rail**, **My Profile** (your own curve), **Molding** and **Rubber Seal** (Extras), and **Groove V** / **Groove U**, which cut into the part (select the part, then the curve).
 :::
 
 :::sprite modpro_sweep caption="Sweep: a profile along a curve."
@@ -35,11 +38,11 @@ A profile along a curve (or along selected edges): **I-Beam**, **L Angle**, **U 
 :::
 
 :::tool modpro.cable_draw
-**Edge Cable** makes a cable between 2 selected vertices (Edit Mode) or 2 parts.
+Click where the cable starts and where it ends — on parts, or in empty space: with no part under the mouse the point lands on the ground, or at the 3D cursor's depth. **Cable Between** makes a cable between 2 selected vertices (Edit Mode) or 2 parts.
 :::
 
 :::tool modpro.pipe_draw
-**Edge Pipe** runs a pipe along the selected curve or edges. **Pipe to Mesh** keeps it as a normal mesh.
+**Pipe on Curve** runs a pipe along the selected curve or edges.
 :::
 
 ### Every Curves tool
@@ -71,7 +74,7 @@ Live deformers on the part's axis; the angle or factor sits in the balloon. Tip:
 
 **Bend a pipe 90°.** Select › **Bend** › balloon: Angle 90°, pick the axis.
 
-**Wrap a strap around a body.** Select the strap, then the body (active) › **Conform to Active**.
+**Wrap a strap around a body.** Select the strap, then the body (active) › **Conform**.
 
 **Make a turbine.** One blade › **Radial Array** › Count 12.
 

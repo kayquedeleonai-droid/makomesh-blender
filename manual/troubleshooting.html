@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.71.0</span>
+  <span class="ver">v0.79.2</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -45,7 +45,6 @@
 </ul></div>
 <div class="ng"><p>Retopology</p><ul>
 <li><a href="retopo.html"><i style="--c:#ff70d0;--cl:#e00097"></i>Retopo</a></li>
-<li><a href="sheet-rig.html"><i style="--c:#bbff51;--cl:#508400"></i>Sheet Rig</a></li>
 </ul></div>
 <div class="ng"><p>Pipeline</p><ul>
 <li><a href="export-qc.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Export &amp; Studio QC</a></li>
@@ -57,7 +56,7 @@
 <li><a href="keymaps.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Keymaps</a></li>
 </ul></div>
 <div class="ng"><p>Reference</p><ul>
-<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>More Modules</a></li>
+<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>Display, Library &amp; Extra Modules</a></li>
 <li><a href="troubleshooting.html" aria-current="page" class="on"><i style="--c:#3d7bff;--cl:#2563eb"></i>Troubleshooting &amp; FAQ</a></li>
 <li><a href="changelog.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Changelog</a></li>
 <li><a href="license.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>License &amp; Credits</a></li>
@@ -65,7 +64,7 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.49-6.01 M2.5 3v4h4 M12 7.5V12l3 2"/></svg><span>Mako Mesh 0.71.0 · Blender 4.2.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.49-6.01 M2.5 3v4h4 M12 7.5V12l3 2"/></svg><span>Mako Mesh 0.79.2 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Troubleshooting &amp; FAQ</h1>
     <p class="lede">Quick answers to the questions people ask most, how to report a bug, and how to send us feedback.</p>
   </div>
@@ -75,7 +74,7 @@
 <p><strong><span class="kc"><kbd>N</kbd></span> doesn't show the panel any more.</strong> Since 0.70, <span class="kc"><kbd>N</kbd></span> is Blender's sidebar again by default. Turn on <strong>N key shows / hides the Mako panel</strong> in <a href="preferences.html">Preferences</a>.</p>
 <p><strong>The panel looks wrong on my graphics card.</strong> Turn off <strong>Fast panel drawing</strong> in Preferences (it reuses a cached picture of the panel).</p>
 <p><strong>A tile is grey.</strong> It can't run right now: it needs a selection, Edit Mode, or a second part. Hover it — the tip line says why.</p>
-<p><strong>I pulled sections out and lost them.</strong> <em>More › Display › Reset Layout</em>.</p>
+<p><strong>I pulled sections out and lost them.</strong> <em>Display › Reset Layout</em>.</p>
 <h2 id="keys"><a class="anchor" href="#keys" aria-hidden="true">#</a>Keys</h2>
 <p><strong>My number keys run favorites instead of switching select modes.</strong> In Edit Mode, <span class="kc"><kbd>1</kbd></span> <span class="kc"><kbd>2</kbd></span> <span class="kc"><kbd>3</kbd></span> stay vertex / edge / face unless <strong>Favorites take 1/2/3 in Edit Mode</strong> is on. Choose <em>Alt+1–8</em> or <em>Only over the panel</em> under <strong>Favorite keys</strong> if you want plain number keys back everywhere.</p>
 <p><strong>Right-click opens a ring instead of Blender's menu.</strong> That's the <strong>Maya-style right-click menu</strong> (on by default). The ring has a <strong>Blender Menu</strong> item; turn the option off in Preferences to get Blender's menu on <span class="kc"><kbd>RMB</kbd></span>.</p>
@@ -88,15 +87,17 @@
 <p><strong>Auto Quads says it can't run.</strong> It names the reason — usually a non-closed mesh it couldn't repair. Fix the hole it points to, or run it on a closed copy.</p>
 <h2 id="updates"><a class="anchor" href="#updates" aria-hidden="true">#</a>Updates</h2>
 <p><strong>No update banner appears.</strong> Mako only checks with Blender's <em>Allow Online Access</em> on (<em>Preferences › System › Network</em>). You can also install a newer zip over the old one at any time: settings are kept.</p>
+<p><strong>Do I need to restart Blender after an update?</strong> No. The new version loads in the running Blender: a Mako tool that was still running is closed cleanly, the panel stays clickable and shows the new version, and a card lists what's new. If an update is refused, the card says so instead of “Installed”.</p>
+<p><strong>A favorite slot looks dim and does nothing.</strong> It's a <strong>ghost</strong>: the tool it points to isn't in this version (an older set or profile). Its slot and key stay put; right-click it to clear the slot, or drag another tool onto it.</p>
 <h2 id="report-a-bug"><a class="anchor" href="#report-a-bug" aria-hidden="true">#</a>Report a bug</h2>
 <section class="tool" id="tool-bug_report" style="--cat:#11dfff;--cat-l:#00a8c2" data-op="modpro.bug_report">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0Z M12 10v9 M8 12.5H4 M16 12.5h4 M8 16.5l-3 2 M16 16.5l3 2 M9.5 6.8L7 4 M14.5 6.8L17 4"/></svg></span><div class="tt"><h3 id="report-a-bug-x"><a class="anchor" href="#report-a-bug-x" aria-hidden="true">#</a>Report a Bug</h3><p class="where">More › Display</p></div></header>
-<p class="what">Collect your system info and Mako&#x27;s last errors into a report, copied to the clipboard and saved as a text file. Your mail app opens (or, with no support e-mail set in the Preferences, the report&#x27;s folder) so you can paste it and describe what happened</p>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0Z M12 10v9 M8 12.5H4 M16 12.5h4 M8 16.5l-3 2 M16 16.5l3 2 M9.5 6.8L7 4 M14.5 6.8L17 4"/></svg></span><div class="tt"><h3 id="report-a-bug-x"><a class="anchor" href="#report-a-bug-x" aria-hidden="true">#</a>Report a Bug</h3><p class="where">Display tab</p></div></header>
+<p class="what">Opens Mako&#x27;s feedback dialog (you see everything before it leaves). Your system info and Mako&#x27;s last errors, without file paths or user names, are copied to the clipboard and saved as a text file so you can paste them in</p>
 <p>Set a <strong>Support e-mail</strong> in <em>Preferences › Updates &amp; Help</em> to send it there; empty, the report's folder opens instead.</p>
 </section>
 <h2 id="send-feedback"><a class="anchor" href="#send-feedback" aria-hidden="true">#</a>Send feedback</h2>
 <section class="tool" id="tool-feedback" style="--cat:#11dfff;--cat-l:#00a8c2" data-op="modpro.feedback">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0Z M12 10v9 M8 12.5H4 M16 12.5h4 M8 16.5l-3 2 M16 16.5l3 2 M9.5 6.8L7 4 M14.5 6.8L17 4"/></svg></span><div class="tt"><h3 id="send-feedback-x"><a class="anchor" href="#send-feedback-x" aria-hidden="true">#</a>Send Feedback</h3><p class="where">More › Display</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H10l-4.5 3.5V16H4Z M8 9h8 M8 12.5h5"/></svg></span><div class="tt"><h3 id="contact-us"><a class="anchor" href="#contact-us" aria-hidden="true">#</a>Contact Us</h3><p class="where">Display tab</p></div></header>
 <p class="what">Send a bug, an idea or praise to the Mako team. You see everything before it leaves: it opens in your browser or mail app, or goes to the clipboard. Nothing is sent automatically</p>
 <h4>What you can send</h4>
 <p><strong>Bug</strong>, <strong>Idea</strong>, <strong>Something confusing</strong> or <strong>Praise</strong>, with a message, your e-mail if you want an answer, and <strong>Attach system info</strong> (on by default; the dialog lists the exact lines).</p>
@@ -108,13 +109,13 @@
 </ul>
 </section>
 
-<aside class="co co-note"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 11v5.5 M12 7.6v.1"/></svg><b>Where is it?</b></div><p><strong>Send Feedback</strong> is in <em>More › Display › Help &amp; Updates</em> and in the command palette (“feedback”).</p></aside>
+<aside class="co co-note"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 11v5.5 M12 7.6v.1"/></svg><b>Where is it?</b></div><p><strong>Contact Us</strong> is in <em>Display › Help</em>, <strong>Send Feedback</strong> in the About card (click the <strong>MAKO Mesh</strong> wordmark), and both in the command palette (“feedback”).</p></aside>
   </div>
-  <nav class="pn"><a class="prev" href="more-modules.html"><span>Previous</span>More Modules</a><a class="next" href="changelog.html"><span>Next</span>Changelog</a></nav>
+  <nav class="pn"><a class="prev" href="more-modules.html"><span>Previous</span>Display, Library &amp; Extra Modules</a><a class="next" href="changelog.html"><span>Next</span>Changelog</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.71.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.79.2 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
-    <p><a href="Mako-Mesh-Manual-0.71.0.pdf">Download as PDF</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
+    <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>
 </main>
 <aside class="toc"><p>On this page</p><ul><li><a href="#the-panel">The panel</a></li><li><a href="#keys">Keys</a></li><li><a href="#modeling">Modeling</a></li><li><a href="#updates">Updates</a></li><li><a href="#report-a-bug">Report a bug</a></li><li><a href="#send-feedback">Send feedback</a></li></ul></aside>

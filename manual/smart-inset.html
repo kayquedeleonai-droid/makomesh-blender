@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.71.0</span>
+  <span class="ver">v0.79.2</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -45,7 +45,6 @@
 </ul></div>
 <div class="ng"><p>Retopology</p><ul>
 <li><a href="retopo.html"><i style="--c:#ff70d0;--cl:#e00097"></i>Retopo</a></li>
-<li><a href="sheet-rig.html"><i style="--c:#bbff51;--cl:#508400"></i>Sheet Rig</a></li>
 </ul></div>
 <div class="ng"><p>Pipeline</p><ul>
 <li><a href="export-qc.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Export &amp; Studio QC</a></li>
@@ -57,7 +56,7 @@
 <li><a href="keymaps.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Keymaps</a></li>
 </ul></div>
 <div class="ng"><p>Reference</p><ul>
-<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>More Modules</a></li>
+<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>Display, Library &amp; Extra Modules</a></li>
 <li><a href="troubleshooting.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Troubleshooting &amp; FAQ</a></li>
 <li><a href="changelog.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Changelog</a></li>
 <li><a href="license.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>License &amp; Credits</a></li>
@@ -65,7 +64,7 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 11a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0 M10.1 9.3 L4.5 5.5 M13.9 9.3 L19.5 5.5 M12 13.6 L12 20.5 M3.3 5.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M18.3 5.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M10.8 20.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0"/></svg><span>Mako Mesh 0.71.0 · Blender 4.2.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 11a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0 M10.1 9.3 L4.5 5.5 M13.9 9.3 L19.5 5.5 M12 13.6 L12 20.5 M3.3 5.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M18.3 5.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M10.8 20.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0"/></svg><span>Mako Mesh 0.79.2 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Smart Inset</h1>
     <p class="lede">Blender&#x27;s inset, minus the overlaps. Where faces have short edges, dense fans or sharp corners, Smart Inset steps in so nothing crosses or flips.</p>
   </div>
@@ -73,12 +72,12 @@
 <p>Blender's Inset moves every new vertex by the full thickness along a fixed direction. Where faces have short edges, dense fans, sharp corners or notches, neighbors pass each other: edges cross, faces flip, the result overlaps. <strong>Smart Inset keeps Blender's result wherever it is clean and only steps in where it isn't.</strong> It is Mako's default inset: <span class="kc"><kbd>I</kbd></span> in Edit Mode, the ring menu and the panel.</p>
 <figure class="shot"><a href="img/models/smart_inset.png" class="zoom"><img alt="Blender's Inset vs Smart Inset on a 48-segment fan." src="img/models/smart_inset.png" loading="lazy"></a><figcaption>Same cap, same thickness. Left: Blender's Inset (1008 overlaps, 432 crossings). Right: Smart Inset (0 and 0).</figcaption></figure>
 <section class="tool" id="tool-smart_inset" style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.smart_inset">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3Z M8 8h8v8H8Z M3 3l5 5 M21 3l-5 5 M3 21l5-5 M21 21l-5-5"/></svg></span><div class="tt"><h3 id="smart-inset"><a class="anchor" href="#smart-inset" aria-hidden="true">#</a>Smart Inset</h3><p class="where">More › Edit</p></div><span class=tkeys><span class="kc"><kbd>I</kbd></span></span></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5h13v13h-13Z M7.5 7.5h5v5h-5Z M3.5 3.5l4 4 M16.5 3.5l-4 4 M3.5 16.5l4-4 M16.5 16.5l-4-4 M19.5 15v6 M16.5 18h6"/></svg></span><div class="tt"><h3 id="smart-inset"><a class="anchor" href="#smart-inset" aria-hidden="true">#</a>Smart Inset</h3><p class="where">Edit tab</p></div><span class=tkeys><span class="kc"><kbd>I</kbd></span></span></header>
 <p class="what">An inset that never folds over itself: every vertex keeps its own inner vertex, and rounded corners stay rounded in proportion. With nothing to fix, the result is exactly Blender&#x27;s Inset.</p>
 <h4>Steps</h4>
 <ol>
 <li>Edit Mode: select faces.</li>
-<li>Press <span class="kc"><kbd>I</kbd></span> (or click <strong>Smart Inset</strong> in <em>More › Edit</em>) and move the mouse for the thickness.</li>
+<li>Press <span class="kc"><kbd>I</kbd></span> (or click <strong>Smart Inset</strong> in the <strong>Edit</strong> tab) and move the mouse for the thickness.</li>
 <li>Click or <span class="kc"><kbd>Enter</kbd></span> to confirm. The inset is a <a href="history.html">History</a> step: change it any time.</li>
 </ol>
 <h4>Keys while dragging</h4>
@@ -166,9 +165,9 @@
   </div>
   <nav class="pn"><a class="prev" href="finish.html"><span>Previous</span>Bevels &amp; Finish</a><a class="next" href="edit-mode.html"><span>Next</span>Edit Mode Tools</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.71.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.79.2 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
-    <p><a href="Mako-Mesh-Manual-0.71.0.pdf">Download as PDF</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
+    <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>
 </main>
 <aside class="toc"><p>On this page</p><ul><li><a href="#the-three-overlap-modes">The three overlap modes</a></li><li><a href="#change-it-later">Change it later</a></li></ul></aside>

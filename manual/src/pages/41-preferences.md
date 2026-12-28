@@ -19,7 +19,7 @@ This table is generated from the add-on itself, so it always lists the options o
 Lists Mako's main keys (the History keys, smooth preview, balloons, pie, ring menus, panel search and show / hide) with Blender's key editor: click a key and press the new one; the ✕ turns it off. Below it, **Keys inside the tools** lists the modal keys of each tool.
 
 :::note title="Keys not in the Shortcuts tab"
-The command palette ([[Alt+Space]]), the shortcut sheet ([[?]] / [[F1]]), the Sheet keys ([[']], [[Shift+']], [[Ctrl+']]), Re-enter Last Tool ([[Y]]) and the Soft Select [[B]] key are edited in Blender's own *Preferences › Keymap*: search for the tool's name (e.g. “Mako Command Palette”). See [Keymaps](keymaps.html).
+The command palette ([[Alt+Space]]), the shortcut sheet ([[?]] / [[F1]]), Repeat Cut ([[Alt+Shift+R]]), Re-enter Last Tool ([[Y]]) and the Soft Select [[B]] key are edited in Blender's own *Preferences › Keymap*: search for the tool's name (e.g. “Mako Command Palette”). See [Keymaps](keymaps.html).
 :::
 
 ## The Updates & Help tab

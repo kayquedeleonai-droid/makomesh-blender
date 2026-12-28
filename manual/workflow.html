@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Palette, Shortcuts, Profiles &amp; Favorites · Mako Mesh Manual</title>
-<meta name="description" content="Find any tool without hunting through tabs. The command palette, the shortcut sheet, favorites on 1–8, workspace profiles you can share, the pie and the ring menus.">
+<meta name="description" content="Find any tool without hunting through tabs. The command palette, the shortcut sheet, favorites on 1–8 and favorite sets, workspace profiles you can share, the Smart Menu, the pie and the ring menus.">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="assets/favicon-32.png">
 <link rel="stylesheet" href="assets/manual.css">
@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.71.0</span>
+  <span class="ver">v0.79.2</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -45,7 +45,6 @@
 </ul></div>
 <div class="ng"><p>Retopology</p><ul>
 <li><a href="retopo.html"><i style="--c:#ff70d0;--cl:#e00097"></i>Retopo</a></li>
-<li><a href="sheet-rig.html"><i style="--c:#bbff51;--cl:#508400"></i>Sheet Rig</a></li>
 </ul></div>
 <div class="ng"><p>Pipeline</p><ul>
 <li><a href="export-qc.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Export &amp; Studio QC</a></li>
@@ -57,7 +56,7 @@
 <li><a href="keymaps.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Keymaps</a></li>
 </ul></div>
 <div class="ng"><p>Reference</p><ul>
-<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>More Modules</a></li>
+<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>Display, Library &amp; Extra Modules</a></li>
 <li><a href="troubleshooting.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Troubleshooting &amp; FAQ</a></li>
 <li><a href="changelog.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Changelog</a></li>
 <li><a href="license.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>License &amp; Credits</a></li>
@@ -65,16 +64,16 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M15.5 15.5l6 6"/></svg><span>Mako Mesh 0.71.0 · Blender 4.2.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M15.5 15.5l6 6"/></svg><span>Mako Mesh 0.79.2 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Palette, Shortcuts, Profiles &amp; Favorites</h1>
-    <p class="lede">Find any tool without hunting through tabs. The command palette, the shortcut sheet, favorites on 1–8, workspace profiles you can share, the pie and the ring menus.</p>
+    <p class="lede">Find any tool without hunting through tabs. The command palette, the shortcut sheet, favorites on 1–8 and favorite sets, workspace profiles you can share, the Smart Menu, the pie and the ring menus.</p>
   </div>
   <div class="content">
 <h2 id="command-palette"><a class="anchor" href="#command-palette" aria-hidden="true">#</a>Command palette</h2>
 <section class="tool" id="tool-palette" style="--cat:#3d7bff;--cat-l:#2563eb" data-op="modpro.palette">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M15.5 15.5l6 6"/></svg></span><div class="tt"><h3 id="mako-command-palette"><a class="anchor" href="#mako-command-palette" aria-hidden="true">#</a>Mako Command Palette</h3><p class="where"></p></div><span class=tkeys><span class="kc"><kbd>Alt</kbd><kbd>Space</kbd></span></span></header>
 <p class="what">Search every Mako tool and run it (Alt+Space over the 3D view). Ctrl+1-8 in the list makes the tool a favorite</p>
-<p>Type part of a name (“bev”), initials (“qd” = Quad Draw), a word from the description (“boolean”) or a group (“sheet”). With nothing typed it lists your recent tools first, then your favorites, then everything by group.</p>
+<p>Type part of a name (“bev”), initials (“qd” = Quad Draw), a word from the description (“boolean”), a purpose (“hole”, “round edge”, “clean boolean”) or a group (“retopo”). With nothing typed it lists your recent tools first, then your favorites, then everything by group.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -110,50 +109,88 @@
 <figure class="shot"><a href="img/ui/palette_bev.png" class="zoom"><img alt="The command palette searching “bev”." src="img/ui/palette_bev.png" loading="lazy"></a><figcaption>The palette: type “bev”, every bevel tool with its group; the footer shows the tool's description and the keys.</figcaption></figure>
 <h2 id="shortcut-sheet"><a class="anchor" href="#shortcut-sheet" aria-hidden="true">#</a>Shortcut sheet</h2>
 <section class="tool" id="tool-shortcut_sheet" style="--cat:#11dfff;--cat-l:#00a8c2" data-op="modpro.shortcut_sheet">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6H19A2.5 2.5 0 0 1 21.5 8.5V15.5A2.5 2.5 0 0 1 19 18H5A2.5 2.5 0 0 1 2.5 15.5V8.5A2.5 2.5 0 0 1 5 6Z M6.5 10h0.01 M10 10h0.01 M14 10h0.01 M17.5 10h0.01 M7.5 14h9"/></svg></span><div class="tt"><h3 id="shortcut-sheet-x"><a class="anchor" href="#shortcut-sheet-x" aria-hidden="true">#</a>Shortcut Sheet</h3><p class="where">More › Display</p></div><span class=tkeys><span class="kc"><kbd>?</kbd></span></span></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6H19A2.5 2.5 0 0 1 21.5 8.5V15.5A2.5 2.5 0 0 1 19 18H5A2.5 2.5 0 0 1 2.5 15.5V8.5A2.5 2.5 0 0 1 5 6Z M6.5 10h0.01 M10 10h0.01 M14 10h0.01 M17.5 10h0.01 M7.5 14h9"/></svg></span><div class="tt"><h3 id="shortcut-sheet-x"><a class="anchor" href="#shortcut-sheet-x" aria-hidden="true">#</a>Shortcut Sheet</h3><p class="where">Display tab</p></div><span class=tkeys><span class="kc"><kbd>?</kbd></span></span></header>
 <p class="what">Every Mako shortcut on one sheet (hold ? or F1 over the 3D view; a quick tap pins it)</p>
 <p>Hold <span class="kc"><kbd>?</kbd></span> (that's <span class="kc"><kbd>Shift</kbd><kbd>/</kbd></span>) or <span class="kc"><kbd>F1</kbd></span> over a 3D view: every Mako key for your current settings. Keys that work in your mode are bright, keys for another mode are dim, and keys that are turned off show as plain text with where to turn them on. Tap instead of holding to pin the sheet. </p>
 <p><span class="kc"><kbd>F1</kbd></span> over a button still opens Blender's manual for that button — over the viewport there's no button, so the sheet opens.</p>
 </section>
 <figure class="shot"><a href="img/ui/sheet_object.png" class="zoom"><img alt="The shortcut sheet in Object Mode." src="img/ui/sheet_object.png" loading="lazy"></a><figcaption>The shortcut sheet: bright = works now, dim = other mode, plain = off.</figcaption></figure>
 <h2 id="favorites-1-8"><a class="anchor" href="#favorites-1-8" aria-hidden="true">#</a>Favorites 1–8</h2>
-<p>Drag any tile onto the favorites row (or press <span class="kc"><kbd>Ctrl</kbd><kbd>1</kbd></span>–<span class="kc"><kbd>Ctrl</kbd><kbd>8</kbd></span> on a tool in the palette). Keys <span class="kc"><kbd>1</kbd></span>–<span class="kc"><kbd>8</kbd></span> run them over any 3D view.</p>
+<p>The favorites row has <strong>8 fixed slots</strong>, numbered 1–8. Drag any tile onto a slot (or press <span class="kc"><kbd>Ctrl</kbd><kbd>1</kbd></span>–<span class="kc"><kbd>Ctrl</kbd><kbd>8</kbd></span> on a tool in the palette to put it exactly in that slot). Keys <span class="kc"><kbd>1</kbd></span>–<span class="kc"><kbd>8</kbd></span> run them over any 3D view.</p>
 <ul>
 <li>In Edit Mode, <span class="kc"><kbd>1</kbd></span> <span class="kc"><kbd>2</kbd></span> <span class="kc"><kbd>3</kbd></span> stay vertex / edge / face; <span class="kc"><kbd>4</kbd></span>–<span class="kc"><kbd>8</kbd></span> run favorites. <strong>Favorites take 1/2/3 in Edit Mode</strong> changes that.</li>
 <li>Empty slots keep Blender's meaning for their key.</li>
 <li><strong>Favorite keys</strong> in <a href="preferences.html">Preferences</a>: <em>1–8 in the 3D view</em> (default), <em>Alt+1–8</em>, or <em>Only over the panel</em>.</li>
-<li>Drag a favorite to reorder it. <span class="kc"><kbd>Ctrl</kbd><kbd>LMB</kbd></span>, its ×, right-click or dragging it off the row removes it.</li>
-<li><strong>Save Favorites</strong> / <strong>Load Favorites</strong> write them to a file, to use on another computer or keep sets.</li>
+<li>Drag a favorite to another slot to move it. <span class="kc"><kbd>Ctrl</kbd><kbd>LMB</kbd></span>, its ×, right-click or dragging it off the row removes it.</li>
+<li>A slot keeps its number: removing a favorite leaves the slot empty, and no other key moves.</li>
+<li>A favorite whose tool isn't in this version (an old set, a file from a newer Mako) stays in its slot as a <strong>ghost</strong>: dim, it does nothing, and its key stays put. Right-click it to clear the slot.</li>
 </ul>
+<h2 id="favorite-sets"><a class="anchor" href="#favorite-sets" aria-hidden="true">#</a>Favorite sets</h2>
+<p>Hover the favorites row: a small pill shows the active set's name. Click it for the <strong>Favorite sets</strong> drawer.</p>
+<figure class="shot narrow"><a href="img/panel/drawer_favsets.png" class="zoom"><img alt="The Favorite sets drawer." src="img/panel/drawer_favsets.png" loading="lazy"></a><figcaption>Favorite sets: your sets with their tools' icons, Update, Save as new, Import, Export and Undo load.</figcaption></figure>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Do this</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Switch to a set</td>
+<td>Click it: its 8 tools go on 1–8</td>
+</tr>
+<tr>
+<td>Keep your changes in the set</td>
+<td><strong>Update</strong> saves 1–8 into the active set</td>
+</tr>
+<tr>
+<td>Make a new set</td>
+<td><strong>Save as new…</strong> saves 1–8 under a name</td>
+</tr>
+<tr>
+<td>Share sets</td>
+<td><strong>Export…</strong> writes your sets to a <code>.json</code>; <strong>Import…</strong> reads one (a name you already have gets “(2)”)</td>
+</tr>
+<tr>
+<td>Go back</td>
+<td><strong>Undo load</strong> brings back the favorites you had before the last load</td>
+</tr>
+<tr>
+<td>Rename, delete</td>
+<td>Right-click a set</td>
+</tr>
+<tr>
+<td>A set for Edit Mode</td>
+<td>Right-click a set › <strong>Edit Mode</strong>: it loads by itself when you enter Edit Mode, and your previous favorites come back when you leave it (changes you make meanwhile are kept)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Hard-surface</strong> and <strong>Retopo</strong> come built in. Sets are kept in Mako's settings file, so they survive updates.</p>
 <h2 id="workspace-profiles"><a class="anchor" href="#workspace-profiles" aria-hidden="true">#</a>Workspace profiles</h2>
-<p>One click sets your favorites, tab order, panel tone and Darkness, dock side and Maya-style keys for a kind of work. Open them from <em>More › Display › Profiles</em>, the About card, or the palette (“profile”).</p>
+<p>One click sets your favorite set, tab order, panel tone and Darkness, dock side and Maya-style keys for a kind of work. A profile points to a <a href="#favorite-sets">favorite set</a> by name (it doesn't keep its own copy of the 8), so updating the set updates every profile that uses it. Open profiles from <em>Display › Profiles</em>, the About card, or the palette (“profile”).</p>
 <div class="tw"><table>
 <thead>
 <tr>
 <th>Profile</th>
-<th>Favorites</th>
+<th>Favorite set</th>
 <th>Look</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><strong>Hard-surface</strong></td>
-<td>Smart Inset, Variable Bevel, Instant Cut, Multi-Cut, Panel Line, Support Loops, Weld, Check Mesh</td>
+<td><strong>Hard-surface</strong>: Smart Inset, Variable Bevel, Instant Cut, Multi-Cut, Panel Line, Support Loops, Weld, Check Mesh</td>
 <td>Black, docked right</td>
 </tr>
 <tr>
 <td><strong>Retopo</strong></td>
-<td>Quad Draw, Relax on Surface, Smart Retopo, Make Live, Stick to Surface, Symmetrize, Compare with Design, Check Mesh</td>
+<td><strong>Retopo</strong>: Quad Draw, Relax, Smart Retopo, Make Live, Stick, Auto Symmetry, Topo Guide, Check Mesh</td>
 <td>Graphite, docked left, Maya-style keys on</td>
-</tr>
-<tr>
-<td><strong>Sheet</strong></td>
-<td>Add Sheet, Edit Sheet, Sheet Real Length, Sheet Scale, Quad Draw, Cube, Ruler, Symmetrize</td>
-<td>Abyss, darker, docked right</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Save Current as Profile</strong> makes your own. <strong>Export Profiles</strong> / <strong>Import Profiles</strong> share a <code>.json</code> with your team: unknown values in a file are ignored, and tools your version doesn't have are skipped and reported.</p>
+<p><strong>Save Current as Profile</strong> makes your own (your current 1–8 become a set if they aren't one yet). <strong>Export Profiles</strong> / <strong>Import Profiles</strong> share a <code>.json</code> with your team: unknown values in a file are ignored, and tools your version doesn't have are skipped and reported.</p>
 <div class="tgrid">
 <ul class="tg">
 <li style="--cat:#3d7bff;--cat-l:#2563eb" data-op="modpro.profile_save"><span class="ticon sm"></span><div><b>Save Current as Profile</b><span>Save your current favorites, tab order, panel look and keys as a profile</span></div></li>
@@ -180,28 +217,29 @@
 <td>Ring menu: modes (Object, Edit, Sculpt…) — on by default; the ring has a <strong>Blender Menu</strong> item for Blender's own context menu</td>
 </tr>
 <tr>
-<td><span class="kc"><kbd>Shift</kbd><kbd>RMB</kbd></span></td>
-<td>Ring menu: tools (or <span class="kc"><kbd>Alt</kbd><kbd>RMB</kbd></span>, see <em>Tools with</em> in Preferences)</td>
+<td><span class="kc"><kbd>Alt</kbd><kbd>RMB</kbd></span></td>
+<td>Ring menu: tools (or <span class="kc"><kbd>Shift</kbd><kbd>RMB</kbd></span>, see <strong>Tool Ring Key</strong> in Preferences)</td>
 </tr>
 </tbody>
 </table></div>
-<p>Turn the ring menus off with <strong>Maya-style right-click menu</strong> in <a href="preferences.html">Preferences</a>.</p>
-<aside class="co co-planned" id="planned-smart_menu" data-planned="smart_menu"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 7.5V12l3 2"/></svg><b>Smart Menu</b> <span class="pill">Not in this version yet</span></div><p>A context-aware menu that offers the next likely tool for what's selected. This section is filled in when the feature ships.</p></aside>
+<p>Turn the ring menus off with <strong>Maya-Style Right-Click Menu</strong> in <a href="preferences.html">Preferences</a>.</p>
+<h2 id="smart-menu"><a class="anchor" href="#smart-menu" aria-hidden="true">#</a>Smart Menu</h2>
+<p><span class="kc"><kbd>Shift</kbd><kbd>Q</kbd></span> over the 3D view opens the <strong>Smart Menu</strong>: its first items follow the selection, the rest stays in place. It is also a tile in <em>Display › View</em>. See <a href="more-modules.html#tool-smart_menu">Smart Menu</a>.</p>
 <h2 id="tour-what-s-new-and-about"><a class="anchor" href="#tour-what-s-new-and-about" aria-hidden="true">#</a>Tour, What's new and About</h2>
 <ul>
 <li><strong>Tour</strong>: the four cards from the first run. <strong>What's new</strong>: after an update, one card lists the top changes.</li>
-<li>Click the <strong>MAKO</strong> wordmark in the panel header for the <strong>About</strong> card: What's new, Shortcut Sheet, Tour, Profiles, Check for Updates, Report a Bug.</li>
+<li>Click the <strong>MAKO Mesh</strong> wordmark in the panel header for the <strong>About</strong> card: <strong>What's New</strong>, <strong>Shortcut Sheet</strong>, <strong>Take the Tour</strong>, <strong>Profiles</strong>, <strong>Check for Updates</strong>, <strong>Report a Bug</strong> and <strong>Send Feedback</strong>.</li>
 </ul>
 <figure class="shot narrow"><a href="img/panel/about_card.png" class="zoom"><img alt="The About card." src="img/panel/about_card.png" loading="lazy"></a><figcaption>Click the wordmark: the About card.</figcaption></figure>
   </div>
   <nav class="pn"><a class="prev" href="bake-uv.html"><span>Previous</span>Bake &amp; UV</a><a class="next" href="preferences.html"><span>Next</span>Preferences</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.71.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.79.2 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
-    <p><a href="Mako-Mesh-Manual-0.71.0.pdf">Download as PDF</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
+    <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>
 </main>
-<aside class="toc"><p>On this page</p><ul><li><a href="#command-palette">Command palette</a></li><li><a href="#shortcut-sheet">Shortcut sheet</a></li><li><a href="#favorites-1-8">Favorites 1–8</a></li><li><a href="#workspace-profiles">Workspace profiles</a></li><li><a href="#pie-menu-and-ring-menus">Pie menu and ring menus</a></li><li><a href="#tour-what-s-new-and-about">Tour, What&#x27;s new and About</a></li></ul></aside>
+<aside class="toc"><p>On this page</p><ul><li><a href="#command-palette">Command palette</a></li><li><a href="#shortcut-sheet">Shortcut sheet</a></li><li><a href="#favorites-1-8">Favorites 1–8</a></li><li><a href="#favorite-sets">Favorite sets</a></li><li><a href="#workspace-profiles">Workspace profiles</a></li><li><a href="#pie-menu-and-ring-menus">Pie menu and ring menus</a></li><li><a href="#smart-menu">Smart Menu</a></li><li><a href="#tour-what-s-new-and-about">Tour, What&#x27;s new and About</a></li></ul></aside>
 </div>
 <div id="lb" class="lb" hidden><img alt=""></div>
 <script src="assets/search-index.js"></script>

@@ -8,18 +8,18 @@ summary: One click to a file that's right for Unity, Unreal, Godot, the web, a 3
 
 ## Export Ready
 
-*More › Finish › Export Ready* exports the selected parts (or everything visible). Cutters and other Mako helpers are left out, and modifiers are applied **in the file only** — your .blend keeps its History and live modifiers.
+The **Export** family of the **Finish** tab (**GLB**, **FBX Unity**, **FBX Unreal**, **OBJ**, **STL Print**, **USD Cage**, **Alembic Cage**) exports the selected parts (or everything visible). Cutters and other Mako helpers are left out, and modifiers are applied **in the file only** — your .blend keeps its History and live modifiers.
 
-:::tools section=acabamento groups="Export Ready"
+:::tools section=acabamento groups="Export"
 
 | Preset | Target |
 |---|---|
-| **GLB Web/Godot** | glTF binary for the web and Godot |
+| **GLB** | glTF binary for the web and Godot |
 | **FBX Unity** | FBX with Unity's axes and scale |
 | **FBX Unreal** | FBX with Unreal's axes and smoothing |
-| **STL 3D Print** | Millimeters, one closed mesh |
+| **STL Print** | Millimeters, one closed mesh |
 | **OBJ** | The universal format |
-| **USD Cage (film)** / **Alembic Cage** | The Subdivision cage with its creases, for film pipelines (below) |
+| **USD Cage** / **Alembic Cage** | The Subdivision cage with its creases, for film pipelines (below) |
 
 **Where files go:** `<blend folder>/export` when the .blend is saved; otherwise a *Mako Mesh Exports* folder in your Documents (or Downloads).
 
@@ -61,5 +61,5 @@ modpro.qc_load_profile
 | Target | Run first |
 |---|---|
 | A game engine | [Check Mesh](retopo.html#tool-check_mesh) or Studio QC (*Game prop*), then the FBX / GLB preset |
-| A 3D printer | **Scale Check**, then Check Mesh (open borders and self-intersections matter), then **STL 3D Print** |
+| A 3D printer | **Scale Check**, then Check Mesh (open borders and self-intersections matter), then **STL Print** |
 | A film pipeline | [Topology Guide](retopo.html#tool-topo_guide), Studio QC (*Film hero subD*), then **USD Cage** or **Alembic Cage** |

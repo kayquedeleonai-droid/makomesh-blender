@@ -18,8 +18,10 @@ Hold [[?]] or [[F1]] over a 3D view for the live [shortcut sheet](workflow.html#
 | [[Ctrl+Shift+Space]] | Classic search popup {op=modpro.tool_search key="Ctrl+Shift+Space"} |
 | [[Ctrl+Alt+Shift+Space]] | Show / hide the panel {op=modpro.panel_toggle key="Ctrl+Alt+Shift+Space"} |
 | [[Alt+Shift+A]] | Mako pie menu {op=wm.call_menu_pie key="Alt+Shift+A"} |
-| [[RMB]] / [[Shift+RMB]] | Ring menus: modes / tools (option; the tools modifier can be Alt) {op=modpro.marking_menu key="RMB"} |
-| [[']] · [[Shift+']] · [[Ctrl+']] | Sheet: hide here · depth · split editor {op=modpro.sheet_toggle key="'"} |
+| [[RMB]] / [[Alt+RMB]] | Ring menus: modes / tools (option; the tools key can be Shift+RMB) {op=modpro.marking_menu key="RMB"} |
+| [[Alt+Shift+R]] | Repeat Cut: the last Draw Cutter shape again under the mouse {op=modpro.draw_cutter_repeat key="Alt+Shift+R"} |
+| [[Shift+Q]] | Smart Menu |
+| [[Shift+Tab]] | Snapping on / off (Blender's key; the Pivot card's Snap button follows it) |
 | [[E]] · [[I]] · [[Ctrl+B]] *(Edit Mode)* | Extrude · Smart Inset · Bevel as History steps {op=modpro.step_drag key="Ctrl+B"} |
 | [[Alt+1]] / [[Alt+2]] / [[Alt+3]] | Smooth preview: cage / cage + smooth / smooth {op=modpro.smooth_preview key="Alt+3"} |
 | [[Page Up]] / [[Page Down]] | Smooth preview level {op=modpro.smooth_preview key="Page Up"} |
@@ -44,7 +46,10 @@ Blender 5.3's default keymap leaves [[Alt+Space]] free in the 3D View, Window an
 
 ## Maya-style keys
 
-*Measure › Maya Keys* (or **Use Maya-Style Keys** in the palette) switches on, in one click:
+:::tool modpro.maya_keys
+:::
+
+*Display › Maya Keys* (or search “maya” in the palette) switches on, in one click:
 
 - [[Q]] / [[W]] / [[E]] / [[R]]: Select / Move / Rotate / Scale tools (Object and Edit Mode)
 - [[1]] / [[2]] / [[3]]: smooth preview cage / cage + smooth / smooth
@@ -63,7 +68,7 @@ Maya® is a trademark of Autodesk, Inc. Mako Mesh is not affiliated with Autodes
 | Tool | Keys |
 |---|---|
 | [Quad Draw](retopo.html#tool-quad_draw) | Click dot · Shift+click quad · Shift+drag relax · Ctrl+click loop · Tab+drag strip · X symmetry · F patch · C contours · R R relax all · P plane / Live · RMB options |
-| [Draw Cutter](cuts.html#tool-draw_cutter) | B C P L / Tab shape · M or 1–4 mode · Shift square · Ctrl grid · T through · Wheel bevel · X Y Z mirror · A array |
+| [Draw Cutter](cuts.html#tool-draw_cutter) | B C P L / Tab shape · M or 1–6 mode · Shift square · Ctrl grid · T through · Wheel bevel · X Y Z mirror · A array |
 | [Smart Inset](smart-inset.html) | B / I region ↔ individual · O outset · E even · C overlap mode · Ctrl depth · Shift precise · type a value |
 | [Instant Cut](cuts.html#tool-instant_cut) | R / C / F or Tab shape · Ctrl square / round · Esc |
 | [Draw Shape](create.html#tool-draw_shape-poly-solid-mesh) | P R C N E S D G A L H F T shape · O curve / solid · X cut · M mirror · Ctrl grid · Shift 15° |
@@ -79,5 +84,4 @@ Maya® is a trademark of Autodesk, Inc. Mako Mesh is not affiliated with Autodes
 | Dynamic Duplicate | Drag place · Wheel count · Ctrl+Wheel linear / radial · click done · Esc |
 | Target Weld | Click a vertex then the target (or drag onto it) · RMB / Esc done |
 | Decal | Click a face · Wheel size · Ctrl+Wheel spin · RMB / Esc done |
-| [Sheet editor](sheet-rig.html#tool-sheet_edit) | Tab view · F flip · X remove · Wheel zoom · MMB pan · Enter · Esc |
 | Balloons | H hide / show (option) · drag the title to move · double-click the title to dock |

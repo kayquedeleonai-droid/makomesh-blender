@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.71.0</span>
+  <span class="ver">v0.79.2</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -45,7 +45,6 @@
 </ul></div>
 <div class="ng"><p>Retopology</p><ul>
 <li><a href="retopo.html"><i style="--c:#ff70d0;--cl:#e00097"></i>Retopo</a></li>
-<li><a href="sheet-rig.html"><i style="--c:#bbff51;--cl:#508400"></i>Sheet Rig</a></li>
 </ul></div>
 <div class="ng"><p>Pipeline</p><ul>
 <li><a href="export-qc.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Export &amp; Studio QC</a></li>
@@ -57,7 +56,7 @@
 <li><a href="keymaps.html" aria-current="page" class="on"><i style="--c:#3d7bff;--cl:#2563eb"></i>Keymaps</a></li>
 </ul></div>
 <div class="ng"><p>Reference</p><ul>
-<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>More Modules</a></li>
+<li><a href="more-modules.html"><i style="--c:#11dfff;--cl:#00a8c2"></i>Display, Library &amp; Extra Modules</a></li>
 <li><a href="troubleshooting.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Troubleshooting &amp; FAQ</a></li>
 <li><a href="changelog.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>Changelog</a></li>
 <li><a href="license.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>License &amp; Credits</a></li>
@@ -65,7 +64,7 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M15.5 15.5l6 6"/></svg><span>Mako Mesh 0.71.0 · Blender 4.2.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M15.5 15.5l6 6"/></svg><span>Mako Mesh 0.79.2 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Keymaps</h1>
     <p class="lede">Every key Mako adds, why it picked those keys, how to change them, and the Maya-style keys switch.</p>
   </div>
@@ -105,12 +104,20 @@
 <td>Mako pie menu</td>
 </tr>
 <tr>
-<td><span class="kc"><kbd>RMB</kbd></span> / <span class="kc"><kbd>Shift</kbd><kbd>RMB</kbd></span></td>
-<td>Ring menus: modes / tools (option; the tools modifier can be Alt)</td>
+<td><span class="kc"><kbd>RMB</kbd></span> / <span class="kc"><kbd>Alt</kbd><kbd>RMB</kbd></span></td>
+<td>Ring menus: modes / tools (option; the tools key can be Shift+RMB)</td>
 </tr>
 <tr>
-<td><span class="kc"><kbd>&#x27;</kbd></span> · <span class="kc"><kbd>Shift</kbd><kbd>&#x27;</kbd></span> · <span class="kc"><kbd>Ctrl</kbd><kbd>&#x27;</kbd></span></td>
-<td>Sheet: hide here · depth · split editor</td>
+<td><span class="kc"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>R</kbd></span></td>
+<td>Repeat Cut: the last Draw Cutter shape again under the mouse</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Shift</kbd><kbd>Q</kbd></span></td>
+<td>Smart Menu</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Shift</kbd><kbd>Tab</kbd></span></td>
+<td>Snapping on / off (Blender's key; the Pivot card's Snap button follows it)</td>
 </tr>
 <tr>
 <td><span class="kc"><kbd>E</kbd></span> · <span class="kc"><kbd>I</kbd></span> · <span class="kc"><kbd>Ctrl</kbd><kbd>B</kbd></span> <em>(Edit Mode)</em></td>
@@ -145,11 +152,16 @@
 <aside class="co co-tip"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z M9.5 19h5 M10.5 21.5h3"/></svg><b>Change a key</b></div><p><em>Preferences › Mako Mesh › Shortcuts</em> lists the main keys: click one, press the new key; the ✕ turns it off. For the others, use Blender's <em>Preferences › Keymap</em> and search for the tool's name.</p></aside>
 <h2 id="every-key-the-add-on-registers"><a class="anchor" href="#every-key-the-add-on-registers" aria-hidden="true">#</a>Every key the add-on registers</h2>
 <p>Generated from Blender's add-on keyconfig for this version:</p>
-<div class="tw"><table class="keymap"><thead><tr><th>Keymap</th><th>Keys</th><th>Runs</th></tr></thead><tbody><tr><td>3D View</td><td><span class="kc"><kbd>Ctrl</kbd><kbd>&#x27;</kbd></span></td><td><b>Edit Sheet</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>Alt</kbd><kbd>Space</kbd></span></td><td><b>Mako Command Palette</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>Space</kbd></span></td><td><b>Mako Panel</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>A</kbd></span></td><td><b>Mako pie menu</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></span></td><td><b>Search Mako Tools</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>Shift</kbd><kbd>&#x27;</kbd></span></td><td><b>Sheet Depth</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>?</kbd></span></td><td><b>Shortcut Sheet</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>F1</kbd></span></td><td><b>Shortcut Sheet</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>&#x27;</kbd></span></td><td><b>Show/Hide Sheet</b></td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>E</kbd></span></td><td><b>Drag Step</b> — Extrude as a History step</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>I</kbd></span></td><td><b>Drag Step</b> — Smart Inset as a History step</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Ctrl</kbd><kbd>B</kbd></span></td><td><b>Drag Step</b> — Bevel as a History step</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>RMB</kbd></span></td><td><b>Mako Menu (right click)</b> — Modes ring</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Shift</kbd><kbd>RMB</kbd></span></td><td><b>Mako Menu (right click)</b> — Tools ring</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Y</kbd></span></td><td><b>Re-enter Last Tool</b></td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Alt</kbd><kbd>1</kbd></span></td><td><b>Smooth Preview</b> — Cage (smooth preview off)</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Alt</kbd><kbd>2</kbd></span></td><td><b>Smooth Preview</b> — Cage + Smooth</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Alt</kbd><kbd>3</kbd></span></td><td><b>Smooth Preview</b> — Smooth</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Page Up</kbd></span></td><td><b>Smooth Preview</b> — More levels</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Page Down</kbd></span></td><td><b>Smooth Preview</b> — Fewer levels</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>B</kbd></span></td><td><b>Soft Select Radius</b></td></tr></tbody></table></div>
+<div class="tw"><table class="keymap"><thead><tr><th>Keymap</th><th>Keys</th><th>Runs</th></tr></thead><tbody><tr><td>3D View</td><td><span class="kc"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>Space</kbd></span></td><td><b>Mako Panel</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>A</kbd></span></td><td><b>Mako pie menu</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></span></td><td><b>Search Mako Tools</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>?</kbd></span></td><td><b>Shortcut Sheet</b></td></tr><tr><td>3D View</td><td><span class="kc"><kbd>F1</kbd></span></td><td><b>Shortcut Sheet</b></td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>R</kbd></span></td><td><b>Repeat Cut</b></td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Alt</kbd><kbd>1</kbd></span></td><td><b>Smooth Preview</b> — Cage (smooth preview off)</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Alt</kbd><kbd>2</kbd></span></td><td><b>Smooth Preview</b> — Cage + Smooth</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Alt</kbd><kbd>3</kbd></span></td><td><b>Smooth Preview</b> — Smooth</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Page Up</kbd></span></td><td><b>Smooth Preview</b> — More levels</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>Page Down</kbd></span></td><td><b>Smooth Preview</b> — Fewer levels</td></tr><tr><td>Mesh</td><td><span class="kc"><kbd>B</kbd></span></td><td><b>Soft Select Radius</b></td></tr></tbody></table></div>
 <h2 id="why-these-keys"><a class="anchor" href="#why-these-keys" aria-hidden="true">#</a>Why these keys</h2>
 <p>Blender 5.3's default keymap leaves <span class="kc"><kbd>Alt</kbd><kbd>Space</kbd></span> free in the 3D View, Window and Screen keymaps (<span class="kc"><kbd>Space</kbd></span> plays, <span class="kc"><kbd>Shift</kbd><kbd>Space</kbd></span> is the toolbar, <span class="kc"><kbd>Ctrl</kbd><kbd>Space</kbd></span> and <span class="kc"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Space</kbd></span> maximize the area). <span class="kc"><kbd>Shift</kbd><kbd>/</kbd></span> is free in the 3D View (<span class="kc"><kbd>/</kbd></span> is Local View). <span class="kc"><kbd>F1</kbd></span> opens the manual for the button under the mouse; over the viewport there's no button, and the 3D View keymap is asked before the Window keymap — so <span class="kc"><kbd>F1</kbd></span> over the viewport shows the sheet and <span class="kc"><kbd>F1</kbd></span> over a button still opens Blender's manual.</p>
 <h2 id="maya-style-keys"><a class="anchor" href="#maya-style-keys" aria-hidden="true">#</a>Maya-style keys</h2>
-<p><em>Measure › Maya Keys</em> (or <strong>Use Maya-Style Keys</strong> in the palette) switches on, in one click:</p>
+<section class="tool" id="tool-maya_keys" style="--cat:#11dfff;--cat-l:#00a8c2" data-op="modpro.maya_keys">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6h19v12h-19Z M6.5 15V9l2.75 3.5L12 9v6 M15 9.5h3 M15 12h3 M15 14.5h3"/></svg></span><div class="tt"><h3 id="maya-keys"><a class="anchor" href="#maya-keys" aria-hidden="true">#</a>Maya Keys</h3><p class="where">Display tab</p></div></header>
+<p class="what">Use Maya-style keys: Q/W/E/R tools, 1/2/3 smooth preview, Alt + mouse navigation, F frame selected. Revert puts your previous keys back</p>
+
+</section>
+<p><em>Display › Maya Keys</em> (or search “maya” in the palette) switches on, in one click:</p>
 <ul>
 <li><span class="kc"><kbd>Q</kbd></span> / <span class="kc"><kbd>W</kbd></span> / <span class="kc"><kbd>E</kbd></span> / <span class="kc"><kbd>R</kbd></span>: Select / Move / Rotate / Scale tools (Object and Edit Mode)</li>
 <li><span class="kc"><kbd>1</kbd></span> / <span class="kc"><kbd>2</kbd></span> / <span class="kc"><kbd>3</kbd></span>: smooth preview cage / cage + smooth / smooth</li>
@@ -174,7 +186,7 @@
 </tr>
 <tr>
 <td><a href="cuts.html#tool-draw_cutter">Draw Cutter</a></td>
-<td>B C P L / Tab shape · M or 1–4 mode · Shift square · Ctrl grid · T through · Wheel bevel · X Y Z mirror · A array</td>
+<td>B C P L / Tab shape · M or 1–6 mode · Shift square · Ctrl grid · T through · Wheel bevel · X Y Z mirror · A array</td>
 </tr>
 <tr>
 <td><a href="smart-inset.html">Smart Inset</a></td>
@@ -237,21 +249,17 @@
 <td>Click a face · Wheel size · Ctrl+Wheel spin · RMB / Esc done</td>
 </tr>
 <tr>
-<td><a href="sheet-rig.html#tool-sheet_edit">Sheet editor</a></td>
-<td>Tab view · F flip · X remove · Wheel zoom · MMB pan · Enter · Esc</td>
-</tr>
-<tr>
 <td>Balloons</td>
 <td>H hide / show (option) · drag the title to move · double-click the title to dock</td>
 </tr>
 </tbody>
 </table></div>
   </div>
-  <nav class="pn"><a class="prev" href="preferences.html"><span>Previous</span>Preferences</a><a class="next" href="more-modules.html"><span>Next</span>More Modules</a></nav>
+  <nav class="pn"><a class="prev" href="preferences.html"><span>Previous</span>Preferences</a><a class="next" href="more-modules.html"><span>Next</span>Display, Library &amp; Extra Modules</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.71.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.79.2 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
-    <p><a href="Mako-Mesh-Manual-0.71.0.pdf">Download as PDF</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
+    <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>
 </main>
 <aside class="toc"><p>On this page</p><ul><li><a href="#global-keys">Global keys</a></li><li><a href="#every-key-the-add-on-registers">Every key the add-on registers</a></li><li><a href="#why-these-keys">Why these keys</a></li><li><a href="#maya-style-keys">Maya-style keys</a></li><li><a href="#keys-inside-tools">Keys inside tools</a></li></ul></aside>

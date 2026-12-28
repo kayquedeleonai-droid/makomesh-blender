@@ -6,14 +6,11 @@ cat: edit
 summary: Extrude, inset and bevel as History steps, plus the fast mesh tools — Multi-Cut, Quick Loops, Bridge, Target Weld, Soft Select, Auto Symmetry and more.
 ---
 
-The **Edit** section (*More › Edit*) fills up when you [[Tab]] into Edit Mode on a mesh. Outside Edit Mode it shows **Edit Mesh** and a few tools that work on whole parts.
+The **Edit** tab (second row of tabs) fills up when you [[Tab]] into Edit Mode on a mesh: **Model**, **Cut & loops**, **Shape**, **Merge & clean**, **Edges**, **Symmetry**, **Parts** and **Live surface**. Outside Edit Mode it shows **Edit Mesh** and the tools that work on whole parts:
 
-:::tools
-modpro.edit_mesh
-modpro.split_loose
-:::
+:::tools section=editar
 
-![The Edit section in Edit Mode, all tools shown.](img/panel/tab_editar_all.png "More › Edit in Edit Mode, expanded."){.narrow}
+![The Edit tab in Edit Mode, all tools shown.](img/panel/tab_editar_all.png "Edit, in Edit Mode, expanded."){.narrow}
 
 ## Extrude, Inset, Bevel — as History steps
 
@@ -57,8 +54,8 @@ While dragging: [[Shift]] precise, [[Ctrl]] snap, click or [[Enter]] confirm, [[
 
 ## Build and weld faces
 
-:::tool modpro.bridge op=BRIDGE title="Bridge"
-**Bridge** in the main grid is Blender's Bridge Edge Loops as a History step. The **Bridge** tile under *New tools* adds segments, twist and smoothness.
+:::tool modpro.bridge
+Select two border loops (or faces to bridge around) and click **Bridge**. It is one History step: click it later to change **Cuts**, **Twist** and **Smooth**.
 :::
 
 :::tool modpro.append_polygon
@@ -68,6 +65,8 @@ While dragging: [[Shift]] precise, [[Ctrl]] snap, click or [[Enter]] confirm, [[
 :::
 
 ## Shape and symmetry
+
+The **Symmetry** family: **Auto Mirror** keeps the half facing the camera (or the bigger half), mirrors it and welds the seam in one History step; **+X → −X**, **+Y → −Y**, **+Z → −Z** and the reverse arrows copy one side of the mesh onto the other.
 
 :::tool modpro.dynamic_duplicate
 :::

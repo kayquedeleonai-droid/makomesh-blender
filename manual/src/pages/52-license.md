@@ -14,7 +14,7 @@ Mako Mesh's add-on code is free software under the **GNU General Public License,
 
 ## The name and logo
 
-“Mako Mesh”, “Mako” (for this product), the shark-fin logo, the fin + wordmark lockup and the app icon are trademarks. The [brand manual](../brand/index.html) shows how to use them. In short:
+“Mako Mesh”, “Mako” (for this product), the shark-fin logo, the fin + wordmark lockup and the app icon are trademarks. The brand manual shows how to use them. In short:
 
 - **Without asking:** reviews, tutorials, courses, videos and posts that name Mako Mesh and show its interface or logo as it appears in the add-on; truthful phrases like “Made with Mako Mesh” or “Presets for Mako Mesh”.
 - **Needs written permission:** using “Mako”, “Mako Mesh” or the logo in the name of your own product, add-on, course, channel, company or domain; merchandise; anything that suggests partnership or endorsement.

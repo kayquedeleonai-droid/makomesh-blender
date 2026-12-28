@@ -6,7 +6,7 @@ cat: retopo
 summary: From a dense sculpt, scan or boolean result to clean quads — by hand with Quad Draw, in one click with Auto Quads, or as a Subdivision-ready cage with Quad Cage. Then check it.
 ---
 
-![The Retopo tab.](img/panel/tab_retopo.png "Retopo: the three steps, then the automatic tools and the checks."){.narrow}
+![The Retopo tab.](img/panel/tab_retopo.png "Retopo: Draw by hand, Automatic, Check and Rig-ready."){.narrow}
 
 ## Pick your route
 
@@ -15,10 +15,10 @@ summary: From a dense sculpt, scan or boolean result to clean quads — by hand 
 | A sculpt, a scan or an AI mesh, and you want control of every loop | [Make Live](#tool-make_live) → [Quad Draw](#tool-quad_draw) |
 | The same, and you want it done now | [Auto Quads](#tool-auto_quads) (your Quad Draw strokes can guide it) |
 | A hard-surface part made with cuts, to subdivide | [Quad Cage](#tool-quad_cage) |
-| A model sheet and no sculpt yet | [Quad Draw on a plane](#quad-draw-without-a-sculpt) over the [Sheet Rig](sheet-rig.html) |
+| No sculpt yet, only an idea or a reference | [Quad Draw on a plane](#quad-draw-without-a-sculpt) |
 | A design you want rebuilt as even quads | [Smart Retopo](#tool-smart_retopo) |
 
-Finish every route with [Topology Guide](#tool-topo_guide) and [Check Mesh](#tool-check_mesh).
+Finish every route with [Topo Guide](#tool-topo_guide) and [Check Mesh](#tool-check_mesh).
 
 ## 1 · The surface to draw on
 
@@ -33,7 +33,7 @@ The live part gets a light tint. Its wireframe follows **Live Wireframe**: Auto 
 | Keys | What they do |
 |---|---|
 | [[LMB]] | Place a dot · drag a vertex or an edge (it welds on release) |
-| [[Shift+LMB]] | Fill a quad from the nearest points; by an open corner it completes the square |
+| [[Shift]] (hover) · [[Shift+LMB]] | Smart fill: holding [[Shift]] previews exactly the quad that will be made under the cursor, reusing border edges and dots, continuing strips and filling gaps and holes (a triangle only where no quad fits, never overlapping); click makes it · [[Shift+Wheel]] tries the next candidate. Works with symmetry |
 | [[Shift]] + drag | Relax brush (pen pressure works) · [[M]] cycles the relax mode: Auto-Lock, Interior, Border, All |
 | [[Shift]] + [[MMB]] drag | Relax only the selection |
 | [[Ctrl+LMB]] | Insert an edge loop at the cursor (previewed) · by the border: extend |
@@ -54,13 +54,9 @@ The live part gets a light tint. Its wireframe follows **Live Wireframe**: Auto 
 The corner of the view counts faces, triangles, n-gons and poles live, and marks them on the mesh.
 :::
 
-:::planned id=quaddraw_smart_fill title="Quad Draw: smart Shift fill"
-[[Shift+LMB]] that guesses the best quad from more than the nearest points. This section is filled in when the feature ships.
-:::
-
 ### Quad Draw without a sculpt
 
-With no Live part, Quad Draw draws on a plane facing the view through the 3D cursor — poly-by-poly modeling over a model sheet. [[P]] switches between plane and Live surface. In the front view block the outline, then go to the side view and drag points: they keep the depth they had. [[D]] locks the depth.
+With no Live part, Quad Draw draws on a plane facing the view through the 3D cursor — poly-by-poly modeling from scratch. [[P]] switches between plane and Live surface. In the front view block the outline, then go to the side view and drag points: they keep the depth they had. [[D]] locks the depth.
 
 ### Contours: a limb in one go
 
