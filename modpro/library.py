@@ -1,3 +1,7 @@
+# Mako Mesh — Library (materials, parts, kits) and panel helpers: search, favorites, focus
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Library (materials, parts, your own kits) + panel helpers: tool search, favourites, section focus."""
 
 import json
@@ -12,7 +16,6 @@ from mathutils import Vector
 LIB_DIR = os.path.join(os.path.dirname(__file__), "library")
 _thumbs = None          # shipped thumbnails
 _kit_thumbs = None      # user kit thumbnails (reloaded when kits change)
-_kit_cache = []
 
 
 # ---------------------------------------------------------------------------
@@ -354,7 +357,6 @@ def list_kits():
 
 
 def kit_thumb(name):
-    global _kit_thumbs
     if _kit_thumbs is None:
         return 0
     if name not in _kit_thumbs:
@@ -568,13 +570,13 @@ def registry():
     part_kinds = {PARTS[k][1] for k, _t, _i in CREATE_PARTS}
     for kind, text, ic in UI.MESH_BUTTONS + UI.DETAIL_BUTTONS:
         add(text, "Create", ic, "modpro.add", {"kind": kind})
-        if kind in part_kinds:          # 0.79: Create › Parts adds them through lib_part (M sizes, head, shaft)
+        if kind in part_kinds:          # Create › Parts adds them through lib_part (M sizes, head, shaft)
             hidden.add(fav_key("modpro.add", {"kind": kind}))
     for kind, text, ic in getattr(UI, "CURVE_BUTTONS", []):
         add(text + " Curve", "Curves", ic, "modpro.add", {"kind": kind})
     for idname, text, ic, props in UI.EDIT_TOOLS:
         add(text, "Edit", ic, idname, props)
-    for key, text, ic in CREATE_PARTS:            # 0.79: the one home of the parts is Create › Parts
+    for key, text, ic in CREATE_PARTS:            # the one home of the parts is Create › Parts
         add(text, "Create", ic, "modpro.lib_part", create_part_props(key))
     for key, (label, _k, _p, _m, _g) in PARTS.items():
         # the Library › Parts keys stay registered (old favorites and shortcuts keep running) but search shows
@@ -584,7 +586,7 @@ def registry():
             hidden.add(fav_key("modpro.lib_part", {"key": key}))
     for key, (label, *_r) in MATERIALS.items():
         add("Material: " + label, "Library · Materials", "lib_materials", "modpro.lib_material", {"key": key})
-    # every other ModPro operator that runs without settings
+    # every other Mako operator that runs without settings
     for name in dir(bpy.ops.modpro):
         idname = "modpro." + name
         if any(e[4] == idname for e in out):
@@ -696,7 +698,7 @@ def fav_key(idname, props):
 
 
 # tools merged into another one: an old favourite of the first opens the second
-FAV_ALIASES = {'modpro.step|{"op": "BRIDGE"}': "modpro.bridge"}     # Quick Bridge → Bridge (0.83)
+FAV_ALIASES = {'modpro.step|{"op": "BRIDGE"}': "modpro.bridge"}     # Quick Bridge → Bridge
 
 
 def _split_key(key):
@@ -1054,7 +1056,7 @@ class MODPRO_OT_focus_section(bpy.types.Operator):
 
 
 # ---------------------------------------------------------------------------
-# Black theme (the look of the ModPro concept), optional
+# Black theme, optional
 # ---------------------------------------------------------------------------
 
 def _set(obj, name, rgb, a=1.0):
@@ -1070,42 +1072,6 @@ def _set(obj, name, rgb, a=1.0):
 def _hex(h):
     h = h.lstrip("#")
     return tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))   # theme colours are sRGB
-
-
-def apply_black_theme(theme):
-    BG, PANEL, CARD, LINE = _hex("050506"), _hex("0d0e10"), _hex("1a1c20"), _hex("2c3036")
-    TXT, MUTED, ACC = _hex("ececee"), _hex("9ea4ad"), _hex("4c8dff")
-    ui = theme.user_interface
-    for n in ("panel_back", "panel_sub_back"):
-        _set(ui, n, PANEL)
-    _set(ui, "panel_header", BG)
-    _set(ui, "panel_outline", LINE)
-    _set(ui, "panel_title", TXT)
-    _set(ui, "panel_text", TXT)
-    _set(ui, "editor_border", BG)
-    for n in [p.identifier for p in ui.bl_rna.properties if p.identifier.startswith("wcol_")]:
-        w = getattr(ui, n)
-        _set(w, "inner", BG if n in {"wcol_box", "wcol_menu_back", "wcol_tooltip"} else CARD)
-        _set(w, "inner_sel", ACC)
-        _set(w, "outline", LINE)
-        _set(w, "text", TXT if n != "wcol_box" else MUTED)
-        _set(w, "text_sel", (1, 1, 1))
-        if n in {"wcol_numslider", "wcol_progress"}:
-            _set(w, "item", ACC)
-        if hasattr(w, "show_shaded"):
-            w.show_shaded = False
-    for p in theme.bl_rna.properties:
-        sp = getattr(getattr(theme, p.identifier, None), "space", None)
-        if sp is None:
-            continue
-        _set(sp, "back", BG)
-        _set(sp, "header", BG)
-        _set(sp, "text", MUTED)
-        _set(sp, "text_hi", TXT)
-        g = getattr(sp, "gradients", None)
-        if g is not None:
-            _set(g, "high_gradient", _hex("1b1d21"))
-            _set(g, "gradient", _hex("08090a"))
 
 
 class MODPRO_OT_black_theme(bpy.types.Operator):

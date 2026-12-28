@@ -1,3 +1,7 @@
+# Mako Mesh — Instant Cut: draw a rectangle, circle or freehand shape and it is cut right away
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Instant Cut (SpeedCut-like): draw a rectangle, a circle or a freehand shape over a part and it is cut right away.
 
 The shape is pushed through the part along the view (the cutter is a prism that follows the view's perspective) and

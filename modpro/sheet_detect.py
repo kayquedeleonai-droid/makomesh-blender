@@ -1,3 +1,7 @@
+# Mako Mesh — Sheet Rig: find the separate drawings on a model sheet
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Mako Sheet Rig: find the separate drawings (front, side, top...) on a model sheet.
 
 Pure numpy (no scipy: Blender ships numpy only). Steps:

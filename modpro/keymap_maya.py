@@ -1,3 +1,7 @@
+# Mako Mesh — Maya-style keys: set up in one click, undone in one click
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Use Maya-style keys: one click to set up the keys a Maya modeler expects, and one click to go back.
 
 What it changes (MAYA_CHANGES, shown in the operator's report and tooltip):

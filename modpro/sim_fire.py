@@ -1,3 +1,7 @@
+# Mako Mesh — Fire and smoke: looks, quality levels, background bake, mesh conversion
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Fire & smoke: ready-made looks, quality levels, background bake with cache next to the .blend,
 and smoke/fire turned into a mesh."""
 

@@ -1,3 +1,7 @@
+# Mako Mesh — Auto UV, UV checker, Bake High to Low, Studio Light
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Auto UV, UV checker, Bake High → Low, Studio Light."""
 import math
 import os
@@ -13,10 +17,6 @@ UV_METHODS = [
     ('SMART', "Smart", "Smart UV Project: islands by angle, good for hard-surface parts"),
     ('BOX', "Box", "Box projection in real size: tiling textures (wood, metal, concrete) line up across parts"),
 ]
-
-
-def _mesh_area_3d(me):
-    return sum(p.area for p in me.polygons)
 
 
 def texel_scale(obj, uv_layer, density, tex_size):

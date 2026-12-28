@@ -1,21 +1,26 @@
-"""Historico editavel por peca.
+# Mako Mesh — Editable History per part (steps, rebuild, manual edits)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Editable History per part.
 
-Cada acao de geometria vira um passo guardado no objeto (acao + parametros +
-onde foi aplicada). Mudar qualquer passo refaz a peca desde a base.
+Every geometry action becomes a step stored on the object (action + parameters +
+where it was applied). Changing any step rebuilds the part from its base.
 
-Onde o passo foi aplicado e lembrado de dois jeitos: pelo numero do elemento
-(quando a malha antes do passo tem a mesma quantidade de elementos) e pela
-posicao/direcao relativa a caixa da peca (quando um passo anterior mudou a
-quantidade). Se nao der para achar, o passo fica marcado em vermelho e e pulado.
+Where a step was applied is remembered two ways: by element index
+(when the mesh before the step has the same element count) and by
+position/direction relative to the part's bounding box (when an earlier step changed
+the count). If it cannot be found, the step is marked red and skipped.
 
-Edicoes feitas a mao entram sozinhas no historico:
-- mexeu so na posicao dos vertices -> passo "Edicao manual (posicao)"
-- mudou a topologia (apagou, faca, loop cut...) -> passo "Edicao manual (topologia)",
-  que vira a nova base: os passos de antes ficam travados.
+Edits made by hand enter the History on their own:
+- only vertex positions moved -> a "Manual edit (position)" step
+- the topology changed (delete, knife, loop cut...) -> a "Manual edit (topology)" step,
+  which becomes the new base: the steps before it are locked.
 """
 
 import base64
 import json
+import time
 import zlib
 from math import pi, radians
 
@@ -30,10 +35,13 @@ from . import stepkinds as _SK   # new step kinds (Variable Bevel, Clean + Bevel
 
 _guard = False
 TMP_NAME = "Mako_tmp"
+REPLAY_HOOKS = []       # fn(part): called after a part was rebuilt (shared steps pass their values on: histx)
+MENU_HOOKS = []         # fn(layout, context, part, step index): more items in the step's right-click menu
+SYNC_EXTRA = []         # step properties beside the values that linked duplicates (Alt+D) keep too ("link")
 
 
 # ---------------------------------------------------------------------------
-# Propriedades
+# Properties
 # ---------------------------------------------------------------------------
 
 def _step_upd(self, context):
@@ -192,7 +200,7 @@ class ModProHistory(bpy.types.PropertyGroup):
 
 
 # ---------------------------------------------------------------------------
-# Utilidades
+# Utilities
 # ---------------------------------------------------------------------------
 
 def hist(obj):
@@ -323,7 +331,7 @@ def _r(v):
 
 
 def capture(bm):
-    """Guarda onde esta a selecao: posicao exata, posicao relativa a caixa e direcao.
+    """Store where the selection is: exact position, position relative to the box, and direction.
     Everything selected is stored as one flag (a step on a whole 25k-face part stays a few bytes)."""
     n = [len(bm.verts), len(bm.edges), len(bm.faces)]
     if n[0] and all(v.select for v in bm.verts) and all(e.select for e in bm.edges) and \
@@ -349,7 +357,7 @@ def capture(bm):
 
 
 def _match(items, recs, key_fn, extra_fn, lo, size, normalized, tol):
-    """Para cada registro acha o elemento atual mais proximo (posicao + direcao)."""
+    """For each record, find the nearest current element (position + direction)."""
     if not recs:
         return []
     kd = kdtree.KDTree(len(items))
@@ -411,9 +419,35 @@ def _arrays(bm):
         me.clear_geometry()
 
 
+BRUTE_MAX = 3_000_000      # records x elements up to which the 8 nearest are found with numpy (no KD tree to build)
+
+
+def _nearest8(P, T):
+    """For each target row of T: up to 8 (index, distance) of the closest rows of P, nearest first (ties by index).
+    Done with numpy in blocks: for the few records a step usually has, building a KD tree of every element in
+    Python cost more than the whole search."""
+    import numpy as np
+    n = len(P)
+    k = min(8, n)
+    out = []
+    blk = max(1, 400_000 // max(n, 1))
+    for a in range(0, len(T), blk):
+        d = ((P[None, :, :] - T[a:a + blk, None, :]) ** 2).sum(2)          # (rows, n) squared distances
+        if k < n:
+            part = np.argpartition(d, k - 1, axis=1)[:, :k]
+        else:
+            part = np.broadcast_to(np.arange(n), (len(d), n))
+        pd = np.take_along_axis(d, part, 1)
+        order = np.lexsort((part, pd), axis=1)
+        part = np.take_along_axis(part, order, 1)
+        pd = np.sqrt(np.take_along_axis(pd, order, 1))
+        out.extend(zip(part.tolist(), pd.tolist()))
+    return out
+
+
 def _match_np(pts, recs, extra, normalized, lo, size, tol):
-    """_match on numpy arrays (a KD tree of the places): for each record the closest free element among its 8
-    nearest, by distance + extra (normal / direction). Returns element indices or None."""
+    """_match on numpy arrays: for each record the closest free element among its 8 nearest, by distance + extra
+    (normal / direction). Returns element indices or None. Few records: a direct numpy search; many: a KD tree."""
     import numpy as np
     if not recs:
         return []
@@ -421,6 +455,28 @@ def _match_np(pts, recs, extra, normalized, lo, size, tol):
     if not n:
         return None
     P = np.round((pts - lo) / size, 6) if normalized else pts
+    if len(recs) * n <= BRUTE_MAX:
+        T = np.array([r[3:6] if normalized else r[0:3] for r in recs], np.float64)
+        P = np.asarray(P, np.float64)
+        # only elements within tol of the records' box can be picked (score = distance + a positive extra): the
+        # 8 nearest of those that could be picked are the same as among all of them
+        keep = np.flatnonzero(((P >= T.min(0) - tol) & (P <= T.max(0) + tol)).all(1))
+        if not len(keep):
+            return None
+        used, out = set(), []
+        for r, (idx, dist) in zip(recs, _nearest8(P[keep], T)):
+            best, bs = None, 9e9
+            for i, dd in zip(keep[idx].tolist(), dist):
+                if i in used:
+                    continue
+                score = dd + extra(i, r)
+                if score < bs:
+                    best, bs = i, score
+            if best is None or bs > tol:
+                return None
+            used.add(best)
+            out.append(best)
+        return out
     kd = kdtree.KDTree(n)
     for i, c in enumerate(P.tolist()):
         kd.insert(c, i)
@@ -472,19 +528,17 @@ def restore(bm, packed, out=None, need=None):
     edir = co[ev[:, 1]] - co[ev[:, 0]] if len(ev) else np.zeros((0, 3))
     elen = np.sqrt((edir ** 2).sum(1)) if len(ev) else np.zeros(0)
 
-    fnl = fn.tolist()
-    eul = (np.abs(edir) / np.maximum(elen, 1e-30)[:, None]).tolist() if len(ev) else []
-    ell = elen.tolist()
+    eu = np.abs(edir) / np.maximum(elen, 1e-30)[:, None] if len(ev) else np.zeros((0, 3))
 
-    def face_extra(i, r):
-        n = fnl[i]
-        return 0.5 * (1 - (n[0] * r[6] + n[1] * r[7] + n[2] * r[8]))
+    def face_extra(i, r):                  # read element by element: only the few candidates are looked at
+        n = fn[i]
+        return 0.5 * (1 - (float(n[0]) * r[6] + float(n[1]) * r[7] + float(n[2]) * r[8]))
 
     def edge_extra(i, r):
-        if ell[i] <= 0:
+        if elen[i] <= 0:
             return 0.3
-        u = eul[i]
-        return 0.3 * max(0.0, 1 - (u[0] * r[6] + u[1] * r[7] + u[2] * r[8]))
+        u = eu[i]
+        return 0.3 * max(0.0, 1 - (float(u[0]) * r[6] + float(u[1]) * r[7] + float(u[2]) * r[8]))
 
     diag = max(float(np.sqrt((size ** 2).sum())), 1e-6)
     tight = diag * 1e-4
@@ -501,8 +555,8 @@ def restore(bm, packed, out=None, need=None):
     flush = False
     passes = [(False, None)] + [(True, m) for m in mains]
     for (normalized, main), (tf, te, tv) in zip(passes, [(tight, tight, tight)] + [(0.35, 0.3, 0.2)] * len(mains)):
-        # posicao exata: restaura tudo (faces, arestas e vertices marcados)
-        # posicao relativa: so o principal (o que o passo usa)
+        # exact position: restore everything (marked faces, edges and vertices)
+        # relative position: only the main one (what the step uses)
         faces = _match_np(fc, d["f"], face_extra, normalized, lo, size, tf) \
             if (not normalized or main == "f") else []
         if faces is None:
@@ -529,7 +583,7 @@ def restore(bm, packed, out=None, need=None):
         sel = ([i for i, f in enumerate(bm.faces) if all(e in es for e in f.edges)], sel[1], sel[2])
     if out is not None:
         out[:] = [list(sel[0]), list(sel[1]), list(sel[2])]
-    return _select_idx(bm, *sel)
+    return _select_idx(bm, *sel, clear=False)         # everything was deselected above
 
 
 def _select_idx(bm, fi, ei, vi, clear=True):
@@ -558,7 +612,7 @@ def _select_idx(bm, fi, ei, vi, clear=True):
 
 
 # ---------------------------------------------------------------------------
-# Reconstrucao
+# Rebuild
 # ---------------------------------------------------------------------------
 
 def last_checkpoint(h):
@@ -588,7 +642,72 @@ def _base_bm(obj):
     return bm
 
 
-_prefix = {}        # part -> (key, step index, bmesh): the part as it is just before its selected step
+# The per-step cache: the part as it is just before step i, for every step a rebuild went through, keyed by
+# everything that made it (the start of the History and every earlier step's values), least recently used first.
+# (part pointer, key) -> Snap. A rebuild starts from the latest state it finds, so changing any step only runs
+# that step and the ones after it; going back to values seen before (undo a drag, the timeline, the ghost
+# preview, turning a step off and on) costs almost nothing.
+from collections import OrderedDict
+
+_prefix = OrderedDict()
+SNAP_BUDGET_MB = 256            # estimated memory the cache may hold (oldest states go first)
+SNAP_MAX_VERTS = 200000         # heavier parts are not cached
+SNAP_DENSE_MB = 1.0             # parts lighter than this keep the state before every step
+SNAP_SPARSE_N = 6               # heavier ones: about this many states along the History (+ the picked step's)
+_snap_used = [0.0]              # estimated MB held now
+_fx_ran = {}                    # part -> {step index: key through it} of the last full run of steps with effects
+rollback = {}                   # part -> (step index, time): while a value is dragged on a heavy part, the part
+                                # shows only up to that step (the later ones are rebuilt once, on release; a
+                                # rollback left behind for 10 s by a drag that never ended is ignored)
+stats = {"hit": 0, "miss": 0, "steps_run": 0, "resumed_at": -1}
+
+# steps whose result is the mesh only: anything else (modifiers they set on the part: Sharpen, Variable Bevel,
+# Clean + Bevel, Boolean Cleanup, a kind added later) is only skipped by the cache when it last ran with the
+# same earlier steps and values (else its modifiers could be left as another value made them)
+PURE_OPS = {'MOVE', 'CHECKPOINT', 'EXTRUDE', 'INSET', 'SMART_INSET', 'BEVEL', 'PANEL_LINE', 'CIRCLE', 'HOLE',
+            'FLATTEN', 'STRAIGHTEN', 'RELAX', 'SUBDIVIDE', 'MERGE', 'BRIDGE', 'GRID_FILL', 'FILL', 'DISSOLVE',
+            'QUADS', 'MARK', 'SYMMETRIZE', 'CLEANUP', 'SUPPORT', 'CIRCULARIZE', 'SPIN', 'BEND', 'SMOOTH_SUB',
+            'EDGE_FLOW', 'MM_WIDTH', 'MM_FILLET', 'MM_CHAMFER', 'MM_UNCHAMFER', 'BLEND_UNION'}
+
+
+class _Snap:
+    __slots__ = ("i", "bm", "det", "sel", "flags", "mb")
+
+    def __init__(self, i, bm, det, flags):
+        self.i, self.bm, self.det, self.sel, self.flags = i, bm, det, None, flags
+        # ~ bytes of a BMesh copy (measured: 5.4 MB for 5.4k faces with a UV map): points 120, edges 150, faces
+        # 130, corners (about 2 per edge) 110
+        self.mb = (len(bm.verts) * 120 + len(bm.edges) * 370 + len(bm.faces) * 130) / 1e6
+
+
+def _snap_put(ptr, key, snap):
+    k = (ptr, key)
+    old = _prefix.pop(k, None)
+    if old is not None:
+        _snap_used[0] -= old.mb
+        if old.bm is not snap.bm:
+            old.bm.free()
+    if snap.mb > SNAP_BUDGET_MB / 4:
+        return None                     # too big to keep: the caller frees it
+    _prefix[k] = snap
+    _snap_used[0] += snap.mb
+    while _snap_used[0] > SNAP_BUDGET_MB and len(_prefix) > 1:
+        _k, old = _prefix.popitem(last=False)
+        _snap_used[0] -= old.mb
+        old.bm.free()
+    return snap
+
+
+def _snap_get(ptr, key):
+    snap = _prefix.get((ptr, key))
+    if snap is not None:
+        _prefix.move_to_end((ptr, key))
+    return snap
+
+
+def cache_info():
+    """(states held, estimated MB) of the per-step cache."""
+    return len(_prefix), round(max(_snap_used[0], 0.0), 1)
 _failed = {}        # part -> {step index}: skipped steps whose elements were found but the action failed there
 
 
@@ -626,10 +745,17 @@ def _step_key(st):
 
 
 def clear_cache(obj=None):
-    for k in ([obj.as_pointer()] if obj is not None else list(_prefix)):
-        c = _prefix.pop(k, None)
-        if c is not None:
-            c[2].free()
+    ptr = obj.as_pointer() if obj is not None else None
+    for k in [k for k in _prefix if ptr is None or k[0] == ptr]:
+        c = _prefix.pop(k)
+        _snap_used[0] -= c.mb
+        c.bm.free()
+    if ptr is None:
+        _fx_ran.clear()
+        rollback.clear()
+        _snap_used[0] = 0.0
+    else:
+        _fx_ran.pop(ptr, None)
 
 
 def _start_key(obj, h, ck):
@@ -729,11 +855,12 @@ def canonical_order(bm):
         q = np.round(co * 1e4)
         nb = np.zeros((nv, 3))
         deg = np.zeros(nv)
-        if ne:
-            np.add.at(nb, ev[:, 0], co[ev[:, 1]])
-            np.add.at(nb, ev[:, 1], co[ev[:, 0]])
-            np.add.at(deg, ev[:, 0], 1)
-            np.add.at(deg, ev[:, 1], 1)
+        if ne:                              # (bincount: the same sums as np.add.at, ten times faster)
+            both = np.concatenate((ev[:, 0], ev[:, 1]))
+            other = np.concatenate((co[ev[:, 1]], co[ev[:, 0]]))
+            for c in range(3):
+                nb[:, c] = np.bincount(both, other[:, c], nv)
+            deg = np.bincount(both, None, nv).astype(np.float64)
         nbq = np.round(nb / np.maximum(deg, 1)[:, None] * 1e4)
         vo = np.lexsort((nbq[:, 2], nbq[:, 1], nbq[:, 0], deg, q[:, 2], q[:, 1], q[:, 0], ids('POINT', nv)))
         vrank = np.empty(nv, np.int64)
@@ -780,26 +907,47 @@ def canonical_order(bm):
 
 
 def replay_to_bm(obj, upto=None):
-    """Rebuild the part from its base (or the last manual topology edit). While a step's value is dragged only
-    that step and the ones after it run: the part as it was just before the selected step is kept in memory,
-    keyed by everything that made it (the start mesh and every earlier step's values)."""
+    """Rebuild the part from its base (or the last manual topology edit). It starts from the latest state of the
+    per-step cache that still holds (the start mesh and every earlier step's values unchanged), so only the steps
+    after it run. upto: stop after that many steps (the ghost preview, the timeline, Bake up to Here)."""
     h = hist(obj)
+    ptr = obj.as_pointer()
     ck = last_checkpoint(h)
     begin = ck + 1 if ck >= 0 else 0
     end = len(h.steps) if upto is None else min(upto, len(h.steps))
-    use_cache = upto is None and begin < end
-    keys, start, bm = [], begin, None
-    fresh_copy = False
-    if use_cache:
-        run = hash(("mako", _start_key(obj, h, ck), begin))
-        for i in range(begin, end):
-            run = hash((run, _step_key(h.steps[i])))
-            keys.append(run)
-        c = _prefix.get(obj.as_pointer())
-        if c is not None and begin < c[1] <= end and keys[c[1] - begin - 1] == c[0]:
-            bm = c[2].copy()                # the base is not even built: the cached part replaces it
-            start = c[1]
-            fresh_copy = True
+    rb = rollback.get(ptr) if upto is None else None
+    if rb is not None and begin <= rb[0] < end and time.time() - rb[1] < 10.0:
+        end = rb[0] + 1                 # a value dragged on a heavy part: up to that step only, for now
+    keys = []                           # keys[i - begin]: everything up to and with step i
+    run = hash(("mako", _start_key(obj, h, ck), begin))
+    for i in range(begin, end):
+        run = hash((run, _step_key(h.steps[i])))
+        keys.append(run)
+    small = True
+    bm, start, cur = None, begin, None
+    fx = _fx_ran.get(ptr, {})
+    if begin < end:
+        # the latest cached state (just before step i) that still holds; steps with effects outside the mesh
+        # are only skipped if they last ran with these very values (else start before them)
+        lim = end
+        for j in range(begin, end):
+            st = h.steps[j]
+            if st.enabled and st.op not in PURE_OPS and fx.get(j) != keys[j - begin]:
+                lim = j
+                break
+        for i in range(lim, begin, -1):
+            c = _snap_get(ptr, keys[i - begin - 1])
+            if c is not None and c.i == i and (c.det or i == end):
+                cur = c
+                start = i
+                bm = c.bm.copy()        # the base is not even built: the cached part replaces it
+                for j, (b, f) in zip(range(begin, i), c.flags):
+                    if h.steps[j].broken != b:
+                        h.steps[j].broken = b
+                    _set_failed(obj, j, f)
+                break
+    stats["resumed_at"] = start if cur is not None else -1
+    stats["hit" if cur is not None else "miss"] += 1
     if bm is None:
         if ck >= 0:
             bm = bmesh.new()
@@ -808,39 +956,49 @@ def replay_to_bm(obj, upto=None):
             bm = _base_bm(obj)
             if bm is None:
                 return None
-    snap = h.active if use_cache and begin < h.active < end and len(bm.verts) <= 200000 else None
+    small = len(bm.verts) <= SNAP_MAX_VERTS
+    # a light part keeps the state before every step; a heavy one (> SNAP_DENSE_MB a state) one every few steps,
+    # the picked step's and the finished part: a few edits' worth of states fit in the budget instead of one
+    dense = (len(bm.verts) * 120 + len(bm.edges) * 370 + len(bm.faces) * 130) / 1e6 <= SNAP_DENSE_MB
+    every = 1 if dense else max(2, -(-(end - begin) // SNAP_SPARSE_N))
     det = True                      # the elements are in an order that depends only on the History
     last_on = max((i for i in range(start, end) if h.steps[i].enabled and h.steps[i].op != 'CHECKPOINT'),
                   default=-1)
+    act = h.active
+    failed = _failed.get(ptr, set())
     for i in range(start, end):
         st = h.steps[i]
         on = st.enabled and st.op != 'CHECKPOINT'
-        sort = not det and (on or i == snap)
+        sort = not det and (on or i == act)
         if sort:
             canonical_order(bm)         # every step starts from the same mesh in the same order on every rebuild
             drop_numbers(bm)
             det = True
-        if sort or i > start or (start > begin and not fresh_copy):
+        if i > start:
             nb = bm.copy()              # packed copy: elements in a fixed order, the links around each element
-            bm.free()                   # rebuilt in that order (a sort in place keeps the old ones, and a step's
-            bm = nb                     # deletions leave holes the next step would refill in another order): a
-                                        # rebuild from the cache and a full one run every step on the same mesh
-        if i == snap:
-            c = _prefix.get(obj.as_pointer())
-            if c is None or c[1] != i or c[0] != keys[i - begin - 1]:
-                clear_cache(obj)
-                if len(_prefix) > 32:
-                    clear_cache()
-                # stored with its selection: steps without a place of their own (To Chamfer…) use it
-                _prefix[obj.as_pointer()] = (keys[i - begin - 1], i, bm.copy(), None)
+            # rebuilt in that order (a sort in place keeps the old ones, and a step's deletions leave holes the next
+            # step would refill in another order): a rebuild from the cache and a full one run every step on the
+            # same mesh. The state it was copied from is kept as the cache's state before step i.
+            cur = None
+            if small and det and i > begin and (dense or i == act or (i - begin) % every == 0):
+                flags = tuple((h.steps[j].broken, j in failed) for j in range(begin, i))
+                cur = _snap_put(ptr, keys[i - begin - 1], _Snap(i, bm, det, flags))
+            if cur is None:
+                bm.free()
+            bm = nb
+        elif sort:
+            nb = bm.copy()
+            bm.free()
+            bm = nb
         if not on:
             continue
         ok = False
         found = True
-        if st.op not in _KEEPS_ORDER and (i < last_on or (snap is not None and snap > i)):
+        if st.op not in _KEEPS_ORDER and (i < last_on or act > i):
             number_elements(bm)         # its input numbered: what was there keeps its order afterwards
         bm.normal_update()          # a step before may leave new faces without normals (garbage, not zero):
         try:                        # every step starts from true normals, so a rebuild always gives the same part
+            stats["steps_run"] += 1
             if st.op == 'MOVE':
                 ok = _apply_moves(bm, _unpack(st.data) or {"m": []}, st.influence)
             else:
@@ -853,26 +1011,37 @@ def replay_to_bm(obj, upto=None):
                         found = restore(bm, st.sel, None, 'FACE')
                     ok = G.apply(st.op, bm, st) if found else False
                 else:
-                    c = _prefix.get(obj.as_pointer()) if i == snap else None
-                    if c is not None and c[1] == i and len(c) > 3 and c[3] is not None and c[3][0] == st.sel:
-                        found = _select_idx(bm, *c[3][1])
+                    if cur is not None and cur.sel is not None and cur.sel[0] == st.sel:
+                        found = _select_idx(bm, *cur.sel[1])
                     else:
                         got = []
                         found = restore(bm, st.sel, got, G.NEEDS.get(st.op))
-                        if found and c is not None and c[1] == i:
-                            _prefix[obj.as_pointer()] = c[:3] + ((st.sel, got),)
+                        if found and cur is not None:
+                            cur.sel = (st.sel, got)     # dragging this step's value: found once
                     if found:
                         ok = G.apply(st.op, bm, st)
-        except Exception as e:  # um passo quebrado nunca derruba a peca
+        except Exception as e:  # a broken step never takes the part down
             print("Mako history:", st.name, e)
             ok = False
         if st.op not in _KEEPS_ORDER:
             det = False
+        if upto is None and st.op not in PURE_OPS:
+            _fx_ran.setdefault(ptr, {})[i] = keys[i - begin]
         _set_failed(obj, i, not ok and found and st.op != 'MOVE')
+        failed = _failed.get(ptr, set())
         if st.broken != (not ok):
             st.broken = not ok
     drop_numbers(bm)
     bm.normal_update()
+    if small and end - start > 1 and end > begin:
+        # the finished part too: values seen before (a drag back, undo + redo, the timeline's last frame) are free
+        # (not after a single step: that one is cheap to run again, and dragging the last step stays light)
+        old = _prefix.get((ptr, keys[end - begin - 1]))
+        if old is None or not old.det:
+            flags = tuple((h.steps[j].broken, j in failed) for j in range(begin, end))
+            snap = _Snap(end, bm.copy(), det, flags)
+            if _snap_put(ptr, keys[end - begin - 1], snap) is None:
+                snap.bm.free()
     return bm
 
 
@@ -1040,6 +1209,11 @@ def replay(obj, check_manual=True):
         sync_linked(obj)
     finally:
         _guard = False
+    for fn in REPLAY_HOOKS:
+        try:
+            fn(obj)
+        except Exception as e:
+            print("Mako history hook:", e)
     from . import hud
     try:
         hud.tag_redraw()
@@ -1116,7 +1290,7 @@ def unshare(obj):
 
 
 def save_result(obj, bm):
-    """Guarda o ultimo resultado: serve para descobrir depois o que foi mexido a mao."""
+    """Store the last result: used later to find out what was edited by hand."""
     h = hist(obj)
     if h.result_mesh is None or _shared(h.result_mesh, obj, "result"):
         h.result_mesh = bpy.data.meshes.new(f"Mako {obj.name} result")
@@ -1151,7 +1325,10 @@ def sync_linked(obj):
             old = [hd.result_mesh, hd.base_mesh] + [st.mesh for st in hd.steps]
             hd.steps.clear()
             for st in hs.steps:
-                copy_step(st, hd.steps.add())
+                dst = hd.steps.add()
+                copy_step(st, dst)
+                for k in SYNC_EXTRA:
+                    setattr(dst, k, getattr(st, k))
             hd.base_mesh = hs.base_mesh
             hd.base_shift = hs.base_shift
             hd.result_mesh = hs.result_mesh
@@ -1231,7 +1408,7 @@ def _new_step(h, op, name=None):
 
 
 def record_manual(obj):
-    """Se a malha foi mexida fora do Mako, guarda isso como um passo."""
+    """If the mesh was edited outside Mako, store that as a step."""
     global _guard
     h = hist(obj)
     if not h.result_sig or not_editable(obj):
@@ -1261,7 +1438,7 @@ def record_manual(obj):
             (len(cur.verts), len(cur.edges), len(cur.faces))
         moves, erecs, frecs = [], [], []
         if same:
-            # topologia igual: acha cada vertice que mexeu (pela ordem; confere que o resto bate)
+            # same topology: find every vertex that moved (by index; check that the rest matches)
             expected.verts.ensure_lookup_table()
             cur.verts.ensure_lookup_table()
             lo, size = _bounds(expected)
@@ -1272,7 +1449,7 @@ def record_manual(obj):
             fe = Counter(frozenset(v.index for v in f.verts) for f in expected.faces)
             fc = Counter(frozenset(v.index for v in f.verts) for f in cur.faces)
             if fe != fc:
-                same = False  # ligacoes diferentes: virou outra topologia
+                same = False  # different connections: it is another topology now
             else:
                 for a, b in zip(expected.verts, cur.verts):
                     if (b.co - a.co).length > diag * 1e-6:
@@ -1307,7 +1484,7 @@ def record_manual(obj):
 
 
 def start_history(obj, bm_now):
-    """Primeiro passo: define a base (procedural ou copia da malha atual)."""
+    """First step: set the base (procedural, or a copy of the current mesh)."""
     from . import props
     h = hist(obj)
     if len(h.steps) or h.base_mesh is not None:
@@ -1361,7 +1538,7 @@ def _drop_new_history(obj, started):
 
 
 def add_step(context, op, **params):
-    """Executa uma acao na selecao atual e guarda como passo do historico."""
+    """Run an action on the current selection and store it as a History step."""
     global _guard
     obj = context.active_object
     last_error[0] = not_editable(obj)
@@ -1374,7 +1551,7 @@ def add_step(context, op, **params):
         start_history(obj, bm)
     if owned:
         bm.free()
-    record_manual(obj)  # o que foi mexido a mao antes desta acao entra no historico
+    record_manual(obj)  # what was edited by hand before this action enters the History
     bm, owned = current_bm(obj)
 
     from .measure import scale_step_params
@@ -1390,7 +1567,7 @@ def add_step(context, op, **params):
         st.sel = capture(bm)
         if owned:
             bm.free()
-        # o resultado sai sempre da reconstrucao: o que voce ve e o que o historico refaz depois
+        # the result always comes from the rebuild: what you see is what the History rebuilds later
         new = replay_to_bm(obj)
         if new is None or h.steps[len(h.steps) - 1].broken:
             if new is not None:
@@ -1415,7 +1592,7 @@ def add_step(context, op, **params):
 
 
 def bake(obj):
-    """Assa o historico: a malha fica como esta e os passos somem."""
+    """Bake the History: the mesh stays as it is and the steps go away."""
     h = hist(obj)
     meshes = [st.mesh for st in h.steps if st.mesh is not None]
     for me in (h.base_mesh, h.result_mesh):
@@ -1695,7 +1872,7 @@ def copy_step(src, dst):
 
 
 def transform_bases(obj, matrix):
-    """Mudar a origem de uma peca com historico: move a base e os checkpoints junto."""
+    """Move the origin of a part with History: the base and the checkpoints move with it."""
     h = hist(obj)
     unshare(obj)
     for me in [h.base_mesh] + [st.mesh for st in h.steps if st.mesh is not None]:
@@ -1751,7 +1928,7 @@ def copy_to(src, index, targets):
 
 
 # ---------------------------------------------------------------------------
-# Operadores do historico
+# History operators
 # ---------------------------------------------------------------------------
 
 STEP_OPS = [(k, v, "") for k, v in G.TITLES.items() if k not in {'MOVE', 'CHECKPOINT'}]
@@ -2031,6 +2208,8 @@ class MODPRO_MT_history_step(bpy.types.Menu):
                                                        for x in context.selected_objects):
             op = lay.operator("modpro.hist", text="Copy to Selected", icon='PASTEDOWN')
             op.action, op.index = 'COPY_TO', i
+        for fn in MENU_HOOKS:
+            fn(lay, context, o, i)
         lay.separator()
         op = lay.operator("modpro.hist", text="Delete Step", icon='TRASH')
         op.action, op.index = 'DELETE', i

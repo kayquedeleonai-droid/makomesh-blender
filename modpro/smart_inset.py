@@ -1,3 +1,7 @@
+# Mako Mesh — Smart Inset: Blender's Inset that never folds over itself
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Smart Inset: Blender's Inset that never folds over itself.
 
 Blender's Inset moves every new vertex along a fixed miter direction by the full thickness. When the faces have

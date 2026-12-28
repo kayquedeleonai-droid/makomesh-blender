@@ -1,3 +1,7 @@
+# Mako Mesh — Variable Bevel, Vertex Bevel, Clean + Bevel and Edit Edge Flow
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Bevel tools: Variable Bevel (per-edge widths), Vertex Bevel, Clean + Bevel (after booleans), Edit Edge Flow.
 
 All of them are editable History steps (see stepkinds.py). The interactive versions are modal:

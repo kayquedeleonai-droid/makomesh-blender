@@ -1,3 +1,7 @@
+# Mako Mesh — Decals: click a face to place a decal on it
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Decals: click a face to put a decal on it.
 
 The decal is a small grid that hugs the surface (Shrinkwrap, projected along its normal, a hair above the surface),

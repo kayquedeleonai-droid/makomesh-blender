@@ -1,9 +1,12 @@
-"""Ajuste ao vivo = editar o passo ativo do historico (ver history.py)."""
+# Mako Mesh — Live adjust: edit the active History step
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Live adjust = edit the active History step (see history.py)."""
 
 from . import geomops as G
 from . import history
 
-TWEAK_TITLES = G.TITLES
 TWEAK_FIELDS = G.FIELDS
 
 

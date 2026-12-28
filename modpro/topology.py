@@ -1,22 +1,25 @@
-"""Ferramentas de topologia para hard-surface (modo Edit)."""
+# Mako Mesh — Edit Mode topology helpers
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Hard-surface topology tools (Edit Mode)."""
 
-from math import atan2, cos, sin, pi, radians
 
 import bmesh
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from mathutils import Vector
 
-E, U = 'EXEC_DEFAULT', False  # executa sem criar passo de undo (o ajuste ao vivo cuida disso)
+E, U = 'EXEC_DEFAULT', False  # run without an undo step (live adjust takes care of that)
 
 
 # ---------------------------------------------------------------------------
-# Selecao -> loops ordenados
+# Selection -> ordered loops
 # ---------------------------------------------------------------------------
 
 def selection_loops(bm):
-    """Lista de (vertices em ordem, fechado?) a partir das arestas selecionadas,
-    ou da borda das faces selecionadas."""
+    """List of (ordered vertices, closed?) from the selected edges,
+    or from the border of the selected faces."""
     faces = [f for f in bm.faces if f.select]
     if faces:
         fs = set(faces)
@@ -43,7 +46,7 @@ def selection_loops(bm):
         verts = {v for e in comp for v in e.verts}
         deg = {v: sum(1 for e in adj[v] if e in comp) for v in verts}
         if any(d > 2 for d in deg.values()):
-            continue  # ramificado: nao e um loop simples
+            continue  # branching: not a simple loop
         ends = [v for v, d in deg.items() if d == 1]
         closed = not ends
         start = ends[0] if ends else next(iter(verts))
@@ -73,12 +76,12 @@ def _newell(pts, c):
 
 
 # ---------------------------------------------------------------------------
-# Operacoes de geometria (usadas pelos operadores e pelo ajuste ao vivo)
+# Geometry operations (used by the operators and by live adjust)
 # ---------------------------------------------------------------------------
 
 def split_edges(edges, cuts):
-    """Divide cada aresta em partes iguais so acrescentando vertices (as faces viram n-gons,
-    nenhuma face nova e criada)."""
+    """Split every edge into equal parts by adding vertices only (faces become n-gons,
+    no new face is created)."""
     for e in list(edges):
         start = e.verts[0]
         remaining = e
@@ -89,122 +92,6 @@ def split_edges(edges, cuts):
             ne.select = True
             remaining = next(x for x in nv.link_edges if start not in x.verts and x in (remaining, ne))
             start = nv
-
-
-def _subdivide_loops(bm, cuts):
-    edges = []
-    for verts, closed in selection_loops(bm):
-        if not closed:
-            continue
-        for i in range(len(verts)):
-            e = bm.edges.get((verts[i], verts[(i + 1) % len(verts)]))
-            if e:
-                edges.append(e)
-    split_edges(edges, cuts)
-
-
-def do_circle(obj, influence=1.0, uniform=True, cuts=0, inscribed=False):
-    bm = bmesh.from_edit_mesh(obj.data)
-    if cuts > 0:
-        _subdivide_loops(bm, cuts)
-    done = 0
-    for verts, closed in selection_loops(bm):
-        if not closed or len(verts) < 3:
-            continue
-        pts = [v.co.copy() for v in verts]
-        c = sum(pts, Vector()) / len(pts)
-        n = _newell(pts, c)
-        if n.length < 1e-12:
-            continue
-        n.normalize()
-        q = [p - n * (p - c).dot(n) for p in pts]
-        dists = [(x - c).length for x in q]
-        r = min(dists) if inscribed else sum(dists) / len(dists)
-        u = (q[0] - c)
-        if u.length < 1e-12:
-            continue
-        u.normalize()
-        w = n.cross(u)
-        for i, v in enumerate(verts):
-            if uniform:
-                a = 2 * pi * i / len(verts)
-            else:
-                d = q[i] - c
-                a = atan2(d.dot(w), d.dot(u))
-            target = c + (u * cos(a) + w * sin(a)) * r
-            v.co = v.co.lerp(target, influence)
-        done += 1
-    bmesh.update_edit_mesh(obj.data)
-    return done
-
-
-def do_flatten(obj, influence=1.0):
-    bm = bmesh.from_edit_mesh(obj.data)
-    verts = [v for v in bm.verts if v.select]
-    if len(verts) < 3:
-        return 0
-    c = sum((v.co for v in verts), Vector()) / len(verts)
-    faces = [f for f in bm.faces if f.select]
-    n = sum((f.normal * f.calc_area() for f in faces), Vector()) if faces else Vector()
-    if n.length < 1e-12:
-        import numpy as np
-        a = np.array([tuple(v.co - c) for v in verts])
-        w, vec = np.linalg.eigh(a.T @ a)
-        n = Vector(vec[:, 0])
-    n.normalize()
-    for v in verts:
-        v.co = v.co.lerp(v.co - n * (v.co - c).dot(n), influence)
-    bmesh.update_edit_mesh(obj.data)
-    return len(verts)
-
-
-def do_straighten(obj, uniform=True):
-    bm = bmesh.from_edit_mesh(obj.data)
-    done = 0
-    for verts, closed in selection_loops(bm):
-        if closed or len(verts) < 3:
-            continue
-        a, b = verts[0].co.copy(), verts[-1].co.copy()
-        ab = b - a
-        L2 = ab.length_squared
-        if L2 < 1e-12:
-            continue
-        for i, v in enumerate(verts):
-            t = i / (len(verts) - 1) if uniform else max(0.0, min(1.0, (v.co - a).dot(ab) / L2))
-            v.co = a + ab * t
-        done += 1
-    bmesh.update_edit_mesh(obj.data)
-    return done
-
-
-def do_hole(obj, margin, segments, rim, depth):
-    """Furo redondo: margem para dentro -> mais vertices -> circulo inscrito -> borda -> afunda.
-    A margem garante que o circulo nunca puxa a quina da peca."""
-    bm = bmesh.from_edit_mesh(obj.data)
-    sel = [f for f in bm.faces if f.select]
-    if not sel:
-        return False
-    bpy.ops.mesh.select_mode(E, U, type='FACE')
-    if len(sel) > 1:
-        bpy.ops.mesh.dissolve_faces(E, U)
-    if margin > 0:
-        bpy.ops.mesh.inset(E, U, thickness=margin, depth=0, use_even_offset=True, use_boundary=True)
-    bm = bmesh.from_edit_mesh(obj.data)
-    faces = [f for f in bm.faces if f.select]
-    if len(faces) != 1:
-        return False
-    f = faces[0]
-    n = len(f.verts)
-    if n < segments:
-        cuts = -(-segments // n) - 1
-        split_edges(list(f.edges), cuts)
-        bmesh.update_edit_mesh(obj.data)
-    do_circle(obj, 1.0, True, 0, inscribed=True)
-    if rim > 0:
-        bpy.ops.mesh.inset(E, U, thickness=rim, depth=0, use_even_offset=True, use_boundary=True)
-    if depth > 0:
-        bpy.ops.mesh.extrude_region_shrink_fatten(E, U, TRANSFORM_OT_shrink_fatten={"value": -depth})
-    return True
 
 
 def selection_radius(obj):
@@ -218,7 +105,7 @@ def selection_radius(obj):
 
 
 # ---------------------------------------------------------------------------
-# Operadores
+# Operators
 # ---------------------------------------------------------------------------
 
 class _EditOp:

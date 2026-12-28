@@ -61,4 +61,6 @@ https://kayquedeleonai-droid.github.io/makomesh-blender/index.json
 
 ## License
 
+Mako Mesh · Copyright (C) 2026 Kayque Deleon · part of the Mako Suite.
+
 Mako Mesh is free software under the **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)), the license Blender add-ons that use Blender's Python API must use. You may use, study, share and change it; versions you distribute must stay under the same license and come with their source.

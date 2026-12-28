@@ -1,3 +1,7 @@
+# Mako Mesh — Topology Guide: how ready a mesh is for Subdivision, and what to fix
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Topology Guide: how ready is this mesh for Subdivision Surface, and what to fix, in plain words.
 
 It scores the mesh (0-100, A-F) and marks the problem spots in the viewport with a short tip each:

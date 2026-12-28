@@ -1,3 +1,7 @@
+# Mako Mesh — Target Weld: merge a vertex or edge exactly onto the target
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Target Weld (Maya): merge a vertex onto another one, or an edge onto another edge, exactly at the target.
 
 Vertex mode: click a vertex then the target (or drag from one onto the other). Edge mode: the same with edges;

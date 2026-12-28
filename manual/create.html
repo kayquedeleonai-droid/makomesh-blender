@@ -41,6 +41,7 @@
 <li><a href="smart-inset.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Smart Inset</a></li>
 <li><a href="edit-mode.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Edit Mode Tools</a></li>
 <li><a href="history.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>History</a></li>
+<li><a href="scatter.html"><i style="--c:var(--brand);--cl:var(--brand)"></i>Scatter</a></li>
 <li><a href="measure-pivot.html"><i style="--c:#bbff51;--cl:#508400"></i>Measure, Pivot &amp; Align</a></li>
 </ul></div>
 <div class="ng"><p>Retopology</p><ul>
@@ -90,7 +91,7 @@
 </ol>
 <h4>Tips</h4>
 <ul>
-<li>To put a part on a surface, add it, then use <strong>Origin › Attach</strong>: it follows the mouse standing on the surface. Click places it, the wheel turns it, <span class="kc"><kbd>Shift</kbd><kbd>LMB</kbd></span> places a copy and keeps going. See <a href="measure-pivot.html#place-on-a-surface">Measure, Pivot &amp; Align</a>.</li>
+<li>To put a part on a surface, add it, then use <strong>Align › Attach</strong>: it follows the mouse standing on the surface. Click places it, the wheel turns it, <span class="kc"><kbd>Shift</kbd><kbd>LMB</kbd></span> places a copy and keeps going. See <a href="measure-pivot.html#place-on-a-surface">Measure, Pivot &amp; Align</a>.</li>
 </ul>
 </section>
 
@@ -104,7 +105,7 @@
 </ul>
 </section>
 <figure class="shot narrow"><a href="img/panel/drawer_part_bolt_hex.png" class="zoom"><img alt="The Bolt options: M size, head and shaft." src="img/panel/drawer_part_bolt_hex.png" loading="lazy"></a><figcaption>Right-click Bolt: M3–M16, hex or round head, shaft.</figcaption></figure>
-<figure class="sprite"><div class="sp" style="--frames:12;background-image:url(img/explainers/modpro_add-kind-BOLT.png)" role="img" aria-label="Bolt: head, shank and thread in one procedural part."></div><figcaption>Bolt: head, shank and thread in one procedural part.</figcaption></figure>
+
 
 <section class="tool" id="tool-draw_shape-poly-solid-mesh" style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.draw_shape">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.3 L21.04 9.86 L17.58 20.49 L6.42 20.49 L2.96 9.86Z"/></svg></span><div class="tt"><h3 id="draw-shape"><a class="anchor" href="#draw-shape" aria-hidden="true">#</a>Draw Shape</h3><p class="where">Create tab</p></div></header>
@@ -155,7 +156,7 @@
 </table></div>
 </section>
 
-<figure class="sprite"><div class="sp" style="--frames:12;background-image:url(img/explainers/modpro_draw_shape.png)" role="img" aria-label="Draw Shape: draw on a surface or on the ground."></div><figcaption>Draw Shape: draw on a surface or on the ground.</figcaption></figure>
+
 
 <section class="tool" id="tool-sdf_blend" style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.sdf_blend">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5a5 5 0 0 1 4.6 3.1c.6 1.4 1.7 2.3 3.3 2.7a5.3 5.3 0 1 1-6.1 6.5c-.4-1.6-1.4-2.6-3-3.1A5 5 0 0 1 7.5 3.5Z"/></svg></span><div class="tt"><h3 id="sdf-blend"><a class="anchor" href="#sdf-blend" aria-hidden="true">#</a>SDF Blend</h3><p class="where">Create tab</p></div></header>
@@ -217,7 +218,7 @@
 <h4 class="tg-h">SDF Blend</h4>
 <ul class="tg">
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.sdf_blend"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5a5 5 0 0 1 4.6 3.1c.6 1.4 1.7 2.3 3.3 2.7a5.3 5.3 0 1 1-6.1 6.5c-.4-1.6-1.4-2.6-3-3.1A5 5 0 0 1 7.5 3.5Z"/></svg></span><div><b>SDF Blend</b><span>Melt the selected parts into one smooth form, like clay (up to 8 parts). The parts stay live: move or scale one and the blend follows. Shift+click: the active part is carved out instead</span></div></li>
-<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.sdf_part"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.41 5.76A8 8 0 1 0 17.63 10.58A4.6 4.6 0 0 1 13.41 5.76Z M18.3 10.6 L21.5 7.4"/></svg></span><div><b>SDF Carve</b><span>Set the selected SDF parts to add (fill) or subtract (carve), or take them out of the blend</span></div></li>
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.sdf_part"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.41 5.76A8 8 0 1 0 17.63 10.58A4.6 4.6 0 0 1 13.41 5.76Z M18.3 10.6 L21.5 7.4"/></svg></span><div><b>SDF Carve</b><span>Make the selected SDF part carve into the blend instead of adding to it, like a soft cutter</span></div></li>
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.sdf_apply"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M9.5 12l4.5 4.5 M14 12.5v4h-4 M15 15h5.5v5.5h-5.5Z"/></svg></span><div><b>Apply SDF</b><span>Turn the SDF blend into a plain mesh and delete its parts. Do it when the shape is final</span></div></li>
 </ul>
 <h4 class="tg-h">Extras</h4>

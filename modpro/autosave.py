@@ -1,3 +1,7 @@
+# Mako Mesh — Recovery saves during long modal sessions
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Recovery saves during long modal sessions.
 
 Blender's own autosave skips every time a modal operator is running (it retries 10 ms later, forever), so an hour of

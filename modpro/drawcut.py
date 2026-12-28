@@ -1,3 +1,7 @@
+# Mako Mesh — Draw Cutter: draw a boolean cutter on the surface under the mouse
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Draw Cutter: draw a boolean cutter right on the surface under the mouse.
 
 Hover a part: the face under the mouse gives the drawing plane (its normal, its longest edge as the X axis, a grid

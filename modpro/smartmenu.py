@@ -1,3 +1,7 @@
+# Mako Mesh — Smart Menu (Shift+Q): a menu that follows what you have selected
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Smart Menu: one key (Shift+Q in Object and Edit Mode) opens a menu whose top three items follow what you have:
 
 - a part with no bevel         -> Sharpen · Draw Cutter · Mirror X

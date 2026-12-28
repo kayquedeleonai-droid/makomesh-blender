@@ -1,3 +1,7 @@
+# Mako Mesh — Hover-driven edge tools: Modal Seam, Bend Face and Edge Cutter
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Hover-driven edge tools: Modal Seam, Bend Face and Edge Cutter.
 
 All three pick under the mouse the way SORT-style modals do: a ray finds the face under the cursor, the nearest of
@@ -6,13 +10,13 @@ edge). Values are written next to the cursor while the tool runs."""
 
 import heapq
 import json
-from math import atan2, cos, degrees, pi, radians, sin
+from math import cos, degrees, radians, sin
 
 import blf
 import bmesh
 import bpy
 import gpu
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty
+from bpy.props import EnumProperty, FloatProperty, IntProperty, PointerProperty
 from bpy_extras import view3d_utils
 from gpu_extras.batch import batch_for_shader
 from mathutils import Matrix, Vector
@@ -455,7 +459,7 @@ Shift: fine). Bends the selected faces, or the flat area under the mouse. A Hist
         _redraw(context)
 
     def _start_bend(self, context, event):
-        from . import history, tweak
+        from . import tweak
         face, edge = self.hover
         if edge is None:
             return False
@@ -610,7 +614,7 @@ def _profile(ta, na, tb, nb, w, mode, segments):
     elif mode == 'CONTINUOUS':
         # superellipse corner (G2): K + pa*(1-x) + pb*(1-y), K = the edge itself (origin here). pb -> pa, the same
         # way round as the arc: the other way the section crossed itself (a bow tie) and the boolean left the part
-        # open (8 open edges on a cube, rev13 3.1)
+        # open (8 open edges on a cube)
         from .corners import corner_point, G2_EXPONENT
         side = []
         for k in range(segments + 1):

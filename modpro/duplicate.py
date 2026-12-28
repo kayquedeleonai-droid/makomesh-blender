@@ -1,3 +1,7 @@
+# Mako Mesh — Dynamic Duplication: Shift+D that stays editable
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Dynamic Duplication: Shift+D that stays editable.
 
 Drag moves the copies (a linear Array along the drag), the wheel changes the count, Ctrl+wheel switches to a

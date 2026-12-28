@@ -1,3 +1,7 @@
+# Mako Mesh — Fast modal edit tools: Resample, Quick Loops, Slide Merge, Smart Slide, Attach
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Fast modal edit tools, after SORT Toolkit: Resample, Quick Loops, Slide Merge, Smart Slide, Attach.
 
 The geometry lives in plain functions (resample_band, quick_loops, slide_merge, place_on_surface) so it can be
@@ -10,7 +14,7 @@ from mathutils import Vector, Matrix
 from bpy_extras import view3d_utils
 from bpy.props import IntProperty, FloatProperty
 
-from .edgetools import Picker, overlay_on, overlay_off, set_lines, hud, _overlay, _redraw, WHITE, GREY, GOLD
+from .edgetools import Picker, overlay_on, overlay_off, set_lines, hud, _redraw, WHITE, GREY, GOLD
 
 LOOP_COLOR = (1.0, 0.82, 0.2, 1.0)
 MERGE_COLOR = (0.35, 0.85, 1.0, 1.0)

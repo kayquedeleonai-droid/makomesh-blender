@@ -1,9 +1,12 @@
+# Mako Mesh — Emboss / Engrave: text or a logo raised from or cut into a curved surface
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Emboss / Engrave: text or a logo raised from (or cut into) a part, wrapped onto its curved surface. Live.
 
 Everything happens in one Geometry Nodes modifier on the part. A small handle (an empty) places it: move, turn and
 scale the handle to move, turn and scale the text. Text, font, size, height and depth stay editable."""
 
-from math import radians
 
 import bpy
 from .editcheck import guard_poll
@@ -12,7 +15,7 @@ from bpy_extras import view3d_utils
 from bpy_extras.io_utils import ImportHelper
 from mathutils import Matrix, Vector
 
-from .nature import S, _math, _vmath, get_input, input_ref, set_input
+from .nature import S, _math, _vmath, get_input, set_input
 
 GROUP = "Mako Emboss"
 HANDLE_KEY = "modpro_emboss_of"

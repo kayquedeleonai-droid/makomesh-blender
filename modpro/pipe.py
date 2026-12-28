@@ -1,3 +1,7 @@
+# Mako Mesh — Procedural pipes with real bends, hollow wall, flanges and bolts
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Pipes: draw a run on surfaces (or use a curve / selected edges) and get a procedural pipe with real
 bends, optional hollow wall, flanges and bolts. Every value stays editable."""
 
@@ -10,7 +14,7 @@ from bpy.props import (BoolProperty, CollectionProperty, EnumProperty, FloatProp
                        IntProperty, PointerProperty)
 from bpy_extras import view3d_utils
 from gpu_extras.batch import batch_for_shader
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Quaternion, Vector
 
 
 # ---------------------------------------------------------------------------

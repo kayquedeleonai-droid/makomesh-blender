@@ -1,9 +1,11 @@
 """Preview sheet of the Mako themes: a stylized Blender screen per theme (cairo)."""
+import os as _os
+_ROOT = _os.environ.get("MAKO_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..")))   # the folder with modpro/
 import math, sys, importlib.util
 import cairocffi as cairo
 
-spec = importlib.util.spec_from_file_location("th", "/home/claude/modpro/themes.py")
-src = open("/home/claude/modpro/themes.py").read().split("class MODPRO_OT_mako_theme")[0].replace("import bpy\nfrom bpy.props import StringProperty\n", "")
+spec = importlib.util.spec_from_file_location("th", (_ROOT + "/modpro/themes.py"))
+src = open((_ROOT + "/modpro/themes.py")).read().split("class MODPRO_OT_mako_theme")[0].replace("import bpy\nfrom bpy.props import StringProperty\n", "")
 ns = {}
 exec(src, ns)
 THEMES, ORDER = ns["THEMES"], ns["ORDER"]
@@ -311,4 +313,4 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/out/Mako-Themes-Preview.png")
+    main(sys.argv[1] if len(sys.argv) > 1 else (_ROOT + "/out/Mako-Themes-Preview.png"))

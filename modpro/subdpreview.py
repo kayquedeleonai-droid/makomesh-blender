@@ -1,3 +1,7 @@
+# Mako Mesh — Per-object Subdivision preview with cage overlay
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Subdivision preview per object, like Maya's 1 / 2 / 3 (the "SubD Preview" tile + cage overlay).
 
 The preview itself and its keys are smooth.py's (one implementation, one set of keys): this module adds the cage

@@ -1,3 +1,7 @@
+# Mako Mesh — Sheet Rig: GPU drawing of the sheet views and the Sheet HUD
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Mako Sheet Rig: GPU drawing of the sheet views (POST_VIEW) and the small per-viewport Sheet HUD (POST_PIXEL).
 
 Depth modes (all drawn in POST_VIEW, against the scene's depth buffer):
@@ -199,12 +203,9 @@ def _draw_view_cb():
 # ---------------------------------------------------------------------------
 
 BG = (0.085, 0.09, 0.10, 0.90)
-SEG = (0.17, 0.18, 0.20, 1.0)
-SEG_ON = (0.32, 0.34, 0.38, 1.0)
 TXT = (0.93, 0.94, 0.96, 1.0)
 MUTED = (0.60, 0.62, 0.66, 1.0)
 AMBER = (0.98, 0.70, 0.25, 1.0)
-GREEN = (0.45, 0.85, 0.45, 1.0)
 DEPTH_SHORT = {'BEHIND': "Behind", 'DEPTH': "Depth", 'OVER': "Over"}
 
 

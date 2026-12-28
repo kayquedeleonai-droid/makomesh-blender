@@ -1,3 +1,7 @@
+# Mako Mesh — Simulation: one-click physics presets
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Simulation section: one-click physics presets for modeling and quick effects.
 
 Rigid body (drop & settle), soft body, cloth (flag, drape, inflate), forces
@@ -708,7 +712,7 @@ def make_flag(context, obj=None, kind='SILK', wind_strength=8.0):
         for f in pole.data.polygons:
             f.use_smooth = True
         obj["modpro_pole"] = pole.name
-    # vento soprando na direcao +X do pano, com rajadas
+    # wind blowing along the cloth's +X, with gusts
     mw = obj.matrix_world
     xdir = (mw.to_3x3() @ Vector((1, 0, 0))).normalized()
     start = mw @ Vector((xmin, 0, 0)) - xdir * 1.0
@@ -747,7 +751,7 @@ def make_inflate(context, o, pressure=6.0, kind='RUBBER', levels=3):
         sd.subdivision_type = 'SIMPLE'
         sd.levels = levels
         sd.render_levels = levels
-        # tecido depois da subdivisao
+        # cloth after subdivision
     m = add_cloth(o, kind, self_collision=False, pressure=pressure)
     names = [x.name for x in o.modifiers]
     o.modifiers.move(names.index(m.name), len(names) - 1)
@@ -860,7 +864,7 @@ class MODPRO_OT_sim_force(bpy.types.Operator):
             direction = Vector((1, 0, 0))
         f = add_force(context, self.kind, loc, direction)
         if self.kind == 'FORCE':
-            f.field.strength = 20.0  # positivo empurra para longe
+            f.field.strength = 20.0  # positive pushes away
         _select_only(context, [f])
         return {'FINISHED'}
 
@@ -932,7 +936,7 @@ def add_particles(context, emitter, preset, item=None):
         ps.instance_collection = coll
         ps.use_collection_pick_random = True
         ps.size_random = 0.7
-    else:  # SCATTER (estatico, para modelagem)
+    else:  # SCATTER (static, for modeling)
         ps.type = 'HAIR'
         ps.use_advanced_hair = True
         ps.count = 40

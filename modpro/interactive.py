@@ -1,3 +1,7 @@
+# Mako Mesh — Blender's E, I and Ctrl+B as editable History steps with the same drag feel
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Blender's own keys (E, I, Ctrl+B) on any mesh become editable History steps, with the same drag feel:
 move the mouse to set the value, click/Enter to confirm, Esc/right-click to cancel, Shift = precise, Ctrl = snap,
 wheel = bevel segments. When the selection doesn't suit a step, Blender's own tool runs instead, so nothing blocks you."""

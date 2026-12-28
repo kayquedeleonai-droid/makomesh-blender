@@ -1,3 +1,7 @@
+# Mako Mesh — Panel Lines + Rivets: grooves drawn on the surface, rivet rows, hatches
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Panel Lines + Rivets: draw on a part's surface; the line becomes a groove that follows the curvature, with
 optional rows of rivets standing on the surface, or (closed lines) a hatch: a separate panel with a gap.
 
@@ -15,7 +19,7 @@ from gpu_extras.batch import batch_for_shader
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from bpy_extras import view3d_utils
-from bpy.props import FloatProperty, BoolProperty, EnumProperty, IntProperty, PointerProperty
+from bpy.props import FloatProperty, BoolProperty, EnumProperty, PointerProperty
 
 PROFILES = [('U', "Round", "Rounded groove"), ('V', "V", "V-shaped groove"), ('SQUARE', "Square", "Flat-bottom groove")]
 SIDES = [('BOTH', "Both", ""), ('LEFT', "Left", ""), ('RIGHT', "Right", ""), ('NONE', "Center", "On the line itself")]

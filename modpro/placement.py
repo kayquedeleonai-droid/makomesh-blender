@@ -1,4 +1,8 @@
-"""Calcula onde e como colocar uma peca a partir da selecao no modo Edit."""
+# Mako Mesh — Where and how to place a part from the Edit Mode selection
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Work out where and how to place a part from the Edit Mode selection."""
 
 import bmesh
 from mathutils import Matrix, Vector
@@ -16,10 +20,10 @@ def _frame(z, x_hint):
 
 
 def selection_frame(obj):
-    """Devolve (matriz_mundo, largura, profundidade) da selecao ou None.
+    """Return (world_matrix, width, depth) of the selection, or None.
 
-    Z da matriz = normal da selecao (para fora), origem = centro da selecao.
-    Tudo em coordenadas de mundo, entao escala/rotacao do objeto sao respeitadas.
+    Matrix Z = selection normal (outwards), origin = selection centre.
+    Everything in world coordinates, so the object's scale / rotation are respected.
     """
     bm = bmesh.from_edit_mesh(obj.data)
     mw = obj.matrix_world
@@ -80,7 +84,7 @@ def selection_frame(obj):
     d = max(p.y for p in loc) - min(p.y for p in loc)
 
     if not faces:
-        # vertice ou aresta: usa o tamanho medio das arestas em volta
+        # vertex or edge: use the average length of the edges around it
         lens = [(W(e.verts[0].co) - W(e.verts[1].co)).length for v in pts for e in v.link_edges]
         avg = sum(lens) / len(lens) if lens else 1.0
         if edges:

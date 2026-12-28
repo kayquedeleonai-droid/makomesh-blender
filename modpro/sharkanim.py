@@ -1,3 +1,7 @@
+# Mako Mesh — The swimming shark shown while Mako updates (pure geometry)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """The Mako shark that swims while Mako updates: pure geometry (no bpy), shared by the panel (GPU) and the
 preview generator (cairo).
 

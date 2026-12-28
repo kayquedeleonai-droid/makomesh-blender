@@ -1,8 +1,10 @@
 """Manual screenshots of the Mako panel (real draw code, offscreen).
     QA_ROOT=<folder with modpro/> MAKO_TESTS=<add-on tests folder> python3 panel_shots.py OUT [name]
 Uses the add-on test harness (tests/mv_common.py, tests/gx_hist.py)."""
+import os as _os
+_ROOT = _os.environ.get("MAKO_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "../../../..")))   # the folder with modpro/
 import sys, os, time
-sys.path.insert(0, os.environ.get("MAKO_TESTS", "/home/claude/tests"))
+sys.path.insert(0, os.environ.get("MAKO_TESTS", (_ROOT + "/tests")))
 from mv_common import *
 OUT = sys.argv[1]; FLT = sys.argv[2] if len(sys.argv) > 2 else ""
 os.makedirs(OUT, exist_ok=True)
@@ -99,7 +101,7 @@ one("panel_graphite", W, H, tone='GRAPHITE')
 one("panel_abyss", W, H, tone='ABYSS')
 one("panel_1x", 800, 900, scale=1.0)
 for sec in ("criar", "curvas", "deformar", "cortes", "medida", "retopo", "acabamento", "origem", "visual", "editar",
-            "biblioteca"):
+            "biblioteca", "alinhar"):
     one(f"tab_{sec}", W, H, setup=tab(sec))
     one(f"tab_{sec}_all", W, 1900, setup=chain(tab(sec), expand))
 one("history_card", W, 1900, setup=hist)

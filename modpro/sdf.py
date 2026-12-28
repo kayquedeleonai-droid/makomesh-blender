@@ -1,3 +1,7 @@
+# Mako Mesh — SDF Blend: model like clay with signed distance fields
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """SDF Blend: model like clay. Parts are turned into signed distance fields, added or subtracted, blended with
 smooth fillets and meshed again — live: move a part and the blend follows. Materials follow the nearest part.
 
@@ -7,7 +11,7 @@ import bpy
 from bpy.props import EnumProperty
 from mathutils import Vector
 
-from .nature import S, _math, _new_group, get_input, set_input, set_subtypes
+from .nature import S, _math, _new_group, get_input, set_input
 
 GROUP = "Mako SDF Blend"
 SLOTS = 8

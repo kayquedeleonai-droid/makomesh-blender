@@ -1,3 +1,7 @@
+# Mako Mesh — Viewport handles: arrows you drag directly on the part
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Viewport handles: arrows you drag directly on the part.
 
 - Procedural part (Object Mode): size, radius, height...
@@ -152,7 +156,6 @@ def _selected_faces(obj, context):
 # ---------------------------------------------------------------------------
 
 def _undo_push_later():
-    from . import hud
 
     def _push():
         try:

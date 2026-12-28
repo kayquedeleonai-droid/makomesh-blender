@@ -1,3 +1,7 @@
+# Mako Mesh — Send Feedback dialog (bug, idea, question or praise)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Send feedback: a small dialog for a bug, an idea, something confusing or praise.
 
 Privacy first, and no server of ours:
@@ -9,7 +13,6 @@ Privacy first, and no server of ours:
 - the screenshot is saved on this computer only: the person attaches it by hand if they want to.
 """
 import os
-import sys
 import time
 import platform
 import tempfile
@@ -17,8 +20,8 @@ import urllib.parse
 import bpy
 from bpy.props import StringProperty, BoolProperty, EnumProperty, PointerProperty
 
-# TODO(owner): put the address that should receive feedback here, e.g. "support@makomesh.com".
-# While it is empty the "Email" button is hidden (the GitHub and Copy buttons always work).
+# Address that receives feedback by e-mail. When empty, the "Email" button is hidden (the GitHub and Copy buttons
+# always work).
 FEEDBACK_EMAIL = "kayquedeleonai@gmail.com"
 
 GITHUB_NEW_ISSUE = "https://github.com/kayquedeleonai-droid/makomesh-blender/issues/new"

@@ -1,3 +1,7 @@
+# Mako Mesh — Smooth Preview (1 / 2 / 3) and automatic support loops
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Sub-D like Maya: Smooth Preview (1 / 2 / 3, Page Up / Page Down) and automatic support loops.
 
 This is the ONE smooth-preview implementation and the only owner of its keys (Alt+1/2/3 or 1/2/3 in Maya mode,

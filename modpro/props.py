@@ -1,4 +1,8 @@
-"""Propriedades procedurais guardadas em cada objeto criado pelo Mako."""
+# Mako Mesh — Procedural properties stored on every object Mako creates
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Procedural properties stored on every object Mako creates."""
 
 import bpy
 import bmesh
@@ -36,7 +40,7 @@ ANCHOR_INDEX = {'MIN': 0, 'CENTER': 1, 'MAX': 2}
 
 
 def origin_shift(s, verts):
-    """Ponto da geometria gerada que vira a origem (ancora fixa ou deslocamento)."""
+    """Point of the generated geometry that becomes the origin (fixed anchor or offset)."""
     if s.anchor_on and verts:
         shift = []
         for axis, mode in enumerate((s.anchor_x, s.anchor_y, s.anchor_z)):
@@ -63,7 +67,7 @@ def fill_bm(bm, data, smooth):
         try:
             nf = bm.faces.new([bverts[j] for j in f])
         except ValueError:
-            continue  # face duplicada (casos degenerados)
+            continue  # duplicate face (degenerate cases)
         if mats is not None:
             nf.material_index = mats[i]
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -102,7 +106,7 @@ def _apply_curve(obj, pts, closed, smooth):
 
 
 def mesh_data(obj):
-    """Geometria da base procedural (ja com a origem aplicada)."""
+    """Geometry of the procedural base (origin already applied)."""
     s = obj.modpro
     k = s.kind
     if k == 'CUBE':
@@ -146,7 +150,7 @@ def rebuild(obj):
         h = getattr(obj, "modpro_hist", None)
         if h is not None and len(h.steps) and h.base_mesh is None:
             from . import history
-            history.replay(obj)  # base nova + todos os passos por cima
+            history.replay(obj)  # new base + every step on top
             return
         _apply_mesh(obj, mesh_data(obj), s.smooth)
     elif k in CURVE_KINDS and obj.type == 'CURVE':
@@ -419,7 +423,7 @@ class ModProUI(bpy.types.PropertyGroup):
     hud_steps: EnumProperty(name="Balloons", default='ACTIVE', items=[
         ('ACTIVE', "Selected Step", "Only the balloon of the step selected in the History (clean screen)"),
         ('ALL', "All Steps", "A balloon for every History step")])
-    gizmo_on: BoolProperty(name="Mako Gizmo", default=False, update=_gizmo_upd,   # retired in 0.31.1: Blender's gizmo
+    gizmo_on: BoolProperty(name="Mako Gizmo", default=False, update=_gizmo_upd,   # kept for saved files; Blender's gizmo is used
                            description="Mako's own move/rotate/scale gizmo on the selection in Edit Mode "
                                        "(Blender's tool gizmo is hidden while it is on)")
     gizmo_orient: EnumProperty(name="Axes", default='NORMAL', items=[
@@ -477,7 +481,7 @@ class ModProUI(bpy.types.PropertyGroup):
     panel_fx: FloatProperty(default=-1.0, options={'HIDDEN'})      # floating: left edge (region px); -1 = by the gizmo
     panel_fy: FloatProperty(default=0.0, options={'HIDDEN'})       # floating: distance from the top (region px)
     panel_fh: FloatProperty(default=0.0, options={'HIDDEN'})       # floating height (0 = 78 % of the view)
-    lib_tab: EnumProperty(name="Library", default='MATERIALS', items=[      # 0.79: Parts moved to Create
+    lib_tab: EnumProperty(name="Library", default='MATERIALS', items=[      # the parts live in Create › Parts
         ('MATERIALS', "Materials", "Ready materials with edge wear and dirt"),
         ('KITS', "My Kits", "Your own saved parts, in every project")])
     lib_mat_group: EnumProperty(name="Group", default='ALL', items=[

@@ -1,3 +1,7 @@
+# Mako Mesh — Patch patterns: fill a closed border with clean quads
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Patch patterns: fill a closed border with clean quads, choosing the layout (Nitro Retopo / Retopia style).
 
 A border of N edges (N even) can be filled with
@@ -350,15 +354,6 @@ def _chord_plans_fixed(M, turn, f1):
                 out.append((cost, p, q, c, m1, m2))
     out.sort(key=lambda t: t[0])
     return out
-
-
-def _plan_from(choice, loop_len):
-    """A recursive plan function for _apply from a search result."""
-    kind, data = choice
-    if kind == 'S':
-        _cost, corners, n = data
-        return lambda loop: ('STAR', loop, corners, n)
-    raise ValueError(kind)
 
 
 def _build_candidate(ring_co, family, plan, poles, label, cost):

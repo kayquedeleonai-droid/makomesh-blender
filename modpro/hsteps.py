@@ -1,3 +1,7 @@
+# Mako Mesh — History step kinds for Sharpen, Chamfer / Fillet and Boolean Cleanup
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Glue for the hard-surface step kinds (Sharpen, Chamfer / Fillet, Boolean Cleanup) without editing history.py.
 
 - ``fields(dict)``: extra History step fields. At register time they are added to history.STEP_FIELDS (so the step

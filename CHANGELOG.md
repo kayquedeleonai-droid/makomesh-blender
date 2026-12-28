@@ -2,6 +2,16 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.81.0
+
+- **Tabs**: Create · Edit · Curves · Cuts · Finish · Retopo, then Measure · Scatter · Deform · Display · Library · Align — two rows of six, lined up in columns, each in its colour.
+- **Scatter** (new tab, where Origin was): Fill, Paint, Erase, Along Edges, On Points, Face Centers; looks Rocks, Grass, Debris, Bolts; Use Selected, Mix (weighted sources, My Kits), Avoid; Rules (slope, edge fade, clumps, follow surface, display). Every scatter is a History step; Realize makes real objects. 100k copies stay light.
+- **Align** (new tab): X / Y / Z Min · Mid · Max to the active part, Stack, Match Rotation, Face to Face; World: Center X / Y / Z, Center, To World Origin, Drop to Floor; Distribute; Place: Attach, Blend Detail, Orient to Face, Part to Cursor, Straighten Up. In Edit Mode the align tiles line points up as a History step.
+- **History**: copy and paste steps between parts (Ctrl+C / Ctrl+V over the card); shared steps (Paste Linked, "Shared by N parts · Unlink"); recipes (save steps, apply them to other parts, import / export); a timeline strip that plays the part being built (MP4 export on right-click); a per-step cache — going back to a value or turning a step on again is instant; dragging a step on a heavy part previews only up to it.
+- **Tooltips**: 237 tools show a short clip of the real tool for that exact option; every control has a short, accurate description.
+- **Source**: every file carries the Mako Mesh header (copyright Kayque Deleon, GPL-3.0-or-later); old names, version notes and unused code removed; the manifest names the maintainer.
+- Manual and Take the Tour updated: a Scatter page, the Align tab, the new History features, a tour card per tab.
+
 ## 0.80.0
 
 - **Take the Tour, rewritten**: 20 cards — Welcome, the header, the Pivot card (two cards), favorites 1–8 and Favorite sets, one card per tab saying what it's for and its families and main buttons, then History, Search and Help. Every picture is drawn by the panel's own code from live data, so the tour always matches the panel; click a progress dot to jump to a card.
@@ -339,7 +349,7 @@ New tools
 
 - The A2 panel is near-black by default, like the classic one. The charcoal look is still there: Display › Panel tone › Graphite.
 
-## 0.61.0: The new Mako Mod panel (A2 · Graphite)
+## 0.61.0: The new Mako panel (A2 · Graphite)
 
 - A compact graphite panel, 264 px wide, whose height hugs its content instead of running to the bottom of the view.
 - New line icons for every tool, one color per category: Create amber, Curves cyan, Deform violet, Cuts coral, Measure lime, Retopo pink.

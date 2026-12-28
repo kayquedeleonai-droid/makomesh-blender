@@ -1,3 +1,7 @@
+# Mako Mesh — Shared keys and HUD card for the hard-surface modal tools
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """One set of keys and one HUD card for every hard-surface modal (Draw Cutter, Bevel Width, Strip Width, To Fillet,
 Variable / Vertex Bevel).
 

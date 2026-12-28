@@ -1,3 +1,7 @@
+# Mako Mesh — Bug report, update check and install, settings backup
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Support: bug report, update check / install, shortcuts screen.
 
 - Bug report: system info + Mako's last errors, saved to a text file and copied to the clipboard,
@@ -18,15 +22,13 @@ import traceback
 import urllib.error
 import urllib.request
 import bpy
-from bpy.props import StringProperty, BoolProperty
+from bpy.props import BoolProperty
 
-SUPPORT_EMAIL_DEFAULT = ""          # unused: the support address is set in ONE place, feedback.FEEDBACK_EMAIL
 UPDATE_URL_DEFAULT = "https://kayquedeleonai-droid.github.io/makomesh-blender/index.json"   # GitHub Pages (built by Actions)
 SETTINGS_FILE = "mako_settings.json"
 
 # ------------------------------------------------------------------ error log
 _LOG = []
-
 
 
 _timers = []        # every timer this module registered: unregister() removes the ones still pending

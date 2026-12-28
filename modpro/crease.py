@@ -1,3 +1,7 @@
+# Mako Mesh — Crease Sets: named groups of creased edges with a live strength slider
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Crease Sets: named groups of creased edges (and vertices) saved inside each part, with a live strength slider.
 
 Vertex creases: in vertex select mode a new set (or Add Selected) takes the selected vertices ('crease_vert', the

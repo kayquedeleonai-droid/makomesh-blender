@@ -1,6 +1,8 @@
 """Sculpt brush icon concepts: every icon is a cross-section of the surface showing what the brush does to it.
 Style A: line (like the rest of Mako's icons). Style B: duotone (the material under the surface is filled).
 Writes 128 px PNGs and a preview sheet."""
+import os as _os
+_ROOT = _os.environ.get("MAKO_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..")))   # the folder with modpro/
 import math, os, sys
 import cairocffi as cairo
 
@@ -196,7 +198,7 @@ NAMES = [("sculpt_mode", "Enter Sculpt"), ("b_grab", "Grab"), ("b_elastic", "Sof
          ("b_snake", "Stretch")]
 
 
-def sheet(out, current_dir="/home/claude/modpro/icons"):
+def sheet(out, current_dir=(_ROOT + "/modpro/icons")):
     cols = len(NAMES)
     cw = 112
     W = 48 + cols * cw
@@ -263,6 +265,6 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "write":
         style = sys.argv[2]
         for key, _n in NAMES:
-            icon(key, style).write_to_png(f"/home/claude/modpro/icons/{key}.png")
+            icon(key, style).write_to_png(f"{_ROOT}/modpro/icons/{key}.png")
     else:
-        sheet("/home/claude/out/Mako-Sculpt-Icons-Preview.png")
+        sheet((_ROOT + "/out/Mako-Sculpt-Icons-Preview.png"))

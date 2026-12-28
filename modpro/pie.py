@@ -1,4 +1,8 @@
-"""Pie menu do Mako: Shift + Alt + A na viewport 3D."""
+# Mako Mesh — Pie menu (Shift+Alt+A)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Mako pie menu: Shift + Alt + A in the 3D viewport."""
 
 import bpy
 
@@ -13,7 +17,7 @@ class VIEW3D_MT_modpro_pie(bpy.types.Menu):
 
     def draw(self, context):
         pie = self.layout.menu_pie()
-        # ordem do pie: esquerda, direita, baixo, cima, cima-esq, cima-dir, baixo-esq, baixo-dir
+        # pie order: left, right, bottom, top, top-left, top-right, bottom-left, bottom-right
         pie.operator("modpro.add", text="Cube", icon_value=icon("cube")).kind = 'CUBE'
         pie.operator("modpro.add", text="Cylinder", icon_value=icon("cylinder")).kind = 'CYLINDER'
 

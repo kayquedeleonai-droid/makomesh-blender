@@ -21,7 +21,7 @@ Mako Mesh puts a compact panel inside the 3D view and turns your Edit Mode actio
 
 ## Tools by tab
 
-The panel has two rows of tabs: **Create · Curves · Cuts · Finish · Retopo · Measure**, then **Origin · Edit · Deform · Display · Library**. Every tab is one click away. Each page below covers one area, with every tool's keys, options and tips.
+The panel has two rows of tabs: **Create · Edit · Curves · Cuts · Finish · Retopo**, then **Measure · Scatter · Deform · Display · Library · Align**. Every tab is one click away. Each page below covers one area, with every tool's keys, options and tips.
 
 | Area | What you do there |
 |---|---|
@@ -32,7 +32,7 @@ The panel has two rows of tabs: **Create · Curves · Cuts · Finish · Retopo �
 | [Smart Inset](smart-inset.html) | The inset that never folds over itself |
 | [Edit Mode tools](edit-mode.html) | Extrude, Bridge, Multi-Cut, Quick Loops, Target Weld, Soft Select, Auto Symmetry and more |
 | [Retopo](retopo.html) | Make Live, Quad Draw, Auto Quads, Patch Fill, Topo Guide, Check Mesh, Mirror by ID |
-| [Measure, Pivot & Align](measure-pivot.html) | Real scale, exact size, ruler; the Pivot card (origin, 3D cursor, mirror, apply, view, snap, flatten, gizmo, align); the Origin tab |
+| [Measure, Pivot & Align](measure-pivot.html) | Real scale, exact size, ruler; the Pivot card (origin, 3D cursor, mirror, apply, view, snap, flatten, gizmo, align); the Align tab (line up, center on the world, stack, distribute, place on a surface) |
 | [Display, Library & Extra Modules](more-modules.html) | Help, viewport look, Blender themes; materials and your kits; Sculpt, Simulation, Rig and Nature |
 | [Export & Studio QC](export-qc.html) | One-click exports for engines, print and film, with studio checks |
 | [Bake & UV](bake-uv.html) | Auto Seams + UV, Auto UV, Bake from Live, Bake High → Low |

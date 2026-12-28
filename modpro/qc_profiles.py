@@ -1,3 +1,7 @@
+# Mako Mesh — Studio QC: Check Mesh with profiles (rig-ready, game, film)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Studio QC: Check Mesh with profiles (rig-ready, game, film).
 
 A profile is JSON: which checks run, whether each one fails or only warns, and the studio's rules (naming regex,

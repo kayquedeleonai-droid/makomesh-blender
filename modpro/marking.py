@@ -1,9 +1,13 @@
-"""Menu de botao direito no estilo do Maya (marking menu).
+# Mako Mesh — Maya-style right-click marking menu
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Maya-style right-click menu (marking menu).
 
-Botao direito: anel com os modos (Vertice, Aresta, Face, Objeto...).
-Shift + botao direito: ferramentas conforme o contexto.
-Segure e arraste na direcao do item e solte; ou clique e solte para o menu
-ficar aberto e depois clique no item.
+Right-click: a ring with the modes (Vertex, Edge, Face, Object...).
+Shift + right-click: tools for the current context.
+Hold, drag towards the item and release; or click and release to keep the menu
+open, then click the item.
 """
 
 from math import atan2, cos, sin, radians, pi, hypot
@@ -24,7 +28,7 @@ addon_keymaps = []
 
 
 # ---------------------------------------------------------------------------
-# Acoes
+# Actions
 # ---------------------------------------------------------------------------
 
 def _focus(context, obj):
@@ -87,7 +91,7 @@ def act_focus(context, target, hit):
 
 
 # ---------------------------------------------------------------------------
-# Conteudo de cada menu: {direcao: (texto, cor, acao)}
+# Contents of each menu: {direction: (text, colour, action)}
 # ---------------------------------------------------------------------------
 
 def modes_menu(context, target):
@@ -125,7 +129,7 @@ def tools_menu(context, target):
                 'W': ("Multi-Cut", C["editar"], act_op("modpro.multicut")),
                 'NW': ("Origin Here", C["origem"], act_op("modpro.origin", mode='SELECTION')),
             }
-        if vm[1]:  # aresta
+        if vm[1]:  # edge
             return {
                 'N': ("Bevel", C["editar"], act_op("modpro.bevel")),
                 'NE': ("Panel Line", C["editar"], act_op("modpro.panel_line")),
@@ -136,7 +140,7 @@ def tools_menu(context, target):
                 'W': ("Grid Fill", C["editar"], act_op("modpro.step", op='GRID_FILL')),
                 'NW': ("Multi-Cut", C["editar"], act_op("modpro.multicut")),
             }
-        return {  # vertice
+        return {  # vertex
             'N': ("Merge at Center", C["editar"], act_op("modpro.step", op='MERGE')),
             'NE': ("Flatten", C["editar"], act_op("modpro.flatten")),
             'E': ("Circle", C["editar"], act_op("modpro.circle")),
@@ -170,7 +174,7 @@ def tools_menu(context, target):
 
 
 def pick(items, dx, dy, dead):
-    """Item na direcao do arraste (o mais proximo em angulo)."""
+    """Item in the drag direction (the closest in angle)."""
     if hypot(dx, dy) < dead or not items:
         return None
     ang = atan2(dy, dx)
@@ -184,7 +188,7 @@ def pick(items, dx, dy, dead):
 
 
 # ---------------------------------------------------------------------------
-# Desenho
+# Drawing
 # ---------------------------------------------------------------------------
 
 def line(x0, y0, x1, y1, w, color):
@@ -240,20 +244,6 @@ def _tris(pts, color):
     sh.bind()
     sh.uniform_float("color", color)
     b.draw(sh)
-
-
-def _sector(ox, oy, r0, r1, a0, a1, color, seg=14):
-    """Filled slice of a ring between the angles a0..a1 (radians, counter-clockwise)."""
-    pts = []
-    for i in range(seg):
-        t0 = a0 + (a1 - a0) * i / seg
-        t1 = a0 + (a1 - a0) * (i + 1) / seg
-        p00 = (ox + r0 * cos(t0), oy + r0 * sin(t0))
-        p01 = (ox + r1 * cos(t0), oy + r1 * sin(t0))
-        p10 = (ox + r0 * cos(t1), oy + r0 * sin(t1))
-        p11 = (ox + r1 * cos(t1), oy + r1 * sin(t1))
-        pts += [p00, p01, p11, p00, p11, p10]
-    _tris(pts, color)
 
 
 def _arc(ox, oy, r, a0, a1, w, color, seg=14):
@@ -315,22 +305,6 @@ def _glyph(kind, cx, cy, k, col, s):
     elif kind == "menu":
         for dy in (-.6, 0, .6):
             line(cx - k, cy + dy * k, cx + k, cy + dy * k, lw, col)
-
-
-def _wrap2(label, size, width):
-    """One or two lines that fit the slice."""
-    import blf
-    blf.size(0, size)
-    if blf.dimensions(0, label)[0] <= width or " " not in label:
-        return [label]
-    words = label.split()
-    best = None
-    for i in range(1, len(words)):
-        a_, b_ = " ".join(words[:i]), " ".join(words[i:])
-        w_ = max(blf.dimensions(0, a_)[0], blf.dimensions(0, b_)[0])
-        if best is None or w_ < best[0]:
-            best = (w_, [a_, b_])
-    return best[1]
 
 
 def _center_text(x, y, s_, size, col):
@@ -400,7 +374,7 @@ def draw_menu(ox, oy, mx, my, items, hot, title, s):
 
 
 # ---------------------------------------------------------------------------
-# Operador
+# Operator
 # ---------------------------------------------------------------------------
 
 def _raycast(context, region, rv3d, x, y):
@@ -444,7 +418,7 @@ class MODPRO_OT_marking_menu(bpy.types.Operator):
         else:
             items = tools_menu(context, target)
         if not items:
-            return {'PASS_THROUGH'}  # sem peca: deixa o menu normal do Blender abrir
+            return {'PASS_THROUGH'}  # no part: let Blender's normal menu open
         self.items, self.target, self.hit = items, target, hit_loc
         self.ox, self.oy = x, y
         self.mx, self.my = x, y
@@ -492,7 +466,7 @@ class MODPRO_OT_marking_menu(bpy.types.Operator):
         hot = pick(self.items, self.mx - self.ox, self.my - self.oy, 18 * self.s)
         if event.type == self.button and event.value == 'RELEASE' and not self.sticky:
             if hot is None:
-                self.sticky = True  # clique rapido: o menu fica aberto
+                self.sticky = True  # quick click: the menu stays open
                 return {'RUNNING_MODAL'}
             return self._run(context, hot)
         if event.type in {'LEFTMOUSE', 'RIGHTMOUSE'} and event.value == 'PRESS':
@@ -503,7 +477,7 @@ class MODPRO_OT_marking_menu(bpy.types.Operator):
 
 
 # ---------------------------------------------------------------------------
-# Atalhos e preferencias
+# Shortcuts and preferences
 # ---------------------------------------------------------------------------
 
 KEYMAPS = ("Object Mode", "Mesh", "Curve")

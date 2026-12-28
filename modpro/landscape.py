@@ -1,3 +1,7 @@
+# Mako Mesh — Landscape: procedural mountains, ocean and grass fields
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Landscape: mountains (live procedural terrain that colors itself), ocean (animated waves with foam) and grass
 fields (grass only where it makes sense: flat, above the water, below the snow). Sizes in meters."""
 

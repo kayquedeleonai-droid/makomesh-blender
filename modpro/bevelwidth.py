@@ -1,3 +1,7 @@
+# Mako Mesh — Bevel Width: one drag sets the live bevel of every selected part
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Bevel Width: one drag changes the live bevel of every selected part at once, each relative to its own width (so a
 small bolt and a big hull keep their proportion). Typed numbers set the active part's width exactly (the others
 follow in proportion). Uses the shared modal keys (modalkeys.KEYS). Esc / right click put every width and segment

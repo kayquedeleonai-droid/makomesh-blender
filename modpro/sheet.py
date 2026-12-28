@@ -1,3 +1,7 @@
+# Mako Mesh — Sheet Rig: one model sheet cut into views, lined up at real scale
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Mako Sheet Rig: one model sheet, cut into views, lined up by landmarks, at real scale, drawn only in its
 matching ortho view and never selectable.
 
@@ -24,7 +28,6 @@ VIEW_ITEMS = [('FRONT', "Front", "Seen from −Y (numpad 1)"), ('BACK', "Back", 
               ('RIGHT', "Right", "Seen from +X (numpad 3)"), ('LEFT', "Left", "Seen from −X (Ctrl numpad 3)"),
               ('TOP', "Top", "Seen from +Z (numpad 7)"), ('BOTTOM', "Bottom", "Seen from −Z (Ctrl numpad 7)"),
               ('NONE', "Unused", "Not drawn")]
-VIEW_KEYS = [v[0] for v in VIEW_ITEMS if v[0] != 'NONE']
 Z_VIEWS = {'FRONT', 'BACK', 'RIGHT', 'LEFT'}          # share Z: lined up by the Top/Bottom bars
 
 # right (U), up (V), towards the viewer (N), in the anchor's space (Blender's numpad views)
@@ -36,9 +39,6 @@ BASIS = {
     'TOP': (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))),
     'BOTTOM': (Vector((1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, -1))),
 }
-VIEW_COLORS = {'FRONT': (0.62, 0.86, 0.30), 'RIGHT': (0.30, 0.78, 0.92), 'LEFT': (0.30, 0.78, 0.92),
-               'BACK': (0.70, 0.52, 0.95), 'TOP': (0.98, 0.62, 0.25), 'BOTTOM': (0.95, 0.45, 0.62),
-               'NONE': (0.55, 0.57, 0.60)}
 DEPTH_ITEMS = [('BEHIND', "Behind", "Drawn behind everything: never hides your model"),
                ('DEPTH', "Depth", "Hides what is behind its plane, like a real card"),
                ('OVER', "Over", "On top of the model, see-through (X-Ray)")]
@@ -195,14 +195,6 @@ def plane_ab(sheet, item, x, y):
             sheet.px_size * (s * (y - item.pivot[1]) + item.offset[1]))
 
 
-def ab_to_px(sheet, item, a, b):
-    """Inverse of plane_ab."""
-    s = item.scale
-    sx = -s if item.flip else s
-    u = sheet.px_size or 1.0
-    return (a / u - item.offset[0]) / sx + item.pivot[0], (b / u - item.offset[1]) / s + item.pivot[1]
-
-
 def frame_apply(sheet, p):
     return p * sheet.frame_scale + Vector(sheet.frame_offset)
 
@@ -236,13 +228,6 @@ def view_plane(sheet, item, matrix=None):
     p = m @ frame_apply(sheet, N * item.depth)
     n = (m.to_3x3() @ N).normalized()
     return p, n
-
-
-def world_to_px(sheet, item, p, matrix=None):
-    m = matrix if matrix is not None else Matrix.Identity(4)
-    loc = frame_inverse(sheet, m.inverted() @ Vector(p))
-    U, V, N = BASIS[item.view]
-    return ab_to_px(sheet, item, loc.dot(U), loc.dot(V))
 
 
 # ---------------------------------------------------------------------------

@@ -1,3 +1,7 @@
+# Mako Mesh — Auto Symmetry: one-click symmetry that picks the side for you
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Auto Symmetry: one click symmetry that picks the side for you.
 
 Keeps the half facing the camera (or the bigger half when the view is straight on / there is no view), bisects at

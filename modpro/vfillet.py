@@ -1,3 +1,7 @@
+# Mako Mesh — Variable Fillet: a bevel whose radius changes along a chain of edges
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Variable Fillet: a bevel whose radius changes along a chain of edges.
 
 The chain's edges keep their position along the chain (0..1) in the edge attribute ``modpro_vfillet_t``.

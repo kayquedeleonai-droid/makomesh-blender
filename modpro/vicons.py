@@ -1,3 +1,7 @@
+# Mako Mesh — Vector icon renderer (SVG paths to antialiased strokes)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Vector icons for the Mako panel: SVG path data (icon_paths.py) parsed once into polylines and drawn as
 antialiased strokes, so an icon stays crisp at any size and takes any colour (the A2 · Graphite look).
 

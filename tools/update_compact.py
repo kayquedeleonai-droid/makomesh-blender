@@ -1,4 +1,6 @@
 """Compact 'updating' concepts that live in the panel header instead of a big card."""
+import os as _os
+_ROOT = _os.environ.get("MAKO_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..")))   # the folder with modpro/
 import math, os, sys
 import cairocffi as cairo
 from PIL import Image
@@ -8,7 +10,7 @@ W, H = 390, 64
 FPS, SECS = 30, 3.0
 N = int(FPS * SECS)
 CYAN = (0.31, 0.85, 1.0)
-OUT = "/home/claude/out/update_compact"
+OUT = (_ROOT + "/out/update_compact")
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -176,7 +178,7 @@ def main():
             d.text((24, y + 28), blurb, font=fr, fill=(150, 152, 158))
             im.paste(all_frames[letter][f], (24, y + 56))
         sheet.append(im.resize((SW * 2 // 3, SH * 2 // 3), Image.LANCZOS))
-    sheet[0].save("/home/claude/out/Mako-Update-Compact.gif", save_all=True, append_images=sheet[1:],
+    sheet[0].save((_ROOT + "/out/Mako-Update-Compact.gif"), save_all=True, append_images=sheet[1:],
                   duration=int(1000 / FPS), loop=0)
     sheet[N // 2].save("/tmp/compact_still.png")
 

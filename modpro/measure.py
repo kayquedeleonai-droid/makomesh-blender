@@ -1,7 +1,10 @@
+# Mako Mesh — Measure & Scale: real-world units, real-size parts, live dimensions
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Measure & Scale: real-world units, parts born at real size, live dimensions in the viewport,
 set an exact real size, a scale check, and a 1.75 m human for reference."""
 
-from math import pi
 
 import bpy
 import blf

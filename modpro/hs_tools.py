@@ -1,6 +1,10 @@
-"""Ferramentas hard-surface: simetria, cortes, deformadores, frisos, array radial, acabamento."""
+# Mako Mesh — Hard-surface tools: symmetry, cuts, deformers, grooves, radial array, finish
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Hard-surface tools: symmetry, cuts, deformers, panel grooves, radial array, finish."""
 
-from math import radians, pi
+from math import radians
 
 import bmesh
 import bpy
@@ -39,7 +43,7 @@ def _parent_keep(child, parent):
 
 
 # ---------------------------------------------------------------------------
-# Simetria
+# Symmetry
 # ---------------------------------------------------------------------------
 
 def find_mirror(obj):
@@ -88,7 +92,7 @@ class MODPRO_OT_mirror(bpy.types.Operator):
                 m.use_axis[0] = False
                 m.use_clip = True
                 m.use_mirror_merge = True
-                # espelho vem antes do bevel/subdivisao para o acabamento ficar continuo
+                # mirror comes before bevel / subdivision so the finish stays continuous
                 idx = len(o.modifiers) - 1
                 first_finish = next((k for k, mm in enumerate(o.modifiers)
                                      if mm.type in {'BEVEL', 'SUBSURF', 'WEIGHTED_NORMAL'}), idx)
@@ -175,7 +179,7 @@ class MODPRO_OT_symmetrize(bpy.types.Operator):
 
 
 # ---------------------------------------------------------------------------
-# Deformadores
+# Deformers
 # ---------------------------------------------------------------------------
 
 DEFORMS = [
@@ -262,7 +266,7 @@ class MODPRO_OT_lattice(bpy.types.Operator):
 
 
 # ---------------------------------------------------------------------------
-# Cortes booleanos
+# Boolean cuts
 # ---------------------------------------------------------------------------
 
 CUTTERS = [
@@ -736,7 +740,7 @@ def _duplicate_part(context, target, suffix):
     dup.name = f"{target.name} {suffix}"
     for coll in target.users_collection:
         coll.objects.link(dup)
-    # o pedaco nao herda os cortes "de fora": so fica com o que interessa
+    # the piece does not inherit the "outside" cuts: it keeps only what matters
     for m, _c, _o in cut_mods(dup):
         dup.modifiers.remove(m)
     bev = dup.modifiers.get(SEAM_BEVEL)
@@ -758,7 +762,7 @@ def apply_cut_mode(context, target, cutter, mode, gap=0.02):
         piece = _duplicate_part(context, target, "Slice")
         _add_boolean(piece, cutter, 'INTERSECT')
         return piece
-    # PANEL: um segundo cortador, menor pelo vao, filho do principal
+    # PANEL: a second cutter, smaller by the gap, parented to the main one
     from .props import sync_panel_cutters
     inner = bpy.data.objects.new(f"{cutter.name} Panel", bpy.data.meshes.new(f"{cutter.name} Panel"))
     for coll in cutter.users_collection:
@@ -955,7 +959,7 @@ class MODPRO_OT_add_cutter(bpy.types.Operator):
             m, w, d = frame
             cutter = create_primitive(context, self.kind, m, w, d, self.fit, on_surface=False, name="Cutter")
         else:
-            # sem selecao: nasce no topo da peca (ou no cursor, se ele foi movido), meio tamanho
+            # no selection: it starts on top of the part (or at the cursor, if it was moved), half size
             loc, rot, _scale = target.matrix_world.decompose()
             dims = target.dimensions
             m = rot.to_matrix().to_4x4()
@@ -1190,7 +1194,7 @@ class MODPRO_OT_apply_cutters(bpy.types.Operator):
 
 
 # ---------------------------------------------------------------------------
-# Edicao: frisos e arestas
+# Editing: panel grooves and edges
 # ---------------------------------------------------------------------------
 
 class MODPRO_OT_panel_line(bpy.types.Operator):
@@ -1306,7 +1310,7 @@ class MODPRO_OT_radial_array(bpy.types.Operator):
         if obj.modifiers.get(RADIAL_NAME):
             self.report({'WARNING'}, "This part already has a radial array: adjust the copies in the modifier")
             return {'CANCELLED'}
-        # around the 3D cursor without moving the part's origin (that used to turn procedural mode off): the
+        # around the 3D cursor without moving the part's origin (moving it would turn procedural mode off): the
         # offset empty gets T(c) R T(-c), with drivers so the turn stays right when the count changes
         c = Vector((0, 0, 0))
         if self.pivot == 'CURSOR':
@@ -1367,7 +1371,7 @@ class MODPRO_OT_radial_array(bpy.types.Operator):
 
 
 # ---------------------------------------------------------------------------
-# Acabamento
+# Finish
 # ---------------------------------------------------------------------------
 
 class MODPRO_OT_finish(bpy.types.Operator):
@@ -1405,7 +1409,7 @@ class MODPRO_OT_finish(bpy.types.Operator):
             if wn is None or wn.type != 'WEIGHTED_NORMAL':
                 wn = obj.modifiers.new("Normals", 'WEIGHTED_NORMAL')
             wn.keep_sharp = True
-            # normais sempre por ultimo (only the clean-shading restore goes after them)
+            # normals always last (only the clean-shading restore goes after them)
             obj.modifiers.move(list(obj.modifiers).index(wn), len(obj.modifiers) - 1)
             if obj.modifiers.get(SHADE_CAP) is not None:
                 ensure_clean_shading(obj)

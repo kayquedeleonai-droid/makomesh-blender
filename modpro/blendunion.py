@@ -1,3 +1,7 @@
+# Mako Mesh — Blend Union: a smooth fillet where intersecting parts meet
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Blend Union: join parts that go into each other with a smooth, rounded fillet where they meet, instead of a hard
 crease — and leave everything else exactly as it was.
 

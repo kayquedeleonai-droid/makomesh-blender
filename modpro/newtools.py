@@ -1,3 +1,7 @@
+# Mako Mesh — Panel catalog: tool tiles, labels, tooltips and layout
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """New tools for the panel: (section key, label, operator idname, icon key, tooltip).
 
 The panel reads NEW_TOOLS and puts each tool in its section (an unknown icon key falls back to the section icon).
@@ -15,8 +19,8 @@ NEW_TOOLS = [
     ("editar", "Dynamic Duplicate", "modpro.dynamic_duplicate", "curve_array",
      "Shift+D that stays editable: drag = place the copies, wheel = count, Ctrl+wheel = radial around the 3D cursor"),
     ("biblioteca", "Place on Surface", "modpro.place_parts", "Stick",
-     "Drag the active part (or a Library part) over any surface: it stands on the normal. Wheel = size, "
-     "Ctrl+wheel = spin, click = stamp, Shift+click = a row"),
+     "Drag the active part (or a Library part) over any surface: it stands on the normal. Click = stamp, "
+     "Shift+click = a row, wheel = size"),
     ("editar", "Auto Symmetry", "modpro.auto_symmetry", "Mirror X",
      "Keeps the half facing the camera (or the bigger one), bisects, mirrors and welds in one History step"),
     ("visual", "Look", "modpro.look_cycle", "Solid",
@@ -47,7 +51,7 @@ NEW_TOOLS += [
      "Inset that never folds over itself: short edges merge, crowded vertices stop before they cross. "
      "Mouse = thickness, Ctrl = depth, B or I = individual / region, O = outset. Spread by default"),
 ]
-# Mako Sheet Rig: taken out of the panel in 0.75 (it confused people); the operators stay for old files.
+# Mako Sheet Rig: not in the panel (it confused people); its operators stay registered so files that use it open.
 NEW_TOOLS += [   # Maya parity (live.py, softsel.py, qc_profiles.py, bridge.py, subdpreview.py, topoguard.py, decals.py)
     ("editar", "Live for All Tools", "modpro.live_all_tools", "magnet",
      "With a live part: rotate, scale, extrude, slide and soft-selection moves keep the vertices on its surface. "
@@ -138,7 +142,7 @@ NEW_TOOLS += [   # hard-surface (drawcut.py, sharpen.py, chamfer.py, boolclean.p
      "keep their topology"),
 ]
 
-NEW_TOOLS += [   # hard-surface builder (modalkeys.py, bevelwidth.py, smartmenu.py; merged upstream)
+NEW_TOOLS += [   # hard-surface builder (modalkeys.py, bevelwidth.py, smartmenu.py)
     ("cortes", "Repeat Cut", "modpro.draw_cutter_repeat", "draw_cut",
      "Stamp the last drawn cut again under the mouse, same shape and options (Alt+Shift+R)"),
     ("acabamento", "Bevel Width", "modpro.bevel_width", "bevel",
@@ -150,7 +154,7 @@ NEW_TOOLS += [   # hard-surface builder (modalkeys.py, bevelwidth.py, smartmenu.
 ]
 
 # ===========================================================================
-# The panel catalog (clarity pass, 0.71): how every tile READS.
+# The panel catalog: how every tile READS.
 #
 # The tiles themselves still come from the sidebar sections (ui.py) and NEW_TOOLS above; nothing here changes an
 # operator. The A2 panel (panel_a2.py) and the command palette (palette.py) read this catalog to give each tile
@@ -184,7 +188,7 @@ TIPS = {
     "modpro.add@rivet": ("Rivet", "Add a rivet head. Use for panel seams; Panel Line can rivet a whole line"),
     "modpro.add@vent": ("Vent", "Add a vent grille part with editable slats. Drop it on a panel, then cut or blend"),
     "modpro.add@slot": ("Slot", "Add a rounded slot part (a pill shape). Use as a detail or as a cutter"),
-    # 0.79: Create › Parts adds through the Library's part operator (M sizes with Real scale, bolt variations)
+    # Create › Parts adds through the Library's part operator (M sizes with Real scale, bolt variations)
     "modpro.lib_part@bolt": ("Bolt", "Add a bolt: M size with Real scale, hex or round head, shaft on or off. "
                                      "Right-click: size and head"),
     "modpro.lib_part@nut": ("Nut", "Add a hex nut in the M size (with Real scale). Pair it with Bolt. "
@@ -211,13 +215,14 @@ TIPS = {
                                     "the full version"),
     "modpro.sdf_blend": ("SDF Blend", "Melt the selected parts into one smooth form, like clay (up to 8). Use for "
                          "organic blends and fillets between parts"),
-    "modpro.sdf_part": ("SDF Carve", "Set the selected SDF parts to add (fill) or subtract (carve), or take them "
-                        "out of the blend"),
+    "modpro.sdf_part": ("SDF Carve", "Make the selected SDF part carve into the blend instead of adding to it, like a "
+                                     "soft cutter"),
     "modpro.sdf_apply": ("Apply SDF", "Turn the SDF blend into a plain mesh and delete its parts. Do it when the "
                          "shape is final"),
     "modpro.draw_shape@shape_line": ("Line", "Draw a spline line on a surface or the ground (a path for sweeps, "
                                      "pipes and cables)"),
-    "modpro.draw_shape@shape_arc": ("Arc", "Draw a spline arc on a surface or the ground"),
+    "modpro.draw_shape@shape_arc": ("Arc", "Draw a spline arc on a surface or the ground: a path or a profile for "
+                                           "Sweep"),
     "modpro.draw_shape@shape_helix": ("Helix", "Draw a spline helix (a coil path for springs and threads)"),
     "modpro.draw_shape#Spline Rectangle": ("Spline Rect", "Draw a rectangle as a spline curve, not a mesh"),
     "modpro.draw_shape#Spline Circle": ("Spline Circle", "Draw a circle as a spline curve, not a mesh"),
@@ -252,9 +257,8 @@ TIPS = {
                          "an axis"),
     "modpro.pipe": ("Pipe on Curve", "A pipe along the selected curve or edges, with bends, flanges and bolts"),
     # ---- Cuts -------------------------------------------------------------------------------------------
-    "modpro.draw_cutter": ("Draw Cutter", "Draw a box, circle, polygon or lasso on the surface and pull its depth: a "
-                           "live, editable cut. M = Cut/Slice/Union/Inset/Intersect/Make · Ctrl = snap to points/grid "
-                           "· Shift = fine depth · W = % of wall · V = keep cutter shown · H = help"),
+    "modpro.draw_cutter": ("Draw Cutter", "Draw a box, circle, polygon or lasso on the part and pull its depth: a "
+                                          "live cut you can edit later"),
     "modpro.draw_cutter_repeat": ("Repeat Cut", "Stamp the last drawn cut again under the mouse, same shape and "
                                   "options (Alt+Shift+R)"),
     "modpro.bevel_width": ("Bevel Width", "Drag to change the bevel width of all selected parts at once, each "
@@ -281,9 +285,8 @@ TIPS = {
     "modpro.toggle_cutters": (None, "Show or hide the active part's cutters (the number is how many it has)"),
     "modpro.apply_cutters": ("Apply Cuts", "Apply every cut to the mesh and delete the cutters. Do it before "
                              "Boolean Cleanup or Quad Cage"),
-    "modpro.boolean_cleanup": ("Boolean Cleanup", "After the cuts: weld seams, collapse tiny edges, fix slivers, "
-                               "dissolve flat splits, fix normals. The cuts stay live (seams welded live); Apply "
-                               "Cuts first is optional"),
+    "modpro.boolean_cleanup": ("Boolean Cleanup", "After the cuts: weld seams, collapse tiny edges, fix slivers and "
+                                                  "normals, dissolve flat splits. The cuts stay live"),
     "modpro.seam_bevel": ("Seam Bevel", "Round the seams where the cuts meet the part. Live: move a cutter and "
                           "the rounding follows"),
     "modpro.quad_cage": ("Quad Cage", "Rebuild a cut part as an all-quad SubD cage that keeps its hard edges "
@@ -346,13 +349,16 @@ TIPS = {
     "modpro.crease_set_edit|action=REFIND": ("Find Set", "Find the active crease set's edges again after edits"),
     "modpro.apply_all": ("Apply Mods", "Apply every modifier of the part (bevels, booleans…) into the mesh"),
     "modpro.shade@flat": ("Shade Flat", "Flat shading on the selected parts (every face shows)"),
-    "modpro.shade@smooth": ("Shade Smooth", "Smooth shading on the selected parts"),
+    "modpro.shade@smooth": ("Shade Smooth", "Smooth shading on the selected parts, no hard edges. For round or "
+                                            "subdivided parts"),
     "modpro.shade@auto": ("Smooth by Angle", "Smooth shading split at hard angles (Blender's Smooth by Angle)"),
     "modpro.add_modifier@mod_bevel": ("Bevel Mod", "Add a Bevel modifier tuned for hard-surface (angle limit, "
                                       "3 segments)"),
-    "modpro.add_modifier@mod_subsurf": ("SubD Mod", "Add a Subdivision Surface modifier"),
+    "modpro.add_modifier@mod_subsurf": ("SubD Mod", "Add a Subdivision Surface modifier: the part turns smooth and "
+                                                    "round. Use with support loops or creases"),
     "modpro.add_modifier@mod_solidify": ("Solidify", "Add a Solidify modifier: give a surface thickness"),
-    "modpro.add_modifier@mod_mirror": ("Mirror Mod", "Add a Mirror modifier (X, clipping on)"),
+    "modpro.add_modifier@mod_mirror": ("Mirror Mod", "Add a Mirror modifier (X, clipping on): model one half, see "
+                                                     "both"),
     "modpro.add_modifier@mod_array": ("Array", "Add an Array modifier: repeat the part in a line"),
     "modpro.add_modifier@mod_boolean": ("Boolean", "Add a Boolean modifier to cut with another part"),
     "modpro.add_modifier@mod_normals": ("Normals", "Add a Weighted Normal modifier: flat faces stay flat "
@@ -486,7 +492,8 @@ TIPS = {
     "modpro.select_sharp": ("Sharp by Angle", "Select edges sharper than the angle and mark them sharp"),
     "modpro.mark_edges|kind=SHARP": ("Mark Sharp", "Mark the selected edges sharp (shading splits there)"),
     "modpro.mark_edges|kind=CREASE": ("Mark Crease", "Crease the selected edges: Subdivision keeps them sharp"),
-    "modpro.mark_edges|kind=SEAM": ("Mark Seam", "Mark the selected edges as UV seams"),
+    "modpro.mark_edges|kind=SEAM": ("Mark Seam", "Mark the selected edges as UV seams: where the UVs split when you "
+                                                 "unwrap"),
     "modpro.mark_edges|clear=True,kind=SHARP": ("Clear Sharp", "Clear sharp from the selected edges"),
     "modpro.mark_edges|clear=True,kind=CREASE": ("Clear Crease", "Clear crease from the selected edges"),
     "modpro.mark_edges|clear=True,kind=SEAM": ("Clear Seam", "Clear UV seams from the selected edges"),
@@ -496,7 +503,8 @@ TIPS = {
     "modpro.symmetrize|axis=X,positive=False": ("−X → +X", "Symmetrize: copy the −X side onto +X"),
     "modpro.symmetrize|axis=Y,positive=False": ("−Y → +Y", "Symmetrize: copy the −Y side onto +Y"),
     "modpro.symmetrize|axis=Z,positive=False": ("−Z → +Z", "Symmetrize: copy the −Z side onto +Z"),
-    "modpro.auto_symmetry": ("Auto Mirror", "Symmetrize in one step: keep the half facing the camera, bisect, mirror and weld in one step"),
+    "modpro.auto_symmetry": ("Auto Mirror", "Symmetrize in one step: keep the half facing the camera, bisect, mirror "
+                                            "and weld"),
     "modpro.cleanup": ("Clean Up Mesh", "Fix black or overlapping faces: merge doubles, delete zero-area faces, "
                        "fix normals"),
     "modpro.dynamic_duplicate": ("Copy Array", "Dynamic Duplicate: a Shift+D that stays editable: drag = place, wheel = count, "
@@ -504,13 +512,15 @@ TIPS = {
     "modpro.live_all_tools": ("Live Tools", "Every move, rotate, extrude and slide keeps vertices on the Live "
                               "surface. Click again to stop"),
     "modpro.live_stick_selection": ("Stick to Live", "Put the selected vertices on the Live surface now"),
-    "modpro.soft_select": ("Soft Selection", "Moves fade out around the selection. Hold B and drag = radius"),
+    "modpro.soft_select": ("Soft Selection", "Soft selection on / off: moves fade out around the selection. In Edit "
+                                             "Mode hold B and drag = radius"),
     "modpro.append_polygon": ("Append Polygon", "Click a border edge, then points: Enter builds the face"),
     # ---- Deform -----------------------------------------------------------------------------------------
-    "modpro.deform@bend": ("Bend", "Add a Bend deformer to the part (live, adjustable)"),
-    "modpro.deform@taper": ("Taper", "Add a Taper deformer: one end narrower than the other"),
-    "modpro.deform@twist": ("Twist", "Add a Twist deformer around the part's axis"),
-    "modpro.deform@stretch": ("Stretch", "Add a Stretch deformer: squash and stretch along an axis"),
+    "modpro.deform@bend": ("Bend", "Bend the part around its axis with a live Bend deformer (the angle stays "
+                                   "adjustable)"),
+    "modpro.deform@taper": ("Taper", "Taper the part with a live deformer: one end narrower than the other"),
+    "modpro.deform@twist": ("Twist", "Twist the part around its axis with a live deformer"),
+    "modpro.deform@stretch": ("Stretch", "Squash and stretch the part along an axis with a live deformer"),
     "modpro.conform": ("Conform", "Press the selected parts or decals onto the active part's surface"),
     "modpro.lattice": ("Lattice", "Add a lattice cage around the part: move its points to deform"),
     "modpro.radial_array": ("Radial Array", "Repeat the part in a circle (bolts around a wheel)"),
@@ -530,7 +540,8 @@ TIPS = {
     "modpro.cursor@o_point": ("Cursor Point", "Put the 3D cursor on an exact bounding-box point"),
     "modpro.align|action=TO_CURSOR": ("Part to Cursor", "Move the part to the 3D cursor"),
     "modpro.align|action=DROP": ("Drop to Floor", "Drop the part so it rests on the floor (Z = 0)"),
-    "modpro.align|action=ORIENT": ("Orient to Face", "Turn the part to stand on the selected face"),
+    "modpro.align|action=ORIENT": ("Orient to Face", "Turn the part's own axes to follow the selected face (Z = its "
+                                                     "normal); the mesh doesn't move. Edit Mode"),
     "modpro.align|action=RESET_ROT": ("Clear Rotation", "Clear the part's rotation (stand it up straight)"),
     "modpro.align|action=APPLY_SCALE": ("Apply Scale", "Apply the part's scale (bevels and modifiers behave again)"),
     "modpro.align|action=APPLY_ROT": ("Apply Rotation", "Apply the part's rotation"),
@@ -668,7 +679,7 @@ LAYOUT = {
     "criar": [
         ("Primitives", ["modpro.add@cube", "modpro.add@cylinder", "modpro.add@sphere", "modpro.add@plane",
                         "modpro.add@torus"]),
-        # 0.79: "Parts" (was "Hard-surface parts", and Library › Parts): the one home of the parts, with M sizes
+        # "Parts": the one home of the parts, with M sizes
         ("Parts", ["modpro.lib_part@bolt", "modpro.lib_part@nut", "modpro.lib_part@rivet", "modpro.lib_part@vent",
                    "modpro.lib_part@slot", "modpro.lib_part@spring"]),
         ("Draw a shape", ["modpro.draw_shape@draw_shape", "modpro.draw_shape#Rectangle", "modpro.draw_shape#Circle",
@@ -759,8 +770,8 @@ LAYOUT = {
         ("Parts", ["modpro.copy_into#Copy Into", "modpro.copy_into#Move Into", "modpro.split_loose",
                    "modpro.surface_edges"]),
         ("Live surface", ["modpro.soft_select", "modpro.live_all_tools", "modpro.live_stick_selection"]),
-        # Quick Bridge (modpro.step op=BRIDGE) merged into Bridge in 0.83: the same History step. It stays registered
-        # (old favorites, the E pie) but has no tile of its own
+        # Quick Bridge (modpro.step op=BRIDGE) is the same History step as Bridge. It stays registered (saved
+        # favorites, the E pie) but has no tile of its own
     ],
     "deformar": [
         ("Deform", ["modpro.deform@bend", "modpro.deform@taper", "modpro.deform@twist", "modpro.deform@stretch"]),
@@ -774,14 +785,6 @@ LAYOUT = {
         ("3D Cursor", ["modpro.cursor@o_center", "modpro.cursor@o_base", "modpro.cursor@o_top",
                        "modpro.cursor@o_cursor", "modpro.cursor@o_sel", "modpro.cursor@o_world",
                        "modpro.cursor@o_point"]),
-        ("Align to active", [f"modpro.align_to|axis={a},mode={m}" for a in "XYZ"
-                             for m in ("MIN", "CENTER", "MAX", "ON_MIN", "ON_MAX")]),
-        ("Place", ["modpro.attach", "modpro.face_to_face", "modpro.blend_detail|skirt=False",
-                   "modpro.blend_detail|skirt=True"]),
-        ("Align", ["modpro.align|action=DROP", "modpro.align|action=ORIENT", "modpro.align|action=TO_CURSOR",
-                   "modpro.align|action=RESET_ROT", "modpro.align|action=APPLY_SCALE",
-                   "modpro.align|action=APPLY_ROT"]),
-        ("Distribute", ["modpro.distribute|axis=X", "modpro.distribute|axis=Y", "modpro.distribute|axis=Z"]),
     ],
     "visual": [
         ("Help", ["modpro.tour", "modpro.shortcut_sheet", "modpro.shortcuts", "modpro.bug_report",
@@ -811,10 +814,8 @@ PINNED = {
     "retopo": ["modpro.quad_draw", "modpro.make_live", "modpro.retopo_relax", "modpro.edit_edge_flow",
                "modpro.patch_pattern_modal", "modpro.auto_quads", "modpro.smart_retopo", "modpro.check_mesh",
                "modpro.topo_guide", "modpro.clean_to_quads", "modpro.stick_to_live"],
-    "origem": ["modpro.attach", "modpro.align|action=DROP", "modpro.align|action=ORIENT", "modpro.face_to_face",
-               "modpro.align|action=TO_CURSOR", "modpro.origin|mode=CENTER", "modpro.origin|mode=BASE",
-               "modpro.cursor@o_center", "modpro.distribute|axis=X", "modpro.blend_detail|skirt=False",
-               "modpro.align|action=APPLY_SCALE"],
+    "origem": ["modpro.origin|mode=CENTER", "modpro.origin|mode=BASE", "modpro.origin|mode=TOP",
+               "modpro.cursor@o_center", "modpro.cursor@o_base", "modpro.cursor@o_world"],
     "visual": ["modpro.tour", "modpro.shortcut_sheet", "modpro.look_cycle", "modpro.subd_preview", "modpro.maya_keys",
                "wm.call_menu|name=MODPRO_MT_profiles", "modpro.shortcuts", "modpro.bug_report", "modpro.check_update",
                "modpro.studio|look=GREY", "modpro.reset_panel_layout"],
@@ -878,12 +879,131 @@ NEW_TOOLS += [   # hard-surface: Blend Union (blendunion.py)
      "parts stays exactly as it was. Select the parts, the main one last. Radius, Resolution and Smoothness stay "
      "editable in the History. Soft (SDF) remeshes everything into one soft blend"),
 ]
-TIPS["modpro.blend_union"] = ("Blend Union", "Join parts that go into each other with a round fillet where they "
-                                             "meet; the rest stays exactly as it was. Select the parts, the main one "
-                                             "last. Radius / Resolution / Smoothness editable in the History")
+TIPS["modpro.blend_union"] = ("Blend Union", "Join parts that go into each other with a round fillet where they meet; "
+                                             "the rest stays as it was. Select the parts, the main one last")
 SYNONYMS["modpro.blend_union"] = "fillet join smooth union blend weld round seam merge parts intersection"
 for _fam, _keys in LAYOUT.get("cortes", []):
     if _fam == "Clean up" and "modpro.blend_union" not in _keys:
         _keys.insert(_keys.index("modpro.seam_bevel") + 1 if "modpro.seam_bevel" in _keys else len(_keys),
                      "modpro.blend_union")
 GLYPHS["modpro.blend_union"] = "sdf_blend"
+
+# ---------------------------------------------------------------------------
+# 0.80 Scatter (scatter.py): the second-row tab where Origin was (Origin and the 3D cursor are in the Pivot card).
+# Every scatter is a History step of the part; the copies live on a light child object ("Rocks · Ground").
+# ---------------------------------------------------------------------------
+LAYOUT["espalhar"] = [
+    ("Scatter", ["modpro.scatter_add|where=FILL", "modpro.scatter_paint|kind=ADD", "modpro.scatter_paint|kind=ERASE",
+                 "modpro.scatter_add|where=EDGES", "modpro.scatter_add|where=POINTS",
+                 "modpro.scatter_add|where=CENTERS"]),
+    ("Looks", ["modpro.scatter_preset|preset=ROCKS", "modpro.scatter_preset|preset=GRASS",
+               "modpro.scatter_preset|preset=DEBRIS", "modpro.scatter_preset|preset=BOLTS"]),
+    ("Sources", ["modpro.scatter_sources|action=SELECTED", "modpro.scatter_drawer|which=look",
+                 "modpro.scatter_sources|action=AVOID"]),
+    ("Rules", ["modpro.scatter_drawer|which=rules", "modpro.scatter_add|where=VGROUP", "modpro.scatter_paint|kind=GROW",
+               "modpro.scatter_paint|kind=SHRINK"]),
+    ("Realize", ["modpro.scatter_realize|mode=OBJECTS", "modpro.scatter_realize|mode=MESH"]),
+]
+PINNED["espalhar"] = ["modpro.scatter_add|where=FILL", "modpro.scatter_paint|kind=ADD",
+                      "modpro.scatter_paint|kind=ERASE", "modpro.scatter_add|where=EDGES",
+                      "modpro.scatter_add|where=POINTS", "modpro.scatter_preset|preset=ROCKS",
+                      "modpro.scatter_preset|preset=GRASS", "modpro.scatter_preset|preset=BOLTS",
+                      "modpro.scatter_sources|action=SELECTED", "modpro.scatter_drawer|which=look",
+                      "modpro.scatter_drawer|which=rules"]
+TAB_PURPOSE["espalhar"] = "Spread rocks, grass, bolts · History steps"
+TIPS.update({
+    "modpro.scatter_add|where=FILL": ("Fill", "Cover the part with copies (Edit Mode: only the selected faces). The "
+                                              "selected objects are what is scattered, else rocks"),
+    "modpro.scatter_paint|kind=ADD": ("Paint", "Paint copies on with a brush: drag over the part · Ctrl: erase · "
+                                               "Shift: bigger · F / wheel: brush size · Enter: done"),
+    "modpro.scatter_paint|kind=ERASE": ("Erase", "Erase copies of the picked scatter where you drag (any scatter: "
+                                                 "fill, paint, edges): clear a path through the grass"),
+    "modpro.scatter_add|where=EDGES": ("Along Edges", "A row along the selected edges (Edit Mode): bolts, rivets, "
+                                                      "studs. Spacing = pitch, Side Offset moves the row off the edge"),
+    "modpro.scatter_add|where=POINTS": ("On Points", "One copy on each selected vertex (Edit Mode), square on the "
+                                                     "surface"),
+    "modpro.scatter_add|where=CENTERS": ("Face Centers", "One copy in the middle of each selected face (Edit Mode)"),
+    "modpro.scatter_add|where=VGROUP": ("Vertex Group", "Fill where the active vertex group is painted: its weight "
+                                                        "thins the copies out"),
+    "modpro.scatter_preset|preset=ROCKS": ("Rocks", "Rocks half sunk in the ground, in loose clumps, none on steep "
+                                                    "slopes · a new Fill (Edit Mode: the selected faces)"),
+    "modpro.scatter_preset|preset=GRASS": ("Grass", "Dense grass tufts that lean a little, in patches · a new Fill"),
+    "modpro.scatter_preset|preset=DEBRIS": ("Debris", "Small chips and pebbles in any orientation · a new Fill"),
+    "modpro.scatter_preset|preset=BOLTS": ("Bolts", "Hex bolt heads square on the surface · a new Fill (for a row: "
+                                                    "Along Edges)"),
+    "modpro.scatter_sources|action=SELECTED": ("Use Selected", "The selected objects become what is scattered "
+                                                               "(select them, the surface last): a rock set, your "
+                                                               "kit parts, a collection instance"),
+    "modpro.scatter_drawer|which=look": ("Mix", "The picked scatter's look: preset, sources and how often each is "
+                                                "picked (70% rock A, 30% rock B), density, size, sink"),
+    "modpro.scatter_sources|action=AVOID": ("Avoid", "Keep copies away from the selected objects: a path, a house, "
+                                                     "a pipe (distance in Rules)"),
+    "modpro.scatter_drawer|which=rules": ("Rules", "Where copies may go (slope, edge fade, clumps, avoid, camera "
+                                                   "only) and how they draw in the view"),
+    "modpro.scatter_paint|kind=GROW": ("Bigger", "Brush: the copies under it get bigger"),
+    "modpro.scatter_paint|kind=SHRINK": ("Smaller", "Brush: the copies under it get smaller"),
+    "modpro.scatter_realize|mode=OBJECTS": ("Realize", "Make the copies real objects you can move one by one (they "
+                                                       "share their mesh): a History step, turn it off to go back"),
+    "modpro.scatter_realize|mode=MESH": ("Realize Mesh", "All copies as one mesh (export, sculpt over): a History "
+                                                         "step, turn it off to go back"),
+})
+for _k in ("modpro.scatter_add", "modpro.scatter_paint", "modpro.scatter_preset"):
+    SYNONYMS[_k] = ("scatter spread distribute strew sprinkle instance foliage rocks grass pebbles debris bolts "
+                    "rivets studs particles geometry nodes poisson paint brush biome")
+SYNONYMS["modpro.scatter_sources"] = "scatter sources mix weights kit collection assets avoid exclude"
+SYNONYMS["modpro.scatter_realize"] = "scatter realize make real bake instances apply convert objects mesh"
+SYNONYMS["modpro.scatter_drawer"] = "scatter rules slope height edge fade clumps camera culling lod display bounds"
+
+# the Align tab (alignment.py) — the 6th tab of the second row. Align: the 3×3 matrix (axis × side) on the
+# active part, then Stack, Match Rotation, Face to Face; World: centre on the world per axis, to the world origin,
+# drop to the floor; Distribute. In Edit Mode the matrix lines the selected points up (an editable Flatten step).
+_AL = "modpro.align_axis"
+_AL_SIDE = {"MIN": ("Min", "− sides"), "CENTER": ("Mid", "middles"), "MAX": ("Max", "+ sides")}
+_AL_AXW = {"X": "left/right", "Y": "front/back", "Z": "bottom/top"}
+for _ax in "XYZ":
+    for _sd, (_nm, _w) in _AL_SIDE.items():
+        TIPS[f"{_AL}|axis={_ax},side={_sd}"] = (
+            f"{_ax} {_nm}", f"Line up the {_w} on {_ax} ({_AL_AXW[_ax]}), on the active part "
+                            f"(selected last). One part: on the world · Edit Mode: the points")
+TIPS[f"{_AL}|axis=Z,side=AFTER"] = ("Stack", "Stack the parts on top of the active one, touching, one above the "
+                                             "other. Axis, side and gap in Adjust Last Operation")
+TIPS["modpro.match_rotation"] = ("Match Rotation", "Turn the selected parts to the active part's rotation; each "
+                                                   "keeps its place and size. Heading Only in Adjust Last Operation")
+for _ax in "XYZ":
+    TIPS[f"{_AL}|axis={_ax},side=CENTER,target=WORLD"] = (
+        f"Center {_ax}", f"Center the parts on the world's {_ax} axis ({_AL_AXW[_ax]}) by what you see; "
+                         f"the other axes stay")
+TIPS[f"{_AL}|axis=ALL,side=CENTER,target=WORLD"] = ("Center", "Center the parts on the world on X, Y and Z, by "
+                                                              "what you see (Bounds) · Origin in Adjust Last Operation")
+TIPS[f"{_AL}|axis=ALL,by=ORIGIN,side=CENTER,target=WORLD"] = ("To World Origin", "Send the parts to 0, 0, 0 by "
+                                                                              "their origin (like Alt+G)")
+TIPS[f"{_AL}|axis=Z,side=MIN,target=WORLD"] = ("Drop to Floor", "Rest the lowest point of each part on the floor "
+                                                                "(Z = 0); X and Y stay")
+SYNONYMS[_AL] = ("align line up center centre middle left right top bottom front back min max world origin zero "
+                 "floor ground drop stack next to touching snap together put on top level same height")
+SYNONYMS["modpro.match_rotation"] = "match rotation orient same angle copy rotation align rotation turn like"
+LAYOUT["alinhar"] = [
+    ("Align", [f"{_AL}|axis={a},side={s}" for a in "XYZ" for s in ("MIN", "CENTER", "MAX")]
+     + [f"{_AL}|axis=Z,side=AFTER", "modpro.match_rotation", "modpro.face_to_face"]),
+    ("World", [f"{_AL}|axis={a},side=CENTER,target=WORLD" for a in "XYZ"]
+     + [f"{_AL}|axis=ALL,side=CENTER,target=WORLD", f"{_AL}|axis=ALL,by=ORIGIN,side=CENTER,target=WORLD",
+        f"{_AL}|axis=Z,side=MIN,target=WORLD"]),
+    ("Distribute", ["modpro.distribute|axis=X", "modpro.distribute|axis=Y", "modpro.distribute|axis=Z"]),
+    ("Place", ["modpro.attach", "modpro.blend_detail|skirt=False", "modpro.blend_detail|skirt=True",
+               "modpro.align|action=ORIENT", "modpro.align|action=TO_CURSOR", "modpro.align|action=RESET_ROT"]),
+]
+PINNED["alinhar"] = LAYOUT["alinhar"][0][1][:9] + [f"{_AL}|axis=ALL,by=ORIGIN,side=CENTER,target=WORLD",
+                                                   f"{_AL}|axis=Z,side=MIN,target=WORLD"]
+TAB_PURPOSE["alinhar"] = "Line up, center, stack and spread parts"
+for _ax in "XYZ":     # the family says Distribute: the tiles say along what (Distribute X no longer squeezed)
+    TIPS[f"modpro.distribute|axis={_ax}"] = (f"Along {_ax}", f"Space 3 or more parts evenly along {_ax}: equal gaps "
+                                                              f"(Equal Centers in Adjust Last Operation); the two "
+                                                              f"end parts stay put")
+# one home: the old Align to active / Distribute / Face to Face tiles of Origin live here now (the operators stay
+# registered, so old favorites and keys keep working; Align to active's 15 tiles became the 9 of the matrix)
+HOME.update({"modpro.align_to": "alinhar", "modpro.distribute": "alinhar", "modpro.face_to_face": "alinhar",
+             "modpro.attach": "alinhar", "modpro.blend_detail": "alinhar", "modpro.align": "alinhar"})
+# the Origin tab left the tabs (Scatter took its place): Place on a Surface and the part moves live in Align now;
+# Origin and 3D Cursor stay in the Pivot card
+GLYPHS.update({"modpro.distribute|axis=Y": "al_distribute_y", "modpro.distribute|axis=Z": "al_distribute_z",
+               f"{_AL}|axis=Z,side=MIN,target=WORLD": "drop"})

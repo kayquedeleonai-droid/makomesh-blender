@@ -1,3 +1,7 @@
+# Mako Mesh — Align and spread the selected parts
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Align & spread the selected parts (the ALIGN / SPREAD rows of the panel).
 
 ALIGN lines the parts up on X, Y and/or Z (their min sides, centres or max sides) on the active part.
@@ -5,7 +9,6 @@ SPREAD lays them in a row along one axis with a set gap between them. Both work 
 were when the arranging started, so changing the gap or switching an axis off again is live and exact.
 """
 
-import bpy
 from mathutils import Matrix, Vector
 
 AXI = {'X': 0, 'Y': 1, 'Z': 2}

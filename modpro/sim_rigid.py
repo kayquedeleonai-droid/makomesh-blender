@@ -1,3 +1,7 @@
+# Mako Mesh — Rigid body tools: fill a container, fracture, chains and cables
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Rigid body tools for hard-surface: fill a container, fracture/blast, chains and cables."""
 
 import random

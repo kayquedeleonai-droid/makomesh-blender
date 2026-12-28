@@ -1,3 +1,7 @@
+# Mako Mesh — Favorite sets: named sets of the 8 favorites
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Favorite sets: named sets of the 8 favorites (Hard-surface, Retopo, Kitbash…).
 
 The panel shows the active set's name as a small pill when the mouse is over the favorites row; the pill opens
@@ -15,7 +19,7 @@ import json
 import os
 
 import bpy
-from bpy.props import EnumProperty, StringProperty
+from bpy.props import StringProperty
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
 KEY = "favorite_sets"

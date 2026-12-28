@@ -10,6 +10,8 @@
 3. --check: runs the manual sync test (tests/test_manual_sync.py of the add-on QA folder, MAKO_TESTS).
 
 Edit only the Markdown in manual/src/pages/ (and images in manual/src/img/); never the built HTML."""
+import os as _os
+_ROOT = _os.environ.get("MAKO_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "../..")))   # the folder with modpro/
 import os, sys, shutil, subprocess, importlib.util
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,7 +38,7 @@ if r.returncode != 0:
     sys.exit(r.returncode)
 
 if "--check" in args:
-    tests = os.environ.get("MAKO_TESTS", "/home/claude/tests")
+    tests = os.environ.get("MAKO_TESTS", (_ROOT + "/tests"))
     r = subprocess.run([sys.executable, os.path.join(tests, "test_manual_sync.py")],
                        env=dict(env, QA_ROOT=os.environ.get("QA_ROOT", os.path.dirname(ADDON))))
     sys.exit(r.returncode)

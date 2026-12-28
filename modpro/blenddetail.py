@@ -1,3 +1,7 @@
+# Mako Mesh — Blend Detail: a separate part that grows out of a surface with no visible seam
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Blend Detail: a part that grows out of a surface with no visible seam, and stays a separate, movable part.
 
 How it works (the technique from the "non-destructive details" tip, made automatic):
@@ -14,7 +18,7 @@ import math
 import bpy
 import bmesh
 from mathutils import Vector, Matrix
-from bpy.props import FloatProperty, BoolProperty, IntProperty, PointerProperty
+from bpy.props import FloatProperty, BoolProperty, PointerProperty
 
 VG = "MP Blend Base"
 WRAP = "MP Blend Wrap"

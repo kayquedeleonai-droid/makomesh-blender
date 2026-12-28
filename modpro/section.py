@@ -1,12 +1,16 @@
+# Mako Mesh — Section View (live cut with caps) and Conform
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Section View (a live cut through the parts, with coloured caps and outline extraction) and Conform
 (press a part or decal onto another surface, keeping its thickness)."""
 
 import bmesh
 import bpy
 from bpy.props import EnumProperty
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
-from .nature import S, _math, _new_group, get_input, set_input, set_subtypes
+from .nature import S, _math, _new_group, get_input, set_input
 
 SEC_GROUP = "Mako Section"
 SEC_MOD = "Mako Section"

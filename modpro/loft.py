@@ -1,3 +1,7 @@
+# Mako Mesh — Loft and Lathe (live)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Loft (a surface through several profiles) and Lathe (turn a profile around an axis, live)."""
 
 import json

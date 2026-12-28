@@ -1,3 +1,7 @@
+# Mako Mesh — Photo references and blueprints placed in their views at real scale
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Photo references / blueprints: drop images, they land in the right view (front, side, top...) behind your model,
 at real scale (click two points of a known length), with opacity, lock and only-in-its-view."""
 
@@ -6,7 +10,7 @@ from math import radians
 
 import bpy
 import gpu
-from bpy.props import CollectionProperty, EnumProperty, FloatProperty, FloatVectorProperty, StringProperty
+from bpy.props import CollectionProperty, EnumProperty, FloatProperty, StringProperty
 from bpy_extras import view3d_utils
 from bpy_extras.io_utils import ImportHelper
 from gpu_extras.batch import batch_for_shader

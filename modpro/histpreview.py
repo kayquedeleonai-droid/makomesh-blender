@@ -1,3 +1,7 @@
+# Mako Mesh — History preview: a ghost of the part as it was after the hovered step
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """History preview: hover a History step and see the part as it was right after that step, as a ghost over the
 viewport (blue see-through faces and edges), with a small label: step, name, face count.
 

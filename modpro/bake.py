@@ -1,3 +1,7 @@
+# Mako Mesh — Bake from Live: normal map and AO from the sculpt onto the retopo mesh
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Bake from Live: one click from the retopo mesh to a normal map (tangent) + AO baked from the Live / sculpt mesh.
 
 The high mesh is found by itself: the Live part, else the design the retopo was made from (Smart Retopo / Auto
@@ -71,10 +75,6 @@ def out_folder():
     d = os.path.join(tempfile.gettempdir(), "mako_bake", f"untitled_{_SESSION}_{os.getpid()}")
     os.makedirs(d, exist_ok=True)
     return d
-
-
-UNSAVED_TIP = ("This file is not saved yet: the maps go to a temporary folder and are packed into the .blend. "
-               "Save the file first to get them as PNGs next to it")
 
 
 def _file_tag():

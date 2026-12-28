@@ -94,7 +94,7 @@ for mode in ("object", "edit"):      # snapshot has them, else the sidebar's sec
 
 
 def sec_color(sec):
-    if sec in CAT_OF_SEC:
+    if sec in CAT_OF_SEC and CAT_OF_SEC[sec] in CAT_COLOR:   # tabs keyed by a design category
         c = CAT_OF_SEC[sec]
         return CAT_COLOR[c], CAT_LIGHT[c]
     col = SNAP["tiles_object"].get(sec, {}).get("color", "#9ea4ad")

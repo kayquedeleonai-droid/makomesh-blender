@@ -1,10 +1,14 @@
-"""Sculpt rapido: pinceis em botoes, simetria, remesh e simplificar."""
+# Mako Mesh — Quick Sculpt: brushes as buttons, symmetry, remesh and simplify
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Quick Sculpt: brushes as buttons, symmetry, remesh and simplify."""
 
 import bpy
 from bpy.props import StringProperty
 from .editcheck import editable_reason, guard_poll
 
-# (nome do pincel no Blender, texto do botao, icone, dica)
+# (Blender brush name, button text, icon, tooltip)
 BRUSHES = [
     ("Grab", "Grab", 'VIEW_PAN', "Pulls part of the shape"),
     ("Elastic Grab", "Soft Grab", 'HAND', "Pulls with soft falloff, great for silhouettes"),
@@ -19,7 +23,7 @@ BRUSHES = [
     ("Pinch/Magnify", "Pinch", 'PIVOT_MEDIAN', "Pinches the surface to sharpen corners"),
     ("Snake Hook", "Stretch", 'FORCE_CURVE', "Pulls long shapes out"),
 ]
-LEGACY_TOOL = {  # Blender 4.2 (antes dos pinceis-asset)
+LEGACY_TOOL = {  # Blender 4.2 (before brush assets)
     "Grab": "Grab", "Elastic Grab": "Elastic Deform", "Smooth": "Smooth", "Inflate/Deflate": "Inflate",
     "Flatten/Contrast": "Flatten", "Trim": "Flatten", "Scrape Multiplane": "Multi-plane Scrape",
     "Crease Sharp": "Crease", "Clay Strips": "Clay Strips", "Draw Sharp": "Draw Sharp",

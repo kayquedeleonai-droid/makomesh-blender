@@ -1,8 +1,12 @@
-"""Interface do Mako (painel lateral N > aba Mako).
+# Mako Mesh — Sidebar panels (N > Mako tab)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Mako interface (sidebar N > Mako tab).
 
-Secoes numeradas na ordem de construcao, cada uma com sua cor:
-1 Criar  2 Curvas  3 Origem  4 Editar  5 Simetria  6 Cortes  7 Deformar
-8 Acabamento  9 Sculpt  10 Visualizacao
+Sections numbered in build order, each with its colour:
+1 Create  2 Curves  3 Origin  4 Edit  5 Symmetry  6 Cuts  7 Deform
+8 Finish  9 Sculpt  10 Display
 """
 
 import bpy
@@ -27,7 +31,7 @@ EDIT_TOOLS = [
     ("modpro.extrude", "Extrude", "extrude", {}),
     ("modpro.inset", "Inset", "inset", {}),
     ("modpro.bevel", "Bevel", "bevel", {}),
-    ("modpro.bridge", "Bridge", "bridge", {}),             # one Bridge (a History step); Quick Bridge merged in
+    ("modpro.bridge", "Bridge", "bridge", {}),             # one Bridge (a History step), Quick Bridge included
     ("modpro.step", "Grid Fill", "gridfill", {"op": 'GRID_FILL'}),
     ("modpro.step", "Fill", "fill", {"op": 'FILL'}),
     ("modpro.step", "Subdivide", "subdivide", {"op": 'SUBDIVIDE'}),
@@ -181,9 +185,9 @@ class VIEW3D_PT_modpro_create(ModProPanel, bpy.types.Panel):
         from . import library as LIB
         g = big_grid(layout, 3)
         for kind, text, ic in MESH_BUTTONS:
-            if kind != 'SPRING':                # 0.79: Spring is one of the Parts
+            if kind != 'SPRING':                # Spring is one of the Parts
                 op(g, "modpro.add", text, ic, kind=kind)
-        # 0.79: Parts (was Details here and Parts in the Library): one home, with the Library's M sizes and bolt
+        # Parts: one home, with the Library's M sizes and bolt
         # variations (right-click a part in the A2 panel, or Adjust Last Operation)
         subtitle(layout, "Parts", "bolt")
         g = big_grid(layout, 3, 1.3)
@@ -411,7 +415,7 @@ class VIEW3D_PT_modpro_library(ModProPanel, bpy.types.Panel):
         layout = self.layout
         ui = context.window_manager.modpro_ui
         layout.row(align=True).prop(ui, "lib_tab", expand=True)
-        if ui.lib_tab == 'MATERIALS':           # (0.79: the parts live in Create › Parts)
+        if ui.lib_tab == 'MATERIALS':           # (the parts live in Create › Parts)
             layout.row(align=True).prop(ui, "lib_mat_group", expand=True)
             items = [(k, v) for k, v in LIB.MATERIALS.items() if ui.lib_mat_group in {'ALL', v[1]}]
             g = layout.grid_flow(row_major=True, columns=4, even_columns=True, even_rows=False, align=False)
@@ -659,13 +663,6 @@ class VIEW3D_PT_modpro_origin(ModProPanel, bpy.types.Panel):
         ui = context.window_manager.modpro_ui
         obj = context.active_object
         s = obj.modpro
-        subtitle(layout, "Place on a Surface (Blend: the part grows out of the surface)", "attach")
-        g = big_grid(layout, 3, 1.4)
-        op(g, "modpro.attach", "Attach", "attach")
-        op(g, "modpro.blend_detail", "Blend Detail", "blend_detail", skirt=False)
-        op(g, "modpro.blend_detail", "Blend + Skirt", "blend_skirt", skirt=True)
-        from . import blenddetail as BD
-        BD.draw_settings(layout, obj) if obj is not None else None
         subtitle(layout, "Origin", "o_center")
         g = big_grid(layout, 3, 1.4)
         op(g, "modpro.origin", "Center", "o_center", mode='CENTER')
@@ -694,16 +691,7 @@ class VIEW3D_PT_modpro_origin(ModProPanel, bpy.types.Panel):
                 box.label(text=f"Pinned at X {names[s.anchor_x]}, Y {names[s.anchor_y]}, Z {zn[s.anchor_z]}",
                           icon='PINNED')
 
-        subtitle(layout, "Align", "orient")
-        g = big_grid(layout, 2, 1.3)
-        op(g, "modpro.align", "Part to Cursor", "to_cursor", action='TO_CURSOR')
-        op(g, "modpro.align", "Drop to Floor", "drop", action='DROP')
-        sub = g.row(align=True)
-        sub.enabled = context.mode == 'EDIT_MESH'
-        op(sub, "modpro.align", "Orient to Face", "orient", action='ORIENT')
-        op(g, "modpro.align", "Straighten Up", "reset_rot", action='RESET_ROT')
-        op(g, "modpro.align", "Apply Scale", "apply_scale", action='APPLY_SCALE')
-        op(g, "modpro.align", "Apply Rotation", "apply_rot", action='APPLY_ROT')
+        # placing and turning parts: the Align tab; Apply Scale / Rotation: the Pivot card's Apply L · R · S
         if any(abs(c - 1) > 1e-6 for c in obj.scale):
             layout.label(text="Scale isn't 1: apply it so the bevel looks right", icon='ERROR')
 
@@ -727,6 +715,56 @@ class VIEW3D_PT_modpro_origin(ModProPanel, bpy.types.Panel):
         op(row, "modpro.cursor", "Cursor to Point", "o_point", mode='POINT')
         box.prop(ui, "cursor_align")
 
+
+
+class VIEW3D_PT_modpro_scatter(ModProPanel, bpy.types.Panel):
+    """Scatter: rocks, grass, debris, bolts spread over the active part. Each
+    scatter is a History step of the part (scatter.py)."""
+    bl_label = "Scatter"
+    section = "espalhar"
+
+    def draw(self, context):
+        from . import scatter as SC
+        from . import geomops as G
+        layout = self.layout
+        subtitle(layout, "Scatter on the active part", "sc_fill")
+        g = big_grid(layout, 3, 1.35)
+        op(g, "modpro.scatter_add", "Fill", "sc_fill", where='FILL')
+        op(g, "modpro.scatter_paint", "Paint", "sc_paint", kind='ADD')
+        op(g, "modpro.scatter_paint", "Erase", "sc_erase", kind='ERASE')
+        op(g, "modpro.scatter_add", "Along Edges", "sc_edges", where='EDGES')
+        op(g, "modpro.scatter_add", "On Points", "sc_points", where='POINTS')
+        op(g, "modpro.scatter_add", "Face Centers", "sc_centers", where='CENTERS')
+        op(g, "modpro.scatter_add", "Vertex Group", "sc_vgroup", where='VGROUP')
+        subtitle(layout, "Looks", "sc_rocks")
+        g = big_grid(layout, 4, 1.35)
+        for key, text, ic in (('ROCKS', "Rocks", "sc_rocks"), ('GRASS', "Grass", "sc_grass"),
+                              ('DEBRIS', "Debris", "sc_debris"), ('BOLTS', "Bolts", "sc_bolts")):
+            op(g, "modpro.scatter_preset", text, ic, preset=key)
+        subtitle(layout, "What is scattered", "sc_selected")
+        g = big_grid(layout, 3, 1.3)
+        op(g, "modpro.scatter_sources", "Use Selected", "sc_selected", action='SELECTED')
+        op(g, "modpro.scatter_drawer", "Mix", "sc_mix", which='look')
+        op(g, "modpro.scatter_sources", "Avoid Selected", "sc_avoid", action='AVOID')
+        subtitle(layout, "Rules & brush", "sc_rules")
+        g = big_grid(layout, 3, 1.3)
+        op(g, "modpro.scatter_drawer", "Rules", "sc_rules", which='rules')
+        op(g, "modpro.scatter_paint", "Bigger", "sc_grow", kind='GROW')
+        op(g, "modpro.scatter_paint", "Smaller", "sc_shrink", kind='SHRINK')
+        subtitle(layout, "Make real", "sc_realize")
+        g = big_grid(layout, 2, 1.3)
+        op(g, "modpro.scatter_realize", "Realize", "sc_realize", mode='OBJECTS')
+        op(g, "modpro.scatter_realize", "Realize Mesh", "sc_realize_mesh", mode='MESH')
+        surf, i = SC.active_step(context)
+        if surf is not None and i >= 0:
+            st = surf.modpro_hist.steps[i]
+            box = layout.box()
+            box.label(text=f"{i + 1}. {st.name}", icon_value=icon("sc_fill"))
+            col = box.column(align=True)
+            for k, lab in G.FIELDS.get(st.op, []):
+                col.prop(st, k, text=lab)
+            for k, (x, _w, nm) in enumerate(SC.sources(st)):
+                col.prop(st, f"sc_w{k}", text=nm, slider=True)
 
 
 class VIEW3D_PT_modpro_live(ModProPanel, bpy.types.Panel):
@@ -760,26 +798,7 @@ class VIEW3D_PT_modpro_live(ModProPanel, bpy.types.Panel):
             row.scale_y = 1.3
             row.operator("modpro.quad_draw", icon_value=icon("quad_draw"))
 
-        subtitle(layout, "Align to Active", "al_center")
-        col = layout.column(align=True)
-        for ax in "XYZ":
-            row = col.row(align=True)
-            row.label(text=ax)
-            for mode, ic in (('MIN', "al_min"), ('CENTER', "al_center"), ('MAX', "al_max"), ('ON_MIN', "next_to"),
-                             ('ON_MAX', "next_to")):
-                b = row.operator("modpro.align_to", text={'ON_MIN': "-", 'ON_MAX': "+"}.get(mode, ""),
-                                 icon_value=icon(ic))
-                b.axis, b.mode = ax, mode
-        layout.label(text="Select the parts, then the target last", icon='INFO')
-        subtitle(layout, "Distribute", "distribute")
-        row = layout.row(align=True)
-        for ax in "XYZ":
-            op(row, "modpro.distribute", ax, "distribute", axis=ax)
-        subtitle(layout, "Face to Face", "face_to_face")
-        row = layout.row()
-        row.scale_y = 1.3
-        row.operator("modpro.face_to_face", icon_value=icon("face_to_face"))
-        layout.label(text="Select both parts, click a face on each (mover first)", icon='INFO')
+        # Align to Active, Distribute and Face to Face are in the Align tab (alignment.py)
 
 
 # 4 ---------------------------------------------------------------------------
@@ -1920,6 +1939,7 @@ classes = (
     VIEW3D_PT_modpro_history,
     VIEW3D_PT_modpro_curves,
     VIEW3D_PT_modpro_origin,
+    VIEW3D_PT_modpro_scatter,
     VIEW3D_PT_modpro_live,
     VIEW3D_PT_modpro_edit,
     VIEW3D_PT_modpro_symmetry,
@@ -1938,7 +1958,7 @@ classes = (
 def _with_focus(cls):
     """Section panels hide while another section is focused (tabs at the top)."""
     orig = cls.__dict__.get("poll")
-    cls._mp_orig_poll = orig            # the ModPro panel in the viewport asks the real poll
+    cls._mp_orig_poll = orig            # the Mako panel in the viewport asks the real poll
 
     def poll(c, context):
         ui = context.window_manager.modpro_ui

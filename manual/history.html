@@ -41,6 +41,7 @@
 <li><a href="smart-inset.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Smart Inset</a></li>
 <li><a href="edit-mode.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Edit Mode Tools</a></li>
 <li><a href="history.html" aria-current="page" class="on"><i style="--c:#3d7bff;--cl:#2563eb"></i>History</a></li>
+<li><a href="scatter.html"><i style="--c:var(--brand);--cl:var(--brand)"></i>Scatter</a></li>
 <li><a href="measure-pivot.html"><i style="--c:#bbff51;--cl:#508400"></i>Measure, Pivot &amp; Align</a></li>
 </ul></div>
 <div class="ng"><p>Retopology</p><ul>
@@ -71,6 +72,8 @@
   <div class="content">
 <h2 id="what-a-step-is"><a class="anchor" href="#what-a-step-is" aria-hidden="true">#</a>What a step is</h2>
 <p>A <strong>step</strong> is one action — Extrude, Smart Inset, Bevel, Flatten, Bridge, Boolean Cleanup, Sharpen… — with its values and the selection it was applied to. Steps are kept <strong>in the part</strong> (they save with the .blend). Change a step's values and the part rebuilds from its base; only that step and the ones after it run again, so dragging a value on a long History stays fast.</p>
+<p>Mako remembers the part as it was before every step it rebuilt (in memory, up to a few hundred MB, oldest first out). Going back to values you had before — dragging a value back, turning a step off and on again, the ghost preview, the timeline — comes straight from that memory.</p>
+<p>On a heavy part, dragging a value of an <strong>early</strong> step shows the part <strong>only up to that step</strong> while the mouse moves (the rest of the part stays as a faint wire ghost, and a label says <em>Showing up to step 3 · release to rebuild the 27 steps after it</em>). When you let go, the steps after it are rebuilt once. Light parts stay fully live.</p>
 <p>Rebuilds are repeatable: the same History always gives the same mesh.</p>
 <h2 id="the-history-card"><a class="anchor" href="#the-history-card" aria-hidden="true">#</a>The History card</h2>
 <p>Click the <strong>History</strong> bar at the bottom of the panel to open the card. Rows are the steps, newest at the bottom; the part's modifiers follow, marked <strong>M</strong>.</p>
@@ -103,8 +106,16 @@
 <td>Its <strong>×</strong> (shows on hover) · <span class="kc"><kbd>Del</kbd></span> or <span class="kc"><kbd>X</kbd></span> over it</td>
 </tr>
 <tr>
+<td>Pick several steps</td>
+<td><span class="kc"><kbd>Ctrl</kbd></span>-click adds or removes one, <span class="kc"><kbd>Shift</kbd></span>-click picks a run. Picked rows get a blue bar</td>
+</tr>
+<tr>
 <td>More options</td>
-<td>Right-click a step: Rename, Bake up to Here, Unlock…</td>
+<td>Right-click a step: Rename, Copy Steps, Paste Steps, Save as Recipe, Bake up to Here, Unlock…</td>
+</tr>
+<tr>
+<td>Play the History</td>
+<td><strong>▶</strong> on the timeline under the card's title, or drag on it (see below)</td>
 </tr>
 <tr>
 <td>Reorder</td>
@@ -130,6 +141,40 @@
 </table></div>
 <p>For a modifier row, Up / Down / Copy / Delete act on the modifier, its eye hides it, and <strong>Apply</strong> makes it part of the mesh.</p>
 <figure class="shot"><a href="img/ui/histpreview.png" class="zoom"><img alt="History preview: a ghost of the part at step 2 of 3." src="img/ui/histpreview.png" loading="lazy"></a><figcaption>Hovering a step: the part as it was right after it (here, step 2 of 3 · Inset).</figcaption></figure>
+<h2 id="the-timeline"><a class="anchor" href="#the-timeline" aria-hidden="true">#</a>The timeline</h2>
+<p>The thin strip under the card's title is the History as a film: one notch per step, the dot is <em>now</em>.</p>
+<ul>
+<li><strong>Drag on it:</strong> the part is shown as it was after each step, in clay, with its edges. The real part is hidden while you hold the mouse and comes back when you let go — nothing is changed.</li>
+<li><strong>▶</strong> plays the whole film once (about a quarter of a second per step) and comes back to now. Click again or <span class="kc"><kbd>Esc</kbd></span> to stop.</li>
+<li><strong>Right-click</strong> the strip › <strong>Export Timelapse (MP4)…</strong> saves the film as a video from the current view (1280 × 720, 1920 × 1080 or square). It is drawn by Mako itself, not rendered, so it takes seconds. <em>Keep PNG Frames</em> also saves one picture per step.</li>
+</ul>
+<p>The first time you touch the strip on a heavy part, its states are made in the background (the strip fills from the left); after that, scrubbing costs nothing. The timeline plays in Object Mode.</p>
+<h2 id="copy-and-paste-steps"><a class="anchor" href="#copy-and-paste-steps" aria-hidden="true">#</a>Copy and paste steps</h2>
+<ol>
+<li>Pick the steps on one part (click, <span class="kc"><kbd>Ctrl</kbd></span>-click, <span class="kc"><kbd>Shift</kbd></span>-click).</li>
+<li><strong>Copy Steps</strong> — right-click a step, or <span class="kc"><kbd>Ctrl</kbd><kbd>C</kbd></span> with the mouse over the card.</li>
+<li>Select the parts that should get them (as many as you like; a part without History gets one).</li>
+<li><strong>Paste Steps</strong> — right-click, or <span class="kc"><kbd>Ctrl</kbd><kbd>V</kbd></span> over the card.</li>
+</ol>
+<p>Each step is found on the other part by its place on the part, like <strong>Copy to selected</strong>. Hand edits stay on their part: they are left out (the message says so).</p>
+<p>If a step's place isn't on a part (a bevel on edges that part doesn't have), that step is <strong>skipped</strong> and the message names it: <em>Pasted 3 of 4 steps on 2 parts · Bevel didn't fit on Crate.002</em>. To keep it instead, open <strong>Adjust Last Operation</strong> (<span class="kc"><kbd>F9</kbd></span>) and set <strong>If a step doesn't fit</strong> to <strong>Keep it (red, to fix)</strong>: the step stays, drawn red, so you can change its values or delete it.</p>
+<h2 id="shared-steps"><a class="anchor" href="#shared-steps" aria-hidden="true">#</a>Shared steps</h2>
+<p><strong>Paste Linked</strong> (<span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>V</kbd></span>, or the step menu) pastes the steps <strong>shared</strong>: change the values of a shared step on any part — or turn it off — and it changes on all of them. One <span class="kc"><kbd>Ctrl</kbd><kbd>Z</kbd></span> undoes it on all of them.</p>
+<ul>
+<li>A shared step shows a <strong>chain</strong> and the number of parts that share it. When you pick it, a strip under the steps says <strong>Shared by 3 parts · Unlink</strong>; its tooltip names the parts.</li>
+<li>Only the <strong>values</strong> and <strong>on / off</strong> are shared. Each part keeps its own selection (the faces or edges it was applied to) and its own step name.</li>
+<li><strong>Unlink</strong> makes the step this part's own (same values, no longer shared). The step menu also has <strong>Select Parts Sharing It</strong>.</li>
+<li><span class="kc"><kbd>Shift</kbd><kbd>D</kbd></span> a part with shared steps: the copy shares them too. <strong>Duplicate</strong> a step inside a part: the copy is not shared.</li>
+<li>Delete a part that shares a step: the others go on sharing it. When only one is left, it is a plain step again.</li>
+</ul>
+<h2 id="recipes"><a class="anchor" href="#recipes" aria-hidden="true">#</a>Recipes</h2>
+<p>A <strong>recipe</strong> is a list of steps with a name, kept outside your .blend files (beside Mako's settings, so updating Mako keeps them).</p>
+<ul>
+<li><strong>Save:</strong> pick the steps › right-click › <strong>Save as Recipe…</strong> › name it.</li>
+<li><strong>Apply:</strong> select parts › right-click a step › <strong>Apply Recipe…</strong>, or <span class="kc"><kbd>F3</kbd></span> <em>Apply Recipe</em>, or click the recipe's tile in <strong>Library › My Kits</strong>. Options: <strong>Fit to Part Size</strong> (distances follow the part's size against the part the recipe was saved from), <strong>Linked</strong> (the steps come in shared, see above), <strong>If a step doesn't fit</strong>.</li>
+<li>The applied steps are ordinary steps: their values are in the balloon.</li>
+<li><strong>Export Recipe / Import Recipe</strong> (<span class="kc"><kbd>F3</kbd></span>) write and read a <code>.makorecipe.json</code> file to share it. <strong>Delete Recipe</strong> removes one.</li>
+</ul>
 <h2 id="keys"><a class="anchor" href="#keys" aria-hidden="true">#</a>Keys</h2>
 <div class="tw"><table>
 <thead>
@@ -155,6 +200,14 @@
 <td><span class="kc"><kbd>H</kbd></span></td>
 <td>Hide / show the balloons — only with <strong>H hides/shows the balloons</strong> on in Preferences</td>
 </tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd><kbd>C</kbd></span> / <span class="kc"><kbd>Ctrl</kbd><kbd>V</kbd></span></td>
+<td>With the mouse over the History card: Copy Steps / Paste Steps</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>V</kbd></span></td>
+<td>Over the card: Paste Linked (shared steps)</td>
+</tr>
 </tbody>
 </table></div>
 <p><em>Preferences › E / I / Ctrl+B make History steps</em> turns the first three off. With Maya-style keys on, the extrude step is <span class="kc"><kbd>Ctrl</kbd><kbd>E</kbd></span>.</p>
@@ -167,21 +220,24 @@
 </ul>
 <aside class="co co-warn"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L21.5 20h-19Z M12 10v4.5 M12 17.3v.1"/></svg><b>A step drawn in red</b></div><p>It was skipped because the selection it needs couldn't be found any more (usually after a topology change before it). Click it to see the message; change or delete it. Its tag tells which: <strong>not found</strong> (its faces or edges are gone) or <strong>failed</strong> (they were found, but the tool didn't work after an earlier change, e.g. an Inset that no longer fits).</p></aside>
 <h2 id="copies-and-linked-parts"><a class="anchor" href="#copies-and-linked-parts" aria-hidden="true">#</a>Copies and linked parts</h2>
-<p><span class="kc"><kbd>Shift</kbd><kbd>D</kbd></span> copies get their own History. <span class="kc"><kbd>Alt</kbd><kbd>D</kbd></span> linked duplicates share one History, like instances: change a step on one and all of them follow.</p>
+<p><span class="kc"><kbd>Shift</kbd><kbd>D</kbd></span> copies get their own History. <span class="kc"><kbd>Alt</kbd><kbd>D</kbd></span> linked duplicates share one History, like instances: change a step on one and all of them follow. To share only some steps between different parts, use <strong>shared steps</strong> (above).</p>
 <h2 id="how-to"><a class="anchor" href="#how-to" aria-hidden="true">#</a>How to…</h2>
 <p><strong>Try a deeper extrude without redoing the rest.</strong> Click the Extrude step, drag its Distance in the balloon. Everything after it rebuilds.</p>
 <p><strong>Find where a part went wrong.</strong> Hover the steps from the top: the ghost shows each state.</p>
-<p><strong>Give the same detail to five parts.</strong> Model it on one part, select the other four, then the first one last (active), pick the step and press <strong>Copy to selected</strong>.</p>
+<p><strong>Give the same detail to five parts.</strong> Model it on one part, select the other four, then the first one last (active), pick the step and press <strong>Copy to selected</strong>. For several steps: pick them, <span class="kc"><kbd>Ctrl</kbd><kbd>C</kbd></span>, select the parts, <span class="kc"><kbd>Ctrl</kbd><kbd>V</kbd></span>.</p>
+<p><strong>Tune one detail on ten crates at once.</strong> Paste the steps <strong>linked</strong> (<span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>V</kbd></span>). Now drag the value on any crate: all ten follow.</p>
+<p><strong>Reuse your favourite edge treatment.</strong> Pick its steps › <strong>Save as Recipe…</strong>. In any file, select parts and click the recipe in <strong>Library › My Kits</strong>.</p>
+<p><strong>Show how you built it.</strong> Right-click the timeline › <strong>Export Timelapse (MP4)…</strong>.</p>
 <p><strong>Finish a part for export.</strong> <strong>Delete History</strong> when you're done — or keep it: exports apply modifiers in the file only, and the History stays in your .blend.</p>
   </div>
-  <nav class="pn"><a class="prev" href="edit-mode.html"><span>Previous</span>Edit Mode Tools</a><a class="next" href="retopo.html"><span>Next</span>Retopo</a></nav>
+  <nav class="pn"><a class="prev" href="edit-mode.html"><span>Previous</span>Edit Mode Tools</a><a class="next" href="scatter.html"><span>Next</span>Scatter</a></nav>
   <footer class="foot">
     <p>Mako Mesh 0.80.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
     <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>
 </main>
-<aside class="toc"><p>On this page</p><ul><li><a href="#what-a-step-is">What a step is</a></li><li><a href="#the-history-card">The History card</a></li><li><a href="#keys">Keys</a></li><li><a href="#hand-edits">Hand edits</a></li><li><a href="#copies-and-linked-parts">Copies and linked parts</a></li><li><a href="#how-to">How to…</a></li></ul></aside>
+<aside class="toc"><p>On this page</p><ul><li><a href="#what-a-step-is">What a step is</a></li><li><a href="#the-history-card">The History card</a></li><li><a href="#the-timeline">The timeline</a></li><li><a href="#copy-and-paste-steps">Copy and paste steps</a></li><li><a href="#shared-steps">Shared steps</a></li><li><a href="#recipes">Recipes</a></li><li><a href="#keys">Keys</a></li><li><a href="#hand-edits">Hand edits</a></li><li><a href="#copies-and-linked-parts">Copies and linked parts</a></li><li><a href="#how-to">How to…</a></li></ul></aside>
 </div>
 <div id="lb" class="lb" hidden><img alt=""></div>
 <script src="assets/search-index.js"></script>

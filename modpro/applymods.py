@@ -1,3 +1,7 @@
+# Mako Mesh — Apply Modifiers that always works (bevel, cuts, mirror, smooth preview, finish)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Apply modifiers that always works: bevel, seam bevel, cuts, mirror, smooth preview, finish...
 
 Before applying it makes the part safe to apply: Object Mode, curve -> mesh, its own copy of a shared mesh, shape

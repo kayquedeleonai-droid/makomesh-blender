@@ -1,3 +1,7 @@
+# Mako Mesh — The Pivot card's Snap button (Blender's own snapping settings)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """The Pivot's Snap button: reads and writes Blender's own snapping (scene.tool_settings), never a state of its
 own. Shift Tab or Blender's header change it too, and the button follows on the next redraw.
 

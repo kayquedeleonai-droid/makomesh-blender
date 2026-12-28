@@ -1,3 +1,7 @@
+# Mako Mesh — Checks whether an object and its data can be edited (shared by poll and execute)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Can the add-on change this object / its data? Shared by the operators' poll and execute.
 
 Linked (library) objects and library overrides whose mesh is still linked can't be edited:
@@ -17,10 +21,6 @@ def editable_reason(obj, data=True):
     if getattr(obj, "override_library", None) is not None and not getattr(obj, "is_editable", True):
         return "This part is a library override that can't be edited: make it local first"
     return ""
-
-
-def can_edit(obj, data=True):
-    return not editable_reason(obj, data)
 
 
 def poll_editable(cls, obj, data=True):

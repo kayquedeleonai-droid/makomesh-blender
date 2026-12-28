@@ -1,3 +1,7 @@
+# Mako Mesh — Quad Draw: retopology drawn on the live surface
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Quad Draw: retopology drawn on the live surface (like Maya's Quad Draw).
 
 Maya reference (Autodesk Maya 2023 help, "Quad Draw Tool" and the Quad Draw hotkey page):
@@ -48,7 +52,7 @@ from . import live as L
 from . import hud
 from .marking import line, ring
 
-OFFSET = 1e-3   # fica um tiquinho acima da superficie para nao piscar
+OFFSET = 1e-3   # a hair above the surface so it does not flicker
 _plane_mode = [False]     # drawing on the view plane through the 3D cursor (no Live surface)
 
 # Tool settings (kept between runs, like Maya's tool options). The in-tool menu (right click) edits them.
@@ -1145,22 +1149,6 @@ def open_corner(bm, to2d, mouse, obj, maxdist=140):
         if d < bd:
             best, bd = (a, v, b), d
     return best
-
-
-def complete_corner(context, obj, bm, corner, hit_w, normal_w):
-    """Quad from an open corner (a, v, b) and a new point on the surface at the mouse."""
-    a, v, b = corner
-    n = bm.verts.new(_local(obj, hit_w + normal_w * _lift(obj)))
-    try:
-        f = bm.faces.new((a, v, b, n))
-    except ValueError:
-        bm.verts.remove(n)
-        return None
-    _wind(context, obj, f)
-    for x in bm.verts:
-        x.select = False
-    f.select = True
-    return f
 
 
 def _wind(context, obj, face):

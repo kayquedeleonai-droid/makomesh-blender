@@ -1,3 +1,7 @@
+# Mako Mesh — Smart Retopo: rebuild the finished design as clean, even quads
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Design first, topology later: rebuild the finished design as clean, even quads.
 
 Pipeline: freeze the design (booleans, bevels, history...) -> watertight voxel remesh -> QuadriFlow quads at the
@@ -445,7 +449,7 @@ def smart_retopo(context, src, edge_length, keep_sharp=True, symmetry='NONE', re
             carve_guides(me, steer, vox * GROOVE[0], vox * GROOVE[1])
         if not quadriflow_ready(me):
             # QuadriFlow refuses a grid with edges shorter than 1e-4 (voxel copies have a few), and then prints
-            # "the mesh needs to be manifold…" even though the part is manifold (rev13 3.7): weld them first, and
+            # "the mesh needs to be manifold…" even though the part is manifold: weld them first, and
             # if the grid still isn't fit, go to the next one without calling it
             weld_short_edges(me)
             make_manifold(me)

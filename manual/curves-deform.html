@@ -41,6 +41,7 @@
 <li><a href="smart-inset.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Smart Inset</a></li>
 <li><a href="edit-mode.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Edit Mode Tools</a></li>
 <li><a href="history.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>History</a></li>
+<li><a href="scatter.html"><i style="--c:var(--brand);--cl:var(--brand)"></i>Scatter</a></li>
 <li><a href="measure-pivot.html"><i style="--c:#bbff51;--cl:#508400"></i>Measure, Pivot &amp; Align</a></li>
 </ul></div>
 <div class="ng"><p>Retopology</p><ul>
@@ -100,7 +101,7 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <p>A profile along a curve (or along selected edges): <strong>Tube</strong>, <strong>I-Beam</strong>, <strong>L Angle</strong>, <strong>U Channel</strong>, <strong>Rail</strong>, <strong>My Profile</strong> (your own curve), <strong>Molding</strong> and <strong>Rubber Seal</strong> (Extras), and <strong>Groove V</strong> / <strong>Groove U</strong>, which cut into the part (select the part, then the curve).</p>
 </section>
 
-<figure class="sprite"><div class="sp" style="--frames:12;background-image:url(img/explainers/modpro_sweep.png)" role="img" aria-label="Sweep: a profile along a curve."></div><figcaption>Sweep: a profile along a curve.</figcaption></figure>
+
 
 <section class="tool" id="tool-curve_array" style="--cat:#30e3ff;--cat-l:#008296" data-op="modpro.curve_array">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19C6 5 16 5 21 16 M3.53 11.08h3.4v3.4h-3.4Z M9.55 6.42h3.4v3.4h-3.4Z M16.18 9.45h3.4v3.4h-3.4Z"/></svg></span><div class="tt"><h3 id="curve-array"><a class="anchor" href="#curve-array" aria-hidden="true">#</a>Curve Array</h3><p class="where">Curves tab</p></div></header>
@@ -165,7 +166,7 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <p>Deformers are modifiers: they are listed in the part's <a href="history.html">History</a> after its steps (marked <strong>M</strong>). Click one for its values, the eye turns it off, <strong>Apply</strong> makes it part of the mesh.</p>
 <section class="tool" id="tool-deform-bend" style="--cat:#8b6bff;--cat-l:#2a00c2" data-op="modpro.deform">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 21.5V13C4.5 7.5 8.5 3.5 14.5 2.5 M10 21.5V13.5C10 10.5 12 8.5 15.5 8 M14.5 2.5L15.5 8 M4.5 21.5H10"/></svg></span><div class="tt"><h3 id="bend-taper-twist-stretch"><a class="anchor" href="#bend-taper-twist-stretch" aria-hidden="true">#</a>Bend · Taper · Twist · Stretch</h3><p class="where">Deform tab</p></div></header>
-<p class="what">Add a Bend deformer to the part (live, adjustable)</p>
+<p class="what">Bend the part around its axis with a live Bend deformer (the angle stays adjustable)</p>
 <p>Live deformers on the part's axis; the angle or factor sits in the balloon. Tip: put the 3D cursor where the bend should start (<em>Shift+S › Cursor to Selected</em>).</p>
 </section>
 
@@ -196,10 +197,10 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <div class="tgrid">
 <h4 class="tg-h">Deform</h4>
 <ul class="tg">
-<li style="--cat:#8b6bff;--cat-l:#2a00c2" data-op="modpro.deform"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 21.5V13C4.5 7.5 8.5 3.5 14.5 2.5 M10 21.5V13.5C10 10.5 12 8.5 15.5 8 M14.5 2.5L15.5 8 M4.5 21.5H10"/></svg></span><div><b>Bend</b><span>Add a Bend deformer to the part (live, adjustable)</span></div></li>
-<li style="--cat:#8b6bff;--cat-l:#2a00c2" data-op="modpro.deform"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.5h6l4.5 17h-15Z M7.2 12h9.6"/></svg></span><div><b>Taper</b><span>Add a Taper deformer: one end narrower than the other</span></div></li>
-<li style="--cat:#8b6bff;--cat-l:#2a00c2" data-op="modpro.deform"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5h13 M5.5 20.5h13 M5.5 3.5C5.5 12 18.5 12 18.5 20.5 M18.5 3.5C18.5 12 5.5 12 5.5 20.5"/></svg></span><div><b>Twist</b><span>Add a Twist deformer around the part&#x27;s axis</span></div></li>
-<li style="--cat:#8b6bff;--cat-l:#2a00c2" data-op="modpro.deform"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6.5h8v11h-8Z M6 12 L2.5 12 M4.6 10.01 L2.5 12 L4.6 13.99 M18 12 L21.5 12 M19.4 13.99 L21.5 12 L19.4 10.01"/></svg></span><div><b>Stretch</b><span>Add a Stretch deformer: squash and stretch along an axis</span></div></li>
+<li style="--cat:#8b6bff;--cat-l:#2a00c2" data-op="modpro.deform"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 21.5V13C4.5 7.5 8.5 3.5 14.5 2.5 M10 21.5V13.5C10 10.5 12 8.5 15.5 8 M14.5 2.5L15.5 8 M4.5 21.5H10"/></svg></span><div><b>Bend</b><span>Bend the part around its axis with a live Bend deformer (the angle stays adjustable)</span></div></li>
+<li style="--cat:#8b6bff;--cat-l:#2a00c2" data-op="modpro.deform"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.5h6l4.5 17h-15Z M7.2 12h9.6"/></svg></span><div><b>Taper</b><span>One end narrower than the other</span></div></li>
+<li style="--cat:#8b6bff;--cat-l:#2a00c2" data-op="modpro.deform"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5h13 M5.5 20.5h13 M5.5 3.5C5.5 12 18.5 12 18.5 20.5 M18.5 3.5C18.5 12 5.5 12 5.5 20.5"/></svg></span><div><b>Twist</b><span>Twist the part around its axis with a live deformer</span></div></li>
+<li style="--cat:#8b6bff;--cat-l:#2a00c2" data-op="modpro.deform"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6.5h8v11h-8Z M6 12 L2.5 12 M4.6 10.01 L2.5 12 L4.6 13.99 M18 12 L21.5 12 M19.4 13.99 L21.5 12 L19.4 10.01"/></svg></span><div><b>Stretch</b><span>Squash and stretch the part along an axis with a live deformer</span></div></li>
 </ul>
 <h4 class="tg-h">Cage &amp; conform</h4>
 <ul class="tg">

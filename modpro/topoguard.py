@@ -1,3 +1,7 @@
+# Mako Mesh — Topology Guard and Transfer by component ID
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Topology guard (blend-shape safe) and Transfer by component ID.
 
 Lock Topology stores the vertex count and order of a part. After that, any operation that changes the count (or the

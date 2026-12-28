@@ -1,3 +1,7 @@
+# Mako Mesh — Chamfer <-> Fillet: change a bevel strip already in the mesh
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Chamfer <-> Fillet: change a bevel strip that is already in the mesh.
 
 Select the faces of a chamfer or fillet strip (or just one face / one edge of it: the strip is found by itself) and:

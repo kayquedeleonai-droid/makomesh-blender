@@ -1,3 +1,7 @@
+# Mako Mesh — First-run tour and What's New card
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """First-run tour and "What's new".
 
 Right after Mako is installed, the tour is laid over the 3D view, once: a welcome card, the header, the Pivot card
@@ -145,15 +149,24 @@ TAB_CARDS = {
               "bevels bigger than the part.",
          names=(("medida", "Ruler"), ("medida", "Exact Size"), ("medida", "Human Scale"), ("medida", "Scale Check")),
          keys=()),
-    "origem": dict(title="Origin: place, align and distribute",
-         body="Attach puts a part on another surface: it follows the mouse, standing on the normal. Drop to Floor, "
-              "Orient to Face, Face to Face and Part to Cursor place it in one click. The Origin and 3D Cursor "
-              "families move them to Center, Base, Top… Align to active lines parts up on X, Y or Z; Distribute X "
-              "spaces them evenly.",
-         names=(("origem", "Attach"), ("origem", "Drop to Floor"), ("origem", "Orient to Face"),
-                ("origem", "Face to Face"), ("origem", "Part to Cursor"), ("origem", "Center"), ("origem", "Base"),
-                ("origem", "Top"), ("origem", "Distribute X")),
+    "espalhar": dict(title="Scatter: rocks, grass, bolts on a surface",
+         body="Spread copies over the part. Fill covers it all (in Edit Mode: the selected faces); Paint and "
+              "Erase brush them on and off; Along Edges, On Points and Face Centers line them up, like bolts on "
+              "a panel. Looks: Rocks, Grass, Debris, Bolts. Use Selected or Mix picks what to spread; Rules sets "
+              "slope, edge fade and clumps. Each scatter is a History step; Realize makes real objects.",
+         names=(("espalhar", "Fill"), ("espalhar", "Paint"), ("espalhar", "Erase"), ("espalhar", "Along Edges"),
+                ("espalhar", "On Points"), ("espalhar", "Face Centers"), ("espalhar", "Rocks"),
+                ("espalhar", "Grass"), ("espalhar", "Debris"), ("espalhar", "Bolts"), ("espalhar", "Realize")),
          keys=()),
+    "alinhar": dict(title="Align: line up, center, stack",
+         body="Select the parts, the target last, then X Min, X Mid, X Max (and Y, Z). Stack, Match Rotation, "
+              "Face to Face. World: Center X, Y, Z, To World Origin, Drop to Floor. Along X spaces 3+ parts "
+              "evenly. Place: Attach puts a part on a surface. In Edit Mode the tiles line points up.",
+         names=(("alinhar", "X Min"), ("alinhar", "X Mid"), ("alinhar", "X Max"), ("alinhar", "Stack"),
+                ("alinhar", "Match Rotation"), ("alinhar", "Face to Face"), ("alinhar", "Center X"),
+                ("alinhar", "To World Origin"), ("alinhar", "Drop to Floor"), ("alinhar", "Along X"),
+                ("alinhar", "Attach")),
+         keys=(("F9", "change it afterwards"),)),
     "editar": dict(title="Edit: modeling in Edit Mode",
          body="Press Tab (or Edit Mesh) and this tab fills with Edit Mode tools: Extrude, Inset, Bevel, Bridge, "
               "Multi-Cut, Quick Loops, Grid Fill, Circularize, Target Weld, edge marks and symmetry. Each edit is a "
@@ -299,6 +312,14 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.81.0": ("Scatter, Align and a History you can share", [
+        "Tabs: Create, Edit, Curves, Cuts, Finish, Retopo / Measure, Scatter, Deform, Display, Library, Align.",
+        "Scatter: fill, paint or line up rocks, grass, debris or bolts; every scatter is a History step.",
+        "Align: X, Y, Z Min, Mid, Max on the active part, center on the world, stack, distribute, place.",
+        "History: copy and paste steps, share a step between parts, save recipes, play the part's timeline.",
+        "History: going back to a value you had, or turning a step back on, is instant now.",
+        "Tooltips: 237 tools show a short clip of the real tool, and every tool explains what it does.",
+    ]),
     "0.80.0": ("A tour of every tab", [
         "Tour: 20 cards: the header, the Pivot card, favorites and sets, one card per tab, History, Search, Help.",
         "Tour: every picture is drawn by the panel itself, so it always matches what you see.",

@@ -1,3 +1,7 @@
+# Mako Mesh — Draw Shape: a polygon, rectangle or circle drawn on a surface becomes a part or a cut
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Draw Shape: draw a polygon, rectangle or circle right on a surface (or the ground) and get a solid part or a cut.
 
 The shape stays procedural: depth, direction, rounded corners, sides and size can be changed afterwards.

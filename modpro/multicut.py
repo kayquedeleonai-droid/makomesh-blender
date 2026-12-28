@@ -1,3 +1,7 @@
+# Mako Mesh — Multi-Cut: cut across faces, insert edge loops, snap and slide
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Multi-Cut like Maya: click on edges to cut across faces, Ctrl to insert an edge loop (previewed), Shift to snap
 the cut to 10 % steps along the edge (with a readout), click a vertex to connect to it, middle-drag to slide the new
 edge loop (or the last cut point) along its edges. Enter / Space / right-click to finish."""
@@ -325,7 +329,7 @@ class MODPRO_OT_multicut(bpy.types.Operator):
         self.hover = None
         self.loop_preview = []
         self.ctrl = False
-        # the panel's Snap Step is used as shown (it used to treat 25 % as 10 % silently)
+        # the panel's Snap Step is used exactly as shown
         self.snap = getattr(getattr(context.window_manager, "modpro_ui", None), "multicut_snap", SHIFT_STEP)
         self.slide = []              # the last edge loop: middle-drag slides it
         self.sliding = None          # (kind, data) while the middle button drags

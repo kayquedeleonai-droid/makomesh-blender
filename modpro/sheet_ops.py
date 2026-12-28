@@ -1,3 +1,7 @@
+# Mako Mesh — Sheet Rig: operators
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Mako Sheet Rig: operators and keys.
 
 ' show/hide the sheet in the viewport under the mouse · Shift+' cycle depth (Behind / Depth / Over) ·
@@ -604,20 +608,7 @@ classes = (MODPRO_OT_sheet_add, MODPRO_OT_sheet_open, MODPRO_OT_sheet_migrate, M
 
 
 def add_keymaps():
-    return          # 0.75: the Sheet Rig is out of the panel, so its ' keys don't take keys from Blender any more
-    kc = bpy.context.window_manager.keyconfigs.addon
-    if not kc:
-        return
-    km = kc.keymaps.new(name="3D View", space_type='VIEW_3D')
-    addon_keymaps.append((km, km.keymap_items.new(MODPRO_OT_sheet_toggle.bl_idname, 'QUOTE', 'PRESS')))
-    addon_keymaps.append((km, km.keymap_items.new(MODPRO_OT_sheet_depth.bl_idname, 'QUOTE', 'PRESS', shift=True)))
-    addon_keymaps.append((km, km.keymap_items.new("modpro.sheet_edit", 'QUOTE', 'PRESS', ctrl=True)))
-    # HUD clicks: a miss passes the click on, so having it in several keymaps is harmless
-    for name, space in (("3D View", 'VIEW_3D'), ("Object Mode", 'EMPTY'), ("Mesh", 'EMPTY')):
-        km = kc.keymaps.new(name=name, space_type=space)
-        for mod in ({}, {"alt": True}, {"ctrl": True}):
-            addon_keymaps.append((km, km.keymap_items.new(MODPRO_OT_sheet_hud_click.bl_idname, 'LEFTMOUSE',
-                                                          'PRESS', **mod)))
+    """The Sheet Rig has no keys of its own (it is not in the panel): nothing to add."""
 
 
 def remove_keymaps():

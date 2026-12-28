@@ -27,7 +27,7 @@ A part made from the Create tab is **procedural**: its size, segments and bevels
 3. ✓ or click away.
 
 #### Tips
-- To put a part on a surface, add it, then use **Origin › Attach**: it follows the mouse standing on the surface. Click places it, the wheel turns it, [[Shift+LMB]] places a copy and keeps going. See [Measure, Pivot & Align](measure-pivot.html#place-on-a-surface).
+- To put a part on a surface, add it, then use **Align › Attach**: it follows the mouse standing on the surface. Click places it, the wheel turns it, [[Shift+LMB]] places a copy and keeps going. See [Measure, Pivot & Align](measure-pivot.html#place-on-a-surface).
 :::
 
 :::tool modpro.lib_part title="Parts"

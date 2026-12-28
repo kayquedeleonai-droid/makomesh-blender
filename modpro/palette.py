@@ -1,3 +1,7 @@
+# Mako Mesh — Command palette: every tool one keystroke away
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Command palette: every Mako tool, one keystroke away.
 
 Alt+Space over a 3D view opens a search box laid over the viewport (Blender 5.3's default keymap leaves Alt+Space
@@ -31,13 +35,14 @@ MODULE_GROUP = {
     "measure": "Measure", "refs": "Measure",
     "retopo": "Retopo", "quaddraw": "Retopo", "topology": "Retopo", "live": "Retopo", "autosym": "Retopo",
     "sheet": "Sheet Rig", "sheet_ops": "Sheet Rig", "sheet_editor": "Sheet Rig", "sheet_draw": "Sheet Rig",
-    "history": "History", "applymods": "History", "origin": "Pivot", "snapalign": "Pivot", "arrange": "Pivot",
+    "history": "History", "applymods": "History", "origin": "Pivot", "snapalign": "Pivot", "arrange": "Pivot", "alignment": "Align",
     "export": "Export", "validate": "Check Mesh", "library": "Library", "looks": "Library",
     "sim": "Simulation", "sim_rigid": "Simulation", "sim_fire": "Simulation", "rig": "Rig",
     "weld": "Cuts", "weldtools": "Cuts", "duplicate": "Create", "place": "Create", "uvbake": "Export",
     "sorttools": "Create", "blenddetail": "Cuts", "extras": "Create", "support": "Mako", "themes": "Display",
     "keymap_maya": "Keymaps", "marking": "Keymaps", "panel": "Panel", "pie": "Panel", "hud": "Panel",
     "palette": "Panel", "shortcuts_overlay": "Panel", "tour": "Panel", "profiles": "Panel",
+    "scatter": "Scatter",
 }
 
 # words people type that the tool names don't contain (hard-surface / Maya vocabulary)
@@ -180,7 +185,7 @@ def entries(context=None, refresh=False):
     tiles = _panel_sections(context)
     out = []
     reg = L._reg()
-    hidden_keys = getattr(L, "SEARCH_HIDDEN", set())     # old keys kept for favorites (0.79: Library › Parts)
+    hidden_keys = getattr(L, "SEARCH_HIDDEN", set())     # keys kept so saved favorites still resolve
     for key, label, sec, ic, idname, props in reg:
         if idname in HIDDEN or key in hidden_keys:
             continue
@@ -514,9 +519,10 @@ SECTION_ICON = {"Create": "create", "Curves": "curves", "Deform": "deform", "Cut
                 "Library · Materials": "sec_biblioteca", "Finish": "sec_acabamento",
                 "Edit": "sec_editar", "Sculpt": "sec_sculpt", "Simulation": "sec_sim", "Rig": "sec_rig",
                 "Nature": "sec_natureza", "Display": "sec_visual", "Origin": "Origin", "Symmetry": "Mirror X",
+                "Scatter": "sec_espalhar",
                 "Mako": "logo_fin"}
 SECTION_ORDER = ("Create", "Curves", "Deform", "Cuts", "Smart Inset", "Bevels", "Measure", "Sheet Rig", "Retopo",
-                 "History", "Pivot", "Edit", "Finish", "Check Mesh", "Export", "Library", "Panel", "Keymaps")
+                 "History", "Pivot", "Scatter", "Edit", "Finish", "Check Mesh", "Export", "Library", "Panel", "Keymaps")
 
 
 def _sec_rank(section):

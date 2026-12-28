@@ -1,7 +1,11 @@
-"""Origem exata e alinhamento.
+# Mako Mesh — Exact origin and alignment
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Exact origin and alignment.
 
-Nas pecas procedurais a origem fica presa num ponto da caixa da peca (ancora)
-ou num deslocamento fixo, entao ela continua certa quando os parametros mudam.
+On procedural parts the origin is pinned to a point of the part's box (anchor)
+or to a fixed offset, so it stays right when the parameters change.
 """
 
 import bmesh
@@ -17,7 +21,7 @@ UNIFORM_PROPS = ('radius', 'radius_top', 'minor_radius', 'height', 'corner_radiu
 
 
 # ---------------------------------------------------------------------------
-# Leitura da geometria em coordenadas locais
+# Reading the geometry in local coordinates
 # ---------------------------------------------------------------------------
 
 def local_points(obj):
@@ -64,11 +68,11 @@ def anchor_point(pts, ax, ay, az):
 
 
 # ---------------------------------------------------------------------------
-# Mover a origem sem mexer na peca no mundo
+# Moving the origin without moving the part in the world
 # ---------------------------------------------------------------------------
 
 def _compensate(obj, local_matrix):
-    """Muda a matriz do objeto por M (no espaco local) mantendo os filhos parados no mundo."""
+    """Change the object's matrix by M (in local space) keeping the children still in the world."""
     obj.matrix_world = obj.matrix_world @ local_matrix
     inv = local_matrix.inverted()
     for c in obj.children:
@@ -114,8 +118,8 @@ def _transform_data(obj, m):
 
 
 def set_origin(obj, p=None, anchor=None, keep=True):
-    """p: ponto local (coordenadas atuais) que vira a origem.
-    anchor: (x, y, z) em MIN/CENTER/MAX; com keep numa peca procedural, fica fixo."""
+    """p: local point (current coordinates) that becomes the origin.
+    anchor: (x, y, z) in MIN/CENTER/MAX; with keep on a procedural part, it stays pinned."""
     pts = local_points(obj)
     if not pts:
         return False
@@ -126,7 +130,7 @@ def set_origin(obj, p=None, anchor=None, keep=True):
     h = getattr(obj, "modpro_hist", None) if obj.type == 'MESH' else None
 
     if h is not None and len(h.steps) and (not live or obj.mode == 'EDIT'):
-        # peca com historico: desloca a base e as edicoes de topologia, e refaz
+        # part with History: shift the base and the topology edits, then rebuild
         from . import history
         history.record_manual(obj)
         m = Matrix.Translation(-p)
@@ -151,7 +155,7 @@ def set_origin(obj, p=None, anchor=None, keep=True):
         s.anchor_x, s.anchor_y, s.anchor_z = anchor
         s.anchor_on = True
     else:
-        # volta para a geometria "crua", mede quanto ela estava deslocada e grava o novo deslocamento
+        # back to the "raw" geometry: measure how far it was shifted and store the new offset
         s.anchor_on = False
         s.origin_offset = (0, 0, 0)
         rebuild(obj)
@@ -239,7 +243,7 @@ class MODPRO_OT_origin(bpy.types.Operator):
 
 
 # ---------------------------------------------------------------------------
-# Alinhar
+# Align
 # ---------------------------------------------------------------------------
 
 def _bake_if_history(obj):
@@ -496,7 +500,7 @@ class MODPRO_OT_cursor(bpy.types.Operator):
                       'POINT': (ui.cursor_x, ui.cursor_y, ui.cursor_z)}[self.mode]
             others = [o for o in context.selected_objects if o.type in {'MESH', 'CURVE'}]
             if len(others) > 1 and context.mode == 'OBJECT':
-                # varias pecas: usa a caixa de todas juntas (eixos do mundo)
+                # several parts: use the box of all of them together (world axes)
                 lo, hi = _objects_world_bounds(others)
                 loc = Vector([(lo[i], (lo[i] + hi[i]) / 2, hi[i])[ANCHOR_INDEX[anchor[i]]] for i in range(3)])
                 rot = None

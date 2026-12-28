@@ -1,3 +1,7 @@
+# Mako Mesh — Add-on entry point: loads every module and registers it with Blender
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Mako Mesh: fast hard-surface modeling in Blender.
 
 The Mako panel floats in the 3D Viewport (toggle: Ctrl+Alt+Shift+Space); the classic panels are in the
@@ -15,10 +19,13 @@ from . import quadcage, topoguide  # Quad Cage + Topology Guide
 from . import autoquads, patterns, bake, uvtools, autosave  # retopo + texturing pipeline
 from . import fieldquads  # field-aligned quad layout (Quad Cage / Auto Quads)
 from . import qdfill  # Quad Draw smart Shift fill (quad under the cursor)
+from . import alignment  # the Align tab: align, centre on the world, stack, match rotation
 from . import modalkeys, bevelwidth, smartmenu  # hard-surface: shared modal keys, Bevel Width, Smart Menu
 from . import hsteps, drawcut, sharpen, chamfer, boolclean  # hard-surface: Draw Cutter, Sharpen, Chamfer/Fillet, Boolean Cleanup
 from . import blendunion  # hard-surface: Blend Union (fillet where parts meet)
+from . import scatter  # Scatter tab: rocks, grass, bolts spread over a part, live in its History
 from . import feedback  # Send Feedback dialog (GitHub issue / copy / e-mail; nothing sent automatically)
+from . import histx, histfilm  # History 2: copy / paste / shared steps, recipes, the timeline
 
 modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods, interactive, smooth, multicut, pipe, shape, loft, retopo, topology, origin, sculpt, hud, handles, live, snapalign, arrange, quaddraw, sim, sim_rigid, sim_fire, measure, refs, rig, nature, landscape, emboss, cable, edgetools, sweep, sdf, weld, section, vfillet, export, extras, support, uvbake, sorttools, blenddetail, panellines, library, themes, ui, panel, pie, marking,
            bevels, duplicate, place, validate, looks, keymap_maya, weldtools, autosym, instantcut, smart_inset,
@@ -27,10 +34,11 @@ modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods,
            palette, shortcuts_overlay, tour, favsets, profiles, histpreview,
            quadcage, topoguide,
            autoquads, patterns, bake, uvtools, autosave,
-           hsteps, drawcut, sharpen, chamfer, boolclean, blendunion,
+           hsteps, drawcut, sharpen, chamfer, boolclean, blendunion, scatter,
            fieldquads, qdfill,
            feedback,
-           modalkeys, bevelwidth, smartmenu)
+           modalkeys, bevelwidth, smartmenu, alignment,
+           histx, histfilm)
 
 
 def _safe_register_class(cls, _orig=[None]):

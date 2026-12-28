@@ -1,3 +1,7 @@
+# Mako Mesh — Simple mechanical rigs for parts: hinges, slides, pistons, cars
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Rig: simple mechanical rigs for parts (no armatures): hinges, slides, pistons, cars, and one control panel.
 
 Every mechanism is an axis empty (where and which way) with a child empty that turns or slides; the parts are

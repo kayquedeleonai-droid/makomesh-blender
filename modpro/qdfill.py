@@ -1,3 +1,7 @@
+# Mako Mesh — Quad Draw smart Shift fill
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Quad Draw smart Shift fill: which face Shift + hover previews and Shift + click makes (Maya's Quad Draw).
 
 Maya behaviour this follows: with Shift held, the face that would be made sits under the cursor and is drawn

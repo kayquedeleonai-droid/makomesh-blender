@@ -1,3 +1,7 @@
+# Mako Mesh — Bridge and Append to Polygon
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Bridge and Append to Polygon (Maya).
 
 Bridge: select two border edge loops (or open border chains) → faces between them, with segments, twist and
@@ -99,7 +103,7 @@ smoothness. Kept as a History step, editable later"""
                     self.report({'WARNING'}, f"Select two border loops (found {n} group(s))")
                     return {'CANCELLED'}
             # one operation with Quick Bridge (modpro.step op=BRIDGE): a History step with Cuts/Smooth/Twist, so
-            # it can be edited and replayed like Extrude or Bevel (rev13 3.3: this tile used to leave no step)
+            # it can be edited and replayed like Extrude or Bevel
             st = H.add_step(context, 'BRIDGE', bridge_cuts=max(0, min(32, self.segments - 1)),
                             bridge_twist=max(-64, min(64, self.twist)), bridge_smooth=max(0.0, min(3.0, self.smooth)))
             if st is None:

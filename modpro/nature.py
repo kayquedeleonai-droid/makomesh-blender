@@ -1,3 +1,7 @@
+# Mako Mesh — Nature: scatter rocks, grass or your own parts, and grow hair / fur
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Nature: scatter rocks, grass (with wind) or your own parts on a surface, and grow hair / fur.
 
 Everything is a live Geometry Nodes modifier on the surface: change density, size, spacing, slope, seed... and
@@ -9,7 +13,7 @@ from math import cos, pi, radians, sin
 
 import bmesh
 import bpy
-from bpy.props import EnumProperty, FloatProperty, IntProperty, StringProperty
+from bpy.props import EnumProperty, StringProperty
 from mathutils import Vector, noise
 
 SCATTER_GROUP = "Mako Scatter"

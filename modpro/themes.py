@@ -1,3 +1,7 @@
+# Mako Mesh — Interface themes for Blender and the Mako panel
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Mako themes: dark, monochrome looks for the whole Blender interface (and the Mako panel).
 
 Every theme is built the same way:

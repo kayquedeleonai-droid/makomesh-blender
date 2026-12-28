@@ -1,3 +1,7 @@
+# Mako Mesh — Sweep: a profile swept along a path curve, live
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Sweep: a profile swept along a path curve, live (Geometry Nodes on the path).
 
 Profile = a preset (I-beam, L, T, U, tube, rail, molding, seal, groove…) or any curve you pick.
@@ -10,7 +14,7 @@ import bpy
 from bpy.props import EnumProperty, FloatProperty
 from mathutils import Vector
 
-from .nature import S, _lib, _math, _new_group, get_input, set_input, set_subtypes
+from .nature import S, _lib, _math, _new_group, get_input, set_input
 
 GROUP = "Mako Sweep"
 MOD = "Mako Sweep"

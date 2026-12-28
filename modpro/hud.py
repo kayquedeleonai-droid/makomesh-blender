@@ -1,13 +1,17 @@
-"""Balao de ajuste: caixa flutuante ao lado da geometria com os parametros que
-ainda podem mudar (acao recente no modo Edit, peca procedural, modificadores).
+# Mako Mesh — The adjust balloon: live parameters floating next to the geometry
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Adjust balloon: a floating box next to the geometry with the parameters that
+can still change (a recent Edit Mode action, a procedural part, modifiers).
 
-Arraste os valores para os lados (Shift = fino), clique nas caixinhas para
-ligar/desligar, use a rodinha sobre um valor, arraste o titulo para mover e
-use o botao "-" para recolher.
+Drag values sideways (Shift = fine), click the boxes to turn things
+on/off, use the wheel over a value, drag the title to move it and
+use the "-" button to collapse it.
 """
 
 import time
-from math import exp, radians, degrees
+from math import radians, degrees
 
 import blf
 import bmesh
@@ -23,7 +27,7 @@ from .icons import SECTIONS
 _running = False
 _start_pending = False
 _draw_handle = None
-_layout = {}  # region pointer -> dict com retangulos (coordenadas de janela)
+_layout = {}  # region pointer -> dict of rectangles (window coordinates)
 
 KIND_TITLES = {
     'CUBE': "Cube", 'PLANE': "Plane", 'CYLINDER': "Cylinder", 'SPHERE': "Sphere", 'TORUS': "Torus",
@@ -161,7 +165,7 @@ def undismiss(obj):
 
 
 def content(context, include_step=True):
-    """(titulo, cor, linhas, pontos_mundo, tamanho_ref) ou None."""
+    """(title, colour, lines, world_points, ref_size) or None."""
     obj = context.active_object
     if obj is None or obj.type not in {'MESH', 'CURVE'}:
         return None
@@ -281,7 +285,7 @@ def step_balloons(context):
 
 
 # ---------------------------------------------------------------------------
-# Desenho
+# Drawing
 # ---------------------------------------------------------------------------
 
 _shader = None
@@ -323,7 +327,7 @@ def rrect(x, y, w, h, r, color):
         return
     if _shader_sm is None:
         _shader_sm = gpu.shader.from_builtin('SMOOTH_COLOR')
-    gpu.state.blend_set('ALPHA')  # o blf desliga a mistura depois de desenhar texto
+    gpu.state.blend_set('ALPHA')  # blf turns blending off after drawing text
     gpu.matrix.push()
     gpu.matrix.translate((x, y))
     _shader_sm.bind()
@@ -390,7 +394,7 @@ def _fill_aa(pts, color, feather=1.0, build_only=False):
     batch = batch_for_shader(_shader_sm, 'TRIS', {"pos": pos, "color": col})
     if build_only:
         return batch
-    gpu.state.blend_set('ALPHA')  # o blf desliga a mistura depois de desenhar texto
+    gpu.state.blend_set('ALPHA')  # blf turns blending off after drawing text
     _shader_sm.bind()
     batch.draw(_shader_sm)
 
@@ -626,7 +630,6 @@ def draw_callback():
 
 def _draw_fading(context, region, key, ui):
     """After ✓: the balloon goes on being drawn for a moment, fading out as it eases a touch smaller and lower."""
-    global _ALPHA
     obj = context.active_object
     if obj is None or obj.name not in _fading:
         return
@@ -933,7 +936,7 @@ def _draw_box(context, region, key, title, color, rows, corners, ref, ui):
     foot_h = 18 * s
     h = head_h + pad + len(rows) * row_h + pad / 2 + foot_h
     x, y = _place(context, region, corners, w, h, ui)
-    # sombra, fundo, cabecalho
+    # shadow, background, header
     rrect(x + 2 * s, y - 3 * s, w, h, 10 * s, (0, 0, 0, 0.25))
     rrect(x, y, w, h, 10 * s, (0.11, 0.115, 0.125, 0.94))
     rrect(x, y + h - head_h, w, head_h, 10 * s, color)
@@ -1007,7 +1010,7 @@ def tag_redraw():
 
 
 # ---------------------------------------------------------------------------
-# Interacao
+# Interaction
 # ---------------------------------------------------------------------------
 
 def _inside(r, x, y):
@@ -1078,7 +1081,7 @@ class MODPRO_OT_hud_modal(bpy.types.Operator):
         except ReferenceError:
             self.drag = None
             return {'PASS_THROUGH'}
-        except Exception as e:  # nunca travar a interface
+        except Exception as e:  # never freeze the interface
             print("Mako balloon:", e)
             self.drag = None
             return {'PASS_THROUGH'}
@@ -1111,11 +1114,14 @@ class MODPRO_OT_hud_modal(bpy.types.Operator):
                         setattr(tgt, px, d["dx0"] + (mx - d["x"]) / s)
                         setattr(tgt, py, d["dy0"] + (my - d["y"]) / s)
                 else:
-                    _set(d["data"], d["prop"], d["v0"] + dx * d["sens"])
+                    from . import histx         # a heavy part: the drag shows it up to this step (rollback)
+                    histx.drag_value(d, _set, d["v0"] + dx * d["sens"])
                 tag_redraw()
                 return {'RUNNING_MODAL'}
             if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
                 if d["kind"] == 'VALUE':
+                    from . import histx
+                    histx.drag_end(d)           # the steps after it, rebuilt once
                     bpy.ops.ed.undo_push(message="Mako: adjust")
                 elif not d.get("moved") and d.get("expand"):
                     _set_open(ui, d["lay"], True)          # a click on a collapsed balloon opens it
@@ -1130,6 +1136,8 @@ class MODPRO_OT_hud_modal(bpy.types.Operator):
             if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
                 if d["kind"] == 'VALUE':
                     _set(d["data"], d["prop"], d["v0"])
+                    from . import histx
+                    histx.drag_end(d)
                 self.drag = None
                 context.window.cursor_modal_restore()
                 tag_redraw()
@@ -1199,7 +1207,7 @@ class MODPRO_OT_hud_modal(bpy.types.Operator):
             return {'RUNNING_MODAL'}
 
         if event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE'}:
-            return {'RUNNING_MODAL'}  # clique dentro do balao nao seleciona nada atras
+            return {'RUNNING_MODAL'}  # a click inside the balloon selects nothing behind it
         return {'PASS_THROUGH'}
 
 
@@ -1322,7 +1330,7 @@ def remove_keymaps():
 
 
 def ensure_running():
-    """Liga o modo interativo do balao (precisa de uma janela)."""
+    """Turn on the balloon's interactive mode (needs a window)."""
     global _start_pending
     if _running or _start_pending:
         return
@@ -1378,8 +1386,8 @@ def _on_load(_dummy):
 
 
 def _turn_back_on_once():
-    """0.33.2: H no longer hides the balloons by default. Files where H had turned them off
-    (often by accident, pressing H to hide a part) get them back once."""
+    """H does not hide the balloons by default. Files where H turned them off (often by accident, pressing H to
+    hide a part) get them back once."""
     try:
         wm = bpy.context.window_manager
         ui = wm.modpro_ui

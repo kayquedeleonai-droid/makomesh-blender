@@ -1,3 +1,7 @@
+# Mako Mesh — Workspace profiles: one click sets Mako up for a kind of work
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Workspace profiles: one click sets up Mako for a kind of work.
 
 A profile holds: which favorite set it uses (favsets.py: the profile points at a set by name, it doesn't keep a

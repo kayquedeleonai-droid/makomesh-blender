@@ -1,3 +1,7 @@
+# Mako Mesh — Procedural cables that hang with gravity, wrap around parts and end in connectors
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Real cables: hang between two points with gravity, leave each surface straight out, go around the parts, end in
 connectors, and come in bundles. Live: move an end (or the part it is plugged into) and the cable settles again.
 
@@ -10,7 +14,7 @@ from math import cos, pi, sin, sqrt
 import bmesh
 import bpy
 from bpy.app.handlers import persistent
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty
 from bpy_extras import view3d_utils
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree

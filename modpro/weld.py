@@ -1,3 +1,7 @@
+# Mako Mesh — Procedural weld beads where the selected parts meet
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Weld: a procedural weld bead along every seam where the selected parts meet, with heat marks around it.
 
 Live: move a part and the weld follows. Every intersection is welded (not just one), and a Square style gives a
@@ -66,19 +70,6 @@ def heat_material():
     L.new(mix.outputs[0], out.inputs["Surface"])
     m.diffuse_color = (0.55, 0.32, 0.12, 0.6)
     return m
-
-
-def _c2m_scaled(g, curve, c2m, scale):
-    """Curve to Mesh with the profile scaled by a field. Blender 4.5+ has a Scale input; before that the profile
-    follows the curve radius, so the radius is set on the curve first."""
-    if S(c2m.inputs, "Scale") is not None:
-        g.links.new(curve, c2m.inputs["Curve"])
-        g.links.new(scale, c2m.inputs["Scale"])
-        return
-    rad = g.nodes.new('GeometryNodeSetCurveRadius')
-    g.links.new(curve, rad.inputs["Curve"])
-    g.links.new(scale, rad.inputs["Radius"])
-    g.links.new(rad.outputs[0], c2m.inputs["Curve"])
 
 
 def weld_group():

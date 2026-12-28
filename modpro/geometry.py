@@ -1,20 +1,24 @@
-"""Geradores de geometria do Mako.
+# Mako Mesh — Mesh and curve generators for the procedural parts
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Mako geometry generators.
 
-Cada gerador de malha devolve (verts, faces, sharp_edges), onde sharp_edges
-e um conjunto de pares de indices de vertices que devem ficar com sombreamento
-duro (ex.: a borda entre a lateral e a tampa de um cilindro).
-Os geradores de curva devolvem (pontos_2d, fechada).
+Every mesh generator returns (verts, faces, sharp_edges), where sharp_edges
+is a set of vertex index pairs that should get hard shading
+(e.g. the rim between the side and the cap of a cylinder).
+Curve generators return (points_2d, closed).
 """
 
 from math import cos, sin, tan, pi, atan2, sqrt, acos
 
 
 # ---------------------------------------------------------------------------
-# Malhas
+# Meshes
 # ---------------------------------------------------------------------------
 
 def box(sx, sy, sz, nx, ny, nz, base_origin):
-    """Caixa com segmentos independentes em X, Y e Z."""
+    """Box with independent segments in X, Y and Z."""
     nx, ny, nz = max(1, nx), max(1, ny), max(1, nz)
     z0 = 0.0 if base_origin else -sz / 2
     index = {}
@@ -56,7 +60,7 @@ def plane(sx, sy, nx, ny):
 
 
 def cylinder(r_bottom, r_top, height, segments, seg_height, cap_fill, base_origin):
-    """Cilindro / cone. Raio do topo 0 gera um cone com ponta."""
+    """Cylinder / cone. A top radius of 0 makes a pointed cone."""
     segments = max(3, segments)
     seg_height = max(1, seg_height)
     z0 = 0.0 if base_origin else -height / 2
@@ -68,7 +72,7 @@ def cylinder(r_bottom, r_top, height, segments, seg_height, cap_fill, base_origi
         r = r_bottom + (r_top - r_bottom) * t
         z = z0 + height * t
         if r < eps and k in (0, seg_height):
-            rings.append([len(verts)] * segments)  # ponta unica
+            rings.append([len(verts)] * segments)  # single tip
             verts.append((0.0, 0.0, z))
         else:
             ring = []
@@ -165,7 +169,7 @@ def _cross(a, b):
 
 
 def spring(coil_r, wire_r, turns, height, seg_turn, wire_seg, caps, base_origin):
-    """Mola: um circulo varrido ao longo de uma helice."""
+    """Spring: a circle swept along a helix."""
     wire_seg = max(3, wire_seg)
     turns = max(0.05, turns)
     n = max(2, int(round(turns * max(3, seg_turn))) + 1)
@@ -206,11 +210,11 @@ def spring(coil_r, wire_r, turns, height, seg_turn, wire_seg, caps, base_origin)
 
 
 # ---------------------------------------------------------------------------
-# Curvas (pontos 2D no plano XY)
+# Curves (2D points on the XY plane)
 # ---------------------------------------------------------------------------
 
 def _round_corners(pts, radius, segs, closed):
-    """Arredonda cada canto de uma polilinha com um arco de `segs` segmentos."""
+    """Round every corner of a polyline with an arc of `segs` segments."""
     if radius <= 0 or segs <= 0 or len(pts) < 3:
         return [[p] for p in pts]
     out = []
@@ -254,7 +258,7 @@ def _round_corners(pts, radius, segs, closed):
 
 
 def _assemble(groups, side_div, closed):
-    """Junta os cantos e adiciona divisoes extras nos trechos retos."""
+    """Join the corners and add extra divisions on the straight runs."""
     pts = []
     n = len(groups)
     for i, g in enumerate(groups):
@@ -320,7 +324,7 @@ def line(length, side_div):
 
 
 # ---------------------------------------------------------------------------
-# Ajudantes genericos
+# Generic helpers
 # ---------------------------------------------------------------------------
 
 class _Builder:
@@ -342,7 +346,7 @@ class _Builder:
 
 
 def prism(outline, z0, z1, caps=True, sharp_sides=False):
-    """Extruda um contorno 2D fechado (sentido anti-horario) de z0 ate z1."""
+    """Extrude a closed 2D outline (counter-clockwise) from z0 to z1."""
     n = len(outline)
     verts = [(x, y, z0) for x, y in outline] + [(x, y, z1) for x, y in outline]
     faces = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
@@ -366,8 +370,8 @@ def box_at(cx, cy, cz, sx, sy, sz):
 
 
 def revolve(profile, segments, sharp_rows=()):
-    """Gira um perfil [(raio, z), ...] em volta do eixo Z.
-    Pontos com raio 0 viram um polo (um vertice so)."""
+    """Revolve a profile [(radius, z), ...] around the Z axis.
+    Points with radius 0 become a pole (a single vertex)."""
     segments = max(3, segments)
     verts, rows = [], []
     for r, z in profile:
@@ -413,11 +417,11 @@ def _hex_points(r, per_side):
 
 
 # ---------------------------------------------------------------------------
-# Detalhes hard-surface (a base fica em z = 0 e a peca sai para +Z)
+# Hard-surface details (the base sits at z = 0 and the part grows towards +Z)
 # ---------------------------------------------------------------------------
 
 def slot(length, width, height, segs, base_origin):
-    """Slot / capsula: retangulo com pontas redondas, extrudado."""
+    """Slot / capsule: a rectangle with round ends, extruded."""
     segs = max(1, segs)
     r = width / 2
     half = max(0.0, length / 2 - r)
@@ -428,7 +432,7 @@ def slot(length, width, height, segs, base_origin):
     for k in range(segs + 1):
         a = pi / 2 + pi * k / segs
         out.append((-half + r * cos(a), r * sin(a)))
-    if half < 1e-7:  # vira circulo: remove pontos repetidos
+    if half < 1e-7:  # a circle: drop the repeated points
         out = out[:-1]
         out = out[:segs] + out[segs + 1:]
     z0 = 0.0 if base_origin else -height / 2
@@ -436,7 +440,7 @@ def slot(length, width, height, segs, base_origin):
 
 
 def bolt(head_r, head_h, head_type, shaft_len, shaft_r, segs):
-    """Parafuso: cabeca (sextavada ou redonda) apoiada em z=0, corpo para baixo."""
+    """Bolt: head (hex or round) resting on z=0, shaft going down."""
     b = _Builder()
     if head_type == 'HEX':
         b.add(prism(_hex_points(head_r, 1), 0.0, head_h, sharp_sides=True))
@@ -460,7 +464,7 @@ def bolt(head_r, head_h, head_type, shaft_len, shaft_r, segs):
 
 
 def nut(outer_r, inner_r, height, per_side):
-    """Porca sextavada com furo redondo."""
+    """Hex nut with a round hole."""
     per_side = max(1, per_side)
     outer = _hex_points(outer_r, per_side)
     n = len(outer)
@@ -472,19 +476,19 @@ def nut(outer_r, inner_r, height, per_side):
     faces, sharp = [], set()
     for i in range(n):
         j = (i + 1) % n
-        faces.append((ob + i, ob + j, ot + j, ot + i))      # parede de fora
-        faces.append((ib + j, ib + i, it + i, it + j))      # parede do furo
-        faces.append((ot + i, ot + j, it + j, it + i))      # topo
+        faces.append((ob + i, ob + j, ot + j, ot + i))      # outer wall
+        faces.append((ib + j, ib + i, it + i, it + j))      # hole wall
+        faces.append((ot + i, ot + j, it + j, it + i))      # top
         faces.append((ob + j, ob + i, ib + i, ib + j))      # base
         for a, c in ((ob + i, ob + j), (ot + i, ot + j), (ib + i, ib + j), (it + i, it + j)):
             sharp.add((a, c))
-        if i % per_side == 0:  # quinas do sextavado
+        if i % per_side == 0:  # hexagon corners
             sharp.add((ob + i, ot + i))
     return verts, faces, sharp
 
 
 def rivet(radius, height, segs, rings):
-    """Rebite: cupula achatada apoiada em z=0."""
+    """Rivet: a flattened dome resting on z=0."""
     rings = max(2, rings)
     prof = [(0, 0.0), (radius, 0.0)]
     for k in range(1, rings + 1):
@@ -495,7 +499,7 @@ def rivet(radius, height, segs, rings):
 
 
 def vent(width, depth, height, bars, frame):
-    """Grade de ventilacao: moldura + barras."""
+    """Vent grille: frame + slats."""
     bars = max(1, bars)
     frame = min(frame, width / 4, depth / 4)
     b = _Builder()

@@ -1,3 +1,7 @@
+# Mako Mesh — Boolean Cleanup: tidy a part's cuts while they stay live
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Boolean Cleanup: tidy a part's cuts and say what was fixed — while the cuts stay live and editable.
 
 By default the cutters stay live: the History step cleans the part's own mesh, and a "Cut Weld" modifier right after

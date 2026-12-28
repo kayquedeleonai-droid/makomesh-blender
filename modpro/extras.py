@@ -1,3 +1,7 @@
+# Mako Mesh — Small utilities: Curve Array, Split Loose Parts, Copy Into, Surface from Edges
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Small utilities: Curve Array, Split Loose Parts, Copy Into, Surface from Edges."""
 import bpy
 from .editcheck import guard_poll

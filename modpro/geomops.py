@@ -1,8 +1,12 @@
-"""Motor de geometria do Mako: todas as acoes em bmesh puro.
+# Mako Mesh — Geometry engine: every History action in plain bmesh
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Mako geometry engine: every action in plain bmesh.
 
-Cada funcao recebe um bmesh com a selecao ja feita e os parametros (p),
-muda a geometria e deixa selecionado o resultado (como o Blender faria).
-Funciona no modo Edit e fora dele, entao o historico consegue refazer tudo.
+Each function takes a bmesh with the selection already made and the parameters (p),
+changes the geometry and leaves the result selected (as Blender would).
+It works in Edit Mode and outside it, so the History can rebuild everything.
 """
 
 from math import atan2, cos, sin, pi, radians
@@ -27,7 +31,7 @@ ICONS = {
     'CHECKPOINT': "edit_mode", 'SUPPORT': "support_loops", 'CIRCULARIZE': "circularize", 'SPIN': "spin",
     'BEND': "bend_face", 'SMOOTH_SUB': "sm_smooth",
 }
-# campos editaveis de cada passo (propriedade, rotulo)
+# editable fields of each step (property, label)
 FIELDS = {
     'EXTRUDE': [("amount", "Distance"), ("ext_elem", "Extrude"), ("ext_dir", "Direction"), ("individual", "Individual Faces")],
     'INSET': [("thickness", "Thickness"), ("depth", "Depth"), ("inset_individual", "Individual"),
@@ -64,7 +68,7 @@ FIELDS = {
 
 
 # ---------------------------------------------------------------------------
-# Selecao
+# Selection
 # ---------------------------------------------------------------------------
 
 def sel_faces(bm):
@@ -103,7 +107,7 @@ def select_only(bm, faces=(), edges=(), verts=()):
 
 
 def _region_loops(bm):
-    """Loops ordenados das arestas selecionadas ou da borda das faces selecionadas."""
+    """Ordered loops of the selected edges, or of the border of the selected faces."""
     faces = sel_faces(bm)
     if faces:
         fs = set(faces)
@@ -151,11 +155,11 @@ def _region_loops(bm):
 
 
 # ---------------------------------------------------------------------------
-# Acoes
+# Actions
 # ---------------------------------------------------------------------------
 
 def _push_along_normals(verts, faces, amount):
-    """Move vertices pela normal das faces (espessura uniforme)."""
+    """Move vertices along the face normals (uniform thickness)."""
     fset = set(faces)
     moves = {}
     for v in verts:
@@ -537,9 +541,14 @@ def _chains(edges):
             nxt = [e.other_vert(cur) for e in cur.link_edges if e in comp and e.other_vert(cur) is not prev]
             if not nxt or nxt[0] is start:
                 break
+            if prev is None and len(nxt) > 1:
+                nxt.sort(key=_vkey)             # a closed loop: the same way round on every rebuild
             prev, cur = cur, nxt[0]
             order.append(cur)
         out.append((order, closed, comp))
+    # the chains in the same order on every rebuild (the set above pops them in memory order: a Bridge's
+    # Twist then turned the other way on some rebuilds)
+    out.sort(key=lambda c: _vkey(c[0][0]))
     return out
 
 
@@ -713,7 +722,7 @@ def spin(bm, p):
 
 
 def _coons_fill(bm, loop, span, offset):
-    """Preenche um loop fechado com uma grade de quads (patch de Coons)."""
+    """Fill a closed loop with a grid of quads (Coons patch)."""
     n = len(loop)
     if n < 4 or n % 2:
         return []
@@ -755,7 +764,7 @@ def _coons_fill(bm, loop, span, offset):
                 new.append(bm.faces.new(q))
             except ValueError:
                 pass
-    # orientar igual as faces vizinhas
+    # orient like the neighbouring faces
     for f in new:
         for lp in f.loops:
             e = lp.edge
@@ -818,7 +827,7 @@ LAYERS = {'CREASE': 'crease_edge', 'BEVEL_WEIGHT': 'bevel_weight_edge'}
 
 
 def ensure_layers(bm, p):
-    """Cria camadas ANTES de ler a selecao (criar camada invalida referencias)."""
+    """Create the layers BEFORE reading the selection (creating a layer invalidates references)."""
     if p is not None and getattr(p, "op", "") == 'MARK' and p.mark_kind in LAYERS:
         if bm.edges.layers.float.get(LAYERS[p.mark_kind]) is None:
             bm.edges.layers.float.new(LAYERS[p.mark_kind])
@@ -1018,12 +1027,6 @@ def _support_rooms(edges):
     return rooms
 
 
-def _support_room(edges):
-    """The smallest room of the hard edges (None: no limit found)."""
-    rooms = _support_rooms(edges)
-    return min(rooms.values()) if rooms else None
-
-
 def _weld_is_clean(bm, verts, dist):
     """True when welding verts (within dist) leaves no edge with more than two faces (tried on a copy)."""
     co = {}
@@ -1062,8 +1065,8 @@ def support(bm, p):
     rooms = _support_rooms(edges)
     if not rel and rooms:
         # a near-degenerate spot (two points almost on top of each other after earlier steps) leaves room for a
-        # loop a thousandth of the width asked: it can't hold one there, so those edges get none (the loops
-        # used to shrink to that size on the whole part: hundreds of points almost on top of each other)
+        # loop a thousandth of the width asked: it can't hold one there, so those edges get none (otherwise the
+        # loops would shrink to that size on the whole part: hundreds of points almost on top of each other)
         tiny = {e for e, r in rooms.items() if r < 0.01 * offset}
         if tiny:
             edges = [e for e in edges if e not in tiny]
@@ -1232,7 +1235,7 @@ OPS = {
     'QUADS': quads, 'MARK': mark, 'SYMMETRIZE': symmetrize, 'CLEANUP': cleanup, 'SUPPORT': support,
     'CIRCULARIZE': circularize, 'SPIN': spin, 'BEND': bend, 'SMOOTH_SUB': smooth_subdivide,
 }
-NEEDS = {  # o que precisa estar selecionado
+NEEDS = {  # what has to be selected
     'EXTRUDE': 'ANY', 'INSET': 'FACE', 'BEVEL': 'EDGE', 'PANEL_LINE': 'EDGE', 'CIRCLE': 'LOOP', 'HOLE': 'FACE',
     'FLATTEN': 'VERT', 'STRAIGHTEN': 'EDGE', 'RELAX': 'VERT', 'SUBDIVIDE': 'EDGE', 'MERGE': 'VERT',
     'BRIDGE': 'EDGE', 'GRID_FILL': 'EDGE', 'FILL': 'VERT', 'DISSOLVE': 'VERT', 'QUADS': 'FACE', 'MARK': 'EDGE',

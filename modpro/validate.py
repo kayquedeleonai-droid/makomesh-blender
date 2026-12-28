@@ -1,3 +1,7 @@
+# Mako Mesh — Mesh validator (rig-ready check) and topological mirror
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Mesh validator (rig-ready check) and topological mirror.
 
 Check Mesh counts what breaks rigging, subdivision and export: n-gons, triangles, poles with more than 5 edges,
@@ -16,7 +20,7 @@ from collections import deque
 import bmesh
 import bpy
 from .editcheck import guard_poll
-from bpy.props import EnumProperty, FloatProperty, IntProperty
+from bpy.props import EnumProperty
 from mathutils import Vector
 
 ISSUES = [

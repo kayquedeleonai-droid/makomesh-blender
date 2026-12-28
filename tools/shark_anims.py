@@ -1,12 +1,14 @@
 """Five concepts for the 'Updating Mako' card, drawn with cairo from the same kind of vector geometry the panel
 can draw on the GPU. Writes one GIF per concept and a sheet with all of them."""
+import os as _os
+_ROOT = _os.environ.get("MAKO_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..")))   # the folder with modpro/
 import math, sys, os
-sys.path.insert(0, "/home/claude/modpro")
+sys.path.insert(0, (_ROOT + "/modpro"))
 import sharkanim as SA
 import cairocffi as cairo
 from PIL import Image
 
-OUT = "/home/claude/out/shark_anims"
+OUT = (_ROOT + "/out/shark_anims")
 os.makedirs(OUT, exist_ok=True)
 S = 2                       # supersample
 CW, CH = 300, 92            # card size (panel px)
@@ -347,7 +349,7 @@ def render():
             d.text((24 + 220, y + 6), blurb[:70], font=fr, fill=(150, 152, 158))
             im.paste(frames[f], (24, y + 40))
         out.append(im.resize((W * 2 // 3, H * 2 // 3), Image.LANCZOS))
-    out[0].save("/home/claude/out/Mako-Update-Animations.gif", save_all=True, append_images=out[1:],
+    out[0].save((_ROOT + "/out/Mako-Update-Animations.gif"), save_all=True, append_images=out[1:],
                 duration=int(1000 / FPS), loop=0)
     # one still of each for a quick look
     still = Image.new("RGB", (W, H), (10, 10, 12))

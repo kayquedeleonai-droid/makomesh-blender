@@ -1,3 +1,7 @@
+# Mako Mesh — Viewport look presets: Clay with cavity, Glossy, Curvature
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Look presets for the viewport (ViewportIt-like): Clay with cavity, Glossy, Curvature.
 
 One operator cycles Your shading → Clay → Glossy → Curvature → back to your shading. Your own shading is saved on the

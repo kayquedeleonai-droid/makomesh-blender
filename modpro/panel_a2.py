@@ -1,3 +1,7 @@
+# Mako Mesh — The compact A2 panel design system (tokens, tabs, tiles, drawers)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """A2: the compact Mako panel (the approved design), on a strict design system.
 
 A charcoal card, 268 px wide at UI scale 1, whose height hugs its content. Top to bottom: header (fin logo,
@@ -33,7 +37,6 @@ from .icons import SECTIONS
 # ---------------------------------------------------------------------------
 FS_XS, FS_SM, FS_MD, FS_LG = 9, 10, 11, 13          # the only font sizes (FS_XS: badges only)
 FONT_SIZES = (FS_XS, FS_SM, FS_MD, FS_LG)
-SPACING = (2, 4, 8, 12, 16, 24)                     # the 4 px grid
 R_SM, R_MD, R_LG, R_XL = 4, 6, 10, 12               # the only radii (+ pills: half the height)
 RADII = (R_SM, R_MD, R_LG, R_XL)
 
@@ -48,7 +51,7 @@ PV_W = 26               # Origin / Cursor button width
 PV_GAP = 4              # inside a cluster
 PV_CLUSTER = 8          # between clusters
 PV_ROWGAP = 4
-PV_TOOL_W = 32          # Flatten / Gizmo / Align (0.80: 40 -> 32, the Snap button joined row 2)
+PV_TOOL_W = 32          # Flatten / Gizmo / Align (row 2 also holds the Snap button)
 PV_SNAP_W = 46          # Snap: [magnet | target] split button
 PV_SNAP_L = 26          # its magnet half
 PV_GAP2 = 6             # between the clusters of row 2 (View 70 · Snap 46 · 3 x 32 · gaps 6 = 236)
@@ -56,7 +59,6 @@ SEG_ICON = 22           # the options cell at the head of a segmented control
 CAPTION_H = 14          # the caption line under each row of Pivot buttons (fixed: never wraps)
 FAV = 28                # favourite slot (28 x 28)
 TAB_H = 44
-MORE_TAB_W = 36
 COLS = 6
 COL_W = 42
 CELL = 32               # tile icon box
@@ -84,7 +86,7 @@ TAB_ANIM = 0.16         # seconds: the tab underline glides
 # the wordmark, in one place: the bold caps word and an optional lighter second word (the owner is choosing between
 # "MAKO" and "MAKO Mesh": set WORDMARK_SUB = "Mesh" for the second). PRODUCT names it in tooltips.
 WORDMARK = "MAKO"
-WORDMARK_SUB = "Mesh"            # 0.76: "MAKO Mesh" (one product of the Mako Suite)
+WORDMARK_SUB = "Mesh"            # "MAKO Mesh" (one product of the Mako Suite)
 PRODUCT = "Mako Mesh"
 
 
@@ -113,14 +115,16 @@ def base(y, h, size):
 
 
 # the six category tabs, in the order of the job: block out › profiles › cut › finish › retopo, and Measure (set
-# up / check size). Deform, Edit, Origin, Display and Library sit behind More. (design key, section, name)
-CATS = (("create", "criar", "Create"), ("curves", "curvas", "Curves"), ("cuts", "cortes", "Cuts"),
-        ("finish", "acabamento", "Finish"), ("retopo", "retopo", "Retopo"), ("measure", "medida", "Measure"))
-# 0.76: the second tab row (was "More"): every section one click away, Edit as easy to find as Create.
-CATS2 = (("origem", "origem", "Origin"), ("editar", "editar", "Edit"), ("deform", "deformar", "Deform"),
-         ("visual", "visual", "Display"), ("biblioteca", "biblioteca", "Library"))
+# up / check size). Deform, Edit, Scatter, Display and Library sit behind More. (design key, section, name)
+CATS = (("create", "criar", "Create"), ("editar", "editar", "Edit"), ("curves", "curvas", "Curves"),
+        ("cuts", "cortes", "Cuts"), ("finish", "acabamento", "Finish"), ("retopo", "retopo", "Retopo"))
+# Create, then Edit next to it (you make a part, then you edit it); the second row is the rest of the job.
+# Scatter sits where Origin was (Origin and the 3D cursor are in the Pivot card); Align closes the row (6 under 6).
+CATS2 = (("measure", "medida", "Measure"), ("scatter", "espalhar", "Scatter"), ("deform", "deformar", "Deform"),
+         ("visual", "visual", "Display"), ("biblioteca", "biblioteca", "Library"), ("align", "alinhar", "Align"))
 ALL_CATS = CATS + CATS2
-CAT_GLYPH = {"finish": "sec_acabamento", **{k: "sec_" + sec for k, sec, _n in CATS2 if k != "deform"}}
+CAT_GLYPH = {"finish": "sec_acabamento", "editar": "sec_editar",
+             **{k: "sec_" + sec for k, sec, _n in CATS2 if k not in ("deform", "measure")}}
 CAT_OF_SEC = {sec: key for key, sec, _n in ALL_CATS}
 CAT_NAME = {sec: name for _k, sec, name in ALL_CATS}
 SEC_OF_CAT = {key: sec for key, sec, _n in ALL_CATS}
@@ -132,7 +136,7 @@ DEFAULT_SEC = "criar"
 BRAND, BRAND2 = "3d7bff", "4fb3ff"          # "Mako Electric": logo, focus, selection, toasts, updates
 AXIS_HEX = {"X": "ff3352", "Y": "8bdc00", "Z": "2890ff"}
 # Surfaces: a button / tile reads >= 1.35:1 against the panel, every border >= 1.8:1 (against the panel and the
-# inset card), disabled icons >= 4.5:1 against their button, on all three tones (tests/test_ui9_tokens.py).
+# inset card), disabled icons >= 4.5:1 against their button, on all three tones.
 NEUTRAL = {"panel": "0e0f11", "panel_top": "131417", "inset": "131417", "btn": "292b2f", "border": "44474d",
            "hover": "313337", "hover_line": "5a5e66", "active": "3a3d42", "pop": "17181b",
            "txt": "ececee", "label": "acb2bb", "muted": "979da7", "off": "979ca6", "off_icon": "979ca6",
@@ -161,7 +165,6 @@ _NEUTRAL_KEYS = ("panel", "panel_top", "inset", "btn", "border", "hover", "hover
                  "more_line", "top", "bot", "btn_hi", "btn_line", "btn_line_hi", "chip")
 G = dict(BLACK)
 TOOL_HEX = "ececee"       # classic Pivot buttons drawn while A2 is on: neutral, never a category colour
-VIEW_HEX = BRAND
 
 
 def _darken(hex_, k):
@@ -355,14 +358,6 @@ def _whats_new(ver):
     return f"What's new in {ver}", [f"{h}: {ln}" for h, ln in WHATS_NEW]
 
 
-def _card_rows(kind):
-    if kind == "about":
-        return 6
-    if kind == "update":
-        return 4
-    return 2 + len(WHATS_NEW)
-
-
 def _card_h(kind, s):
     if kind == "about":
         return S(224, s)
@@ -548,7 +543,7 @@ def toggle_more(area):
     st["a2_ul_glide"] = time.time()
     d = st.setdefault("a2_more", {})
     k = _akey(area)
-    d[k] = (not d.get(k)) and bool(more_sections())   # 0.76: every section has a tab; More stays shut
+    d[k] = (not d.get(k)) and bool(more_sections())   # every section has a tab; More stays shut
     away = lambda sec: sec in st["float"] or sec in st["edge"]
     if d[k]:
         secs = more_sections()
@@ -671,7 +666,7 @@ def _tiles(context, shown, extras=True):
     """[(sec, tile, family)] of the shown sections, as the A2 grid shows them. Each tab's tools come in labelled
     families in workflow order (newtools.LAYOUT), with the names, tips and homes of the panel catalog; Measure
     without its units (they are the settings strip) and its section cut (it is in Cuts). The Library's tiles are its
-    material families and kits (0.79, _lib_tiles). extras=False leaves the "Extras" family out (hidden until the
+    material families and kits (_lib_tiles). extras=False leaves the "Extras" family out (hidden until the
     user opens it)."""
     out = []
     for sec in shown:
@@ -921,7 +916,7 @@ def _grid_model(context, area, s):
             more_cell = (c_, r_, "\u2212", "Less")
     rows = max([r for _i, _c, r in placed] + ([more_cell[1]] if more_cell else []) + [-1]) + 1
     strip_h = S(STEPS_H + 8, s) if strip else 0
-    area_h = S(FIXED_H, s)          # 0.79: the Library too (its tiles, no classic block under the grid)
+    area_h = S(FIXED_H, s)          # the Library too (its tiles, no classic block under the grid)
     if exp and rows:
         area_h = max(area_h, strip_h + _rows_h(rows, heads, s))
     h = area_h + S(4, s) + S(NOTE_H, s)
@@ -983,7 +978,7 @@ def _tab_h(s):
 
 
 def tab_rows(s, compact=False):
-    """Height of the tab block: two rows (0.76: the second row replaced More), plus any More cell left over."""
+    """Height of the tab block: two rows, plus any More cell left over."""
     return 2 * S(TAB_H_COMPACT if compact else TAB_H, s)
 
 
@@ -1650,7 +1645,7 @@ def _draw_toast(c, region, x, y, w, h, s):
 # ----- header --------------------------------------------------------------
 
 def _draw_logo(x, y, size, hov):
-    """The fin glyph in the brand gradient (no tile behind it); the old badge until the glyph exists."""
+    """The fin glyph in the brand gradient (no tile behind it); the badge when the glyph is missing."""
     p = P()
     if VI.has("logo_fin"):
         c0, c1 = hx(BRAND), hx(BRAND2)
@@ -1893,7 +1888,7 @@ def _pivot_specs(context, area):
              "Fit, Normal, Local or Global axes for the move / scale gizmo"),
             ("Align", None, None, "align", dr == "align" or (not edit and (ui.align_x or ui.align_y or ui.align_z)),
              True, "Align & Spread" if not edit else "Flatten & Level",
-             "Line the selected parts up or lay them in a row" if not edit else
+             "Line the selected parts up or lay them in a row, live · one-click tools: the Align tab" if not edit else
              "In Edit Mode, aligning points flattens them: world or local axes, Min / Mid / Max")]
     return row1, row2
 
@@ -2251,13 +2246,19 @@ def _drawer_spec(context, d):
         return _part_drawer_spec(context, d)
     if d.startswith(KIT_DRAWER):            # Library › My Kits (right-click a kit)
         return _kit_drawer_spec(context, d)
+    if d.startswith(SCAT_DRAWER):           # Scatter › Mix / Rules (the picked scatter)
+        from . import scatter as SC
+        return SC.drawer_rows(context, d)
     if d == "align" and edit:
         d = "flatten"
     if d in EDIT_ONLY and not edit:
         return []
     if d == "origin":
         it = _op_items(context, 0)
-        return [("", "buttons", it[:3]), ("", "buttons", it[3:])]
+        return [("", "buttons", it[:3]), ("", "buttons", it[3:]),
+                ("", "foot", [dict(label="Exact point, keep pinned", right="More ›", act=("settings", "origem"),
+                                   title="More origin tools", desc="The Origin settings in the sidebar: an exact "
+                                                                   "bounding-box point, keep pinned")])]
     if d == "cursor":
         return [("", "buttons", _op_items(context, 1))]
     if d == "mirror":
@@ -2296,15 +2297,20 @@ def _drawer_spec(context, d):
     if d == "flatten":
         lvl = [dict(label=n, act=("align_anchor", v), on=ui.align_anchor == v, title=f"Level: {n}",
                     desc="Where the flattened points end up: " + ds.lower()) for v, n, ds in p.ALIGN_ANCHORS]
-        return [("WORLD", "buttons", [dict(label="Auto", act=("flat", "AUTO"), title="Flatten: Auto",
+        def _fclip(items):            # the tooltip's clip: the Flatten tool on that plane
+            for it in items:
+                if it["act"][1] != "VIEW":          # View depends on your view: no clip
+                    it["clip"] = ("modpro.flatten", {"plane": it["act"][1]})
+            return items
+        return [("WORLD", "buttons", _fclip([dict(label="Auto", act=("flat", "AUTO"), title="Flatten: Auto",
                                            desc="Onto the plane the points lie closest to: no axis needed"),
                                       dict(label="View", act=("flat", "VIEW"), title="Flatten: View",
                                            desc="Flat in depth, as you see them now")] +
                  _axis_items([(a, ("flat", a)) for a in "XYZ"], lambda a: False, title=lambda a: f"Flatten on world {a}",
-                             desc=lambda a: f"The points all get the same world {a}: like scaling to 0 on {a}")),
-                ("LOCAL", "buttons", _axis_items([(a, ("flat", "L" + a)) for a in "XYZ"], lambda a: False,
-                                                 title=lambda a: f"Flatten on local {a}",
-                                                 desc=lambda a: f"Flat across the part's own {a} axis")),
+                             desc=lambda a: f"The points all get the same world {a}: like scaling to 0 on {a}"))),
+                ("LOCAL", "buttons", _fclip(_axis_items([(a, ("flat", "L" + a)) for a in "XYZ"], lambda a: False,
+                                                        title=lambda a: f"Flatten on local {a}",
+                                                        desc=lambda a: f"Flat across the part's own {a} axis"))),
                 ("LEVEL", "seg", lvl)]
     if d == "gizmo":
         slot = context.scene.transform_orientation_slots[0]
@@ -2318,7 +2324,7 @@ def _drawer_spec(context, d):
     if d == "align":
         ok = p._arrange_ok(context)
         why = "Select two or more parts in Object Mode"
-        return [("ALIGN", "toggles", _axis_items([(a, ("align_axis", a)) for a in "XYZ"],
+        rows = [("ALIGN", "toggles", _axis_items([(a, ("align_axis", a)) for a in "XYZ"],
                                                  lambda a: bool(getattr(ui, "align_" + a.lower())), ok,
                                                  title=lambda a: f"Align {a}",
                                                  desc=lambda a: (f"Line the parts up {p.AXIS_WORDS[a]}, on the active one"
@@ -2330,6 +2336,11 @@ def _drawer_spec(context, d):
                                                   desc=lambda a: (f"Lay the parts in a row {p.AXIS_WORDS[a]}"
                                                                   if ok else why))),
                 ("GAP", "gap", [])]
+        for it in rows[0][2]:          # the tooltip's clip: aligning on that axis by the BY side picked below
+            it["clip"] = ("modpro.align_axis", {"axis": it["label"], "side": ui.align_anchor})
+        for it in rows[2][2]:
+            it["clip"] = ("mako.spread", {"axis": it["label"]})
+        return rows
     return []
 
 
@@ -2564,9 +2575,36 @@ def _draw_drawer(context, c, area, rect, s):
             _head_row(c, bx, ry, bw, rh, items[0], s)
         elif kind == "set":
             _set_row(context, c, bx, ry, bw, rh, items[0], s)
+        elif kind == "slider":
+            _value_slider(c, bx, ry, bw, rh, items[0], s)
         else:
             _text_buttons(c, bx, ry, bw, rh, items, s, toggles=kind == "toggles")
         ry -= S(4, s)
+
+
+def _value_slider(c, x, y, w, h, it, s):
+    """A labelled slider row (the Scatter drawers): name, a track with a knob (drag), the value as text."""
+    p = P()
+    fs = S(FS_SM, s)
+    act = it.get("act")
+    ok = act is not None
+    lab_w = S(84, s)
+    vw = S(46, s)
+    lx, bw = x + lab_w, w - lab_w - vw - S(6, s)
+    p.text(x + S(2, s), base(y, h, fs), _cut(it["label"], fs, lab_w - S(6, s)), fs, col("label") if ok else col("off"))
+    full = ("slider", act[1], lx, bw) if ok else None
+    hov = c.hit(lx - S(6, s), y, bw + S(12, s), h, full, clipped=False) if ok else c.over(lx, y, bw, h)
+    cy = y + h // 2
+    p.rr(lx, cy - S(2, s), bw, S(4, s), S(2, s), col("border"))
+    v = max(0.0, min(float(it.get("value") or 0.0), 1.0))
+    if ok:
+        p.rr(lx, cy - S(2, s), max(S(4, s), int(bw * v)), S(4, s), S(2, s), hx(BRAND))
+        k = S(12, s)
+        kx = int(lx + bw * v - k / 2)
+        p.rr(kx, cy - k // 2, k, k, k / 2, col("txt") if hov else hx("dfe3ea"))
+    p.text(x + w, base(y, h, fs), _cut(it.get("text", ""), fs, vw), fs, col("txt") if ok else col("off"), 'R')
+    if hov:
+        _tip(it.get("title", it["label"]), it.get("desc", "") if ok else "Add a scatter first", lx, y)
 
 
 def _head_row(c, x, y, w, h, it, s):
@@ -2675,7 +2713,7 @@ def _text_buttons(c, x, y, w, h, items, s, toggles=False):
             p.text(bx + bw // 2, base(y, h, fs), _cut(it["label"], fs, bw - S(6, s)), fs, tc, 'C',
                    bold=bool(it.get("color")))
         if hov:
-            extra = (act[1], act[2]) if act is not None and act[0] == "op" else None
+            extra = it.get("clip") or ((act[1], act[2]) if act is not None and act[0] == "op" else None)
             _tip(it.get("title", it["label"]), it.get("desc", ""), bx, y, extra)
 
 
@@ -2703,7 +2741,7 @@ def _text_seg(c, x, y, w, h, items, s):
         p.text(bx + bw // 2, base(y, h, fs), _cut(it["label"], fs, bw - S(6, s)), fs,
                col("txt") if (on_ or hov) else col("label"), 'C')
         if hov:
-            _tip(it.get("title", it["label"]), it.get("desc", ""), bx, y)
+            _tip(it.get("title", it["label"]), it.get("desc", ""), bx, y, it.get("clip"))
 
 
 def _gap_row(context, c, x, y, w, h, s):
@@ -2910,13 +2948,13 @@ def _tab_cells(x, w):
 
 
 def _tab_cells2(x, w):
-    """The second row sits on the first row's columns (0.80: icons line up), the last column left free."""
+    """The second row sits on the first row's columns (icons line up), the last column left free."""
     return _tab_cells(x, w)[:len(CATS2)]
 
 
 def _draw_tabs(context, c, area, x, top, w, s):
     """Two rows of tabs: Create · Curves · Cuts · Finish · Retopo · Measure, then Origin · Edit · Deform ·
-    Display · Library (0.76: no More drawer, every section one click away)."""
+    Display · Library (no More drawer, every section one click away)."""
     p = P()
     shown = shown_sections(context, area)
     more = more_sections()
@@ -2992,7 +3030,7 @@ def _tab(context, c, cat, sec, name, tx, ty, tw_, active, s):
     hov = c.hit(tx, ty, tw_, th, ("tab", sec), clipped=False)
     away = sec in p.state["float"] or sec in p.state["edge"]
     cc = hx(cat_hex(cat))
-    ic = cc if active or away or hov else hx(cat_hex(cat), 0.62)   # 0.80: every tab in its colour, the open one full
+    ic = cc if active or away or hov else hx(cat_hex(cat), 0.62)   # every tab in its colour, the open one full
     _icon(CAT_GLYPH.get(cat, cat), tx + tw_ / 2, ty + th - S(8, s) - S(ICON_TAB, s) / 2, S(ICON_TAB, s), ic)
     fs = S(FS_SM, s)
     if active and compact:
@@ -3219,6 +3257,9 @@ def _tile(context, c, sec, t, title, tx, ty, colw, s, group="", room=None):
     ok = t["enabled"] and (t["idname"] in ALWAYS_OK or p._poll(t["idname"]))
     th = S(TILE_H, s)
     rclick = t.get("rclick") or (PART_DRAWER + _part_key(t) if _part_key(t) else None)
+    if sec == "espalhar":            # Scatter: right-click a tool = the picked scatter's options (Mix / Rules)
+        from . import scatter as SC
+        rclick = rclick or SC.tile_rclick(t)
     if rclick:                       # right-click: its options (the click itself stays the tool's)
         c.hit(tx, ty, colw, th, ("a2_drawer", rclick))
     act = t["act"] if (t.get("act") and ok) else ("op", t["idname"], t["props"], ok, t["text"], t.get("icon"), sec)
@@ -3396,29 +3437,9 @@ def _draw_grid_scrolled(context, c, area, region, key, x, top, w, full_h, view_h
 
 # ----- the rest ------------------------------------------------------------
 
-def _create_group(t):
-    """Create's tools in four families (the expanded grid labels each row group instead of greying it)."""
-    idn, txt = t["idname"], t["text"]
-    if idn == "modpro.add":
-        return "Primitives"
-    if idn.startswith("modpro.sdf"):
-        return "SDF Blend"
-    if txt.startswith("Spline ") or txt in ("Line", "Arc", "Helix"):
-        return "Splines"
-    return "Shapes"
-
 
 SECTION_IDS = {"modpro.section", "modpro.section_outline"}       # the live section cut: it's a cut, it goes to Cuts
 LIVE_IDS = {"modpro.retopo_relax", "modpro.stick_to_live", "modpro.edit_edge_flow"}
-
-
-def _measure_group(t):
-    idn = t["idname"]
-    if idn.startswith("modpro.sheet"):
-        return "Sheet"
-    if idn in ("modpro.maya_keys",):
-        return "More"
-    return "Measure"
 
 
 def _rec_tiles(context, sec):
@@ -3652,8 +3673,83 @@ def _hist_card_h(context, o, s):
     if 0 <= h.active < n and p._sel_mod(o) is None and (history.is_locked(h, h.active) or
                                                         (h.steps[h.active].broken and h.steps[h.active].enabled)):
         body += S(30, s)
+    elif _hist_shared(o):
+        body += S(30, s)
     body += S(8, s) + S(HTOOL, s) + S(6, s) + S(14, s) + S(8, s)
     return head + body
+
+
+FILM_H = 14             # the History timeline strip: the card's last row (2+ steps), where its hint line was
+
+
+def _hist_shared(o):
+    """The other parts sharing the picked step (History 2 shared steps), or []."""
+    p = P()
+    h = o.modpro_hist
+    if not 0 <= h.active < len(h.steps) or p._sel_mod(o) is not None:
+        return []
+    try:
+        from . import histx
+        return histx.shared_parts(h.steps[h.active])
+    except (ImportError, AttributeError):
+        return []
+
+
+def _draw_hist_film(context, c, o, x, top, w, s):
+    """The timeline strip: ▶ plays the film of the part being built; drag on it to scrub (Object Mode)."""
+    p = P()
+    from . import histfilm as F
+    h = o.modpro_hist
+    n = len(h.steps)
+    y = top - S(FILM_H, s)
+    fs = S(FS_SM, s)
+    edit = o.mode != 'OBJECT'
+    k_now = F.current(o)
+    b, _n = (H_FILM_SPAN(o) if not edit else (0, n))
+    bx, bw = x + S(8, s), S(20, s)
+    ph = c.hit(bx, y, bw, S(FILM_H, s), ("hist_blocked", "Tab to Object Mode to play the timeline") if edit
+               else ("hfilm_play",), clipped=False)
+    playing = F.playing() and k_now is not None
+    if ph and not edit:
+        p.rr(bx, y + S(1, s), bw, S(FILM_H - 2, s), S(R_SM, s), col("hover"))
+    _icon("play" if not playing else "close", bx + bw / 2, y + S(FILM_H, s) / 2, S(10, s),
+          col("off") if edit else (hx(BRAND2) if ph or playing else col("label")))
+    if ph:
+        _tip("Play the History" if not playing else "Stop",
+             "Object Mode to play the timeline" if edit else
+             "The film of this part being built, step by step · drag on the strip to scrub · right-click: "
+             "Export Timelapse", bx, y)
+    tx, tw_ = bx + bw + S(6, s), x + w - S(12, s) - (bx + bw + S(6, s))
+    cy = y + S(FILM_H, s) / 2
+    th = S(4, s)
+    p.rr(tx, cy - th / 2, tw_, th, th / 2, col("inset") if edit else col("border"))
+    total = max(n - b, 1)
+    got, want = F.ready(o) if not edit else (0, 1)
+    if 0 < got < want:                                   # the states being made: a soft fill
+        p.rr(tx, cy - th / 2, tw_ * got / want, th, th / 2, hx(BRAND2, 0.25))
+    for i in range(1, total):                            # a notch per step
+        nx_ = int(tx + tw_ * i / total)
+        p.rr(nx_, cy - S(3, s), 1, S(6, s), 0, col("dot") if not edit else col("inset"))
+    k = k_now if k_now is not None else n
+    hx_ = tx + tw_ * (k - b) / total
+    if k_now is not None:
+        p.rr(tx, cy - th / 2, max(hx_ - tx, th), th, th / 2, hx(BRAND2, 0.8))
+    d = S(10, s)
+    p.rr(int(hx_ - d / 2), int(cy - d / 2), d, d, d / 2, col("off") if edit else
+         (hx(BRAND2) if k_now is not None else col("label")))
+    hv = c.hit(tx - S(4, s), y, tw_ + S(8, s), S(FILM_H, s), ("hist_blocked", "Tab to Object Mode to play the "
+               "timeline") if edit else ("slider", "hfilm", tx, tw_), clipped=False)
+    if hv and not ph:
+        _tip("Timeline", "Object Mode to play the timeline" if edit else
+             "Drag: the part as it was after each step (it comes back when you let go) · ▶ plays it · "
+             "right-click: Export Timelapse (MP4)", tx, y)
+    return y
+
+
+def H_FILM_SPAN(o):
+    from . import history
+    ck = history.last_checkpoint(o.modpro_hist)
+    return (ck + 1 if ck >= 0 else 0), len(o.modpro_hist.steps)
 
 
 def _ibtn(c, x, y, w, h, icon, act, title, desc, s, off=False, danger=False):
@@ -3696,6 +3792,13 @@ def _draw_hist_card(context, c, o, x, top, w, s):
     cnt = (f"{n} step{'s' if n != 1 else ''}" if n else "") + \
           ((" · " if n else "") + f"{nm} modifier{'s' if nm != 1 else ''}" if nm else "")
     cnt = cnt or "no steps yet"
+    try:                        # History 2: several steps picked (Ctrl / Shift+click): say how many
+        from . import histx as _HX
+        k_ = len(_HX.multi(o)) if p._sel_mod(o) is None else 0
+    except ImportError:
+        k_ = 0
+    if k_:
+        cnt = f"{k_} of {n} picked"
     rx_ = x + w - S(26, s)
     p.text(rx_, base(top - hh, hh, fs), cnt, fs, col("muted"), 'R')
     nx = x + S(30, s) + int(math.ceil(p.tw("History", fm, bold=True))) + S(8, s)
@@ -3712,6 +3815,11 @@ def _draw_hist_card(context, c, o, x, top, w, s):
     first, k = p._hist_window(h, nm)
     above, below = first, len(rows) - first - k
     yy = top - hh - S(4, s)
+    try:
+        from . import histx as HX
+        picked_ = HX.multi(o) if selm is None else set()
+    except ImportError:
+        HX, picked_ = None, set()
     rh = S(HROW_A2, s)
     c.hit(x, yy - k * rh, w, k * rh, ("hist_rows",), clipped=False)        # the wheel scrolls the rows
     drag = p.state.get("hist_drag")                                        # (step index, mouse y) while dragging
@@ -3736,6 +3844,10 @@ def _draw_hist_card(context, c, o, x, top, w, s):
             _sel_card(rx, yy + S(1, s), rw, rh - S(2, s), S(R_MD, s), col("inset"))
         elif hv:
             p.rr(rx, yy + S(1, s), rw, rh - S(2, s), S(R_MD, s), col("hover"))
+        if not is_mod and idx in picked_:          # picked with Ctrl / Shift+click (Copy Steps, Save as Recipe)
+            if not sel:
+                p.rr(rx, yy + S(1, s), rw, rh - S(2, s), S(R_MD, s), hx(BRAND2, 0.10))
+            p.rr(rx + S(1, s), yy + S(5, s), S(3, s), rh - S(10, s), S(1, s), hx(BRAND2))
         a = 1.0 if enabled and not locked else 0.45
         dim = col("off") if a < 1 else None
         if not is_mod and idx >= 0 and (hv or sel):          # the grip: drag the step up or down
@@ -3753,6 +3865,14 @@ def _draw_hist_card(context, c, o, x, top, w, s):
         show_x = not is_mod and idx >= 0 and (hv or sel)
         if show_x:
             right -= S(22, s)
+        n_sh = len(HX.shared_parts(h.steps[idx])) if HX is not None and not is_mod and idx >= 0 else 0
+        if n_sh:                                    # a shared step: the chain and how many parts share it
+            lab_ = str(n_sh + 1)
+            lw_ = int(math.ceil(p.tw(lab_, fs)))
+            cx_ = right - lw_ - S(4, s)
+            _icon("chain", cx_ - S(8, s), yy + rh / 2, S(12, s), hx(BRAND2, a))
+            p.text(cx_, base(yy, rh, fs), lab_, fs, hx(BRAND2, a))
+            right = cx_ - S(18, s)
         if tag:
             tc = hx(G["danger"]) if broken else col("muted")
             tw_ = int(math.ceil(p.tw(tag, fs)))
@@ -3788,7 +3908,9 @@ def _draw_hist_card(context, c, o, x, top, w, s):
             st_ = h.steps[idx]
             word, why_ = history.status(h, idx)
             bits = [b_ for b_ in (why_ or history.step_summary(st_, 3),) if b_]
-            bits.append("Right-click: rename, turn off, bake up to here…")
+            if n_sh:
+                bits.append(f"Shared by {n_sh + 1} parts: change it on any of them and all change")
+            bits.append("Right-click: rename, copy, recipe, bake up to here…")
             _tip(f"{idx + 1}. {name}", " · ".join(bits), rx, yy)
     p._layout_hist_rows = row_rects
     if drag is not None and drag[2] and row_rects:              # where the dragged step would land
@@ -3822,6 +3944,19 @@ def _draw_hist_card(context, c, o, x, top, w, s):
             p.text(x + w // 2, base(yy, S(30, s), fs), _cut(msg_, fs, w - S(16, s)), fs, hx(G["danger"]), 'C')
             if c.hit(x, yy, w, S(30, s), ("hist_blocked", history.status(h, h.active)[1]), clipped=False):
                 _tip("Step skipped", history.status(h, h.active)[1], x, yy)
+        else:
+            others_sh = _hist_shared(o)
+            if others_sh:                       # a shared step: say so, and how to make it this part's own
+                yy -= S(30, s)
+                lab_ = f"Shared by {len(others_sh) + 1} parts · Unlink"
+                if p.tw(lab_, fs) > w - S(44, s):
+                    lab_ = "Shared · Unlink"
+                if p._chip(c, x + S(8, s), yy + S(2, s), w - S(16, s), S(26, s), lab_, ("hx_unlink", h.active), s,
+                           hx(BRAND2)):
+                    names_ = ", ".join(x_.name for x_ in others_sh[:3]) + ("…" if len(others_sh) > 3 else "")
+                    _tip("Shared step", f"Shared with {names_}: change its values (or turn it off) on any of them "
+                         f"and all change. Each part keeps its own selection. Unlink makes it this part's own",
+                         x + S(8, s), yy)
     # toolbar: compact icon buttons for the picked step, then Delete History (red, asks again)
     yy -= S(8, s) + S(HTOOL, s)
     bx = x + S(8, s)
@@ -3873,6 +4008,9 @@ def _draw_hist_card(context, c, o, x, top, w, s):
         _tip(*tip_, rest_x, yy)
         _hover_tool(tip_[0], tip_[1])
     yy -= S(6, s) + S(14, s)
+    if n >= 2:                  # the last row: the History's timeline (▶ / drag to scrub)
+        _draw_hist_film(context, c, o, x, yy + S(FILM_H, s), w, s)
+        return
     foot = ("Drag a step to reorder it · its values: balloon" if n > 1 and selm is None else
             f"The picked {what}'s values are in its balloon")
     _micro(x + w // 2, base(yy, S(14, s), fs), _cut(foot, fs, w - S(16, s)), align='C', s=s)
@@ -4033,7 +4171,7 @@ def _hist_summary(context):
 
 
 # ---------------------------------------------------------------------------
-# Library (0.79): the same tiles, two-row grid, fonts and drawers as the other tabs. Row 1, Materials: one tile per
+# Library: the same tiles, two-row grid, fonts and drawers as the other tabs. Row 1, Materials: one tile per
 # family (Simple · Plastic · Metal · Glass) + Wear & Dirt; a click opens the Materials drawer over the panel (23 px
 # swatches, the name and a big preview only on hover). Then My Kits: Place · Save as Kit · your kits · +N.
 # Library › Parts is gone: the parts live in Create › Parts (M size chip, right-click: size / head / shaft).
@@ -4042,7 +4180,9 @@ LIB_SEC = "biblioteca"
 LIB_DRAWER = "lib:"             # "lib:SIMPLE" … "lib:GLASS", "lib:WEAR": the Materials drawer on that family
 PART_DRAWER = "part:"           # "part:bolt_hex" / "part:nut" / "part:rivet": Create › Parts options
 KIT_DRAWER = "kit:"             # "kit:<name>": Delete / Rename / Open kits folder
-SWATCH = 23                     # a swatch in the drawer (was 52 px in the classic Library)
+SCAT_DRAWER = "scat:"           # "scat:look" / "scat:rules": the picked scatter (scatter.py)
+DRAWER_TITLE.update({"scat:look": "Scatter · look & mix", "scat:rules": "Scatter · rules & display"})
+SWATCH = 23                     # a swatch in the drawer
 SWATCH_PITCH = 29               # 8 a row in the 252 px panel
 SW_ROWS = 2                     # the drawer keeps room for two rows (Plastic has 10): switching never jumps
 SLIDER_H = 22
@@ -4157,6 +4297,17 @@ def _lib_tiles(context):
                                   rclick=KIT_DRAWER + nm,
                                   tip="Add this kit at the 3D cursor · right-click: delete, rename, kits folder"),
                     "My Kits"))
+    try:                                    # History recipes (saved from the History card's step menu)
+        from . import histx
+        recipes = histx.load_recipes()
+    except Exception:
+        recipes = []
+    for r in recipes:
+        out.append((LIB_SEC, dict(idname="modpro.recipe_apply", props={"recipe": r["name"]}, text=r["name"],
+                                  orig=r["name"], icon="History", enabled=True, depress=False,
+                                  ckey="modpro.recipe_apply", lib="recipe",
+                                  tip="History recipe · " + histx.recipe_summary(r) + " · click: put it on the "
+                                      "selected parts"), "My Kits"))
     return out
 
 
@@ -4173,6 +4324,8 @@ def _lib_tile_icon(t, bx, by, cs, ok, hov, s, cc=None):
         if p.image("kit:" + t["kit"], bx + S(2, s), by + S(2, s), z, z, a):
             return True
         return _icon("my_parts", bx + cs / 2, by + cs / 2, S(ICON, s), cc or col("label"))   # no thumbnail yet
+    if kind == "recipe":
+        return _icon("History", bx + cs / 2, by + cs / 2, S(ICON, s), cc or hx(BRAND2, a))
     if kind == "save":
         fs = S(FS_LG, s)
         p.text(bx + cs // 2, base(by, cs, fs), "+", fs, col("txt") if hov else col("label"), 'C')
@@ -4220,6 +4373,8 @@ def _drawer_tab(d):
         return "criar"
     if d.startswith((LIB_DRAWER, KIT_DRAWER)):
         return LIB_SEC
+    if d.startswith(SCAT_DRAWER):
+        return "espalhar"
     return None
 
 
@@ -4415,13 +4570,16 @@ def _part_drawer_spec(context, d):
                               title=f"Size {m_}", desc=sdesc) for m_, _n, _d in _L().M_SIZES])]
     if k == "bolt_hex":
         rows.append(("", "seg", [dict(label="Hex head", act=("lib_set", "lib_bolt_head", 'HEX'),
-                                      on=ui.lib_bolt_head == 'HEX', title="Hex head", desc="A hex head, for a wrench"),
+                                      on=ui.lib_bolt_head == 'HEX', title="Hex head", desc="A hex head, for a wrench",
+                                      clip=("modpro.lib_part", {"key": "bolt_hex", "head": 'HEX', "shaft": 'OFF'})),
                                  dict(label="Round head", act=("lib_set", "lib_bolt_head", 'ROUND'),
                                       on=ui.lib_bolt_head == 'ROUND', title="Round head",
-                                      desc="A round (button) head")]))
+                                      desc="A round (button) head",
+                                      clip=("modpro.lib_part", {"key": "bolt_hex", "head": 'ROUND', "shaft": 'OFF'}))]))
         rows.append(("", "toggles", [dict(label="Shaft", act=("lib_set", "lib_bolt_shaft", not ui.lib_bolt_shaft),
                                           on=bool(ui.lib_bolt_shaft), title="Shaft",
-                                          desc="A threaded shaft, 2.5 × the M size long")]))
+                                          desc="A threaded shaft, 2.5 × the M size long",
+                                          clip=("modpro.lib_part", {"key": "bolt_hex", "head": 'HEX', "shaft": 'ON'}))]))
     return rows
 
 

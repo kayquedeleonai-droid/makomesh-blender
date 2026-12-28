@@ -1,3 +1,7 @@
+# Mako Mesh — Shortcut sheet: every Mako key on one sheet over the viewport
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Shortcut sheet: hold ? (Shift+/) or F1 over a 3D view to see every Mako key on one clean sheet laid over the
 viewport, grouped (Panel & favorites, Modeling, Quad Draw, Sheet Rig, In-tool keys, Maya keys), with the keys of the
 mode you are in highlighted. Release to hide; a quick tap pins it (any key or click closes it).
@@ -36,22 +40,6 @@ def _maya_on():
 def _mode(context):
     m = getattr(context, "mode", "OBJECT") or "OBJECT"
     return 'EDIT' if m.startswith('EDIT') else 'OBJECT'
-
-
-def _sheet_editor_on():
-    try:
-        from . import sheet_editor
-        return sheet_editor.active_area[0] is not None
-    except Exception:
-        return False
-
-
-def _has_sheet(context):
-    try:
-        from . import sheet
-        return bool(sheet.has_sheet(context.scene))
-    except Exception:
-        return False
 
 
 def build_sections(context):
@@ -118,7 +106,7 @@ def build_sections(context):
         ("Enter / Esc", "Finish", edit_, False),
     ]))
 
-    # 0.75: the Sheet Rig is out of the panel (and its keys are off), so it has no group here
+    # the Sheet Rig is not in the panel (and has no keys), so it has no group here
 
     out.append(dict(key="tools", title="Inside tools", icon="Inset", focus=edit_, note="", items=[
         ("B / I", "Smart Inset: region ↔ individual (Spread is the default)", edit_, False),

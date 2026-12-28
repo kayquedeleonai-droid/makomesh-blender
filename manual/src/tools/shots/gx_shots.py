@@ -1,6 +1,8 @@
 """Renders the onboarding overlays offscreen to /tmp/gx/shots (QA_ROOT=/tmp/gx python3 gx_render.py)."""
+import os as _os
+_ROOT = _os.environ.get("MAKO_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "../../../..")))   # the folder with modpro/
 import os, sys, time, types
-ROOT = os.environ.get("QA_ROOT", "/home/claude")
+ROOT = os.environ.get("QA_ROOT", _ROOT)
 sys.path.insert(0, ROOT)
 import bpy, gpu
 gpu.init()
@@ -126,7 +128,7 @@ def run_hist():
     o = C.active_object
     from modpro import history as H
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    sys.path.insert(0, os.environ.get("MAKO_TESTS", "/home/claude/tests")); import gx_hist as HC
+    sys.path.insert(0, os.environ.get("MAKO_TESTS", (_ROOT + "/tests"))); import gx_hist as HC
     HC.step = HC.hstep
     top = lambda f: f.normal.z > 0.5
     HC.step(o, 'EXTRUDE', pf=top, amount=0.6)

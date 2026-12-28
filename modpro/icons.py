@@ -1,4 +1,8 @@
-"""Icones coloridos do Mako (um conjunto de cores por secao)."""
+# Mako Mesh — Colour icons and section colours
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Mako colour icons (one colour set per section)."""
 
 import os
 import bpy
@@ -7,11 +11,13 @@ import bpy.utils.previews
 _pcoll = None
 ICON_DIR = os.path.join(os.path.dirname(__file__), "icons")
 
-# secao -> (numero, titulo, cor RGBA para o balao/desenhos)
+# section -> (number, title, RGBA colour for the balloon / drawings)
 SECTIONS = {
     "criar": (1, "Create", (0.24, 0.55, 0.99, 1)),
     "curvas": (2, "Curves", (0.02, 0.71, 0.83, 1)),
     "origem": (3, "Origin", (0.98, 0.80, 0.08, 1)),
+    "espalhar": (3.2, "Scatter", (0.20, 0.85, 0.65, 1)),
+    "alinhar": (3.5, "Align", (0.38, 0.65, 0.98, 1)),
     "editar": (4, "Edit", (0.96, 0.62, 0.04, 1)),
     "simetria": (5, "Symmetry", (0.55, 0.36, 0.96, 1)),
     "cortes": (6, "Cuts", (0.94, 0.27, 0.27, 1)),
@@ -29,7 +35,7 @@ SECTIONS = {
 
 
 def icon(name):
-    """icon_value do icone; 0 se nao existir (o Blender mostra sem icone)."""
+    """icon_value of the icon; 0 if it does not exist (Blender then shows no icon)."""
     if _pcoll is None:
         return 0
     item = _pcoll.get(name)

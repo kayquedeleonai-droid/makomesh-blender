@@ -1,15 +1,17 @@
 schema_version = "1.0.0"
 
 id = "modpro"
-version = "0.80.0"
+version = "0.81.0"
 name = "Mako Mesh"
 tagline = "Hard-surface modeling with procedural parts and editable history"
-maintainer = "Mako Mesh"
+maintainer = "Kayque Deleon <kayquedeleonai@gmail.com>"
 type = "add-on"
+website = "https://github.com/kayquedeleonai-droid/makomesh-blender"
 
 blender_version_min = "4.5.0"
 
 license = ["SPDX:GPL-3.0-or-later"]
+copyright = ["2026 Kayque Deleon"]
 tags = ["Modeling", "Mesh", "User Interface"]
 
 [permissions]

@@ -1,3 +1,7 @@
+# Mako Mesh — Sheet Rig: the split editor overlay
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Mako Sheet Rig: the split editor, a full-viewport 2D overlay over the 3D view.
 
 Shows the sheet dimmed, every detected drawing in a coloured box with its view chip, the Top/Bottom bars that line
@@ -25,8 +29,6 @@ active_area = [None]          # pointer of the area the editor covers (the HUD s
 CYCLE = ['FRONT', 'RIGHT', 'BACK', 'LEFT', 'TOP', 'BOTTOM', 'NONE']
 SHORT = {'FRONT': "Front", 'RIGHT': "Right", 'LEFT': "Left", 'BACK': "Back", 'TOP': "Top", 'BOTTOM': "Bottom",
          'NONE': "Unused"}
-BAR_COL = (0.72, 0.92, 0.28)
-CENTER_COL = (0.35, 0.85, 1.0)
 
 
 class EditorState:

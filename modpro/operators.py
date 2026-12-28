@@ -1,4 +1,8 @@
-"""Operadores do Mako."""
+# Mako Mesh — Core operators (procedural parts, safe edit tools)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Mako operators."""
 
 import bpy
 from .editcheck import guard_poll
@@ -6,11 +10,11 @@ from bpy.props import BoolProperty, EnumProperty, StringProperty, FloatProperty
 
 from .placement import selection_frame
 
-from .props import KIND_ITEMS, MESH_KINDS, CURVE_KINDS, rebuild
+from .props import KIND_ITEMS, CURVE_KINDS, rebuild
 
 NICE_NAMES = {k[0]: k[1] for k in KIND_ITEMS}
 
-# Valores iniciais de cada primitiva (pensados para um tamanho de ~2 unidades)
+# Starting values of each primitive (meant for a size of ~2 units)
 DEFAULTS = {
     'CUBE': dict(size_x=2, size_y=2, size_z=2, seg_x=1, seg_y=1, seg_z=1, smooth=False),
     'PLANE': dict(size_x=2, size_y=2, seg_x=1, seg_y=1, smooth=False),
@@ -34,7 +38,6 @@ DEFAULTS = {
 DIST_PROPS = ('size_x', 'size_y', 'size_z', 'radius', 'radius_top', 'minor_radius', 'height',
               'corner_radius', 'shaft_length', 'frame')
 FOOTPRINT_KINDS = {'CUBE', 'PLANE', 'VENT', 'SLOT', 'C_RECT'}
-BASE_KINDS = {'BOLT', 'NUT', 'RIVET', 'VENT'}  # ja nascem com a base em z=0
 
 
 def _object_mode(context):
@@ -43,7 +46,7 @@ def _object_mode(context):
 
 
 def create_primitive(context, kind, matrix=None, w=None, d=None, fit=0.5, on_surface=True, name=None):
-    """Cria a peca procedural. Com matrix/w/d, encaixa na selecao."""
+    """Create the procedural part. With matrix/w/d, fit it to the selection."""
     name = name or NICE_NAMES[kind]
     if kind in CURVE_KINDS:
         data = bpy.data.curves.new(name, 'CURVE')
@@ -56,7 +59,7 @@ def create_primitive(context, kind, matrix=None, w=None, d=None, fit=0.5, on_sur
     context.collection.objects.link(obj)
 
     s = obj.modpro
-    s.live = False  # evita recriar a cada valor setado
+    s.live = False  # avoids a rebuild for every value set
     s.kind = kind
     defaults = DEFAULTS[kind]
     if matrix is None:
@@ -79,7 +82,7 @@ def create_primitive(context, kind, matrix=None, w=None, d=None, fit=0.5, on_sur
         s.base_origin = on_surface
         m = matrix.copy()
         if kind == 'PLANE' or kind in CURVE_KINDS:
-            m.translation += matrix.col[2].xyz * size * 0.002  # evita ficar colado na face
+            m.translation += matrix.col[2].xyz * size * 0.002  # keeps it off the face
         obj.matrix_world = m
     else:
         # like Blender's Add (Align: World): at the 3D cursor, upright; the cursor's rotation (often left tilted or
@@ -444,11 +447,11 @@ def unregister():
 
 
 # ---------------------------------------------------------------------------
-# Ferramentas de edicao seguras (sem arrastar com o mouse)
-# Os botoes nativos do Blender, quando clicados no painel lateral, comecam a
-# mover com o mouse; se voce clica sem mover (ou cancela), as faces novas ficam
-# com distancia zero, uma em cima da outra, e o sombreamento fica preto.
-# Aqui cada ferramenta ja aplica um valor e voce ajusta no painel do canto (F9).
+# Safe edit tools (no mouse drag)
+# Blender's own buttons, when clicked in the sidebar, start moving with the
+# mouse; if you click without moving (or cancel), the new faces end up at
+# zero distance, one on top of the other, and the shading turns black.
+# Here each tool applies a value right away and you adjust it in the corner panel (F9).
 # ---------------------------------------------------------------------------
 
 import bmesh

@@ -1,3 +1,7 @@
+# Mako Mesh — Export Ready: one-click GLB / FBX / STL / OBJ with the right settings
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Export ready: one click to GLB / FBX / STL / OBJ with the right settings for where the file goes.
 
 Mako helpers (cutters, section planes, SDF parts, handles, references) are left out, modifiers are applied

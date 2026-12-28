@@ -50,7 +50,7 @@ The **Library** tab uses the same two-row tile grid as every other tab, in two f
 
 ### My Kits
 
-- **Place** puts the active part on any surface under the mouse, standing on its normal — see [Place on Surface](measure-pivot.html#tool-place_parts).
+- **Place** puts the active part on any surface under the mouse, standing on its normal — see [Place on Surface](measure-pivot.html#tool-attach).
 - **Save as Kit** stores the selected parts in your own library — outside this file, available in every project. Your kits follow as tiles with a thumbnail (**+N** when there are more than fit); click one to add it at the 3D cursor.
 - Right-click a kit: **Rename**, **Delete** or open the kits **Folder**.
 

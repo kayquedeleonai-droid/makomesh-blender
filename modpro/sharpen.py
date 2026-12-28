@@ -1,3 +1,7 @@
+# Mako Mesh — Sharpen: one click from a blocked-out part to a finished hard-surface look
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Sharpen: one click from a blocked-out part to a finished hard-surface look.
 
 Sharpen marks every edge sharper than the angle as sharp and gives it bevel weight 1 (Blender's own

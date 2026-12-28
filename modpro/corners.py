@@ -1,3 +1,7 @@
+# Mako Mesh — Continuous (G2) rounded corners
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Continuous (G2) corners, the Apple-style rounded corner.
 
 A plain fillet is a circular arc: where it meets the flat face its curvature jumps from 0 to 1/r at once (G1),
@@ -5,7 +9,7 @@ and a glossy surface shows that jump as a hard line in its reflection. A continu
 its curvature starts at 0 on the flat face and grows smoothly to the middle of the corner (G2), so reflections
 flow over the edge.
 
-Measured on Blender's own bevel (tools/test_v33): profile 0.50 = circle (exponent 2, curvature jumps 0 -> 2),
+Measured on Blender's own bevel: profile 0.50 = circle (exponent 2, curvature jumps 0 -> 2),
 profile 0.65 = superellipse exponent ~3.2 (curvature at the joint ~0). So:
   - Blender Bevel modifier / bmesh bevel: ``bevel_profile()`` gives the Shape value;
   - geometry Mako builds itself (Edge Cutter, UI corners, logo): ``EXPONENT`` and ``corner_point()``.

@@ -1,3 +1,7 @@
+# Mako Mesh — Make Live: turn a part into a magnetic surface
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Make Live: turn a part into a magnetic surface (like Maya's Make Live).
 
 While a part is live:
@@ -174,7 +178,7 @@ def set_live(context, obj):
     if old is None:
         _backup_snap(scene)
     scene.modpro_live = obj
-    obj.hide_select = True          # nao seleciona sem querer, mas continua recebendo snap
+    obj.hide_select = True          # can't be selected by accident, still receives snapping
     _live_look(obj, scene, True)    # light tint; the wireframe only where it helps (not on a huge sculpt)
     obj.select_set(False)
     ts = scene.tool_settings
@@ -182,7 +186,7 @@ def set_live(context, obj):
     ts.snap_elements_base = {'FACE'}
     ts.snap_elements_individual = {'FACE_PROJECT'}   # "Project individual elements" onto the live part
     ts.use_snap_align_rotation = True
-    ts.snap_target = 'CENTER'       # objetos grudam pela origem
+    ts.snap_target = 'CENTER'       # objects snap by their origin
     ts.use_snap_self = False
     ts.use_snap_backface_culling = True
     for k, v in (("use_snap_translate", True), ("use_snap_edit", True), ("use_snap_nonedit", True),

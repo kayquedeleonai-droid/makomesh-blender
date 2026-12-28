@@ -1,3 +1,7 @@
+# Mako Mesh — Vector icon set (24 x 24 stroke paths, one colour per category)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """The Mako vector icon set (A2 · Graphite design): 24×24 stroke paths, 1.75 stroke, round caps and joins,
 one colour per category. Generated from the design's icons.json; the panel parses each path once (vicons.py)."""
 
@@ -540,7 +544,7 @@ KEYS = {'air_drag': 'M12 12a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0 M2.5 8h7.5 M2.5
  'weld_square': 'M2.5 17h19 M8 17v-6.5h8V17 M2.5 21h19',
  'wind': 'M3 9h11a3 3 0 1 0-3-3 M3 14h15a3 3 0 1 1-3 3 M3 19h6'}
 
-# ui9: distinct glyphs for tools that used to share one
+# distinct glyphs for tools that would otherwise share one
 UI9 = {'badge_spline': 'M4 18C6 7 18 17 20 6 M4 18a1.6 1.6 0 1 0 0.01 0 M20 6a1.6 1.6 0 1 0 0.01 0',
        'edge_flow': 'M3.5 7C8 4.5 16 4.5 20.5 7 M3.5 12C8 9.5 16 9.5 20.5 12 M3.5 17C8 14.5 16 14.5 20.5 17 M9 5.3V18.5 M15 5.3V18.5',
        'mirror_topology': 'M3.5 5.5h6v13h-6Z M3.5 12h6 M6.5 5.5v13 M14.5 5.5h6v13h-6Z M12 3v2 M12 7.5v2 M12 12v2 M12 16.5v2 M12 21v0.5',
@@ -556,7 +560,7 @@ UI9 = {'badge_spline': 'M4 18C6 7 18 17 20 6 M4 18a1.6 1.6 0 1 0 0.01 0 M20 6a1.
        'to_sel': 'M4 12h11 M11 7.5L15.5 12L11 16.5 M18.5 5v14'}
 EXTRA.update(UI9)
 
-# ui10: hard-surface tools merged upstream (drawcut, sharpen, chamfer, boolclean): their own glyphs. They are PNG keys
+# hard-surface tools (drawcut, sharpen, chamfer, boolclean): their own glyphs. They are PNG keys
 # too (KEYS), so a NEW_TOOLS entry with icon="draw_cut" etc. finds them.
 UI10 = {'draw_cut': 'M2.5 20.5h19 M4.5 20.5V12.5h8.5v8 M14 15l6.5-6.5a1.5 1.5 0 0 0-2.1-2.1L11.9 12.9l-.6 2.7Z',
         'cutter_adjust': 'M5.5 8.5h9v9h-9Z M3.5 6.5h3v3h-3Z M13.5 16.5h3v3h-3Z M16.5 7.5l4-4 M17 3.5h3.5V7',
@@ -569,7 +573,7 @@ UI10 = {'draw_cut': 'M2.5 20.5h19 M4.5 20.5V12.5h8.5v8 M14 15l6.5-6.5a1.5 1.5 0 
         'bool_clean': 'M3.5 9.5h11v11h-11Z M18 2.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z M17.5 14l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5Z'}
 KEYS.update(UI10)
 
-# clar11 (clarity pass): one glyph per tool where two tools of a tab shared one (Check Mesh / Studio QC / Clean to
+# one glyph per tool where two tools of a tab would share one (Check Mesh / Studio QC / Clean to
 # Quads, Quad Cage / Auto Quads, the three Clear marks…). Same 24 grid, 1.75 stroke, no fills. The "strike"
 # variants are a mark's own glyph crossed out (Clear Sharp = Mark Sharp with a slash).
 _SLASH = ' M4.5 20.5L20.5 4.5'
@@ -614,3 +618,136 @@ KEYS.update(UI11)
 KEYS['feedback'] = 'M4 5h16v11H10l-4.5 3.5V16H4Z M8 9h8 M8 12.5h5'
 # Midnight theme: a moon over a soft glow
 KEYS['theme_midnight'] = 'M15.5 4.5a7.5 7.5 0 1 0 4 11.5a6 6 0 0 1-4-11.5Z M5 20.5h14'
+
+# Scatter: pebbles on the ground and a spray of dots
+def _dot(x, y, r):
+    return f"M{x - r:g} {y:g}a{r:g} {r:g} 0 1 0 {2 * r:g} 0a{r:g} {r:g} 0 1 0 {-2 * r:g} 0"
+
+
+KEYS.update({
+    'sec_espalhar': 'M2.5 20.5h19 ' + ' '.join((_dot(7.5, 18, 2.5), _dot(15.2, 18.7, 1.8), _dot(10.5, 11, 1.3),
+                                                 _dot(17.5, 10, 1.0), _dot(5.5, 8, 0.9), _dot(13.5, 4.5, 0.8))),
+    'sc_fill': 'M3.5 3.5h17v17h-17Z ' + ' '.join(_dot(x, y, 1.2) for x, y in ((8, 8), (15.5, 7.5), (11.5, 12.5),
+                                                                         (7.5, 16.5), (16, 16))),
+    'sc_faces': 'M2.5 18.5L7 5.5h14.5L17 18.5Z ' + ' '.join(_dot(x, y, 1.1) for x, y in ((10.5, 9), (16, 9.5),
+                                                                                    (9.5, 14.5), (14.5, 14.5))),
+    'sc_paint': 'M20.5 3.5L11 13 M11 13a3 3 0 0 0-4.2 0c-1.6 1.6-.6 3.6-3.3 5.5c3.6.6 6.3 0 7.5-1.3a3 3 0 0 0 0-4.2Z '
+                + _dot(17, 17.5, 1.1) + ' ' + _dot(20, 13.5, 0.9),
+    'sc_erase': 'M4.5 14.5l8-8 7 7-6 6H9Z M8.5 10.5l7 7 M13.5 20.5h7',
+    'sc_edges': 'M2.5 16.5h19 ' + ' '.join(_dot(x, 11, 2) for x in (6, 12, 18)),
+    'sc_points': 'M5 5h14v14H5Z ' + ' '.join(_dot(x, y, 2) for x, y in ((5, 5), (19, 5), (5, 19), (19, 19))),
+    'sc_centers': 'M3.5 3.5h17v17h-17Z M12 3.5v17 M3.5 12h17 ' + ' '.join(
+        _dot(x, y, 1.2) for x, y in ((7.75, 7.75), (16.25, 7.75), (7.75, 16.25), (16.25, 16.25))),
+    'sc_vgroup': 'M3 18.5c3-7 6-10 9-10s6 3 9 10 ' + ' '.join(_dot(x, y, r) for x, y, r in (
+        (12, 13.5, 1.2), (8.8, 16, 1.0), (15.2, 16, 1.0), (12, 18, 0.8))),
+    'sc_rocks': 'M2.5 19.5L5 13l4-3.5 5 1 3.5 3 2.5 6Z M9 9.5l1.5 4 3.5-3 M10.5 13.5L7.5 19.5',
+    'sc_grass': 'M3.5 20.5h17 M12 20.5V8 M12 20.5C11 15 8 12 4.5 10.5 M12 20.5c1-5 4-8 7.5-9.5 '
+                'M12 20.5c-1.2-4-2.5-7.5-3-12.5 M12 20.5c1.2-4 2.5-7.5 3-12.5',
+    'sc_debris': 'M3.5 16.5l3-4 3.5 2-1 4.5Z M13 9l4-2 2.5 4-4 1.5Z M12.5 19l2-2.5 3 1.5-1.5 2.5Z M6 7l2.5-2 1.5 2.5Z',
+    'sc_bolts': 'M20 12L16 18.9H8L4 12L8 5.1H16Z ' + _dot(12, 12, 3.2),
+    'sc_selected': 'M3.5 3.5l6 15 2-6 6-2Z M14.5 14.5h6v6h-6Z',
+    'sc_mix': 'M3.5 6h17 M3.5 12h17 M3.5 18h17 ' + ' '.join(_dot(x, y, 1.9) for x, y in ((15, 6), (8, 12), (17, 18))),
+    'sc_avoid': 'M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0 M8.5 15.5l7-7 ' + ' '.join(
+        _dot(x, y, 1) for x, y in ((3.5, 4), (20.5, 4.5), (3.5, 20), (20.5, 19.5))),
+    'sc_rules': 'M3.5 4.5h17l-6.5 8v6l-4 2v-8Z',
+    'sc_grow': _dot(8.5, 14.5, 5) + ' M17.5 3.5v7 M14 7h7',
+    'sc_shrink': _dot(8.5, 14.5, 3.2) + ' M14 7h7',
+    'sc_realize': 'M12 3l8 4.5v9L12 21l-8-4.5v-9Z M4 7.5l8 4.5 8-4.5 M12 12v9',
+    'sc_realize_mesh': 'M12 3l8 4.5v9L12 21l-8-4.5v-9Z M4 7.5l8 4.5 8-4.5 M12 12v9 M8 9.75v9 M16 9.75v9',
+})
+
+# 0.80 Align tab (alignment.py). One drawing per idea, derived for the three axes so the set stays consistent:
+#   X = the design-tool picture (a vertical reference line, bars lined up left / centre / right);
+#   Z = the same turned a quarter (a floor line, bars lined up bottom / middle / top);
+#   Y = the X picture sheared into depth (the reference line leans back like the Y axis in a 3D view).
+# World tiles carry the world-origin mark (a ring with a dot, as in Origin › World); same 24 grid, 1.75 stroke.
+
+
+def _al_path(polys):
+    out = []
+    for pts, closed in polys:
+        out.append("M" + " L".join(f"{x:.2f} {y:.2f}".replace(".00", "") for x, y in pts) + (" Z" if closed else ""))
+    return " ".join(out)
+
+
+def _al_rect(x0, y0, x1, y1):
+    return ([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], True)
+
+
+def _al_seg(*pts):
+    return (list(pts), False)
+
+
+def _al_ring(cx, cy, r, n=20):
+    import math
+    return ([(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n)) for i in range(n)], True)
+
+
+def _al_map(polys, fn):
+    return [([fn(x, y) for x, y in pts], cl) for pts, cl in polys]
+
+
+_AL_Z = lambda x, y: (y, 24 - x)                                   # X picture turned: left wall -> floor
+_AL_Y = lambda x, y: (12 + (x - 12) * 0.84 + (12 - y) * 0.36, y)   # X picture leaning back into depth
+
+
+def _al_x(side):
+    """X: a reference line and two bars (wide on top, short below) lined up on it."""
+    if side == 'MIN':
+        return [_al_seg((3.5, 2.5), (3.5, 21.5)), _al_rect(6.5, 5.5, 19.5, 10.5), _al_rect(6.5, 13.5, 14.5, 18.5)]
+    if side == 'MAX':
+        return [_al_seg((20.5, 2.5), (20.5, 21.5)), _al_rect(4.5, 5.5, 17.5, 10.5), _al_rect(9.5, 13.5, 17.5, 18.5)]
+    return [_al_seg((12, 2), (12, 4)), _al_seg((12, 11.5), (12, 12.5)), _al_seg((12, 20), (12, 22)),
+            _al_rect(4.5, 5.5, 19.5, 10.5), _al_rect(7.5, 13.5, 16.5, 18.5)]
+
+
+def _al_world_x():
+    """Centre on world X: the part over the world-origin mark, arrows pulling it in from both sides."""
+    return [_al_rect(7.5, 3.5, 16.5, 11.5), _al_seg((12, 13), (12, 14.6)), _al_ring(12, 18.5, 2.4),
+            _al_seg((2.5, 18.5), (7.6, 18.5)), _al_seg((5.8, 16.7), (7.6, 18.5), (5.8, 20.3)),
+            _al_seg((21.5, 18.5), (16.4, 18.5)), _al_seg((18.2, 16.7), (16.4, 18.5), (18.2, 20.3))]
+
+
+def _al_distribute_x():
+    return [_al_rect(2.5, 8, 7, 12.5), _al_rect(9.75, 8, 14.25, 12.5), _al_rect(17, 8, 21.5, 12.5),
+            _al_seg((4.75, 17.5), (19.25, 17.5)), _al_seg((4.75, 16), (4.75, 19)), _al_seg((12, 16), (12, 19)),
+            _al_seg((19.25, 16), (19.25, 19))]
+
+
+ALIGN80 = {}
+for _s, _n in (('MIN', "min"), ('CENTER', "mid"), ('MAX', "max")):
+    ALIGN80[f"al_x_{_n}"] = _al_path(_al_x(_s))
+    ALIGN80[f"al_y_{_n}"] = _al_path(_al_map(_al_x(_s), _AL_Y))
+    ALIGN80[f"al_z_{_n}"] = _al_path(_al_map(_al_x(_s), _AL_Z))
+ALIGN80["al_world_x"] = _al_path(_al_world_x())
+ALIGN80["al_world_y"] = _al_path(_al_map(_al_world_x(), _AL_Y))
+ALIGN80["al_world_z"] = _al_path(_al_map(_al_world_x(), _AL_Z))
+ALIGN80["al_world"] = _al_path([_al_rect(6.5, 6.5, 17.5, 17.5), _al_ring(12, 12, 2.4),
+                                _al_seg((12, 1.5), (12, 4.6)), _al_seg((10.4, 3), (12, 4.6), (13.6, 3)),
+                                _al_seg((12, 22.5), (12, 19.4)), _al_seg((10.4, 21), (12, 19.4), (13.6, 21)),
+                                _al_seg((1.5, 12), (4.6, 12)), _al_seg((3, 10.4), (4.6, 12), (3, 13.6)),
+                                _al_seg((22.5, 12), (19.4, 12)), _al_seg((21, 10.4), (19.4, 12), (21, 13.6))])
+ALIGN80["al_to_origin"] = _al_path([_al_rect(2.5, 2.5, 10.5, 10.5), _al_ring(6.5, 6.5, 0.6, 8),
+                                    _al_seg((11.5, 11.5), (13.6, 13.6)), _al_seg((10.8, 13.7), (13.6, 13.6), (13.7, 10.8)),
+                                    _al_ring(17, 17, 2.4), _al_ring(17, 17, 0.5, 8)])
+ALIGN80["al_distribute_y"] = _al_path(_al_map(_al_distribute_x(), _AL_Y))
+ALIGN80["al_distribute_z"] = _al_path(_al_map(_al_distribute_x(), _AL_Z))
+ALIGN80["al_stack"] = _al_path([_al_rect(7.5, 2.5, 16.5, 8.5), _al_seg((12, 10), (12, 13)),
+                                _al_seg((10.3, 11.4), (12, 13), (13.7, 11.4)), _al_rect(3.5, 14.5, 20.5, 21.5)])
+
+
+def _al_tilted(cx, cy, h, deg):
+    import math
+    a = math.radians(deg)
+    c, s = math.cos(a), math.sin(a)
+    return ([(cx + c * x - s * y, cy + s * x + c * y) for x, y in ((-h, -h), (h, -h), (h, h), (-h, h))], True)
+
+
+ALIGN80["al_match_rot"] = _al_path([_al_tilted(6.8, 15.5, 3.6, -22), _al_tilted(17.2, 15.5, 3.6, -22),
+                                    _al_seg((5, 7.2), (8, 5.2), (12, 4.4), (16, 5.2), (19, 7.2)),
+                                    _al_seg((16.6, 7.6), (19, 7.2), (18.9, 4.8))])
+# the tab: two parts snugged into a corner (lined up on X and on Z at once): no tile draws a corner, so the tab
+# reads apart from its tools even at 16 px
+ALIGN80["sec_alinhar"] = _al_path([_al_seg((3.5, 2.5), (3.5, 20.5), (21.5, 20.5)), _al_rect(6.5, 5.5, 11.5, 17.5),
+                                   _al_rect(14, 10.5, 19, 17.5)])
+KEYS.update(ALIGN80)

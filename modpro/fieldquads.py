@@ -1,4 +1,7 @@
+# Mako Mesh — Field-aligned quad layout (Instant Meshes style, numpy only)
+# Copyright (C) 2026 Kayque Deleon
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 # Portions adapted from Instant Meshes (https://github.com/wjakob/instant-meshes),
 # Copyright (c) 2015 Wenzel Jakob, BSD 3-Clause License — see licenses/BSD-3-Clause-InstantMeshes.txt
 """Field-aligned quad layout (Instant Meshes style, numpy only).
@@ -20,7 +23,6 @@ Used by Quad Cage (every patch between hard edges) and Auto Quads (the whole sur
 Everything is checked (manifold, no folds, same topology as the patch); a patch that fails keeps the old layout.
 """
 import math
-from collections import deque
 
 import numpy as np
 
@@ -634,52 +636,6 @@ def manifold_faces(faces, P, NN):
     return out
 
 
-def clean_pinches(faces, rounds=12):
-    """Drop faces until no vertex has two separate fans (a pinch), and keep the biggest edge-connected piece."""
-    faces = list(faces)
-    for _r in range(rounds):
-        he = {}
-        for k, f in enumerate(faces):
-            for i in range(len(f)):
-                he[(f[i], f[(i + 1) % len(f)])] = k
-        out = {}
-        for (a, b) in he:
-            if (b, a) not in he:
-                out[a] = out.get(a, 0) + 1
-        bad = {v for v, c in out.items() if c > 1}
-        if not bad:
-            break
-        faces = [f for f in faces if not bad.intersection(f)]
-    # biggest piece (edge-connected)
-    if not faces:
-        return faces
-    ef = {}
-    for k, f in enumerate(faces):
-        for i in range(len(f)):
-            ef.setdefault(frozenset((f[i], f[(i + 1) % len(f)])), []).append(k)
-    comp = [-1] * len(faces)
-    best, bestn = 0, 0
-    c = 0
-    for s in range(len(faces)):
-        if comp[s] >= 0:
-            continue
-        stack, n = [s], 0
-        comp[s] = c
-        while stack:
-            k = stack.pop()
-            n += 1
-            f = faces[k]
-            for i in range(len(f)):
-                for g in ef[frozenset((f[i], f[(i + 1) % len(f)]))]:
-                    if comp[g] < 0:
-                        comp[g] = c
-                        stack.append(g)
-        if n > bestn:
-            best, bestn = c, n
-        c += 1
-    return [f for k, f in enumerate(faces) if comp[k] == best]
-
-
 def boundary_loops(faces):
     """Loops of half-edges used by one face only. None if a vertex has two outgoing boundary half-edges (pinch)."""
     he = set()
@@ -1073,31 +1029,6 @@ def cc_split(P, faces):
         for i in range(m):
             quads.append((f[i], mids[i], c, mids[i - 1]))
     return np.array(pts), quads, np.array(kind)
-
-
-def merge_close(S, lab, r):
-    """Sites closer than r merge (they are one lattice node seen twice). Returns (S, lab)."""
-    from mathutils.kdtree import KDTree
-    n = len(S)
-    if n < 2:
-        return S, lab
-    kd = KDTree(n)
-    for i, p in enumerate(S.tolist()):
-        kd.insert(p, i)
-    kd.balance()
-    uf = _UF(n)
-    for i, p in enumerate(S.tolist()):
-        for _co, j, _d in kd.find_range(p, r):
-            if j != i:
-                a, b = uf.find(i), uf.find(j)
-                if a != b:
-                    uf.p[max(a, b)] = min(a, b)
-    root = np.array([uf.find(i) for i in range(n)])
-    roots, new = np.unique(root, return_inverse=True)
-    cnt = np.bincount(new).astype(float)
-    S2 = np.stack([np.bincount(new, S[:, c]) for c in range(3)], -1) / cnt[:, None]
-    lab2 = np.where(lab >= 0, new[np.maximum(lab, 0)], -1)
-    return S2, lab2
 
 
 def pair_faces(faces, S, SN):

@@ -1,3 +1,7 @@
+# Mako Mesh — Auto Seams + UV for retopo meshes
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Auto Seams + UV for retopo meshes: seams where a texture artist would put them, then unwrap and pack.
 
 Seams come from (each can be turned off):

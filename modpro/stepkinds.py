@@ -1,3 +1,7 @@
+# Mako Mesh — History step kinds for Variable Bevel, Clean + Bevel and Edit Edge Flow
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """New editable History step kinds (Variable Bevel, Clean + Bevel, Edit Edge Flow) and their fields.
 
 history.py merges STEP_FIELDS into the step property group and this module registers the bmesh functions in

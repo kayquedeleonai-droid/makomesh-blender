@@ -1,3 +1,7 @@
+# Mako Mesh — The bold UI face (Inter SemiBold subset from Blender's bundled Inter)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Mako's bold face: Inter SemiBold (weight 600), a Latin subset instanced from the Inter that ships with Blender
 (datafiles/fonts/Inter.woff2, SIL Open Font License 1.1, (c) The Inter Project Authors). Blender's own UI bold is
 the variable Inter at a heavier weight, which Python's blf can't select, so the instance is carried here and

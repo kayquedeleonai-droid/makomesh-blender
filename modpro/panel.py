@@ -1,3 +1,7 @@
+# Mako Mesh — The Mako panel drawn in the 3D view (layout, input, floating and docked windows)
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Mako Panel: the add-on's own panel, drawn in the 3D view exactly like the interface design
 (black cards, section tabs, search, favourites 1-8, tool tiles with the icon above the name, Library).
 
@@ -27,7 +31,9 @@ PAD = 12
 
 SEC_HEX = {"criar": "4fd8ff", "curvas": "2dd4bf", "origem": "94a3b8", "editar": "fbbf24", "simetria": "a78bfa",
            "cortes": "f87171", "deformar": "f472b6", "acabamento": "4ade80", "sculpt": "fb923c", "retopo": "60a5fa", "sim": "a3e635",
-           "rig": "818cf8", "natureza": "d4a24c", "medida": "cbd5e1", "visual": "22d3ee", "biblioteca": "e879f9"}
+           "rig": "818cf8", "natureza": "d4a24c", "medida": "cbd5e1", "visual": "22d3ee", "biblioteca": "e879f9",
+           "alinhar": "60a5fa",
+           "espalhar": "34d9a5"}
 
 
 def hexc(h, a=1.0):
@@ -264,7 +270,7 @@ _bold_fid = [None]
 
 def bold_font():
     """blf id of the real bold face (font_bold.py: Inter SemiBold), or -1: then bold is the regular face drawn
-    twice, 0.45 px apart (the old faux bold)."""
+    twice, 0.45 px apart (faux bold)."""
     if _bold_fid[0] is None:
         try:
             from . import font_bold
@@ -1347,8 +1353,8 @@ def request_sync(close_sidebar=False):
 
 
 def _restore_blender_gizmo():
-    """Mako had its own Edit Mode gizmo and hid Blender's tool gizmo while it was on. That gizmo is retired:
-    give Blender's back once per file (a file saved with it hidden by Mako would otherwise keep it hidden)."""
+    """Give Blender's tool gizmo back once per file: a file saved while Mako's own Edit Mode gizmo (no longer
+    offered) had it hidden would otherwise keep it hidden."""
     try:
         wm = bpy.context.window_manager
         if wm.get("mako_gizmo_restored"):
@@ -1855,8 +1861,8 @@ def _pivot_height(s):
     return (10 if edit else 9) * 30 * s + 14 * s
 
 
-GIZMO_BTNS = (("FIT", "Fit", "Rebuild a local gizmo from the selected points: X along them, Z across their plane, "
-               "pivot in their middle, Scale tool on. Then S and an axis twice scales on it (0 = flat)"),
+GIZMO_BTNS = (("FIT", "Fit", "Rebuild the gizmo from the selected points: X along them, Z across their plane. "
+               "Then S and an axis twice scales on it (0 = flat)"),
               ("NORMAL", "Normal", "Blender's Normal axes"),
               ("LOCAL", "Local", "The part's own axes"),
               ("GLOBAL", "Global", "The world axes"))
@@ -2388,15 +2394,15 @@ def load_section_layout():
     state["_layout_loaded"] = True
     state["float"] = {k: tuple(v) for k, v in data.get("float", {}).items() if k in SECTIONS}
     if state["float"] and data.get("float_v", 0) < FLOAT_V:
-        # 0.59.4: floating windows moved from one viewport's coordinates to the whole window's; the old
-        # places were in the first 3D view, so they keep their spot on screen
+        # floating windows are placed in the whole window's coordinates; a layout saved in the first 3D view's
+        # coordinates (float_v below FLOAT_V) is shifted so each window keeps its spot on screen
         ox, oy = _first_view_offset()
         state["float"] = {k: (v[0] + ox, v[1] + oy) for k, v in state["float"].items()}
         save_section_layout()
     state["edge"] = {k: v for k, v in data.get("edge", {}).items()
                      if k in SECTIONS and v in {"LEFT", "RIGHT", "TOP", "BOTTOM"}}
     if data.get("order_v", 0) < ORDER_V:
-        # 0.47.1: a drag could reorder the tabs by accident (Create ended up at the bottom). Put the order back once.
+        # a layout saved before ORDER_V may have tabs reordered by an accidental drag: put the order back once
         save_section_order([k for k, _v in sorted(SECTIONS.items(), key=lambda kv: kv[1][0])])
         save_section_layout()
     invalidate()
@@ -2812,21 +2818,6 @@ def _edge_for_mouse(region, mx, my, s):
     if my > region[3] - t_ - e:
         return "TOP"
     if my < e:
-        return "BOTTOM"
-    return None
-
-
-def _edge_for(region, rect, s):
-    """Which edge a floating window is dropped on (or None)."""
-    x, y, w, h = rect
-    e = 24 * s
-    if x < e:
-        return "LEFT"
-    if x + w > region[2] - e:
-        return "RIGHT"
-    if y + h > region[3] - e:
-        return "TOP"
-    if y < e:
         return "BOTTOM"
     return None
 
@@ -4081,7 +4072,7 @@ def _shex(sec):
 
 
 def _vicon(png_key, txt, sec, x, y, size, a=1.0):
-    """In the A2 panel, the vector glyph of a tool / section (tinted with its section colour) instead of the old
+    """In the A2 panel, the vector glyph of a tool / section (tinted with its section colour) instead of the
     PNG; True when drawn (False: draw the PNG)."""
     if not A2.on():
         return False
@@ -4304,7 +4295,7 @@ def _draw_body(context, c, sec, rec, x, top, w, s):
 # ----- Library -------------------------------------------------------------
 
 LIB_GROUPS = (('SIMPLE', "Simple"), ('PLASTIC', "Plastic"), ('METAL', "Metal"), ('GLASS', "Glass"))
-# (0.79: Library › Parts is gone: the parts live in Create › Parts, with the M sizes and bolt variations)
+# (the parts live in Create › Parts, with the M sizes and bolt variations)
 
 
 def _mat_rows(ui, L):
@@ -4619,8 +4610,8 @@ def _signature(context, region, box, mouse, key):
 
 
 def _hist_sig(context):
-    """What the History bar/card shows: a new or deleted step redraws the panel at once (the cached panel
-    image used to keep saying "no steps yet" until something else changed)."""
+    """What the History bar/card shows: a new or deleted step redraws the panel at once (otherwise the cached
+    panel image would keep saying "no steps yet" until something else changed)."""
     o = _hist_obj(context)
     if o is None:
         return None
@@ -4632,7 +4623,13 @@ def _hist_sig(context):
                       for s in h.steps)
         from . import history as _H
         failed = tuple(i for i in range(len(h.steps)) if h.steps[i].broken and _H.failed_there(h, i))
-        return (o.name, steps, failed, h.active, _H.last_checkpoint(h),
+        try:                                    # History 2: picked steps, shared steps, the timeline
+            from . import histx as _X, histfilm as _F
+            extra = (tuple(sorted(_X.multi(o))), tuple(bool(s.link) for s in h.steps),
+                     _F.current(o), _F.ready(o) if len(h.steps) >= 2 else None, _F.playing(), o.mode)
+        except Exception:
+            extra = None
+        return (o.name, steps, failed, h.active, _H.last_checkpoint(h), extra,
                 tuple((m.name, m.show_viewport) for m in _hist_mods(o)),
                 getattr(_sel_mod(o), "name", ""), o.modpro.kind if hasattr(o, "modpro") else "")
     except (AttributeError, ReferenceError):
@@ -4713,21 +4710,11 @@ def _kick_panel(tries=[0]):
     bpy.app.timers.register(tick, first_interval=0.1)
 
 
-def _poly_c(pts, col):
-    """Filled outline (fan from its centre)."""
-    if len(pts) < 3:
-        return
-    cx = sum(q[0] for q in pts) / len(pts)
-    cy = sum(q[1] for q in pts) / len(pts)
-    _poly([(cx, cy)] + list(pts) + [pts[0]], col)
-
-
 _pl_sh = None
 
 
 def _aa_line(pts, col, width=1.0, closed=True, cols=None):
     """Antialiased polyline (Blender's smooth polyline shader); cols: a colour per point (gradients)."""
-    global _pl_sh
     if len(pts) < 2:
         return
     try:
@@ -4748,109 +4735,6 @@ def _aa_line(pts, col, width=1.0, closed=True, cols=None):
         b.draw(sh)
     except Exception:
         _lines([(pts[i], pts[i + 1]) for i in range(len(pts) - 1)], col, width)
-
-
-def _draw_shark(cx, cy, sc, t, area, s):
-    """The mako swimming in place over speed lines (sharkanim geometry). area = (x, y, w, h) it may use."""
-    from . import sharkanim as SA
-    ax, ay, aw, ah = area
-    cyan = hexc("4fd8ff")
-    gpu.state.scissor_test_set(True)
-    gpu.state.scissor_set(int(ax), int(ay), int(aw), int(ah))
-    for x0, x1, y, a, th in SA.streaks(t, width=aw / sc + 1.0):
-        X0, X1, Y = cx + x0 * sc, cx + x1 * sc, cy + y * sc
-        _aa_line([(X1, Y), (X0, Y)], cyan, max(1.0, th * sc), closed=False,
-                 cols=[(*cyan[:3], 0.0), (*cyan[:3], a)])
-    for ghost, ga in ((0.22, 0.10), (0.11, 0.18)):          # a soft trail: it's fast
-        sh = SA.shark(t - 0.04)
-        for k in ("body", "tail", "dorsal", "pectoral"):
-            _poly_c(SA.fit(sh[k], cx - ghost * sc, cy, sc), (*cyan[:3], ga))
-    sh = SA.shark(t)
-    fin = (0.86, 0.92, 0.96, 1.0)
-    for k, col in (("tail", fin), ("pectoral", (0.80, 0.87, 0.92, 1.0)), ("second", fin), ("anal", fin),
-                   ("body", (0.90, 0.95, 0.98, 1.0)), ("belly", (1, 1, 1, 1)), ("dorsal", fin)):
-        pts = SA.fit(sh[k], cx, cy, sc)
-        _poly_c(pts, col)
-        _aa_line(pts, col, 1.0)                                  # soft edge
-    for gl in sh["gills"]:
-        _aa_line(SA.fit(gl, cx, cy, sc), (0.55, 0.62, 0.68, 1.0), 1.0 * s, closed=False)
-    ex, ey, er = sh["eye"]
-    rr(cx + ex * sc - er * sc, cy + ey * sc - er * sc, 2 * er * sc, 2 * er * sc, er * sc, (0.06, 0.07, 0.08, 1))
-    gpu.state.scissor_test_set(False)
-
-
-def _arc_pts(cx, cy, r, a0, a1, n=48):
-    """Points of an arc; angles in radians, clockwise on screen (y up in Blender, so we go negative)."""
-    k = max(2, int(n * abs(a1 - a0) / (2 * math.pi)) + 2)
-    return [(cx + r * math.cos(-(a0 + (a1 - a0) * i / (k - 1))), cy + r * math.sin(-(a0 + (a1 - a0) * i / (k - 1))))
-            for i in range(k)]
-
-
-def _draw_orbit(cx, cy, R, t, prog, s, mode):
-    """Update concept C · Orbit: a progress ring that fills while the mako circles it, leaving a wake."""
-    from . import sharkanim as SA
-    cyan = hexc("4fd8ff")
-    top = math.pi / 2                                  # 12 o'clock (angles measured clockwise from 3 o'clock)
-    _aa_line(_arc_pts(cx, cy, R, 0, 2 * math.pi, 64), (1, 1, 1, 0.07), 3 * s, closed=False)
-    if mode == "installing":                           # indeterminate: a bright arc running round
-        a0 = (t * 4.0) % (2 * math.pi)
-        _aa_line(_arc_pts(cx, cy, R, a0 - top, a0 - top + 1.6), cyan, 3 * s, closed=False)
-    elif prog > 0.005:
-        _aa_line(_arc_pts(cx, cy, R, -top, -top + 2 * math.pi * min(1.0, prog)), cyan, 3 * s, closed=False)
-    label = "✓" if mode == "done" else (f"{int(prog * 100)}%" if mode != "installing" else "…")
-    text(cx, cy - 4 * s, label, 10.5 * s, TXT, 'C', bold=True)
-    # the mako, bent along a circle just outside the ring
-    lap = 2.4
-    ang = 2 * math.pi * (t % lap) / lap - top          # clockwise, one lap every 2.4 s
-    sc, Rs = 13 * s, R + 10.5 * s
-
-    def bend(pts):
-        out = []
-        for px, py in pts:
-            a = ang + px * sc / Rs
-            r = Rs - py * sc
-            out.append((cx + r * math.cos(-a), cy + r * math.sin(-a)))
-        return out
-    for k in range(12):                                # wake: short arcs fading behind it
-        a1 = ang - 1.0 * sc / Rs - k * 0.11
-        wc = (*cyan[:3], 0.6 * (1 - k / 12))
-        for q in _arc_pts(cx, cy, Rs + ((k % 3) - 1) * 2.5 * s, a1 - 0.09, a1, 6):
-            d_ = (1.6 - k * 0.07) * s
-            rr(q[0] - d_ / 2, q[1] - d_ / 2, d_, d_, d_ / 2, wc)
-    sh = SA.shark(t)
-    fin = (0.86, 0.92, 0.96, 1.0)
-    for k, col in (("tail", fin), ("pectoral", (0.80, 0.87, 0.92, 1.0)), ("second", fin), ("anal", fin),
-                   ("body", (0.90, 0.95, 0.98, 1.0)), ("belly", (1, 1, 1, 1)), ("dorsal", fin)):
-        pts = bend(sh[k])
-        _poly_c(pts, col)
-        _aa_line(pts, col, 1.0)
-    ex, ey, er = sh["eye"]
-    q = bend([(ex, ey)])[0]
-    rr(q[0] - er * sc, q[1] - er * sc, 2 * er * sc, 2 * er * sc, er * sc, (0.06, 0.07, 0.08, 1))
-
-
-def _draw_update_card(c, x, y, w, h, s, st):
-    from . import support as SUP
-    cyan = hexc("4fd8ff")
-    card(x, y, w, h, 12 * s, hexc("0b1a1f"), (*cyan[:3], 0.55))
-    t = time.time() - _anim_t0
-    R = 21 * s
-    cx = x + 18 * s + R + 10 * s
-    if st == "done":
-        frm, to = state.get("updated") or ("", _version())
-        title, sub, prog = "Mako updated", f"{to} · your settings were kept", 1.0
-    elif st == "installing":
-        title, sub, prog = "Installing…", SUP.update.get("version", ""), 1.0
-    else:
-        prog = SUP.update.get("progress", 0.0)
-        title, sub = "Updating Mako", f"version {SUP.update.get('version', '')}"
-    gpu.state.scissor_test_set(True)
-    gpu.state.scissor_set(int(x + 2 * s), int(y + 2 * s), int(w * 0.5), int(h - 4 * s))
-    _draw_orbit(cx, y + h / 2, R, t, prog, s, st)
-    gpu.state.scissor_test_set(False)
-    tx = cx + R + 30 * s
-    text(tx, y + h / 2 + 4 * s, title, 11 * s, TXT, bold=True)
-    text(tx, y + h / 2 - 12 * s, sub, 8.5 * s, MUTED)
 
 
 # the Mako fin (logo), facing right: base (0, 0) → (0.92, 0), tip leaning back to the left
@@ -5481,12 +5365,6 @@ def panel_rect(region):
     return lay["rect"]
 
 
-def panel_left(region):
-    """x of the panel's left edge in region coordinates (balloons dock to its left)."""
-    r = panel_rect(region)
-    return None if r is None else r[0]
-
-
 # ---------------------------------------------------------------------------
 # interaction
 # ---------------------------------------------------------------------------
@@ -5985,7 +5863,20 @@ def do_action(context, key, act, event=None):
         o = _hist_obj(context)
         if o is not None:
             hud.selected_mod.pop(o.name, None)
+            if o.type == 'MESH' and act[1] >= 0:       # History 2: Ctrl+click adds a step, Shift+click a run
+                from . import histx
+                histx.pick(o, act[1], 'TOGGLE' if getattr(event, "ctrl", False) else
+                           ('RANGE' if getattr(event, "shift", False) else 'SET'))
             o.modpro_hist.active = act[1]
+    elif kind == "hx_unlink":
+        run_op(context, key, "modpro.hist_unlink", {"index": act[1]}, "History")
+    elif kind == "hfilm_play":
+        from . import histfilm
+        o = _hist_obj(context)
+        if histfilm.playing():
+            histfilm.end()
+        elif o is not None and not histfilm.play(o):
+            toast("Object Mode to play the timeline")
     elif kind == "hmod":
         o = _hist_obj(context)
         if o is not None and o.modifiers.get(act[1]) is not None:
@@ -6084,7 +5975,7 @@ def do_action(context, key, act, event=None):
         if act[1] in LIB_SETTINGS:
             setattr(ui, act[1], act[2])
     elif kind == "libtab":
-        if act[1] in {'MATERIALS', 'KITS'}:          # (0.79: no Parts tab, an old action is ignored)
+        if act[1] in {'MATERIALS', 'KITS'}:          # (there is no Parts tab: a saved action for it is ignored)
             ui.lib_tab = act[1]
     elif kind == "chip":
         ui.lib_mat_group = act[1]
@@ -6114,7 +6005,17 @@ def set_slider(context, act, lx):
     from . import library as L
     _k, which, x0, w = act
     f = max(0.0, min(1.0, (lx - x0) / max(w, 1)))
+    if which == "hfilm":                            # the History timeline: the part after that step
+        from . import histfilm
+        o = _hist_obj(context)
+        if o is not None and o.type == 'MESH':
+            histfilm.scrub(o, f)
+        return
     ui = context.window_manager.modpro_ui
+    if isinstance(which, str) and which.startswith("sc:"):      # the Scatter drawers: a value of the picked scatter
+        from . import scatter
+        scatter.set_slider(context, which, f)
+        return
     if which == "msize":
         sizes = [i[0] for i in L.M_SIZES]
         ui.lib_m_size = sizes[round(f * (len(sizes) - 1))]
@@ -6180,7 +6081,8 @@ def live_drag(context, i, v0, dx, event):
     ls[3].update_tag()
 
 
-HIDDEN_SECTIONS = {"simetria"}      # Symmetry lives in the Pivot bar (Mirror X/Y/Z, Bisect, Flip, Around)
+HIDDEN_SECTIONS = {"simetria", "origem"}   # Symmetry lives in the Pivot bar (Mirror X/Y/Z, Bisect, Flip, Around);
+# 0.80 Scatter: Origin / 3D Cursor live in the Pivot card too (its tab became Scatter; the operators stay registered)
 EXTRA_SECTIONS = {"natureza", "sim", "rig", "sculpt"}   # "Extra modules" (Preferences, off by default)
 PREF_DEFAULTS = {"extra_modules": False, "decor_anim": False, "reduce_motion": False}
 
@@ -6225,30 +6127,6 @@ def save_section_order(names):
     except (KeyError, AttributeError):
         pass
     invalidate()
-
-
-def _scroll_to(context, key, sec):
-    """Scroll so that the section's card is at the top (its real place, measured while drawing)."""
-    tops = state.get("sec_tops", {}).get(key)
-    if tops and sec in tops:
-        return tops[sec]
-    s = scale()
-    order = section_order()
-    off = 0.0
-    lay = _layout.get(key)
-    w = _content_w(s) - 2 * PAD * s
-    lh = _live_height(context, s)
-    if lh is not None:
-        off += lh + 8 * s
-    if _hist_obj(context) is not None:
-        off += 40 * s + _history_height(context, w, s) + 8 * s
-    for k, _v in order:
-        if k == sec:
-            return off
-        off += 40 * s + 8 * s
-        if k in _open_set(context, key):
-            off += _library_height(context, w, s) if k == "biblioteca" else _body_height(_cache_rec(context, k), w, s)
-    return 0.0
 
 
 def _modal_timer_sync(op, context):
@@ -6958,11 +6836,11 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                     set_slider(context, act, mx - rx)
                 hud.tag_redraw()
                 return {'RUNNING_MODAL'}
-            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+            if (event.type == 'LEFTMOUSE' and event.value == 'RELEASE') or event.type in {'ESC', 'RIGHTMOUSE'}:
                 self.drag = None
-                return {'RUNNING_MODAL'}
-            if event.type in {'ESC', 'RIGHTMOUSE'}:
-                self.drag = None
+                if act[0] == "slider" and act[1] == "hfilm":     # the timeline let go: back to the real part
+                    from . import histfilm
+                    histfilm.end()
                 return {'RUNNING_MODAL'}
         if getattr(self, "histdrag", None) is not None:     # A2 History: a step dragged up or down
             hkey, hidx, hy0, hmoved = self.histdrag
@@ -7166,6 +7044,17 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                                 self.drag = (key, ("num", act[1], event.mouse_x, getattr(data, prop)))
                         break
             return {'RUNNING_MODAL'}
+        if event.type in {'C', 'V'} and event.value == 'PRESS' and event.ctrl and not event.alt:
+            over = next((act for hx, hy, hw, hh, act in reversed(lay["hits"])
+                         if hx <= lx <= hx + hw and hy <= ly <= hy + hh), None)
+            if over is not None and over[0] in ("hstep", "hdel", "hist_rows", "a2_hist", "heye"):
+                if event.type == 'C':                   # History 2: Ctrl+C / Ctrl+V (Shift: linked) over the card
+                    run_op(context, key, "modpro.hist_copy_steps", {}, "History")
+                else:
+                    run_op(context, key, "modpro.hist_paste_steps", {"linked": bool(event.shift)}, "History")
+                invalidate()
+                hud.tag_redraw()
+                return {'RUNNING_MODAL'}
         if event.type in {'DEL', 'X'} and event.value == 'PRESS' and not (event.ctrl or event.alt or event.shift):
             for hx, hy, hw, hh, act in reversed(lay["hits"]):
                 if hx <= lx <= hx + hw and hy <= ly <= hy + hh:
@@ -7205,6 +7094,8 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         _hist_menu(context, key, act[1])        # a menu (Rename, Bake up to here…), not a delete
                         invalidate()
                         hud.tag_redraw()
+                    elif act[0] == "hfilm_play" or (act[0] == "slider" and act[1] == "hfilm"):
+                        _call_menu(context, key, "MODPRO_MT_hist_film")     # Play · Export Timelapse
                     break
             return {'RUNNING_MODAL'}
         if event.type == 'MIDDLEMOUSE' and event.value == 'PRESS':
@@ -7222,6 +7113,13 @@ def _hist_preview_hover(context, lay, lx, ly):
     if lay is not None and not state.get("hist_drag"):
         step = next((act[1] for hx, hy, hw, hh, act in reversed(lay["hits"])
                      if act[0] == "hstep" and act[1] >= 0 and hx <= lx <= hx + hw and hy <= ly <= hy + hh), None)
+        if any(act[:2] == ("slider", "hfilm") or act[0] == "hfilm_play" for hx, hy, hw, hh, act in lay["hits"]
+               if hx <= lx <= hx + hw and hy <= ly <= hy + hh):
+            try:                                # over the timeline: its states are made ahead (one per tick)
+                from . import histfilm
+                histfilm.prepare(_hist_obj(context))
+            except Exception as e:
+                _log("timeline", e)
     try:
         if step is not None:
             o = _hist_obj(context)
@@ -7232,6 +7130,21 @@ def _hist_preview_hover(context, lay, lx, ly):
             HPV.hide()
     except Exception as e:
         _log("hist preview", e)
+
+
+def _call_menu(context, key, name):
+    try:
+        area, region = _area_region(context, key)
+    except Exception:
+        area = region = None
+    try:
+        if area is not None and region is not None:
+            with context.temp_override(area=area, region=region):
+                bpy.ops.wm.call_menu(name=name)
+        else:
+            bpy.ops.wm.call_menu(name=name)
+    except (RuntimeError, TypeError) as e:
+        toast(f"History: {str(e).splitlines()[-1].replace('Error: ', '')[:60]}")
 
 
 def _hist_menu(context, key, idx):
@@ -7574,8 +7487,8 @@ _ID_COLLECTIONS = ("objects", "collections", "meshes", "materials", "node_groups
 
 
 def migrate_names():
-    """Files made with older versions named their things "ModPro …" (the studio collection, rigs, terrains,
-    modifiers…). They are renamed "Mako …", so everything carries Mako's name and keeps working."""
+    """Files from early releases name their data blocks, modifiers and constraints with an old prefix (matched
+    below). They are renamed "Mako …", so everything carries Mako's name and keeps working."""
     n = 0
     for attr in _ID_COLLECTIONS:
         coll = getattr(bpy.data, attr, None)
@@ -7600,7 +7513,7 @@ def migrate_names():
                 c.name = "Mako" + c.name[6:]
                 n += 1
     if n:
-        print(f"Mako: {n} names from ModPro renamed to Mako")
+        print(f"Mako: {n} names from an older file renamed to Mako")
     return None
 
 

@@ -1,3 +1,7 @@
+# Mako Mesh — Shared store and drawing helpers for the onboarding overlays
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Shared bits for the onboarding / discoverability overlays (palette, shortcut sheet, tour, profiles, History
 preview): a small JSON store next to the Mako settings, and drawing helpers that use the A2 panel's design tokens
 (panel_a2: colours from col(), font sizes FS_*, radii R_*, whole-pixel sizes S()), so every overlay looks like part
@@ -105,21 +109,6 @@ def scale():
         return 1.0
 
 
-def view_under(context, mx, my):
-    """(area, WINDOW region) of the 3D view under the window coordinates, else (None, None)."""
-    scr = getattr(context, "screen", None) or getattr(getattr(context, "window", None), "screen", None)
-    for area in getattr(scr, "areas", ()) or ():
-        if area.type != 'VIEW_3D':
-            continue
-        if not (area.x <= mx < area.x + area.width and area.y <= my < area.y + area.height):
-            continue
-        for r in area.regions:
-            if r.type == 'WINDOW' and r.x <= mx < r.x + r.width and r.y <= my < r.y + r.height:
-                return area, r
-        return area, None
-    return None, None
-
-
 def redraw_views(context=None):
     context = context or bpy.context
     try:
@@ -213,10 +202,6 @@ def icon(name, cx, cy, size, c):
         return A2._icon(name, cx, cy, size, c)
     except Exception:
         return False
-
-
-KEY_GLYPHS = {"Ctrl": "Ctrl", "Shift": "Shift", "Alt": "Alt", "Enter": "Enter", "Esc": "Esc", "Tab": "Tab",
-              "Space": "Space"}
 
 
 def keycap(x, y, label, s, hi=False, h=None, dim=False):

@@ -1,3 +1,7 @@
+# Mako Mesh — Auto Quads: a dense sculpt, scan or AI mesh to clean, even quads in one click
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Auto Quads: one click from a dense sculpt / scan / AI mesh to clean, even quads.
 
   1. proxy      the source is decimated in C to a light copy (millions of triangles -> a few hundred thousand)
@@ -351,33 +355,6 @@ def untangle(bm, surf, locked=(), features=(), iterations=8):
                 v.co = hit[0] if hit[0] is not None else co
     flipped, sliver = _bad_faces(bm, surf)
     return len(flipped), len(sliver)
-
-
-def enforce_symmetry(bm, axis='X', tol=None):
-    """Exact mirror: every vertex on the - side takes the mirrored place of its + partner, seam on the plane."""
-    a = 'XYZ'.index(axis)
-    pos = [v for v in bm.verts if v.co[a] > 0]
-    if not pos:
-        return 0
-    kd = KDTree(len(pos))
-    for i, v in enumerate(pos):
-        kd.insert(v.co, i)
-    kd.balance()
-    if tol is None:
-        L = sum(e.calc_length() for e in bm.edges) / max(1, len(bm.edges))
-        tol = L * 0.6
-    n = 0
-    for v in bm.verts:
-        if v.co[a] < 0:
-            m = v.co.copy()
-            m[a] = -m[a]
-            co, i, d = kd.find(m)
-            if co is not None and d < tol:
-                p = pos[i].co.copy()
-                p[a] = -p[a]
-                v.co = p
-                n += 1
-    return n
 
 
 def _pairs(bm, axis):

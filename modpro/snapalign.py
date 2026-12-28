@@ -1,3 +1,7 @@
+# Mako Mesh — Snap and align between parts
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Snap & align between parts."""
 
 import bmesh
@@ -12,10 +16,10 @@ AX = {'X': 0, 'Y': 1, 'Z': 2}
 
 
 def world_bounds(obj):
-    pts = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
-    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
-    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-    return lo, hi
+    """Exact world box, measured on the real points as the Align tab does (a turned part's local box corners
+    would make it look bigger)."""
+    from .alignment import world_bounds as exact
+    return exact(obj, bpy.context.evaluated_depsgraph_get())
 
 
 def _move_world(obj, delta):
