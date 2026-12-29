@@ -260,6 +260,46 @@ def auto_voxel(parts):
     return max((hi - lo).length / 110.0, 1e-4)
 
 
+# Light defaults for a new blend (0.83). The cost of an update is mostly the rounded join (the SDF "closing": grow
+# then shrink by Blend); it grows with the number of voxels on the surface and with how many voxels the Blend spans.
+# 0.82 used voxel = size/110 and Blend = 6 voxels (about 5 s of CPU for 2 parts). Now: voxel = size/44 (size = the
+# parts' bounding-box diagonal, so a 10 cm prop gets a voxel 10x smaller than a 1 m part), the Blend keeps the
+# same radius in metres (size/18, about 2.4 voxels), Fillet Passes 1 (about the rounding in metres of 0.82's 2 passes
+# of the finer voxel), Smooth 0 (a Mean pass at this voxel eats thin parts: -13% volume on 8 parts, and far more in
+# the coarser preview) and Adaptivity 0 (it costs time in Grid to Mesh and gives uneven triangles; the result is
+# already light). The voxel stays at most 1/8 of the thinnest part (down to 0.82's size/110), so a small part among
+# big ones keeps its shape. Blends already in a file keep their own settings (they are stored on the modifier; the
+# node group is unchanged).
+LIGHT_DIV = 44.0        # voxels across the parts' bounding-box diagonal
+LIGHT_BLEND = 18.0      # Blend radius = diagonal / this (the 0.82 radius: 6 x diagonal / 110)
+LIGHT_ACROSS = 8.0      # voxels kept across the thinnest part
+LIGHT_FILLET = 1
+LIGHT_SMOOTH = 0
+
+
+def _diag(parts):
+    pts = [o.matrix_world @ Vector(c) for o in parts for c in o.bound_box]
+    if not pts:
+        return 0.0
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    return (hi - lo).length
+
+
+def light_settings(parts):
+    """(voxel, blend) of a new blend: relative to the parts' size (a 10 cm prop gets a voxel 10x smaller than a
+    1 m part), fast to update and still smooth."""
+    d = _diag(parts)
+    if d <= 0:
+        return 0.02, 0.12
+    vox = d / LIGHT_DIV
+    thin = [min(o.dimensions) for o in parts if min(o.dimensions) > 0]
+    if thin:
+        vox = min(vox, min(thin) / LIGHT_ACROSS)
+    vox = max(vox, d / 110.0, 1e-4)         # never finer than 0.82's default (the thin-part guard stops there)
+    return vox, max(d / LIGHT_BLEND, vox)
+
+
 def make_blend(context, parts, subtract=()):
     holder = _make_blend(context, parts, subtract)
     watch(holder, added=True)
@@ -272,9 +312,12 @@ def _make_blend(context, parts, subtract=()):
     (parts[0].users_collection[0] if parts else context.collection).objects.link(holder)
     m = holder.modifiers.new(GROUP, 'NODES')
     m.node_group = sdf_group()
-    vox = auto_voxel(parts)
+    vox, blend = light_settings(parts)
     set_input(m, "Voxel Size", vox)
-    set_input(m, "Blend", vox * 6)
+    set_input(m, "Blend", blend)
+    set_input(m, "Fillet Passes", LIGHT_FILLET)
+    set_input(m, "Smooth", LIGHT_SMOOTH)
+    set_input(m, "Adaptivity", 0.0)
     holder[HOLDER_KEY] = 1
     for o in parts[:SLOTS]:
         add_part(holder, o, o in subtract)
@@ -417,6 +460,255 @@ class MODPRO_OT_sdf_apply(bpy.types.Operator):
                 bpy.data.meshes.remove(pm)
         if HOLDER_KEY in h:
             del h[HOLDER_KEY]
+        return {'FINISHED'}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Bake to Quads
+# ---------------------------------------------------------------------------------------------------------------
+BAKE_HIDDEN = HOLDER_KEY + "_bake_hidden"      # a part hidden by Bake to Quads (Keep Original): Back to Design shows it
+
+
+def _world_bvh(me, mw):
+    from mathutils.bvhtree import BVHTree
+    return BVHTree.FromPolygons([mw @ v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+
+
+def _samples(me, mw, cap=20000):
+    """Points on a mesh (world): its vertices, edge midpoints and face centres (every k-th, about cap in all)."""
+    V = [mw @ v.co for v in me.vertices]
+    pts = V + [(V[a] + V[b]) * 0.5 for a, b in (e.vertices for e in me.edges)] + \
+        [sum((V[i] for i in p.vertices), Vector()) / len(p.vertices) for p in me.polygons]
+    return pts[::max(1, len(pts) // cap)]
+
+
+def _one_way(pts, bvh):
+    ds = []
+    for p in pts:
+        hit = bvh.find_nearest(p)
+        ds.append(hit[3] if hit[0] is not None else 1e9)
+    return (max(ds), sum(ds) / len(ds)) if ds else (0.0, 0.0)
+
+
+def bake_distance(quad_me, quad_mw, sdf_me, sdf_mw):
+    """How far the quads are from the SDF surface, both ways (a Hausdorff-like distance), in metres:
+    dict(q2s_max, q2s_mean: quads -> SDF; s2q_max, s2q_mean: SDF -> quads; max; size: the blend's diagonal)."""
+    a = _one_way(_samples(quad_me, quad_mw), _world_bvh(sdf_me, sdf_mw))
+    b = _one_way(_samples(sdf_me, sdf_mw), _world_bvh(quad_me, quad_mw))
+    co = [sdf_mw @ v.co for v in sdf_me.vertices]
+    size = (Vector([max(c[i] for c in co) for i in range(3)]) - Vector([min(c[i] for c in co) for i in range(3)])
+            ).length if co else 1.0
+    return dict(q2s_max=a[0], q2s_mean=a[1], s2q_max=b[0], s2q_mean=b[1], max=max(a[0], b[0]), size=size)
+
+
+def _project_onto(me, mw, bvh, rounds=2):
+    """Shrinkwrap: every vertex onto the SDF surface (world bvh), except where that would flip a face."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.transform(mw)
+    bm.normal_update()
+    moved = 0
+    for _r in range(rounds):
+        old = {v: v.co.copy() for v in bm.verts}
+        n0 = {f: f.normal.copy() for f in bm.faces}
+        for v in bm.verts:
+            hit = bvh.find_nearest(v.co)
+            if hit[0] is not None:
+                v.co = hit[0]
+        bm.normal_update()
+        back = {v for f in bm.faces if f.normal.dot(n0[f]) < 0.2 for v in f.verts}
+        for v in back:
+            v.co = old[v]
+        bm.normal_update()
+        moved += len(bm.verts) - len(back)
+    bm.transform(mw.inverted())
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return moved
+
+
+def _carry_materials(me, mw, sdf_me, sdf_mw):
+    """Each quad takes the material of the nearest face of the blend (the blend's own per-part materials)."""
+    me.materials.clear()
+    for m in sdf_me.materials:
+        me.materials.append(m)
+    if len(sdf_me.materials) < 2:
+        return
+    bvh = _world_bvh(sdf_me, sdf_mw)
+    mi = [p.material_index for p in sdf_me.polygons]
+    idx = []
+    for p in me.polygons:
+        hit = bvh.find_nearest(mw @ p.center)
+        idx.append(mi[hit[2]] if hit[2] is not None else 0)
+    me.polygons.foreach_set("material_index", idx)
+    me.update()
+
+
+def bake_quads(context, holder, target_faces=3000, keep_sharp=True, symmetry='NONE', smooth=6, keep_original=True):
+    """The blend as clean all-quad mesh: QuadriFlow (Auto Quads' core: hard edges kept, symmetry about the blend's
+    origin), every vertex shrinkwrapped back onto the SDF surface, materials carried over.
+    Returns (object, report) or (None, why). keep_original: a new object '<blend> Quads', the blend and its parts
+    are hidden (Back to Design brings them back); else the blend itself becomes the quad mesh (parts deleted, a
+    History step if it has a History)."""
+    from . import autoquads as AQ, retopo as R
+    t0 = time.perf_counter()
+    force_full(context)                       # never from a preview: the real result
+    dg = context.evaluated_depsgraph_get()
+    sdf_me = bpy.data.meshes.new_from_object(holder.evaluated_get(dg), depsgraph=dg)
+    sdf_mw = holder.matrix_world.copy()
+    if len(sdf_me.polygons) < 4:
+        bpy.data.meshes.remove(sdf_me)
+        return None, "The blend is empty: nothing to bake"
+    tmp = bpy.data.objects.new(f"{holder.name} bake source", sdf_me)
+    (holder.users_collection[0] if holder.users_collection else context.collection).objects.link(tmp)
+    tmp.matrix_world = sdf_mw
+    context.view_layer.update()
+    t_eval = time.perf_counter() - t0
+    try:
+        work, rep = AQ.auto_quads(context, tmp, int(target_faces), keep_sharp, symmetry=symmetry, relax=int(smooth))
+    except Exception as ex:                   # never leave the temporary copy behind
+        import traceback
+        traceback.print_exc()
+        work, rep = None, str(ex)
+    if work is None:
+        bpy.data.objects.remove(tmp)
+        bpy.data.meshes.remove(sdf_me)
+        why = rep if isinstance(rep, str) else "QuadriFlow could not rebuild it"
+        return None, (f"Bake to Quads: could not make quads ({why}). The blend is unchanged: try another Detail, "
+                      f"or turn Keep Sharp off")
+    t_quads = time.perf_counter() - t0 - t_eval
+    flow = rep.get("steps", {}).get("flow", "quadriflow")
+    # shrinkwrap pass: back onto the SDF surface itself, so the volume and the silhouette stay
+    _project_onto(work.data, work.matrix_world, _world_bvh(sdf_me, sdf_mw))
+    _carry_materials(work.data, work.matrix_world, sdf_me, sdf_mw)
+    for f in work.data.polygons:
+        f.use_smooth = True
+    dist = bake_distance(work.data, work.matrix_world, sdf_me, sdf_mw)
+    import bmesh
+    vol = []
+    for me_, mw_ in ((sdf_me, sdf_mw), (work.data, work.matrix_world)):
+        bm = bmesh.new()
+        bm.from_mesh(me_)
+        bm.transform(mw_)
+        vol.append(abs(bm.calc_volume()))
+        bm.free()
+    for k in (R.SRC_KEY, R.SRC_PTR):
+        if k in work.keys():
+            del work[k]
+    bpy.data.objects.remove(tmp)
+    bpy.data.meshes.remove(sdf_me)
+    faces = len(work.data.polygons)
+    quads = sum(1 for p in work.data.polygons if p.loop_total == 4)
+    out = dict(faces=faces, quads=quads / faces * 100 if faces else 0.0, flow=flow, volume_sdf=vol[0],
+               volume_quads=vol[1], volume_pct=(vol[1] - vol[0]) / vol[0] * 100 if vol[0] else 0.0,
+               t_eval=t_eval, t_quads=t_quads, **{f"dist_{k}": v for k, v in dist.items()})
+    parts = [p for _i, p, _s in parts_of(holder)]
+    if keep_original:
+        work.name = f"{holder.name} Quads"
+        work.data.name = work.name
+        R.link_source(work, holder)          # Back to Design / Compare with Design: the live blend
+        holder.hide_set(True)
+        holder.hide_render = True
+        holder["modpro_retopo_hidden"] = True
+        for p in parts:
+            if not p.hide_get():
+                p.hide_set(True)
+                p[BAKE_HIDDEN] = True
+        result = work
+        out["history"] = False
+    else:
+        me = work.data
+        me.transform(holder.matrix_world.inverted() @ work.matrix_world)
+        old = holder.data
+        holder.modifiers.remove(sdf_mod(holder))
+        holder.data = me
+        me.name = holder.name
+        bpy.data.objects.remove(work)
+        if old.users == 0:
+            bpy.data.meshes.remove(old)
+        for p in parts:
+            pm = p.data if p.type == 'MESH' else None
+            bpy.data.objects.remove(p)
+            if pm is not None and pm.users == 0:
+                bpy.data.meshes.remove(pm)
+        if HOLDER_KEY in holder:
+            del holder[HOLDER_KEY]
+        _holders.pop(holder.session_uid, None)
+        out["history"] = False
+        try:
+            from . import history as H
+            hs = H.hist(holder)
+            if len(hs.steps) or hs.result_sig:
+                st = H.record_manual(holder)
+                if st is not None:
+                    st.name = "Bake to Quads"
+                    out["history"] = True
+        except Exception as ex:
+            print("Mako: Bake to Quads: History:", ex)
+        result = holder
+    out["seconds"] = time.perf_counter() - t0
+    for k in ("faces", "quads", "seconds", "dist_max", "dist_q2s_mean", "dist_s2q_mean", "volume_pct", "dist_size"):
+        result[f"modpro_sdf_bake_{k}"] = out[k]
+    return result, out
+
+
+def fmt_len(v):
+    a = abs(v)
+    return f"{v * 1000:.2f} mm" if a < 0.1 else (f"{v * 100:.2f} cm" if a < 1.0 else f"{v:.3f} m")
+
+
+class MODPRO_OT_sdf_bake(bpy.types.Operator):
+    """Turn the blend into one clean all-quad mesh that keeps its form (retopology, then shrinkwrapped back onto the blend)"""
+    bl_idname = "modpro.sdf_bake"
+    bl_label = "Bake to Quads"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    detail: bpy.props.IntProperty(name="Detail", default=3000, min=100, soft_max=30000, max=200000,
+                                  description="About how many quads the result has: more keeps finer details")
+    keep_sharp: BoolProperty(name="Keep Sharp", default=True,
+                             description="Quads line up on the blend's hard edges (carved cuts, cube corners)")
+    symmetry: EnumProperty(name="Symmetry", default='NONE', description="The same quads on both sides of the "
+                           "blend's origin", items=[('NONE', "None", "No symmetry"), ('X', "X", "Mirror across X"),
+                                                    ('Y', "Y", "Mirror across Y"), ('Z', "Z", "Mirror across Z")])
+    smooth: bpy.props.IntProperty(name="Smooth", default=6, min=0, max=30,
+                                  description="Even out the quads along the surface (they stay on the blend)")
+    keep_original: BoolProperty(name="Keep Original", default=True,
+                                description="Hide the SDF blend and its parts instead of deleting them: Back to "
+                                            "Design brings them back")
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == 'OBJECT' and holder_of(context.active_object) is not None
+
+    def draw(self, context):
+        col = self.layout.column()
+        col.use_property_split = True
+        col.prop(self, "detail")
+        col.prop(self, "keep_sharp")
+        col.row().prop(self, "symmetry", expand=True)
+        col.prop(self, "smooth")
+        col.prop(self, "keep_original")
+
+    def execute(self, context):
+        h = holder_of(context.active_object)
+        if h is None or not parts_of(h):
+            self.report({'WARNING'}, "Bake to Quads: select an SDF Blend with parts")
+            return {'CANCELLED'}
+        res, rep = bake_quads(context, h, self.detail, self.keep_sharp, self.symmetry, self.smooth,
+                              self.keep_original)
+        if res is None:
+            self.report({'WARNING'}, rep)
+            return {'CANCELLED'}
+        for o in context.selected_objects:
+            o.select_set(False)
+        res.select_set(True)
+        context.view_layer.objects.active = res
+        fb = " (QuadriFlow refused: field layout)" if "field" in str(rep["flow"]) else ""
+        self.report({'INFO'}, f"Baked to {rep['faces']:,} faces ({rep['quads']:.0f}% quads){fb} · off the blend "
+                              f"max {fmt_len(rep['dist_max'])}, mean {fmt_len(rep['dist_s2q_mean'])} · "
+                              f"{rep['seconds']:.1f} s")
         return {'FINISHED'}
 
 
@@ -786,11 +1078,13 @@ def draw_settings(layout, obj):
     row.operator("modpro.sdf_part", text="Add").action = 'ADD'
     row.operator("modpro.sdf_part", text="Subtract").action = 'SUBTRACT'
     row.operator("modpro.sdf_part", text="Remove").action = 'REMOVE'
-    box.operator("modpro.sdf_apply", icon='CHECKMARK')
+    row = box.row(align=True)
+    row.operator("modpro.sdf_apply", icon='CHECKMARK')
+    row.operator("modpro.sdf_bake", text="Bake to Quads", icon='MOD_REMESH')
     return True
 
 
-classes = (MODPRO_OT_sdf_blend, MODPRO_OT_sdf_part, MODPRO_OT_sdf_apply)
+classes = (MODPRO_OT_sdf_blend, MODPRO_OT_sdf_part, MODPRO_OT_sdf_apply, MODPRO_OT_sdf_bake)
 
 
 _HANDLERS = (("depsgraph_update_pre", "_on_pre"), ("depsgraph_update_post", "_on_post"), ("load_post", "_on_load"),

@@ -687,6 +687,10 @@ class MODPRO_OT_retopo_back(bpy.types.Operator):
         src.hide_render = False
         if "modpro_retopo_hidden" in src:
             del src["modpro_retopo_hidden"]
+        for c in src.children:                        # an SDF Blend baked to quads: its parts come back too
+            if c.get("modpro_sdf_bake_hidden"):
+                c.hide_set(False)
+                del c["modpro_sdf_bake_hidden"]
         src.select_set(True)
         context.view_layer.objects.active = src
         return {'FINISHED'}

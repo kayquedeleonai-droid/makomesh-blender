@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.81.3</span>
+  <span class="ver">v0.83.0</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -65,7 +65,7 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg><span>Mako Mesh 0.81.3 · Blender 4.5.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg><span>Mako Mesh 0.83.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Create</h1>
     <p class="lede">Parts that stay editable. Primitives, bolts and other parts, drawn shapes, splines and SDF blends — each with its settings in a balloon next to the part.</p>
   </div>
@@ -174,7 +174,9 @@
 <li><strong>SDF Blend</strong>: they melt into one smooth form. They stay live — move or scale one and the blend follows.</li>
 <li><strong>SDF Carve</strong> makes the selected part cut into the blend instead of adding to it.</li>
 <li><strong>Apply SDF</strong> turns the result into a plain mesh and deletes its parts.</li>
+<li><strong>Bake to Quads</strong> turns it into clean all-quad topology that keeps the form (retopology, then shrinkwrapped back onto the blend). In its redo panel (F9): <strong>Detail</strong> (about how many quads), <strong>Keep Sharp</strong>, <strong>Symmetry</strong>, <strong>Smooth</strong> and <strong>Keep Original</strong> (on: the blend and its parts stay hidden, <strong>Back to Design</strong> brings them back; off: the blend itself becomes the quad mesh, a History step when it has a History).</li>
 </ol>
+<p>A new blend starts light: its voxel and blend radius follow the parts' size, so it updates in a fraction of a second. For finer detail lower <strong>Voxel Size</strong> in SDF Blend Settings.</p>
 <p>While you move a part or drag a setting, the blend is computed coarser so it stays fluid, then once at full quality when you let go (<strong>Preview while moving</strong> and <strong>Preview Detail</strong> in SDF Blend Settings). Render, export, save and Apply always use full quality.</p>
 </section>
 
@@ -228,6 +230,7 @@
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.sdf_blend"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5a5 5 0 0 1 4.6 3.1c.6 1.4 1.7 2.3 3.3 2.7a5.3 5.3 0 1 1-6.1 6.5c-.4-1.6-1.4-2.6-3-3.1A5 5 0 0 1 7.5 3.5Z"/></svg></span><div><b>SDF Blend</b><span>Melt the selected parts into one smooth form, like clay (up to 8 parts). The parts stay live: move or scale one and the blend follows. Shift+click: the active part is carved out instead</span></div></li>
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.sdf_part"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.41 5.76A8 8 0 1 0 17.63 10.58A4.6 4.6 0 0 1 13.41 5.76Z M18.3 10.6 L21.5 7.4"/></svg></span><div><b>SDF Carve</b><span>Make the selected SDF part carve into the blend instead of adding to it, like a soft cutter</span></div></li>
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.sdf_apply"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M9.5 12l4.5 4.5 M14 12.5v4h-4 M15 15h5.5v5.5h-5.5Z"/></svg></span><div><b>Apply SDF</b><span>Turn the SDF blend into a plain mesh and delete its parts. Do it when the shape is final</span></div></li>
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.sdf_bake"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M9.5 12l3.5 3.5 M13 12v3.5h-3.5 M14 14h7.5v7.5H14Z M17.75 14v7.5 M14 17.75h7.5"/></svg></span><div><b>Bake to Quads</b><span>Turn the SDF blend into clean all-quad topology that keeps its form. The blend stays hidden: Back to Design brings it back</span></div></li>
 </ul>
 </div>
 
@@ -235,7 +238,7 @@
   </div>
   <nav class="pn"><a class="prev" href="getting-started.html"><span>Previous</span>Getting Started</a><a class="next" href="curves-deform.html"><span>Next</span>Curves &amp; Deform</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.81.3 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.83.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
     <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>

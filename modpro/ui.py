@@ -210,6 +210,7 @@ class VIEW3D_PT_modpro_create(ModProPanel, bpy.types.Panel):
         op(g, "modpro.sdf_blend", "SDF Blend", "sdf_blend")
         op(g, "modpro.sdf_part", "Carve Part", "sdf_sub", action='SUBTRACT')
         op(g, "modpro.sdf_apply", "Apply Blend", "sdf_apply")
+        op(g, "modpro.sdf_bake", "Bake to Quads", "quads")
         from . import sdf as SDF
         if not SDF.draw_settings(layout, context.active_object):
             layout.label(text="Select parts and SDF Blend: they melt into one form", icon='INFO')

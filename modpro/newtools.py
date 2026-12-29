@@ -220,6 +220,8 @@ TIPS = {
                                      "soft cutter"),
     "modpro.sdf_apply": ("Apply SDF", "Turn the SDF blend into a plain mesh and delete its parts. Do it when the "
                          "shape is final"),
+    "modpro.sdf_bake": ("Bake to Quads", "Turn the SDF blend into clean all-quad topology that keeps its form. "
+                        "The blend stays hidden: Back to Design brings it back"),
     "modpro.draw_shape@shape_line": ("Line", "Draw a spline line on a surface or the ground (a path for sweeps, "
                                      "pipes and cables)"),
     "modpro.draw_shape@shape_arc": ("Arc", "Draw a spline arc on a surface or the ground: a path or a profile for "
@@ -690,7 +692,7 @@ LAYOUT = {
                      "modpro.draw_shape#Spline Rectangle", "modpro.draw_shape#Spline Circle",
                      "modpro.draw_shape#Spline Ellipse", "modpro.draw_shape#Spline Star",
                      "modpro.draw_shape#Spline Freehand"]),
-        ("SDF Blend", ["modpro.sdf_blend", "modpro.sdf_part", "modpro.sdf_apply"]),
+        ("SDF Blend", ["modpro.sdf_blend", "modpro.sdf_part", "modpro.sdf_apply", "modpro.sdf_bake"]),
     ],
     "curvas": [
         ("Curves", ["modpro.add@c_circle", "modpro.add@c_line", "modpro.add@c_rect", "modpro.add@c_poly"]),
@@ -886,6 +888,8 @@ for _fam, _keys in LAYOUT.get("cortes", []):
         _keys.insert(_keys.index("modpro.seam_bevel") + 1 if "modpro.seam_bevel" in _keys else len(_keys),
                      "modpro.blend_union")
 GLYPHS["modpro.blend_union"] = "sdf_blend"
+GLYPHS["modpro.sdf_bake"] = "sdf_bake"
+SYNONYMS["modpro.sdf_bake"] = "bake quads retopology retopo remesh quadriflow clean topology sdf blend convert"
 
 # ---------------------------------------------------------------------------
 # 0.80 Scatter (scatter.py): the second-row tab where Origin was (Origin and the 3D cursor are in the Pivot card).

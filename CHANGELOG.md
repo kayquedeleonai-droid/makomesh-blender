@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.83.0
+
+- **SDF Blend — lighter by default**: a new blend starts light (its voxel and blend radius follow the parts' size), so it updates in a fraction of a second; lower **Voxel Size** in SDF Blend Settings for finer detail. Existing blends keep their own settings, and Blend Union › Soft is unchanged.
+- **Bake to Quads**: turn an SDF blend into clean all-quad topology that keeps the form (retopology, then shrinkwrapped back onto the blend). In its redo panel (F9): **Detail** (about how many quads), **Keep Sharp**, **Symmetry**, **Smooth** and **Keep Original** (on: the blend and its parts stay hidden, **Back to Design** brings them back; off: the blend itself becomes the quad mesh, a History step when it has a History). Reachable from the N-panel, the clay panel and the Mako panel (Create › SDF Blend).
+- **Docking**: the blue dock preview outline now hugs the panel exactly on the left and right edges, at any drop height — it no longer drifts a step ahead of the fill while gliding up or down.
+
 ## 0.82.0
 
 - **Create — shapes you can change**: Rectangle, Polygon, Circle, Ellipse, N-gon, Star, Arc, Line, Helix and Freehand all have Adjust Last Operation (F9): Height, Height Cuts, Subdivision, Caps, Segments / Sides, Side Points, plus Points (Freehand), Turns / Height (Helix), Closed / Sweep (Arc). The drawn shape stays the part's procedural base in the History: change it later and the part rebuilds. **Edit Shape** (right-click the History's Base) moves, adds or removes points. The mouse wheel changes sides / segments while drawing.

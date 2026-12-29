@@ -312,6 +312,11 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.83.0": ("Bake to Quads, lighter blends, a tighter dock", [
+        "SDF Blend: new blends start light and update in a fraction of a second; lower Voxel Size for finer detail.",
+        "Bake to Quads: turn an SDF blend into clean all-quad topology that keeps the form.",
+        "Docking: the blue preview outline now hugs the panel exactly on both edges, at any height.",
+    ]),
     "0.82.0": ("Shapes you can change, a smarter ring", [
         "Create: every drawn shape has F9 and stays editable in the History; Edit Shape moves or adds points.",
         "Freehand: Shift adds a stroke, Ctrl subtracts it; Line, Polygon and Arc snap to close.",

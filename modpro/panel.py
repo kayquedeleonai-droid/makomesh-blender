@@ -4951,6 +4951,32 @@ def _docked_rect(context, area, region, side, dy=None):
             pa.pop(k, None)
 
 
+def _dock_fx_ghost():
+    """The preview's ghost rect (region coords), eased toward the drop height. The glide is stepped at most ONCE
+    per frame: the fill (drawn under the panel) and the outline (drawn over it) are two passes of the SAME frame
+    and must land on the very same rect, or the blue outline drifts off the panel ("leaves a margin / does not
+    hug it"). A frame is told apart by (the redraw epoch, the last step time), so both passes of one frame read
+    an identical ghost, while the glide still advances smoothly on every real frame (and in the tests, which
+    step it by hand through `gt`). Returns the ghost, or None when there is no preview."""
+    fx = state.get("dock_fx")
+    if not fx:
+        return None
+    g, tg = fx.get("ghost"), fx.get("target")
+    if g is None or tg is None:
+        return g
+    if fx.get("g_tok") != (_epoch, fx.get("gt")):           # a new frame: step the glide once
+        now = time.time()
+        k = 1.0 - 0.0001 ** min(0.1, now - fx.get("gt", now))   # ~frame-rate independent smoothing
+        g = tuple(a_ + (b_ - a_) * max(k, 0.18) for a_, b_ in zip(g, tg))
+        if max(abs(a_ - b_) for a_, b_ in zip(g, tg)) < 0.5:
+            g = tuple(tg)
+            fx.pop("target", None)
+        else:
+            _anim_redraw(0.1)
+        fx["ghost"], fx["gt"], fx["g_tok"] = g, now, (_epoch, now)
+    return fx.get("ghost")
+
+
 def _draw_dock_preview(s, over=False):
     """under the panel: the see-through fill; over it (over=True): the outline, the edge line and the label, so
     they read even where the dragged panel covers the place."""
@@ -4963,19 +4989,7 @@ def _draw_dock_preview(s, over=False):
     side, rw, rh = fx["side"], fx["rw"], fx["rh"]
     left = side == 'LEFT'
     blue = hexc(DOCK_BLUE)[:3]
-    g = fx.get("ghost")
-    tg = fx.get("target")
-    if g is not None and tg is not None:                    # glide toward the height under the mouse (ease-out)
-        now = time.time()
-        k = 1.0 - 0.0001 ** min(0.1, now - fx.get("gt", now))   # ~frame-rate independent smoothing
-        fx["gt"] = now
-        g = tuple(a_ + (b_ - a_) * max(k, 0.18) for a_, b_ in zip(g, tg))
-        if max(abs(a_ - b_) for a_, b_ in zip(g, tg)) < 0.5:
-            g = tuple(tg)
-            fx.pop("target", None)
-        else:
-            _anim_redraw(0.1)
-        fx["ghost"] = g
+    g = _dock_fx_ghost()                                    # advanced at most once per frame: fill == outline
     if g is None:                                           # (no room to tell) the panel's size in the top corner
         w_, gap = _panel_w(s), 16 * s
         g = (gap if left else rw - w_ - gap, gap, w_, max(60 * s, rh - 2 * gap))

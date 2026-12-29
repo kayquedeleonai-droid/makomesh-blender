@@ -3,7 +3,7 @@
  "manifest": {
   "schema_version": "1.0.0",
   "id": "modpro",
-  "version": "0.81.3",
+  "version": "0.83.0",
   "name": "Mako Mesh",
   "tagline": "Hard-surface modeling with procedural parts and editable history",
   "maintainer": "Kayque Deleon <kayquedeleonai@gmail.com>",
@@ -419,6 +419,15 @@
        "icon": "sdf_apply",
        "icon_name": "sdf_apply",
        "icon_path": "M3 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M9.5 12l4.5 4.5 M14 12.5v4h-4 M15 15h5.5v5.5h-5.5Z",
+       "desc": "SDF"
+      },
+      {
+       "text": "Bake to Quads",
+       "idname": "modpro.sdf_bake",
+       "props": {},
+       "icon": "quads",
+       "icon_name": "quads",
+       "icon_path": "M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5",
        "desc": "SDF"
       },
       {
@@ -4544,6 +4553,15 @@
        "icon": "sdf_apply",
        "icon_name": "sdf_apply",
        "icon_path": "M3 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M9.5 12l4.5 4.5 M14 12.5v4h-4 M15 15h5.5v5.5h-5.5Z",
+       "desc": "SDF"
+      },
+      {
+       "text": "Bake to Quads",
+       "idname": "modpro.sdf_bake",
+       "props": {},
+       "icon": "quads",
+       "icon_name": "quads",
+       "icon_path": "M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5",
        "desc": "SDF"
       },
       {
@@ -9297,6 +9315,16 @@
        "icon_name": "sdf_apply",
        "icon_path": "M3 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M9.5 12l4.5 4.5 M14 12.5v4h-4 M15 15h5.5v5.5h-5.5Z",
        "desc": "Turn the SDF blend into a plain mesh and delete its parts. Do it when the shape is final"
+      },
+      {
+       "text": "Bake to Quads",
+       "orig": "Bake to Quads",
+       "idname": "modpro.sdf_bake",
+       "props": {},
+       "icon": "quads",
+       "icon_name": "sdf_bake",
+       "icon_path": "M3 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M9.5 12l3.5 3.5 M13 12v3.5h-3.5 M14 14h7.5v7.5H14Z M17.75 14v7.5 M14 17.75h7.5",
+       "desc": "Turn the SDF blend into clean all-quad topology that keeps its form. The blend stays hidden: Back to Design brings it back"
       }
      ]
     ]
@@ -9714,6 +9742,16 @@
        "icon_name": "sdf_apply",
        "icon_path": "M3 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M9.5 12l4.5 4.5 M14 12.5v4h-4 M15 15h5.5v5.5h-5.5Z",
        "desc": "Turn the SDF blend into a plain mesh and delete its parts. Do it when the shape is final"
+      },
+      {
+       "text": "Bake to Quads",
+       "orig": "Bake to Quads",
+       "idname": "modpro.sdf_bake",
+       "props": {},
+       "icon": "quads",
+       "icon_name": "sdf_bake",
+       "icon_path": "M3 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M9.5 12l3.5 3.5 M13 12v3.5h-3.5 M14 14h7.5v7.5H14Z M17.75 14v7.5 M14 17.75h7.5",
+       "desc": "Turn the SDF blend into clean all-quad topology that keeps its form. The blend stays hidden: Back to Design brings it back"
       }
      ]
     ]
@@ -16570,6 +16608,10 @@
   "modpro.sdf_apply": {
    "label": "Apply SDF Blend",
    "desc": "Turn the blend into a plain mesh and delete its parts"
+  },
+  "modpro.sdf_bake": {
+   "label": "Bake to Quads",
+   "desc": "Turn the blend into one clean all-quad mesh that keeps its form (retopology, then shrinkwrapped back onto the blend)"
   },
   "modpro.sdf_blend": {
    "label": "SDF Blend",

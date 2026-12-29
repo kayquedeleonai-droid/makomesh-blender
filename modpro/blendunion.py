@@ -788,6 +788,8 @@ class MODPRO_OT_blend_union(bpy.types.Operator):
         m = sdf.sdf_mod(holder)
         sdf.set_input(m, "Blend", r)
         sdf.set_input(m, "Voxel Size", max(min(sdf.auto_voxel(parts), r / 3), 1e-4))
+        sdf.set_input(m, "Fillet Passes", 2)          # Soft keeps its own look (a new SDF Blend now starts at 1)
+        sdf.set_input(m, "Smooth", 0)
         for o in context.selected_objects:
             o.select_set(False)
         holder.select_set(True)

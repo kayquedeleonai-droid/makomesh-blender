@@ -72,6 +72,9 @@ A part made from the Create tab is **procedural**: its size, segments and bevels
 2. **SDF Blend**: they melt into one smooth form. They stay live — move or scale one and the blend follows.
 3. **SDF Carve** makes the selected part cut into the blend instead of adding to it.
 4. **Apply SDF** turns the result into a plain mesh and deletes its parts.
+5. **Bake to Quads** turns it into clean all-quad topology that keeps the form (retopology, then shrinkwrapped back onto the blend). In its redo panel (F9): **Detail** (about how many quads), **Keep Sharp**, **Symmetry**, **Smooth** and **Keep Original** (on: the blend and its parts stay hidden, **Back to Design** brings them back; off: the blend itself becomes the quad mesh, a History step when it has a History).
+
+A new blend starts light: its voxel and blend radius follow the parts' size, so it updates in a fraction of a second. For finer detail lower **Voxel Size** in SDF Blend Settings.
 
 While you move a part or drag a setting, the blend is computed coarser so it stays fluid, then once at full quality when you let go (**Preview while moving** and **Preview Detail** in SDF Blend Settings). Render, export, save and Apply always use full quality.
 :::
