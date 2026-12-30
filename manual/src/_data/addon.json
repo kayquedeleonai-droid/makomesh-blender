@@ -3,7 +3,7 @@
  "manifest": {
   "schema_version": "1.0.0",
   "id": "modpro",
-  "version": "0.83.0",
+  "version": "0.83.1",
   "name": "Mako Mesh",
   "tagline": "Hard-surface modeling with procedural parts and editable history",
   "maintainer": "Kayque Deleon <kayquedeleonai@gmail.com>",

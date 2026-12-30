@@ -312,6 +312,9 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.83.1": ("A dock preview that sits still", [
+        "Docking: the blue preview outline now hugs the panel exactly and no longer drifts or overhangs while you drag near an edge.",
+    ]),
     "0.83.0": ("Bake to Quads, lighter blends, a tighter dock", [
         "SDF Blend: new blends start light and update in a fraction of a second; lower Voxel Size for finer detail.",
         "Bake to Quads: turn an SDF blend into clean all-quad topology that keeps the form.",

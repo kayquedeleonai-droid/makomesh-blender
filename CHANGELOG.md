@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.83.1
+
+- **Docking fix**: the blue dock-preview outline now matches the panel's box exactly and no longer drifts, overhangs or shifts on its own while you drag near a left or right edge. The glide animation that caused it on real GPUs is gone — the outline snaps crisply to where the panel will dock, on both sides and at any drop height.
+
 ## 0.83.0
 
 - **SDF Blend — lighter by default**: a new blend starts light (its voxel and blend radius follow the parts' size), so it updates in a fraction of a second; lower **Voxel Size** in SDF Blend Settings for finer detail. Existing blends keep their own settings, and Blend Union › Soft is unchanged.

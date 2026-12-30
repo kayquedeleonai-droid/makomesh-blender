@@ -4952,29 +4952,13 @@ def _docked_rect(context, area, region, side, dy=None):
 
 
 def _dock_fx_ghost():
-    """The preview's ghost rect (region coords), eased toward the drop height. The glide is stepped at most ONCE
-    per frame: the fill (drawn under the panel) and the outline (drawn over it) are two passes of the SAME frame
-    and must land on the very same rect, or the blue outline drifts off the panel ("leaves a margin / does not
-    hug it"). A frame is told apart by (the redraw epoch, the last step time), so both passes of one frame read
-    an identical ghost, while the glide still advances smoothly on every real frame (and in the tests, which
-    step it by hand through `gt`). Returns the ghost, or None when there is no preview."""
+    """The preview's ghost rect (region coords): the EXACT box the panel will occupy once docked on this side at
+    the current drop height -- recomputed on every mouse move (in `_paneldrag_event`) straight from `_docked_rect`,
+    the same function the real dock uses. No tween / glide / time-based advance: the stored rect IS the target, so
+    the fill (under the panel) and the outline (over it) are two passes of one frame that read the very same rect,
+    the outline never drifts off, and nothing moves while the mouse is still. Returns the ghost, or None."""
     fx = state.get("dock_fx")
-    if not fx:
-        return None
-    g, tg = fx.get("ghost"), fx.get("target")
-    if g is None or tg is None:
-        return g
-    if fx.get("g_tok") != (_epoch, fx.get("gt")):           # a new frame: step the glide once
-        now = time.time()
-        k = 1.0 - 0.0001 ** min(0.1, now - fx.get("gt", now))   # ~frame-rate independent smoothing
-        g = tuple(a_ + (b_ - a_) * max(k, 0.18) for a_, b_ in zip(g, tg))
-        if max(abs(a_ - b_) for a_, b_ in zip(g, tg)) < 0.5:
-            g = tuple(tg)
-            fx.pop("target", None)
-        else:
-            _anim_redraw(0.1)
-        fx["ghost"], fx["gt"], fx["g_tok"] = g, now, (_epoch, now)
-    return fx.get("ghost")
+    return fx.get("ghost") if fx else None
 
 
 def _draw_dock_preview(s, over=False):
@@ -4986,15 +4970,13 @@ def _draw_dock_preview(s, over=False):
     a = _dock_fx_alpha()
     if a <= 0.0:
         return
-    side, rw, rh = fx["side"], fx["rw"], fx["rh"]
+    side = fx["side"]
     left = side == 'LEFT'
     blue = hexc(DOCK_BLUE)[:3]
-    g = _dock_fx_ghost()                                    # advanced at most once per frame: fill == outline
-    if g is None:                                           # (no room to tell) the panel's size in the top corner
-        w_, gap = _panel_w(s), 16 * s
-        g = (gap if left else rw - w_ - gap, gap, w_, max(60 * s, rh - 2 * gap))
-    x, y, w, h = g
-    x += (1 - a) * 14 * s * (-1 if left else 1)             # slides in from the edge it docks to
+    g = _dock_fx_ghost()                                    # the exact docked box; fill and outline read the same
+    if g is None:                                           # no docked box to preview (e.g. the N sidebar is open):
+        return                                              # draw nothing rather than a wrong, over-sized guess
+    x, y, w, h = g                                          # drawn verbatim -- no slide / tween, so it cannot drift
     r = 12 * s
     if not over:
         rr(x, y, w, h, r, (*blue, 0.17 * a))
@@ -5004,7 +4986,7 @@ def _draw_dock_preview(s, over=False):
         _aa_line([(px + x, py + y) for px, py in pts], (*blue, 0.75 * a), 1.5 * s)
     except Exception:
         _box_outline(x, y, w, h, (*blue, 0.75 * a))
-    ex = 0 if left else rw - 2 * s                          # a soft line on the edge it docks to
+    ex = x if left else x + w - 2 * s                       # a soft line on the ghost's own docking edge
     for i, al in ((0, 0.8), (1, 0.32), (2, 0.12)):
         rr(ex + (i * 2 * s if left else -i * 2 * s), y, 2 * s, h, 0, (*blue, al * a))
     lab = "Dock left" if left else "Dock right"
@@ -6503,13 +6485,12 @@ class MODPRO_OT_panel_modal(bpy.types.Operator):
                         _dock_fx_set(hint, _akey(area_), _docked_rect(context, area_, reg_, hint, dy), reg[2], reg[3])
                     else:
                         _dock_fx_set(None)
-                elif hint:                                  # still in the zone: the ghost glides to the new height
+                elif hint:                                  # still in the zone: snap the ghost to the new height
                     area_, reg_ = _area_region(context, dkey)
                     fx_ = state.get("dock_fx")
                     g_ = _docked_rect(context, area_, reg_, hint, dy)
                     if fx_ is not None and g_ is not None:
-                        fx_["target"] = g_
-                        _anim_redraw(0.4)
+                        fx_["ghost"] = g_                   # exact docked box, no tween: it cannot drift off
                 state["dock_hint"] = (hint, reg[2], reg[3], dy) if hint else None
                 state["mouse"] = {}          # no hover while the panel moves under the mouse
                 state["tip"] = None
