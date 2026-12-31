@@ -501,6 +501,35 @@ def rivet(radius, height, segs, rings):
     return revolve(prof, segs, (1,))
 
 
+def _weld(data, eps=1e-5):
+    """Merge coincident vertices (merge-by-distance) of a (verts, faces, sharp) tuple, remapping faces and
+    the sharp-edge pairs. Used where a part is assembled from several boxes whose touching corners land on the
+    same point: the result looks identical but carries no weldable doubles."""
+    verts, faces, sharp = data[:3]
+    q = 1.0 / eps
+    seen, remap, out_verts = {}, [None] * len(verts), []
+    for i, v in enumerate(verts):
+        key = (round(v[0] * q), round(v[1] * q), round(v[2] * q))
+        j = seen.get(key)
+        if j is None:
+            j = seen[key] = len(out_verts)
+            out_verts.append(v)
+        remap[i] = j
+    out_faces = []
+    for f in faces:
+        nf = tuple(remap[i] for i in f)
+        dedup = []
+        for i in nf:
+            if not dedup or dedup[-1] != i:
+                dedup.append(i)
+        if len(dedup) > 1 and dedup[0] == dedup[-1]:
+            dedup.pop()
+        if len(dedup) >= 3:
+            out_faces.append(tuple(dedup))
+    out_sharp = {(remap[a], remap[b]) for a, b in sharp if remap[a] != remap[b]}
+    return (out_verts, out_faces, out_sharp) + tuple(data[3:])
+
+
 def vent(width, depth, height, bars, frame):
     """Vent grille: frame + slats."""
     bars = max(1, bars)
@@ -517,7 +546,9 @@ def vent(width, depth, height, bars, frame):
     for i in range(bars):
         x = -inner_w / 2 + gap * (i + 1)
         b.add(box_at(x, 0, height * 0.4, bar_w, depth - 2 * frame, height * 0.8))
-    return b.result()
+    # The four frame rails share corner vertices where they meet; weld them so the part comes out clean
+    # (no weldable doubles) like the other primitives, without changing its shape.
+    return _weld(b.result())
 
 
 def monkey(size, base_origin):

@@ -312,6 +312,10 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.84.0": ("A cleaner Vent, and honest Fire & Smoke", [
+        "Vent: the Vent primitive now builds with no duplicate vertices — a clean mesh with the same shape.",
+        "Fire & Smoke: these Simulation tiles now sit behind a preference, off by default; turn 'Fire & Smoke' on in the add-on preferences once your Blender bakes fluid simulation correctly.",
+    ]),
     "0.83.1": ("A dock preview that sits still", [
         "Docking: the blue preview outline now hugs the panel exactly and no longer drifts or overhangs while you drag near an edge.",
     ]),

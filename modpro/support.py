@@ -687,6 +687,18 @@ def busy():
     return update.get("state") in {"downloading", "installing"}
 
 
+def reset_progress():
+    """Put the update indicator back to idle. A freshly (re)loaded module can never really be mid
+    download / install / check, so such a state can only be a leftover of the module that ran before an
+    in-session update reloaded Mako mid-animation: if it is not cleared, the header keeps drawing a full
+    progress hairline and a spinning dial for good. Called on register and when the new version confirms
+    it was just updated."""
+    if update.get("state") in {"downloading", "installing", "checking", "installed"}:
+        update["state"] = "idle"
+    update["progress"] = 0.0
+    _dl.update(done=False, error="")
+
+
 class MODPRO_OT_update_install(bpy.types.Operator):
     """Download the new Mako and install it over this one. Your favorites, theme and settings are kept"""
     bl_idname = "modpro.update_install"
@@ -899,7 +911,8 @@ classes = (MODPRO_OT_bug_report, MODPRO_OT_check_update, MODPRO_OT_update_instal
 
 
 def register():
-    for c in classes:
+    reset_progress()            # a just-loaded module is never mid-update: drop any indicator left by the
+    for c in classes:           # module that ran before an in-session update reloaded Mako
         bpy.utils.register_class(c)
     _timer_add(_startup_check, first_interval=4.0)
     _timer_add(_settings_start, first_interval=0.5)

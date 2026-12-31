@@ -14,6 +14,25 @@ from mathutils import Vector
 from . import sim
 from .sim import _bounds, _meshes, _select_only, mark_made, tracked
 
+# --- Fire/smoke capability guard -----------------------------------------------------------------
+# Blender's fire & smoke rely on mantaflow, which is only as good as the Blender build it ships in. On
+# some builds mantaflow cannot bake at all (the generated sim raises `LevelsetGrid.setConst` / a
+# `fluid_data_dict_*` NameError, or the solver aborts) so the domain stays empty and the user never gets
+# fire. We refuse to advertise a feature we cannot stand behind, and we must NOT auto-run a sim to test it
+# (on a broken build a probe bake crashes the whole process). So the Fire & Smoke tiles sit behind an
+# explicit preference, OFF by default: the artist turns it on once they have confirmed, on their machine,
+# that a bake actually produces fire. See ModProPreferences.enable_fire.
+def fire_available(context=None):
+    """True only when the artist has enabled Fire & Smoke in the add-on preferences (default off)."""
+    try:
+        from .marking import get_prefs
+        return bool(get_prefs(context).enable_fire)
+    except Exception:
+        return False
+
+
+# --- end capability guard ------------------------------------------------------------------------
+
 # Domain size around the emitter, in emitter sizes: (side margin, below, above)
 FIRE_PRESETS = {
     'CANDLE': dict(label="Candle", style='FIRE', fuel=0.6, temp=1.0, burn=0.9, flame_smoke=0.05,

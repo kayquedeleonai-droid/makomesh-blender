@@ -1508,21 +1508,22 @@ class VIEW3D_PT_modpro_sim(ModProPanel, bpy.types.Panel):
                                                  ("normal_factor", "Speed"), ("factor_random", "Random"),
                                                  ("particle_size", "Size"), ("size_random", "Size Random")])
 
-        subtitle(layout, "Fire & Smoke", "fire")
-        g = big_grid(layout, 3, 1.3)
-        op(g, "modpro.sim_fire_preset", "Candle", "candle", preset='CANDLE')
-        op(g, "modpro.sim_fire_preset", "Torch", "torch", preset='TORCH')
-        op(g, "modpro.sim_fire_preset", "Campfire", "campfire", preset='CAMPFIRE')
-        op(g, "modpro.sim_fire_preset", "Explosion", "explosion", preset='EXPLOSION')
-        op(g, "modpro.sim_fire_preset", "Chimney", "chimney", preset='CHIMNEY')
-        op(g, "modpro.sim_fire", "Plain Fire", "fire", style='FIRE')
-        row = layout.row(align=True)
-        row.scale_y = 1.2
-        for q, label in (('DRAFT', "Draft"), ('PREVIEW', "Preview"), ('FINAL', "Final")):
-            b = row.operator("modpro.sim_fire_quality", text=label, icon_value=icon("q_" + q.lower()),
-                             depress=ui.sim_quality == q)
-            b.quality = q
-        dom = sim_fire.domain_of(context)
+        if sim_fire.fire_available():
+            subtitle(layout, "Fire & Smoke", "fire")
+            g = big_grid(layout, 3, 1.3)
+            op(g, "modpro.sim_fire_preset", "Candle", "candle", preset='CANDLE')
+            op(g, "modpro.sim_fire_preset", "Torch", "torch", preset='TORCH')
+            op(g, "modpro.sim_fire_preset", "Campfire", "campfire", preset='CAMPFIRE')
+            op(g, "modpro.sim_fire_preset", "Explosion", "explosion", preset='EXPLOSION')
+            op(g, "modpro.sim_fire_preset", "Chimney", "chimney", preset='CHIMNEY')
+            op(g, "modpro.sim_fire", "Plain Fire", "fire", style='FIRE')
+            row = layout.row(align=True)
+            row.scale_y = 1.2
+            for q, label in (('DRAFT', "Draft"), ('PREVIEW', "Preview"), ('FINAL', "Final")):
+                b = row.operator("modpro.sim_fire_quality", text=label, icon_value=icon("q_" + q.lower()),
+                                 depress=ui.sim_quality == q)
+                b.quality = q
+        dom = sim_fire.domain_of(context) if sim_fire.fire_available() else None
         if dom is not None:
             ds = dom.modifiers["Fluid"].domain_settings
             box = layout.box()

@@ -4693,11 +4693,18 @@ def _check_updated_flag():
         from . import support as SUP
         got = SUP.take_updated_flag()
     except Exception:
+        SUP = None
         got = None
+    if SUP is not None:
+        # the update finished and reloaded Mako: whatever download / install / checking the previous module
+        # was animating when the swap happened cannot still be running now, so clear that leftover indicator
+        # (a full progress hairline, a spinning dial) and let the header fall back to idle
+        SUP.reset_progress()
     if got:
         state["updated"] = got
         # the big What's new card (tour.py) comes by itself after an update: no second, smaller card in the panel
         start_anim(4.5)
+    invalidate()                 # redraw now, so a stale "installing" frame left on screen is replaced at once
     _kick_panel()
     return None
 

@@ -1255,6 +1255,12 @@ class ModProPreferences(bpy.types.AddonPreferences):
                                 description="Show the Nature, Simulation (fire included), Rig and Sculpt sections in "
                                             "the Mako panel. Off: they are hidden everywhere in the panel (the tools "
                                             "stay installed)")
+    enable_fire: BoolProperty(name="Fire & Smoke (needs working fluid simulation)", default=False,
+                              update=_panel_pref_update,
+                              description="Show the Fire & Smoke tiles in the Simulation section. Off by default: "
+                                          "fire and smoke rely on Blender's fluid (mantaflow) baking, which does not "
+                                          "work on every build. Turn this on once you have confirmed a bake actually "
+                                          "produces fire on your machine")
     decor_anim: BoolProperty(name="Decorative Animations", default=False, update=_panel_pref_update,
                              description="The swimming fin while Mako updates and the springy pop of windows you "
                                          "pull out of the panel. Off: plain, short transitions")
@@ -1335,6 +1341,7 @@ class ModProPreferences(bpy.types.AddonPreferences):
         col.separator()
         col.label(text="Mako Panel")
         col.prop(self, "extra_modules")
+        col.prop(self, "enable_fire")
         col.prop(self, "decor_anim")
         col.prop(self, "reduce_motion")
         col.separator()

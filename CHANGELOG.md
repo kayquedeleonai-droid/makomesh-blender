@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.84.0
+
+- **Vent — a clean mesh**: the Vent primitive no longer leaves duplicate vertices where its frame boxes meet (72→64 vertices, same 54 faces, same shape). It welds coincident corners on build, so it's clean for subdivision, booleans and export like the other primitives.
+- **Fire & Smoke — honest by default**: the Fire & Smoke tiles in the Simulation section now sit behind a new add-on preference, **off by default**. Fire and smoke need a Blender build whose fluid simulation bakes correctly; rather than show tiles that might not work on every machine, Mako keeps them hidden until you turn on **Fire & Smoke (needs working fluid simulation)** in the add-on preferences. The rest of the Simulation section (Rigid, Cloth, Force, Particles, Fracture…) is unchanged.
+
 ## 0.83.1
 
 - **Docking fix**: the blue dock-preview outline now matches the panel's box exactly and no longer drifts, overhangs or shifts on its own while you drag near a left or right edge. The glide animation that caused it on real GPUs is gone — the outline snaps crisply to where the panel will dock, on both sides and at any drop height.
