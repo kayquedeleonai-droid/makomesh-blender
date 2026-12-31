@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.86.0
+
+- **Pattern Fill**: a new tool in the Cuts section (Patterns). Select a face (or faces) and fill the region with a repeating pattern — **dots, hex, honeycomb, squares or slots** — as **through holes, shallow recesses (markings), or raised relief**. It's a live cut, so it stays editable and works with Apply Cuts, Toggle Cutters and Seam Bevel, and it adds geometry only inside the region — no edge loops run across the rest of the model. Options for cell size, gap, depth, margin and rotation, plus a Conform switch to press the pattern onto a curved surface.
+
 ## 0.85.0
 
 - **Bevel width — fine control at any size**: dragging to set a bevel's width used to scale with the whole object's bounding box, so after many extrudes a small part gave a drag step too coarse to make a small bevel. The drag is now proportional to the current width and independent of the part's overall size, so the feel is the same whether the bevel is tiny or large and whatever the object's dimensions.

@@ -22,6 +22,7 @@ from . import qdfill  # Quad Draw smart Shift fill (quad under the cursor)
 from . import alignment  # the Align tab: align, centre on the world, stack, match rotation
 from . import modalkeys, bevelwidth, smartmenu  # hard-surface: shared modal keys, Bevel Width, Smart Menu
 from . import hsteps, drawcut, sharpen, chamfer, boolclean  # hard-surface: Draw Cutter, Sharpen, Chamfer/Fillet, Boolean Cleanup
+from . import patternfill  # hard-surface: Pattern Fill (detail patterns as live cuts)
 from . import blendunion  # hard-surface: Blend Union (fillet where parts meet)
 from . import scatter  # Scatter tab: rocks, grass, bolts spread over a part, live in its History
 from . import feedback  # Send Feedback dialog (GitHub issue / copy / e-mail; nothing sent automatically)
@@ -34,7 +35,7 @@ modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods,
            palette, shortcuts_overlay, tour, favsets, profiles, histpreview,
            quadcage, topoguide,
            autoquads, patterns, bake, uvtools, autosave,
-           hsteps, drawcut, sharpen, chamfer, boolclean, blendunion, scatter,
+           hsteps, drawcut, sharpen, chamfer, boolclean, patternfill, blendunion, scatter,
            fieldquads, qdfill,
            feedback,
            modalkeys, bevelwidth, smartmenu, alignment,

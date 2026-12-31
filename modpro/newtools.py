@@ -295,6 +295,9 @@ TIPS = {
     "modpro.quad_cage": ("Quad Cage", "Rebuild a cut part as an all-quad SubD cage that keeps its hard edges "
                          "(support loops or creases)"),
     "modpro.quad_cage_back": ("Back to Design", "Delete the Quad Cage and show the design it was built from"),
+    "modpro.pattern_fill": ("Pattern Fill", "Fill the selected face with a pattern of holes, recesses or relief — "
+                            "dots, hex, honeycomb, squares, slots — as a live cut you can still edit. It adds geometry "
+                            "only in the region, no loops run across the model"),
     "modpro.panel_line_draw@panel_line": ("Panel Line", "Click points on the part: the line becomes a recessed "
                                           "panel groove"),
     "modpro.panel_line_draw@panel_rivets": ("Rivet Line", "A panel groove with rivets along it: click points on "
@@ -712,6 +715,7 @@ LAYOUT = {
         ("Clean up", ["modpro.boolean_cleanup", "modpro.seam_bevel", "modpro.quad_cage", "modpro.quad_cage_back"]),
         ("Panel lines", ["modpro.panel_line_draw@panel_line", "modpro.panel_line_draw@panel_rivets",
                          "modpro.panel_line_draw@panel_hatch", "modpro.panel_line_from_curve"]),
+        ("Patterns", ["modpro.pattern_fill"]),
         ("Text & logo", ["modpro.emboss@emboss", "modpro.emboss@engrave", "modpro.emboss@emboss_logo"]),
         ("Section view", ["modpro.section#Cut X", "modpro.section#Cut Y", "modpro.section#Cut Z",
                           "modpro.section@section_flip", "modpro.section|action=TOGGLE", "modpro.section_outline",
@@ -869,6 +873,7 @@ GLYPHS = {
     "modpro.variable_fillet|clear=True": "unmark_vfillet", "modpro.reset_panel_layout": "Reset Panel Layout",
     "modpro.reset_section_order": "Reset Section Order", "modpro.subd_preview": "sm_both",
     "modpro.crease_set_new|source=HARD": "mark_crease", "modpro.draw_cutter_repeat": "repeat_cut",
+    "modpro.pattern_fill": "pattern_fill",
     "modpro.bevel_width": "bevel_width", "modpro.strip_width": "strip_width", "modpro.smart_menu": "smart_menu",
     "modpro.sheet_pick": "sheet_pick",
     "wm.call_menu|name=MODPRO_MT_profiles": "Settings", "modpro.shortcuts": "keys_edit",

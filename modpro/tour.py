@@ -312,6 +312,9 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.86.0": ("Pattern Fill — holes and details in one click", [
+        "Pattern Fill (Cuts): select a face and fill it with a pattern — dots, hex, honeycomb, squares or slots — as holes, recesses or relief. It's a live cut you can edit, and it adds geometry only in that face, no loops across the model.",
+    ]),
     "0.85.0": ("Finer bevels, cleaner cuts", [
         "Bevel: dragging to set a bevel's width now feels the same on any part size — fine control for small bevels, even on a small feature of a big object after many edits.",
         "Apply Cuts: a new 'Clean up topology' option, on by default, merges the coplanar splits a boolean leaves so the applied mesh is tidy — design-first, no manual cleanup.",
