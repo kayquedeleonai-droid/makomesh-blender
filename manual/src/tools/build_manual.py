@@ -582,7 +582,7 @@ if True:                      # print.html is always built (one page, the whole 
         parts.append(f'<article class="pp" id="p-{meta["slug"]}"><h1 class="ph">{html.escape(meta["title"])}</h1>{body}</article>')
     pr = open(os.path.join(SRC, "print.html")).read()
     pr = (pr.replace("{{body}}", "\n".join(parts)).replace("{{version}}", VERSION)
-          .replace("{{lockup_light}}", strip_size(LOCKUP_L, "lk")).replace("{{blender_tested}}", BLENDER_TESTED)
+          .replace("{{lockup_light}}", strip_size(LOCKUP_L, "lk")).replace("{{lockup_dark}}", strip_size(LOCKUP_D, "lk")).replace("{{blender_tested}}", BLENDER_TESTED)
           .replace("{{blender_min}}", BLENDER_MIN).replace("{{date}}", datetime.date.today().strftime("%B %Y"))
           .replace("{{toc}}", "".join(f'<li><a href="#p-{m["slug"]}">{html.escape(m["title"])}</a></li>' for m, _b, _t, _tl in built)))
     open(os.path.join(MAN, "print.html"), "w").write(pr)

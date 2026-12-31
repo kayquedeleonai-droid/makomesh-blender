@@ -1,13 +1,28 @@
 <!doctype html>
 <html lang="en" data-theme="light" class="print">
 <head><meta charset="utf-8"><title>Mako Mesh {{version}} · User Manual</title>
-<link rel="stylesheet" href="assets/manual.css"></head>
+<link rel="stylesheet" href="assets/manual.css">
+<style>
+html.print .cover{background:#0a0d13;color:#e8eef6;-webkit-print-color-adjust:exact;print-color-adjust:exact;
+  background-image:radial-gradient(60% 46% at 50% 38%, rgba(79,179,255,.16), transparent 70%);
+  text-align:center;align-items:center}
+html.print .cover .cv-mark{margin:0}
+html.print .cover .cv-mark svg{width:96mm;height:auto}
+html.print .cover .cv-rule{width:52mm;height:2.2px;margin:11mm auto 0;border-radius:2px;
+  background:linear-gradient(90deg,#67e8f9,#2563eb);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+html.print .cover h1{color:#f3f7fc;font:700 44pt/1 var(--display);letter-spacing:-.02em;margin:9mm 0 5mm}
+html.print .cover .cv-tag{color:#cfe0ff;font-size:16pt;font-weight:500;margin:0}
+html.print .cover .cv-meta{color:#73809a!important;font-size:10.5pt!important;margin-top:26mm!important;font-weight:400}
+html.print .cover .cv-sign{color:#4fb3ff;font-size:13pt;font-weight:600;letter-spacing:.01em;margin-top:5mm}
+</style></head>
 <body>
 <section class="cover">
-  <div class="cv-mark">{{lockup_light}}</div>
+  <div class="cv-mark">{{lockup_dark}}</div>
+  <div class="cv-rule"></div>
   <h1>User Manual</h1>
-  <p>Version {{version}} · Blender {{blender_min}}+ · tested on Blender {{blender_tested}}<br>{{date}}</p>
-  <p class="cv-line">Hard-surface modeling and retopology, with a History you can edit.</p>
+  <p class="cv-tag">Model faster. Edit anything.</p>
+  <p class="cv-meta">Version {{version}} · Blender {{blender_min}}+ · tested on Blender {{blender_tested}} · {{date}}</p>
+  <div class="cv-sign">Modeling faster.</div>
 </section>
 <section class="ptoc"><h2>Contents</h2><ol>{{toc}}</ol></section>
 {{body}}

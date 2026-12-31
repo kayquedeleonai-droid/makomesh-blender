@@ -3,7 +3,7 @@ title: Mako Mesh Manual
 slug: index
 group: Start
 cat: brand
-summary: Hard-surface modeling and retopology for Blender, with a History you can edit. Find a tool, learn its keys, get the workflow.
+summary: A 3D modeling add-on for Blender that speeds up your workflow, with an editable History — procedural and non-destructive. Find a tool, learn its keys, get the workflow.
 ---
 
 Mako Mesh puts a compact panel inside the 3D view and turns your Edit Mode actions into **steps you can change later**. Model a part, go back to the third step, make the extrude deeper — everything after it rebuilds. Around that core: live cutters you draw on the surface, one-click bevel finishing, an inset that never folds, quad retopology from hand-drawn to fully automatic, and a material and kit Library.

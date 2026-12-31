@@ -2,6 +2,11 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.85.0
+
+- **Bevel width — fine control at any size**: dragging to set a bevel's width used to scale with the whole object's bounding box, so after many extrudes a small part gave a drag step too coarse to make a small bevel. The drag is now proportional to the current width and independent of the part's overall size, so the feel is the same whether the bevel is tiny or large and whatever the object's dimensions.
+- **Apply Cuts — clean topology by default**: Apply Cuts now has a **Clean up topology** option (on by default). It merges the coplanar splits a boolean leaves behind — flat faces become clean n-gons instead of shards — and welds seams, fixes slivers and normals. It's a design-first tidy, not production retopology; turn it off to keep the raw boolean result.
+
 ## 0.84.0
 
 - **Vent — a clean mesh**: the Vent primitive no longer leaves duplicate vertices where its frame boxes meet (72→64 vertices, same 54 faces, same shape). It welds coincident corners on build, so it's clean for subdivision, booleans and export like the other primitives.

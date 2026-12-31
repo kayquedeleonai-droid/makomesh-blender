@@ -126,7 +126,7 @@ It was skipped because the selection it needs couldn't be found any more (usuall
 
 **Tune one detail on ten crates at once.** Paste the steps **linked** ([[Ctrl+Shift+V]]). Now drag the value on any crate: all ten follow.
 
-**Reuse your favourite edge treatment.** Pick its steps › **Save as Recipe…**. In any file, select parts and click the recipe in **Library › My Kits**.
+**Reuse your favorite edge treatment.** Pick its steps › **Save as Recipe…**. In any file, select parts and click the recipe in **Library › My Kits**.
 
 **Show how you built it.** Right-click the timeline › **Export Timelapse (MP4)…**.
 

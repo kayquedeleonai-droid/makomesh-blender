@@ -1077,7 +1077,13 @@ def _sens(data, prop, ref):
     if rna.subtype in {'FACTOR', 'PERCENTAGE'}:
         span = rna.soft_max - rna.soft_min
         return span / 250 if 0 < span < 1e5 else 0.005
-    return max(ref, 1e-3) * 0.004
+    # DISTANCE / default: step is proportional to the CURRENT value, so fine control
+    # stays the same whatever the part's overall size. A small feature on a big object
+    # (e.g. a small bevel after many extrudes) no longer loses sensitivity because the
+    # step followed the whole object's bbox. A tiny part-scaled floor lets a value that
+    # sits at ~0 still grow.
+    cur = abs(getattr(data, prop, 0.0) or 0.0)
+    return max(cur, max(ref, 1e-3) * 1e-4) * 0.02
 
 
 def _set(data, prop, value):

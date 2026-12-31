@@ -1126,6 +1126,11 @@ class MODPRO_OT_apply_cutters(bpy.types.Operator):
     bl_label = "Apply Cuts"
     bl_options = {'REGISTER', 'UNDO'}
 
+    clean: BoolProperty(name="Clean up topology", default=True,
+                        description="Tidy the baked mesh: merge the coplanar splits the boolean leaves (so flat "
+                                    "faces become clean n-gons, not shards), weld seams, fix slivers and normals. "
+                                    "It's design-first, not production topology. Off keeps the raw boolean result")
+
     @classmethod
     def poll(cls, context):
         return _need_object_mesh(context)
@@ -1184,9 +1189,21 @@ class MODPRO_OT_apply_cutters(bpy.types.Operator):
                 bpy.data.node_groups.remove(g)
         if "modpro_seam" in target:
             del target["modpro_seam"]
+        if self.clean:
+            # full design-first cleanup: also dissolves the coplanar splits the boolean leaves
+            from .boolclean import boolean_cleanup
+            from types import SimpleNamespace
+            bm = bmesh.new()
+            bm.from_mesh(target.data)
+            boolean_cleanup(bm, SimpleNamespace(clean_dist=1e-5, bc_seam=0.0, bc_short=1e-4,
+                                                dissolve_angle=radians(1), bc_quads=False, bc_normals=True))
+            bm.to_mesh(target.data)
+            bm.free()
+            target.data.update()
+        else:
+            tidy_applied(target.data)
         from . import crease
         crease.reapply(target)
-        tidy_applied(target.data)
         for c in cutters:
             if c.users_collection and not any(cc == c for o in bpy.data.objects for _m, cc, _o in cut_mods(o)):
                 bpy.data.objects.remove(c)

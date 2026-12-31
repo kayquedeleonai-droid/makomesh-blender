@@ -312,6 +312,10 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.85.0": ("Finer bevels, cleaner cuts", [
+        "Bevel: dragging to set a bevel's width now feels the same on any part size — fine control for small bevels, even on a small feature of a big object after many edits.",
+        "Apply Cuts: a new 'Clean up topology' option, on by default, merges the coplanar splits a boolean leaves so the applied mesh is tidy — design-first, no manual cleanup.",
+    ]),
     "0.84.0": ("A cleaner Vent, and honest Fire & Smoke", [
         "Vent: the Vent primitive now builds with no duplicate vertices — a clean mesh with the same shape.",
         "Fire & Smoke: these Simulation tiles now sit behind a preference, off by default; turn 'Fire & Smoke' on in the add-on preferences once your Blender bakes fluid simulation correctly.",
