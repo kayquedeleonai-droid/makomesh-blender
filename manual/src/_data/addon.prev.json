@@ -3,7 +3,7 @@
  "manifest": {
   "schema_version": "1.0.0",
   "id": "modpro",
-  "version": "0.85.0",
+  "version": "0.86.0",
   "name": "Mako Mesh",
   "tagline": "Hard-surface modeling with procedural parts and editable history",
   "maintainer": "Kayque Deleon <kayquedeleonai@gmail.com>",
@@ -16156,6 +16156,10 @@
   "modpro.patch_pattern_modal": {
    "label": "Patch Patterns",
    "desc": "Fill a hole with quads and pick the layout with the wheel (grid, 1, 2 or 3 poles): put the mouse by the hole\n(or select its border), then wheel, click or Enter to keep, Esc to take it out"
+  },
+  "modpro.pattern_fill": {
+   "label": "Pattern Fill",
+   "desc": "Fill the selected face(s) with a pattern of holes, recesses or relief \u2014 a live cut, editable like any Mako cut"
   },
   "modpro.pipe": {
    "label": "Pipe from Selection",

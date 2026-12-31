@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.87.0
+
+- **Hard-surface edits no longer stick to a live surface by default**: "Live for All Tools" (the retopology aid that keeps edited vertices on a Make Live surface) was on by default. With a Make Live surface set, that pulled newly extruded or cut geometry down onto the surface — a hard-surface extrude could collapse onto it. It is now **off by default**; turn it on when you actually want retopology sticking. Hard-surface extrudes and cuts now stay where you put them.
+
 ## 0.86.0
 
 - **Pattern Fill**: a new tool in the Cuts section (Patterns). Select a face (or faces) and fill the region with a repeating pattern — **dots, hex, honeycomb, squares or slots** — as **through holes, shallow recesses (markings), or raised relief**. It's a live cut, so it stays editable and works with Apply Cuts, Toggle Cutters and Seam Bevel, and it adds geometry only inside the region — no edge loops run across the rest of the model. Options for cell size, gap, depth, margin and rotation, plus a Conform switch to press the pattern onto a curved surface.

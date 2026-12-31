@@ -312,6 +312,9 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.87.0": ("Hard-surface edits stay put", [
+        "'Live for All Tools' is now off by default: a Make Live surface no longer pulls your extrudes and cuts onto it, so hard-surface geometry stays where you put it. Turn it on in Edit when you want the retopo sticking.",
+    ]),
     "0.86.0": ("Pattern Fill — holes and details in one click", [
         "Pattern Fill (Cuts): select a face and fill it with a pattern — dots, hex, honeycomb, squares or slots — as holes, recesses or relief. It's a live cut you can edit, and it adds geometry only in that face, no loops across the model.",
     ]),

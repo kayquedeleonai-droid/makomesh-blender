@@ -584,8 +584,10 @@ def register():
                                                     update=_wire_update,
                                                     description="Wireframe on the live part (Auto: not on dense sculpts)")
     bpy.types.Scene.modpro_live_all = bpy.props.BoolProperty(
-        name="Live for All Tools", default=True,
-        description="Rotate, scale, extrude, slide and soft-selection moves keep the vertices on the live surface")
+        name="Live for All Tools", default=False,
+        description="Retopology aid: while a Make Live surface is set, rotate, scale, extrude, slide and "
+                    "soft-selection moves keep the vertices on that surface. Off by default so hard-surface "
+                    "extrudes and cuts are never pulled onto the live surface")
     bpy.types.Scene.modpro_live_offset = FloatProperty(
         name="Live Offset", default=0.0, subtype='DISTANCE',
         description="Keep the vertices this far above the live surface (along its normal)")
