@@ -809,11 +809,22 @@ class Line:
         o, d = self.ray(x, y)
         return self.surf.ray(self.inv @ o, (self.inv.to_3x3() @ d).normalized())[0]
 
+    def seen(self, p):
+        """Is a point of the line on the side of the part that faces us?"""
+        q = self.to2d(self.mw @ p)
+        if q is None:
+            return False
+        o, d = self.ray(q.x, q.y)
+        o, d = self.inv @ o, (self.inv.to_3x3() @ d).normalized()
+        hit = self.surf.ray(o, d)[0]
+        far = (p - o).dot(d)
+        return hit is None or (hit - o).dot(d) > far - max(self.width * 2, max(self.target.dimensions) * 0.01)
+
     def point_at(self, reach=13):
         best = None
         for i, p in enumerate(self.pts):
             q = self.to2d(self.mw @ p)
-            if q is not None and (q - self.mouse).length < reach:
+            if q is not None and (q - self.mouse).length < reach and self.seen(p) and (q - self.mouse).length < reach:
                 best, reach = i, (q - self.mouse).length
         return best
 
@@ -826,7 +837,7 @@ class Line:
                 continue
             t = min(max((self.mouse - a).dot(b - a) / (b - a).length_squared, 0), 1)
             far = (a.lerp(b, t) - self.mouse).length
-            if far < reach:
+            if far < reach and self.seen(self.pts[i].lerp(self.pts[(i + 1) % n], t)):
                 best, reach = i, far
         return best
 

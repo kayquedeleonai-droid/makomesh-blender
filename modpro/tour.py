@@ -314,6 +314,12 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.93.1": ("Cuts that touch no longer erase the part", [
+        "A cut that fails is made again with a safer method by itself: parts and sheets stay whole.",
+        "Flat caps with a rounded rim get the full grid and the round one.",
+        "Raised stencils stand on the part, with nothing left floating.",
+        "Delete History is much faster on parts with many cuts.",
+    ]),
     "0.93.0": ("Round grid, and panel lines cut while you draw", [
         "Face Grid: R turns the grid round, with slices and rings. What you draw comes round the middle: holes, squares, teeth.",
         "The arrow keys change how many; Around does the same in the History.",

@@ -326,8 +326,11 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
         k, isl, o = piece[1], len(piece) > 2 and piece[2] is not None, piece[3] if len(piece) > 3 else {}
         if o.get("add"):
             up = -2 * o["from"] * d_ if relief else 0.0          # raised: what stood on a floor stands on that plate
-            return ST.solid_profile(o["from"] * d_ + up - (0.01 if relief else 0.0), o["to"] * d_ + up + o.get("h", 0.0), o.get("prof", 'FLAT'), o.get("w", thin),
-                                    max(lip, 0.006), seg if o.get("prof", 'FLAT') == 'FLAT' else tall), False
+            rows = ST.solid_profile(o["from"] * d_ + up - (0.01 if relief else 0.0), o["to"] * d_ + up + o.get("h", 0.0), o.get("prof", 'FLAT'), o.get("w", thin),
+                                    max(lip, 0.006), seg if o.get("prof", 'FLAT') == 'FLAT' else tall)
+            if relief:                                          # ... and where there is no plate under it, on the part itself
+                rows[-1] = (-0.05 + (lo - hi) / pitch * (not curved), rows[-1][1])
+            return rows, False
         if relief:
             return ST.solid_profile(-0.05 + (lo - hi) / pitch * (not curved), hi / pitch * (not curved) + k * d_, 'FLAT', thin,
                                     lip, seg) if lip else [(hi / pitch * (not curved) + k * d_, 0.0), (-0.05 + (lo - hi) / pitch * (not curved), 0.0)], False

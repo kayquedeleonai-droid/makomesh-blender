@@ -181,7 +181,9 @@ class Face:
         loops = range(part.start[f], part.start[f] + part.total[f])
         near = {int(g) for i in loops for g in part.face[np.flatnonzero(part.edge == part.edge[i])] if g != f}
         lean = [float(part.nor[g] @ part.nor[f]) for g in near]
-        return sum(0.9 < x < 0.99996 for x in lean) >= 2
+        # ... and they are of its own size: the thin strips of a bevel around a cap do not make it a curved surface
+        size = float(np.median([part.area[g] for g, x in zip(near, lean) if 0.9 < x < 0.99996] or [0.0]))
+        return sum(0.9 < x < 0.99996 for x in lean) >= 2 and size > 0.3 * float(part.area[f])
 
     def adopt(self, frame, ring):
         """Use the frame (and the extent) this plane had before: a cut at its border must not move the grid."""
@@ -443,7 +445,7 @@ def mirrored(shapes, sym, mid, gx, gy, spin=1):
     return out
 
 
-def region_of(shapes, tol=1e-7):
+def region_of(shapes, tol=2e-6):
     """What is solid: all blue shapes together without the red ones. [(outline, [holes])], outlines counter-clockwise."""
     blue = [s for s in shapes if not s.get("hole") and len(s["p"]) > 2]
     red = [s for s in shapes if s.get("hole") and len(s["p"]) > 2]
@@ -494,6 +496,7 @@ def region_of(shapes, tol=1e-7):
     loops = []
     for ring in rings:
         pts = [(Vector(p[i]), i in pinch) for i in ring]
+        pts = [q for i, q in enumerate(pts) if q[1] or (q[0] - pts[i - 1][0]).length > span * 1e-5]     # copies that touch: a hair apart
         pts = [q for i, q in enumerate(pts) if q[1] or abs(_bend(pts[i - 1][0], q[0], pts[(i + 1) % len(pts)][0])) > 1e-4]
         if len(pts) < 3 or abs(_area([q for q, _k in pts])) < (span * 1e-4) ** 2:
             continue
@@ -664,6 +667,7 @@ def build_mesh(name, pieces, rows, open_floor=False, push=None):
             deep += [0, int(open_floor)]
     me = bpy.data.meshes.new(name)
     me.from_pydata(co, [], faces)
+    me["mk_closed"] = int(not me.validate(verbose=False) and _shut(me))
     for key, vals in ((ST.PART, [0] * len(faces)), (ST.DEEP, deep)):
         a = me.attributes.new(key, 'INT', 'FACE')
         a.data.foreach_set("value", np.array(vals, np.int32))
@@ -672,6 +676,12 @@ def build_mesh(name, pieces, rows, open_floor=False, push=None):
     if hasattr(me, "set_sharp_from_angle"):
         me.set_sharp_from_angle(angle=0.56)
     return me
+
+
+def _shut(me):
+    e = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("edge_index", e)
+    return bool(len(e)) and bool((np.bincount(e, minlength=len(me.edges)) == 2).all())
 
 
 def cap(rings):
@@ -797,8 +807,26 @@ def ring_at(rows, h):
 
 
 def solid(draw, free, size, closed):
+    """_solid, and again with the outlines a hair thinner when their copies only just touch (that leaves a cutter open)."""
+    got = None
+    for slack in (0.0, 1e-5, 1e-4, 1e-3):
+        new = _solid(draw, free, size, closed, slack * draw["axes"]["cell"])
+        if new[0] is None or new[0].get("mk_closed"):
+            if got is not None:
+                bpy.data.meshes.remove(got[0])
+            return new
+        if got is None:
+            got = new
+        else:
+            bpy.data.meshes.remove(new[0])
+    return got
+
+
+def _solid(draw, free, size, closed, slack=0.0):
     """(mesh, depth of its lowest point) of a drawing, in its own frame; (None, why) when it has no area."""
     pieces = outlines(draw)
+    if slack:
+        pieces = [(grown(o, -slack), [grown(h, -slack) for h in hs]) for o, hs in pieces]
     if not pieces:
         return None, "nothing to cut: draw something blue"
     d, cell, mode = max(draw["depth"], size * 1e-5), draw["axes"]["cell"], draw["mode"]
@@ -1232,10 +1260,15 @@ class Session:
         """The thickness of the part under the drawing."""
         self.wall = 0.0
         if self.part.closed and self.pieces:
-            pts = [q for o, _h in self.pieces for q in o[:: max(1, len(o) // 6)]]
-            mid = sum(pts, Vector((0, 0))) / len(pts)
-            got = [self.part.wall(self.world(mid.lerp(q, 0.9)), self.face.normal) for q in pts]
-            self.wall = max(got, default=0.0)
+            pts = []
+            for o, _h in self.pieces:
+                mid = sum(o, Vector((0, 0))) / len(o)
+                pts += [mid, *(mid.lerp(q, 0.9) for q in o[:: max(1, len(o) // 6)])]
+            xy = np.array([(q.x, q.y) for q in pts])
+            on = np.zeros(len(pts), bool)
+            for r in self.face.rings:                   # beside the face (a round rim) it says nothing about the thickness here
+                on ^= _within(r, xy)
+            self.wall = max((self.part.wall(self.world(q), self.face.normal) for q, k in zip(pts, on) if k), default=0.0)
 
     def pull_to(self, x, y, ev):
         """The depth for a mouse position: along the normal as it runs on screen."""

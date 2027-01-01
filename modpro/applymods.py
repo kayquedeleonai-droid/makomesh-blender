@@ -143,7 +143,23 @@ def bake_history(context, obj):
     for n in held:
         obj.modifiers[n].show_viewport = False
     try:
-        applied, kept, _notes = apply_upto(context, obj)
+        ev = obj.evaluated_get(context.evaluated_depsgraph_get())
+        if not len(ev.data.polygons) and len(obj.data.polygons):
+            return None, []                             # a broken cut: never bake an empty part
+        mine = cut_mods(obj)
+        cutters, groups = [c for _m, c, _o in mine], [m.node_group for m in obj.modifiers if m.type == 'NODES']
+        me = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=context.evaluated_depsgraph_get())
+        prepare(context, obj, [])                       # in one go: applying one after the other makes all the rest again each time
+        old, obj.data = obj.data, me
+        if old.users == 0:
+            name = old.name
+            bpy.data.meshes.remove(old)
+            me.name = name
+        applied = [m.name for m in obj.modifiers if m.show_viewport]
+        for n in applied:
+            obj.modifiers.remove(obj.modifiers[n])
+        _cleanup(context, obj, cutters, groups)
+        kept = [m.name for m in obj.modifiers]
     finally:
         for n in held:
             if obj.modifiers.get(n) is not None:

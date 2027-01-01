@@ -2192,6 +2192,9 @@ class MODPRO_OT_hist(bpy.types.Operator):
             from . import applymods
             n = len(h.steps)
             done, kept = applymods.bake_history(context, obj)
+            if done is None:
+                self.report({'WARNING'}, "A cut erased this part: nothing baked. Turn the last steps off to find it")
+                return {'CANCELLED'}
             msg = f"Baked into the mesh: {n} step{'s' if n != 1 else ''}, {len(done)} modifier{'s' if len(done) != 1 else ''}"
             if kept:
                 msg += f" · kept {', '.join(kept[:3])}{'…' if len(kept) > 3 else ''}"

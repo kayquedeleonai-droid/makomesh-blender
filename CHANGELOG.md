@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.93.1
+
+- Copies around a middle that touch or overlap are cut cleanly. Before, some counts erased the part.
+- A cut that fails is made again with a safer method by itself, so a part or a sheet with many cuts stays whole. Delete History never bakes an empty part.
+- **Face Grid:** a flat face with a rounded rim counts as flat again (whole cells, round grid), and a shallow recess near such a rim no longer goes through.
+- **Raised stencils** stand on the part: no more floating pieces.
+- **Panel Line:** points behind the part are no longer picked, so a line can be drawn all the way round.
+- **Delete History** is much faster on parts with many cuts.
+
 ## 0.93.0
 
 - **Face Grid, round grid:** press **R** for slices and rings around the middle of the face, or around a round hole beside the mouse. What you draw comes round: holes, pockets, triangles, teeth, notches in the rim. The arrow keys change how many, and **Around** does it later in the History. Drag all the way round for a full ring.

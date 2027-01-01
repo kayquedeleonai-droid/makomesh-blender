@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-theme="light" class="print">
-<head><meta charset="utf-8"><title>Mako Mesh 0.93.0 · User Manual</title>
+<head><meta charset="utf-8"><title>Mako Mesh 0.93.1 · User Manual</title>
 <link rel="stylesheet" href="assets/manual.css">
 <style>
 html.print .cover{background:#0a0d13;color:#e8eef6;-webkit-print-color-adjust:exact;print-color-adjust:exact;
@@ -21,7 +21,7 @@ html.print .cover .cv-sign{color:#4fb3ff;font-size:13pt;font-weight:600;letter-s
   <div class="cv-rule"></div>
   <h1>User Manual</h1>
   <p class="cv-tag">Model faster. Edit anything.</p>
-  <p class="cv-meta">Version 0.93.0 · Blender 4.5.0+ · tested on Blender 5.3.1 · January 2027</p>
+  <p class="cv-meta">Version 0.93.1 · Blender 4.5.0+ · tested on Blender 5.3.1 · January 2027</p>
   <div class="cv-sign">Modeling faster.</div>
 </section>
 <section class="ptoc"><h2>Contents</h2><ol><li><a href="#p-index">Mako Mesh Manual</a></li><li><a href="#p-getting-started">Getting Started</a></li><li><a href="#p-create">Create</a></li><li><a href="#p-curves-deform">Curves &amp; Deform</a></li><li><a href="#p-cuts">Cuts</a></li><li><a href="#p-finish">Hard S: details &amp; bevels</a></li><li><a href="#p-smart-inset">Smart Inset</a></li><li><a href="#p-edit-mode">Edit Mode Tools</a></li><li><a href="#p-history">History</a></li><li><a href="#p-scatter">Scatter</a></li><li><a href="#p-retopo">Retopo</a></li><li><a href="#p-measure-pivot">Measure, Pivot &amp; Align</a></li><li><a href="#p-export-qc">Export &amp; Studio QC</a></li><li><a href="#p-bake-uv">Bake &amp; UV</a></li><li><a href="#p-workflow">Palette, Shortcuts, Profiles &amp; Favorites</a></li><li><a href="#p-preferences">Preferences</a></li><li><a href="#p-keymaps">Keymaps</a></li><li><a href="#p-more-modules">Display, Library &amp; Extra Modules</a></li><li><a href="#p-troubleshooting">Troubleshooting &amp; FAQ</a></li><li><a href="#p-changelog">Changelog</a></li><li><a href="#p-license">License &amp; Credits</a></li></ol></section>
@@ -3394,7 +3394,15 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 </section>
 
 <aside class="co co-note"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 11v5.5 M12 7.6v.1"/></svg><b>Where is it?</b></div><p><strong>Contact Us</strong> is in <em>Display › Help</em>, <strong>Send Feedback</strong> in the About card (click the <strong>MAKO Mesh</strong> wordmark), and both in the command palette (“feedback”).</p></aside></article>
-<article class="pp" id="p-changelog"><h1 class="ph">Changelog</h1><section class="rel" id="v0-93-0"><h2 id="0-93-0"><a class="anchor" href="#0-93-0" aria-hidden="true">#</a><span class="ver">0.93.0</span></h2><ul>
+<article class="pp" id="p-changelog"><h1 class="ph">Changelog</h1><section class="rel" id="v0-93-1"><h2 id="0-93-1"><a class="anchor" href="#0-93-1" aria-hidden="true">#</a><span class="ver">0.93.1</span></h2><ul>
+<li>Copies around a middle that touch or overlap are cut cleanly. Before, some counts erased the part.</li>
+<li>A cut that fails is made again with a safer method by itself, so a part or a sheet with many cuts stays whole. Delete History never bakes an empty part.</li>
+<li><strong>Face Grid:</strong> a flat face with a rounded rim counts as flat again (whole cells, round grid), and a shallow recess near such a rim no longer goes through.</li>
+<li><strong>Raised stencils</strong> stand on the part: no more floating pieces.</li>
+<li><strong>Panel Line:</strong> points behind the part are no longer picked, so a line can be drawn all the way round.</li>
+<li><strong>Delete History</strong> is much faster on parts with many cuts.</li>
+</ul></section>
+<section class="rel" id="v0-93-0"><h2 id="0-93-0"><a class="anchor" href="#0-93-0" aria-hidden="true">#</a><span class="ver">0.93.0</span></h2><ul>
 <li><strong>Face Grid, round grid:</strong> press <strong>R</strong> for slices and rings around the middle of the face, or around a round hole beside the mouse. What you draw comes round: holes, pockets, triangles, teeth, notches in the rim. The arrow keys change how many, and <strong>Around</strong> does it later in the History. Drag all the way round for a full ring.</li>
 <li>Corners cut flat or rounded now work on arcs too.</li>
 <li><strong>Panel Line, Rivet Line and Hatch</strong> are cut while you draw. Lines start with small soft corners and round ends, and a tight bend no longer leaves broken geometry.</li>

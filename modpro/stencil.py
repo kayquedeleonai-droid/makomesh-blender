@@ -421,7 +421,44 @@ def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=0.0):
         L(boo.outputs["Intersecting Edges"], sm.inputs["Selection"])
         sm.inputs["Shade Smooth"].default_value = False
         return sm.outputs[0]
-    out = crisp(first)
+    def safe(boo):
+        """A result that lost most of the part is a solver that gave up (a cut that just touches another): made again with
+        the slower solver. That one only runs when it is needed."""
+        if solver == 'EXACT':
+            return crisp(boo)
+        def area(sock):
+            f, st = n.new('GeometryNodeInputMeshFaceArea'), n.new('GeometryNodeAttributeStatistic')
+            st.data_type, st.domain = 'FLOAT', 'FACE'
+            L(sock, st.inputs["Geometry"])
+            L(f.outputs[0], next(x for x in st.inputs if x.name == "Attribute" and x.enabled))
+            return next(x for x in st.outputs if x.name == "Sum" and x.enabled)
+        part = next(iter(boo.inputs[0].links), None) or boo.inputs[1].links[-1 if boo.operation != 'UNION' else 0]
+        body = part.from_socket if boo.inputs[0].links else None
+        if body is None:                                # a union has one list: the part is the link that is not the cutter
+            body = next((ln.from_socket for ln in boo.inputs[1].links if ln.from_node is not src_node and ln.from_node.bl_idname != 'GeometryNodeSeparateGeometry'), None)
+        if body is None:
+            return crisp(boo)
+        b2 = n.new('GeometryNodeMeshBoolean')
+        b2.name = boo.name + " Safe"
+        b2.operation, b2.solver = boo.operation, 'EXACT'
+        for i in (0, 1):
+            for ln in list(boo.inputs[i].links):
+                L(ln.from_socket, b2.inputs[i])
+        less, half = n.new('FunctionNodeCompare'), n.new('ShaderNodeMath')
+        less.data_type, less.operation = 'FLOAT', 'LESS_THAN'
+        half.operation = 'MULTIPLY'
+        half.inputs[1].default_value = 0.6
+        L(area(body), half.inputs[0])
+        L(area(boo.outputs["Mesh"]), _ab(less)[0])
+        L(half.outputs[0], _ab(less)[1])
+        sw = n.new('GeometryNodeSwitch')
+        sw.input_type = 'GEOMETRY'
+        L(less.outputs[0], next(x for x in sw.inputs if x.name == "Switch" and x.enabled))
+        L(crisp(boo), next(x for x in sw.inputs if x.name == "False" and x.enabled))
+        L(crisp(b2), next(x for x in sw.inputs if x.name == "True" and x.enabled))
+        return next(x for x in sw.outputs if x.enabled)
+    src_node = src.node
+    out = safe(first)
     if adds:
         u = n.new('GeometryNodeMeshBoolean')
         u.name = "Add"
@@ -429,7 +466,7 @@ def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=0.0):
         L(out, u.inputs[1])
         for k in range(cuts, cuts + adds):
             L(operand(k), u.inputs[1])
-        out = crisp(u)
+        out = safe(u)
     if open_:
         for key in (DEEP, SLAB):
             deep = n.new('GeometryNodeInputNamedAttribute')
