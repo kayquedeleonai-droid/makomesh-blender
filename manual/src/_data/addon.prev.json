@@ -3,7 +3,7 @@
  "manifest": {
   "schema_version": "1.0.0",
   "id": "modpro",
-  "version": "0.92.0",
+  "version": "0.93.0",
   "name": "Mako Mesh",
   "tagline": "Hard-surface modeling with procedural parts and editable history",
   "maintainer": "Kayque Deleon <kayquedeleonai@gmail.com>",
@@ -2631,6 +2631,28 @@
        "icon_name": "face_grid_edit",
        "icon_path": "M20.500 11V3.500h-17v17H11 M9.170 3.500v17 M3.500 9.170h17 M13.500 20.500l0.600 -2.900l5.100 -5.100l2.300 2.300l-5.100 5.100Z",
        "desc": "Open a Grid Cut again"
+      },
+      {
+       "text": "Seam Line",
+       "idname": "modpro.panel_line_draw",
+       "props": {
+        "seam": "True"
+       },
+       "icon": "panel_seam",
+       "icon_name": "panel_seam",
+       "icon_path": "M3 5.500h7.300v13H3Z M13.700 5.500H21v13h-7.300Z M12 3v18",
+       "desc": "A hairline between two plates"
+      },
+      {
+       "text": "Edit Line Points",
+       "idname": "modpro.panel_line_draw",
+       "props": {
+        "edit": "True"
+       },
+       "icon": "panel_line_edit",
+       "icon_name": "panel_line_edit",
+       "icon_path": "M3 18L9.500 8.500L14.500 13L20.500 5 M1.700 18a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M8.200 8.500a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M19.200 5a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M14.500 13V21L16.700 18.900L20 18.800Z",
+       "desc": "Move a panel line's points"
       },
       {
        "text": "Stencils",
@@ -7278,6 +7300,28 @@
        "desc": "Open a Grid Cut again"
       },
       {
+       "text": "Seam Line",
+       "idname": "modpro.panel_line_draw",
+       "props": {
+        "seam": "True"
+       },
+       "icon": "panel_seam",
+       "icon_name": "panel_seam",
+       "icon_path": "M3 5.500h7.300v13H3Z M13.700 5.500H21v13h-7.300Z M12 3v18",
+       "desc": "A hairline between two plates"
+      },
+      {
+       "text": "Edit Line Points",
+       "idname": "modpro.panel_line_draw",
+       "props": {
+        "edit": "True"
+       },
+       "icon": "panel_line_edit",
+       "icon_name": "panel_line_edit",
+       "icon_path": "M3 18L9.500 8.500L14.500 13L20.500 5 M1.700 18a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M8.200 8.500a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M19.200 5a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M14.500 13V21L16.700 18.900L20 18.800Z",
+       "desc": "Move a panel line's points"
+      },
+      {
        "text": "Stencils",
        "idname": "modpro.stencil_library",
        "props": {},
@@ -10735,7 +10779,19 @@
        "icon": "panel_line",
        "icon_name": "Panel Line",
        "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21",
-       "desc": "Click points on the part: the line becomes a fine crease that follows its curves. Move the points later in Edit Mode"
+       "desc": "Click points on the part: the groove is cut while you draw. Drag a point to move it, click on the line to put one in"
+      },
+      {
+       "text": "Seam Line",
+       "orig": "Seam Line",
+       "idname": "modpro.panel_line_draw",
+       "props": {
+        "seam": "True"
+       },
+       "icon": "panel_seam",
+       "icon_name": "panel_seam",
+       "icon_path": "M3 5.500h7.300v13H3Z M13.700 5.500H21v13h-7.300Z M12 3v18",
+       "desc": "Click points on the part: a hairline gap, like two plates side by side. Width, depth and edges in its balloon"
       },
       {
        "text": "Rivet Line",
@@ -10760,6 +10816,18 @@
        "icon_name": "panel_hatch",
        "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M8.5 8H15.5A1.5 1.5 0 0 1 17 9.5V14.5A1.5 1.5 0 0 1 15.5 16H8.5A1.5 1.5 0 0 1 7 14.5V9.5A1.5 1.5 0 0 1 8.5 8Z M10.5 12h3",
        "desc": "Click the corners of a panel on the part: a deep, straight gap sets it apart"
+      },
+      {
+       "text": "Edit Line Points",
+       "orig": "Edit Line Points",
+       "idname": "modpro.panel_line_draw",
+       "props": {
+        "edit": "True"
+       },
+       "icon": "panel_line_edit",
+       "icon_name": "panel_line_edit",
+       "icon_path": "M3 18L9.500 8.500L14.500 13L20.500 5 M1.700 18a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M8.200 8.500a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M19.200 5a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M14.500 13V21L16.700 18.900L20 18.800Z",
+       "desc": "Open a panel line again: drag its points on the part, put points in, take them out. The groove follows"
       },
       {
        "text": "Curve to Panel",
@@ -11498,7 +11566,19 @@
        "icon": "panel_line",
        "icon_name": "Panel Line",
        "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21",
-       "desc": "Click points on the part: the line becomes a fine crease that follows its curves. Move the points later in Edit Mode"
+       "desc": "Click points on the part: the groove is cut while you draw. Drag a point to move it, click on the line to put one in"
+      },
+      {
+       "text": "Seam Line",
+       "orig": "Seam Line",
+       "idname": "modpro.panel_line_draw",
+       "props": {
+        "seam": "True"
+       },
+       "icon": "panel_seam",
+       "icon_name": "panel_seam",
+       "icon_path": "M3 5.500h7.300v13H3Z M13.700 5.500H21v13h-7.300Z M12 3v18",
+       "desc": "Click points on the part: a hairline gap, like two plates side by side. Width, depth and edges in its balloon"
       },
       {
        "text": "Rivet Line",
@@ -11523,6 +11603,18 @@
        "icon_name": "panel_hatch",
        "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M8.5 8H15.5A1.5 1.5 0 0 1 17 9.5V14.5A1.5 1.5 0 0 1 15.5 16H8.5A1.5 1.5 0 0 1 7 14.5V9.5A1.5 1.5 0 0 1 8.5 8Z M10.5 12h3",
        "desc": "Click the corners of a panel on the part: a deep, straight gap sets it apart"
+      },
+      {
+       "text": "Edit Line Points",
+       "orig": "Edit Line Points",
+       "idname": "modpro.panel_line_draw",
+       "props": {
+        "edit": "True"
+       },
+       "icon": "panel_line_edit",
+       "icon_name": "panel_line_edit",
+       "icon_path": "M3 18L9.500 8.500L14.500 13L20.500 5 M1.700 18a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M8.200 8.500a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M19.200 5a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M14.500 13V21L16.700 18.900L20 18.800Z",
+       "desc": "Open a panel line again: drag its points on the part, put points in, take them out. The groove follows"
       },
       {
        "text": "Curve to Panel",
@@ -16777,7 +16869,7 @@
   },
   "modpro.panel_line_draw": {
    "label": "Draw Panel Line",
-   "desc": "Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows\nthe curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / \u2212 width,\nBackspace undoes a point, Enter or right click finishes, Esc cancels"
+   "desc": "Draw a panel line on the part: click points on its surface, the groove is cut while you draw. Drag a point to move it, click\non the line to put one in, right click on one to take it out. C closes it, H makes it a hatch, R adds rivets"
   },
   "modpro.panel_line_from_curve": {
    "label": "Panel Line from Curve",
@@ -18043,6 +18135,20 @@
    "modpro.face_grid|edit=True",
    "face_grid_edit",
    "Open a Grid Cut again"
+  ],
+  [
+   "acabamento",
+   "Seam Line",
+   "modpro.panel_line_draw|seam=True",
+   "panel_seam",
+   "A hairline between two plates"
+  ],
+  [
+   "acabamento",
+   "Edit Line Points",
+   "modpro.panel_line_draw|edit=True",
+   "panel_line_edit",
+   "Move a panel line's points"
   ],
   [
    "acabamento",

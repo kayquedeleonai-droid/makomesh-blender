@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.92.1</span>
+  <span class="ver">v0.93.0</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -65,7 +65,7 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M14.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M8.6 15.4L18 3 M15.4 15.4L6 3"/></svg><span>Mako Mesh 0.92.1 · Blender 4.5.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M14.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M8.6 15.4L18 3 M15.4 15.4L6 3"/></svg><span>Mako Mesh 0.93.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Cuts</h1>
     <p class="lede">Draw a cutter right on the surface, cut a hole in one stroke, keep every cutter live — then clean the result and turn it into quads.</p>
   </div>
@@ -356,11 +356,75 @@
 <h2 id="panel-lines-text-and-logos"><a class="anchor" href="#panel-lines-text-and-logos" aria-hidden="true">#</a>Panel lines, text and logos</h2>
 <section class="tool" id="tool-panel_line_draw" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_draw">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21"/></svg></span><div class="tt"><h3 id="panel-line"><a class="anchor" href="#panel-line" aria-hidden="true">#</a>Panel Line</h3><p class="where">Hard S tab</p></div></header>
-<p class="what">Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows the curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / − width, Backspace undoes a point, Enter or right click finishes, Esc cancels</p>
-<h4>Keys while drawing</h4>
-<p>Click points on the part's surface. <span class="kc"><kbd>C</kbd></span> closes the line, <span class="kc"><kbd>H</kbd></span> turns a closed line into a hatch, <span class="kc"><kbd>R</kbd></span> adds rivets, <span class="kc"><kbd>+</kbd></span> / <span class="kc"><kbd>-</kbd></span> change the width, <span class="kc"><kbd>Backspace</kbd></span> removes the last point.</p>
-<p><strong>Rivet Line</strong> and <strong>Hatch</strong> start the same tool with rivets or hatching on. <strong>Curve to Panel</strong> presses a selected curve onto the active part as a panel line.</p>
+<p class="what">Draw a panel line on the part: click points on its surface, the groove is cut while you draw. Drag a point to move it, click on the line to put one in, right click on one to take it out. C closes it, H makes it a hatch, R adds rivets</p>
+<p>Click points on the part's surface: the groove is cut while you draw, and it follows curves and runs over hard edges.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a point</td>
+<td>Move it</td>
+</tr>
+<tr>
+<td>Click on the line</td>
+<td>Put a point in</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>RMB</kbd></span> or <span class="kc"><kbd>X</kbd></span> on a point</td>
+<td>Take it out</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Shift</kbd></span></td>
+<td>Steps of 15°</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>C</kbd></span>, or a click on the first point</td>
+<td>Close the line</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd><kbd>Wheel</kbd></span></td>
+<td>Radius of the corners, down to sharp</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>+</kbd></span> / <span class="kc"><kbd>-</kbd></span></td>
+<td>Width</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>G</kbd></span></td>
+<td>A hairline seam, like two plates side by side; again: back to a groove</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>P</kbd></span></td>
+<td>Round, V or square</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>H</kbd></span> / <span class="kc"><kbd>R</kbd></span></td>
+<td>Hatch / rivets</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Enter</kbd></span> / <span class="kc"><kbd>Esc</kbd></span></td>
+<td>Done / cancel</td>
+</tr>
+</tbody>
+</table></div>
+<p>Its balloon has <strong>Width</strong>, <strong>Depth</strong>, <strong>Corners</strong>, <strong>Edge</strong> (crisp to soft) and <strong>Shape</strong>: all of them live.</p>
 </section>
+
+<section class="tool" id="tool-panel_line_draw|seam=True" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.panel_line_draw|seam=True">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M14.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M8.6 15.4L18 3 M15.4 15.4L6 3"/></svg></span><div class="tt"><h3 id="modpro-panel-line-draw-seam-true"><a class="anchor" href="#modpro-panel-line-draw-seam-true" aria-hidden="true">#</a>modpro.panel_line_draw|seam=True</h3><p class="where"></p></div></header>
+<p>The same tool, starting with the hairline: narrow and deep, with straight walls and crisp edges.</p>
+</section>
+
+<section class="tool" id="tool-panel_line_draw|edit=True" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.panel_line_draw|edit=True">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M14.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M8.6 15.4L18 3 M15.4 15.4L6 3"/></svg></span><div class="tt"><h3 id="modpro-panel-line-draw-edit-true"><a class="anchor" href="#modpro-panel-line-draw-edit-true" aria-hidden="true">#</a>modpro.panel_line_draw|edit=True</h3><p class="where"></p></div></header>
+<p>Opens a finished line again, with the keys above. Pick the line, or the part: then it is the newest one on it.</p>
+</section>
+<p><strong>Rivet Line</strong> and <strong>Hatch</strong> start the same tool with rivets or a hatch on. <strong>Curve to Panel</strong> presses a selected curve onto the active part as a panel line.</p>
 <p><strong>Emboss</strong>, <strong>Engrave</strong> and <strong>Emboss Logo</strong> raise or sink text or a logo on the part:</p>
 <div class="tgrid">
 <h4 class="tg-h">Text &amp; logo</h4>
@@ -441,7 +505,7 @@
   </div>
   <nav class="pn"><a class="prev" href="curves-deform.html"><span>Previous</span>Curves &amp; Deform</a><a class="next" href="finish.html"><span>Next</span>Hard S: details &amp; bevels</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.92.1 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.93.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
     <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>

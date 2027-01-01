@@ -314,6 +314,13 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.93.0": ("Round grid, and panel lines cut while you draw", [
+        "Face Grid: R turns the grid round, with slices and rings. What you draw comes round the middle: holes, squares, teeth.",
+        "The arrow keys change how many; Around does the same in the History.",
+        "Panel Line, Rivet Line and Hatch are cut while you draw, with small soft corners and round ends.",
+        "Lines run over hard edges, Seam Line is a hairline between two plates, and the balloon sets corners and edges.",
+        "Drag a point to move it, click on the line to put one in, right click takes it out. Edit Line Points opens a line again.",
+    ]),
     "0.92.1": ("Delete History bakes everything you see", [
         "Delete History and Bake up to Here put cuts, stencils and modifiers into the mesh. Before, the cuts came back.",
         "Face Grid: I turns a drawing in or out.",

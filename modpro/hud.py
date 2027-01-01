@@ -256,6 +256,19 @@ def content(context, include_step=True):
             rows += srows
             title = st_
             color = SECTIONS["criar"][2]
+    pl = obj.modpro_pline if obj.type == 'CURVE' else None
+    if pl is not None and pl.target is not None:   # a panel line: its groove, corners and edges
+        hatch = pl.hatch and pl.closed
+        rows = [(pl, "width", "Width"), (pl, "hatch_depth" if hatch else "depth", "Depth"), (pl, "corner", "Corners"), (pl, "edge", "Edge")]
+        if not hatch:
+            rows.append((pl, "profile", "Shape"))
+        if not pl.groove_on:
+            rows = [(pl, "corner", "Corners")]
+        if pl.rivets:
+            rows += [(pl, "rivet_size", "Rivets"), (pl, "rivet_spacing", "Spacing")]
+        corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+        return "Hatch" if hatch else "Panel Line" if pl.groove_on else "Rivet Line", SECTIONS["acabamento"][2], rows, corners, \
+            max(max(obj.dimensions), 1e-3)
     if obj.type == 'CURVE' and obj.data.bevel_depth > 0 and feat != 'BASE':
         rows += [(obj.data, "bevel_depth", "Tube Radius"), (obj.data, "bevel_resolution", "Tube Divisions")]
         title = title or "Tube"

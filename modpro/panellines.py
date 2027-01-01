@@ -12,6 +12,7 @@ the curve's points in Edit Mode, and the groove, rivets and hatch follow. Points
 its smooth normals, so lines stay on curved surfaces.
 """
 import math
+import time
 import bpy
 import numpy as np
 import bmesh
@@ -84,6 +85,8 @@ class ModProPanelLine(bpy.types.PropertyGroup):
     step: FloatProperty(name="Detail", default=0.01, min=0.0005, soft_max=0.2, subtype='DISTANCE', update=_upd,
                         precision=4, description="Distance between the points that follow the surface")
     closed: BoolProperty(name="Closed", default=False, update=_upd)
+    edge: FloatProperty(name="Edge", default=0.5, min=0.0, max=1.0, subtype='FACTOR', update=_upd,
+                        description="How round the two edges of the groove are: 0 = crisp, 1 = soft")
     corner: FloatProperty(name="Corner Radius", default=0.0, min=0.0, soft_max=1.0, subtype='DISTANCE', update=_upd,
                           description="Round the line's corners with continuous (G2) curves, like a real access "
                                       "panel. 0 = sharp corners")
@@ -158,6 +161,103 @@ class Surface:
         return n.normalized() if n.length > 1e-9 else fallback.normalized()
 
 
+def _sides(surf):
+    """Which triangles meet at every edge (made once, when a line first runs over something that bends)."""
+    got = getattr(surf, "_sides", None)
+    if got is None:
+        got = {}
+        for t, tri in enumerate(surf.tris):
+            for k in range(3):
+                a, b = tri[k], tri[(k + 1) % 3]
+                got.setdefault((a, b) if a < b else (b, a), []).append(t)
+        surf._sides = got
+    return got
+
+
+def walk(surf, a, b):
+    """The way from a to b over the surface, straight as seen from above it: [(pos, normal, stretch)] at every edge it crosses,
+    or None. Over a hard edge the normal is halfway and the stretch keeps the groove as deep as beside it."""
+    _p, na, ta, _d = surf.bvh.find_nearest(a)
+    _p, nb, tb, _d = surf.bvh.find_nearest(b)
+    if ta is None or ta == tb:
+        return [] if ta is not None else None
+    sides, co = _sides(surf), surf.co
+    up = na + nb
+    go = b - a
+    if up.length < 0.1 or go.length < 1e-12 or (cut := go.cross(up)).length < 1e-12:
+        return None
+    cut.normalize()
+    at = a.dot(cut) + go.length * 1.7e-6                # a hair aside: never exactly through a corner of the mesh
+    facet = lambda t: (co[surf.tris[t][1]] - co[surf.tris[t][0]]).cross(co[surf.tris[t][2]] - co[surf.tris[t][0]]).normalized()     # noqa: E731
+
+    def crossings(t):
+        tri = surf.tris[t]
+        h = [co[i].dot(cut) - at for i in tri]
+        out = []
+        for k in range(3):
+            i, j, u, v = tri[k], tri[(k + 1) % 3], h[k], h[(k + 1) % 3]
+            if (u > 0) != (v > 0):
+                out.append(((i, j) if i < j else (j, i), co[i].lerp(co[j], u / (u - v))))
+        return out
+    best = None
+    for first in crossings(ta):                         # both ways round: the shorter one
+        out, t, (edge, q), ln, last = [], ta, first, (first[1] - a).length, first[1]
+        for _ in range(4000):
+            other = [x for x in sides.get(edge, ()) if x != t]
+            if len(other) != 1:
+                break
+            n1, n2 = facet(t), facet(other[0])
+            lean = n1.angle(n2, 0.0)
+            if lean > 0.3:
+                e = (co[edge[1]] - co[edge[0]]).normalized()        # the groove is mitred along the edge itself
+                e = e / max(abs(e.dot(cut)), 0.25)
+                out.append((q, (n1 + n2).normalized(), 1 / max(math.cos(lean / 2), 0.35), e))
+            else:
+                out.append((q, Vector(surf.nearest(q)[1]).normalized(), 1.0))
+            t = other[0]
+            if t == tb:
+                ln += (b - last).length
+                if best is None or ln < best[0]:
+                    best = (ln, out)
+                break
+            nxt = [c for c in crossings(t) if c[0] != edge]
+            if not nxt or best is not None and ln > best[0]:
+                break
+            edge, q = nxt[0]
+            ln, last = ln + (q - last).length, q
+    return best[1] if best is not None else None
+
+
+def along(surf, pts, closed, step):
+    """densify, but walked over the surface where it bends: [(pos, normal, stretch)]. Hard edges keep their own point."""
+    if len(pts) < 2:
+        return [(*surf.nearest(p), 1.0) for p in pts]
+    first = [(Vector(q), Vector(n)) for q, n in (surf.nearest(p) for p in pts)]
+    out = []
+    for a, b in list(zip(first, first[1:])) + ([(first[-1], first[0])] if closed else []):
+        out.append((*a, 1.0))
+        ln = (b[0] - a[0]).length
+        flat = a[1].angle(b[1], 0.0) < 0.02 and all(
+            (q - a[0].lerp(b[0], f)).length < ln * 1e-3 + 1e-9 and Vector(n).angle(a[1], 0.0) < 0.02
+            for f in (0.17, 0.33, 0.5, 0.67, 0.83) for q, n in (surf.nearest(a[0].lerp(b[0], f)),))
+        if flat or ln < 1e-9:
+            continue
+        got = walk(surf, a[0], b[0])
+        if got is None:
+            out += [(*x, 1.0) for x in densify(surf, [a[0], b[0]], False, step)[1:-1]]
+            continue
+        last = out[-1]
+        for k, x in enumerate(got):                     # where it hardly bends the points in between are not needed
+            ahead = got[k + 1] if k + 1 < len(got) else (*b, 1.0)
+            if x[2] > 1.0 or x[1].angle(last[1], 0.0) > 0.07 or ahead[1].angle(last[1], 0.0) > 0.12:
+                if (x[0] - last[0]).length > step * 0.02:
+                    out.append(x)
+                    last = x
+    if not closed:
+        out.append((*first[-1], 1.0))
+    return out
+
+
 def densify(surf, pts, closed, step):
     """The clicked points pressed onto the surface: [(pos, normal)], with more in between only where the surface bends
     away from the straight line (never closer than `step`). A straight line on a flat face stays two points."""
@@ -189,6 +289,7 @@ def densify(surf, pts, closed, step):
 
 def frames(samples, closed):
     """(pos, normal, tangent, side) per sample; side = tangent x normal (to the right of the line)."""
+    samples = [x[:2] for x in samples]
     n = len(samples)
     out = []
     for i, (p, nm) in enumerate(samples):
@@ -206,13 +307,14 @@ def frames(samples, closed):
 
 
 # ------------------------------------------------------------------ geometry
-def profile_points(kind, w, d, segments=4):
+def profile_points(kind, w, d, segments=6, edge=0.5):
     """The groove's section: [(x, height)], from the left lip over the bottom to the right lip, closed above. The lips
     are rounded a little: it is that edge that catches the light and draws the line."""
     up = max(d, w) * 0.6
     h = w / 2
-    e = min(w * 0.18, d * 0.4)                          # the lips
-    lip = [(-h - e * 0.02, up), (-h - e * 0.02, e * 0.15), (-h + e * 0.30, -e * 0.30), (-h + e, -e)]
+    e = min(w * 0.36, d * 0.8) * max(edge, 0.02)         # the lips
+    lip = [(-h - e * 0.02, up), (-h - e * 0.02, e * 0.10), (-h + e * 0.08, -e * 0.38), (-h + e * 0.38, -e * 0.78), (-h + e, -e)] \
+        if edge > 0.75 else [(-h - e * 0.02, up), (-h - e * 0.02, e * 0.15), (-h + e * 0.30, -e * 0.30), (-h + e, -e)]
     if kind == 'V':
         half = lip + [(-w * 0.03, -d * 0.97)]
         mid = [(0.0, -d)]
@@ -229,13 +331,17 @@ def profile_points(kind, w, d, segments=4):
     return half + mid + [(-x, y) for x, y in reversed(half)]
 
 
-def sweep_mesh(bm, fr, prof, closed):
+def sweep_mesh(bm, fr, prof, closed, stretch=None):
     """A closed tube of `prof` (x along side, y along normal) along the frames: mitred corners, rounded open ends."""
     n = len(fr)
     wide = max(x for x, _y in prof)
     stations = []
     for i, (p, nm, t, side) in enumerate(fr):
         k = 1.0
+        if stretch and len(stretch[i]) > 3:             # over a hard edge: mitred along it, and as deep as beside it
+            e = stretch[i][3]
+            stations.append((p, nm, e if e.dot(side) > 0 else -e, 1.0, stretch[i][2]))
+            continue
         if closed or 0 < i < n - 1:                     # a corner is as wide as the straight parts
             go = fr[(i + 1) % n][0] - p
             k = 1.0 / max(abs(go.normalized().dot(t)), 0.4) if go.length > 1e-12 else 1.0
@@ -243,10 +349,10 @@ def sweep_mesh(bm, fr, prof, closed):
     if not closed and n > 1:
         def end(f, way):
             p, nm, t, side = f
-            return [(p + t * way * wide * s, nm, side, math.sqrt(max(1 - s * s, 0.0)) or 0.05, 1.0 - 0.9 * s * s * s)
-                    for s in (0.45, 0.8, 0.985)]
+            turns = [math.pi / 2 * k / 7 for k in range(1, 7)] + [math.pi / 2 * 0.985]
+            return [(p + t * way * wide * math.sin(a), nm, side, math.cos(a), max(1.0 - math.sin(a) ** 4, 0.06)) for a in turns]
         stations = end(fr[0], -1)[::-1] + stations + end(fr[-1], 1)
-    rings = [[bm.verts.new(p + side * x * k + nm * (y if y > 0 else y * deep)) for x, y in prof]
+    rings = [[bm.verts.new(p + side * x * k + nm * (y * max(deep, 1.0) if y > 0 else y * deep)) for x, y in prof]
              for p, nm, side, k, deep in stations]
     m = len(prof)
     count = len(rings) if closed else len(rings) - 1
@@ -367,7 +473,7 @@ def _helper(curve, name, target, cutter=True):
     return o
 
 
-def round_corners(pts, radius, closed, segments=10):
+def round_corners(pts, radius, closed, segments=14, sharpest=None):
     """Round every corner of a 3D polyline with a continuous (G2) curve: a superellipse that eases out of the
     straight sides. Open lines keep their two end points. The radius shrinks where a side is too short."""
     import math
@@ -390,7 +496,7 @@ def round_corners(pts, radius, closed, segments=10):
         a.normalize()
         b.normalize()
         ang = a.angle(b)
-        if ang < 1e-3 or abs(ang - math.pi) < 1e-3:
+        if ang < 1e-3 or abs(ang - math.pi) < 1e-3 or sharpest is not None and ang > sharpest:
             out.append(p1)
             continue
         t = min(radius / math.tan(ang / 2) * 1.35, la * 0.5, lb * 0.5)
@@ -432,7 +538,7 @@ def state_of(curve):
     s = curve.modpro_pline
     return (tuple(tuple(round(x, 7) for x in p) for p in control_points(curve)),
             tuple(getattr(s, k) for k in ("width", "depth", "profile", "hatch", "hatch_depth", "rivets", "rivet_size", "rivet_spacing",
-                                          "rivet_offset", "rivet_sides", "rivet_style", "step", "closed", "corner", "groove_on")),
+                                          "rivet_offset", "rivet_sides", "rivet_style", "step", "closed", "corner", "groove_on", "edge")),
             s.target.name if s.target else "")
 
 
@@ -445,11 +551,15 @@ def rebuild(context, curve):
     pts = control_points(curve)
     if len(pts) < 2:
         return
+    loop = s.closed and len(pts) >= 3
+    least = s.width * 1.3                               # a tighter bend would fold the groove's inner side over itself
     if s.corner > 0:
-        pts = round_corners(pts, s.corner, s.closed and len(pts) >= 3)
+        pts = round_corners(pts, max(s.corner, least), loop)
+    else:                                               # sharp corners stay sharp, but a hairpin has no room for a mitre
+        pts = round_corners(pts, least, loop, sharpest=math.radians(50))
     surf = surface_of(context, target)
     closed = s.closed and len(pts) >= 3
-    samples = densify(surf, pts, closed, s.step)
+    samples = along(surf, pts, closed, s.step)
     fr = frames(samples, closed)
     hatch = s.hatch and closed
     # the groove (a hatch is a panel with a deep, straight gap around it: it stays in the part)
@@ -462,7 +572,7 @@ def rebuild(context, curve):
                 s.groove.data.materials.append(target.data.materials[0])
         bm = bmesh.new()
         deep = s.hatch_depth if hatch else s.depth
-        sweep_mesh(bm, fr, profile_points('SQUARE' if hatch else s.profile, s.width, deep), closed)
+        sweep_mesh(bm, fr, profile_points('SQUARE' if hatch else s.profile, s.width, deep, edge=s.edge), closed, samples)
         for f in bm.faces:
             f.smooth = True
         _write(s.groove, bm)
@@ -532,6 +642,21 @@ def remove_line(curve):
         if o is not None:
             bpy.data.objects.remove(o)
     bpy.data.objects.remove(curve)
+    if t is not None:
+        from . import stencil as ST
+        ST.tidy_normals(t)
+
+
+def let_go(curve):
+    """The groove was baked: the line goes, its rivets stay as a plain object."""
+    s = curve.modpro_pline
+    _pending.discard(curve.name)
+    if s.rivets_obj is not None and "modpro_pline_owner" in s.rivets_obj:
+        del s.rivets_obj["modpro_pline_owner"]
+    for o in (s.groove,):
+        if o is not None:
+            bpy.data.objects.remove(o)
+    bpy.data.objects.remove(curve)
 
 
 def defaults_for(target):
@@ -539,6 +664,32 @@ def defaults_for(target):
     w = round(size * 0.004, 5)
     return dict(width=w, depth=w * 0.8, rivet_size=w * 0.8, rivet_spacing=w * 5, rivet_offset=w * 1.8,
                 step=size * 0.006, hatch_depth=size * 0.02)
+
+
+def seam_for(target):
+    """A hairline between two plates that sit side by side: narrow, deep, straight walls, crisp edges."""
+    size = max(target.dimensions) if max(target.dimensions) > 0 else 1.0
+    return dict(width=round(size * 0.001, 6), depth=round(size * 0.005, 6), profile=2, edge=0.3)
+
+
+def soft_corner(pts, closed, width):
+    """The corner radius a new line starts with: a line looks machined with soft corners."""
+    sides = [(pts[i] - pts[i - 1]).length for i in range(0 if closed else 1, len(pts))]
+    if closed:
+        return round(max(min(sides) * 0.18, width * 1.5), 5)
+    return round(max(min(width * 2.5, min(sides) * 0.4), width * 1.3), 5)       # an open line: small, just not a spike
+
+
+def set_points(curve, pts, closed):
+    """The line runs through these points now (the part's space)."""
+    cd = curve.data
+    if len(cd.splines) != 1 or cd.splines[0].type != 'POLY' or len(cd.splines[0].points) != len(pts):
+        cd.splines.clear()
+        cd.splines.new('POLY').points.add(len(pts) - 1)
+    for p, q in zip(cd.splines[0].points, pts):
+        p.co = (q.x, q.y, q.z, 1.0)
+    cd.splines[0].use_cyclic_u = closed and len(pts) >= 3
+    curve.modpro_pline["closed"] = closed
 
 
 def make_panel_line(context, target, pts_local, closed=False, hatch=False, rivets=False, **settings):
@@ -566,9 +717,8 @@ def make_panel_line(context, target, pts_local, closed=False, hatch=False, rivet
         s[k] = v
     s["closed"] = closed
     s["hatch"] = hatch and closed
-    if closed and "corner" not in settings:
-        side = min((pts_local[i] - pts_local[i - 1]).length for i in range(len(pts_local)))
-        s["corner"] = round(side * 0.18, 5)       # a closed panel looks machined with soft G2 corners
+    if "corner" not in settings:
+        s["corner"] = soft_corner(pts_local, closed, s.width)
     s["rivets"] = rivets
     s["target"] = target
     rebuild(context, curve)
@@ -615,158 +765,399 @@ def _on_depsgraph(scene, depsgraph):
 
 
 # ------------------------------------------------------------------ drawing tool
-_draw = {"handle": None, "pts": [], "closed": False, "hover": None}
+class Line:
+    """Drawing a line, or editing one: points that can be dragged, put in and taken out, with the groove cut all the while.
+    Plain events in (handle), so tests can drive it. Answers RUN, PASS, DONE or CANCEL."""
+
+    SLOW = 0.12                                         # seconds: a heavier part is cut when the button is let go
+
+    def __init__(self, context, target, region=None, rv3d=None, curve=None, hatch=False, rivets=False, seam=False):
+        self.target, self.region, self.rv3d, self.curve = target, region, rv3d, curve
+        self.surf = surface_of(context, target)
+        self.mw = target.matrix_world.copy()
+        self.inv = self.mw.inverted()
+        self.edit = curve is not None
+        self.mouse = Vector((0, 0))
+        self.hover = None                               # the surface under the mouse
+        self.near = self.seg = self.drag = None         # the point under the mouse; the side of the line; the point in hand
+        self.moved = False
+        self.cost, self.due, self.note = 0.0, False, ""
+        if self.edit:
+            s = curve.modpro_pline
+            self.pts, self.closed = control_points(curve), s.closed
+            self.before = ([p.copy() for p in self.pts], {k: getattr(s, k) for k in ("closed", "hatch", "rivets", "width", "depth", "corner", "edge")}, s["profile"] if "profile" in s else 0)
+            self.hatch, self.rivets, self.width, self.depth, self.corner = s.hatch, s.rivets, s.width, s.depth, s.corner
+        else:
+            d = defaults_for(target)
+            self.pts, self.closed, self.hatch, self.rivets = [], hatch, hatch, rivets
+            self.width, self.depth, self.corner = d["width"], d["depth"], None
+        self.edge = self.curve.modpro_pline.edge if self.edit else 0.5
+        self.profile = [k for k, _n, _d in PROFILES].index(self.curve.modpro_pline.profile) if self.edit else 0
+        if seam:
+            self.seam()
+        self.only = rivets and not hatch and not self.edit          # Rivet Line: a row of rivets, no groove behind it
+
+    # ---- view
+    def ray(self, x, y):
+        co = Vector((x, y))
+        return view3d_utils.region_2d_to_origin_3d(self.region, self.rv3d, co), view3d_utils.region_2d_to_vector_3d(self.region, self.rv3d, co)
+
+    def to2d(self, w):
+        return view3d_utils.location_3d_to_region_2d(self.region, self.rv3d, w)
+
+    def hit(self, x, y):
+        o, d = self.ray(x, y)
+        return self.surf.ray(self.inv @ o, (self.inv.to_3x3() @ d).normalized())[0]
+
+    def point_at(self, reach=13):
+        best = None
+        for i, p in enumerate(self.pts):
+            q = self.to2d(self.mw @ p)
+            if q is not None and (q - self.mouse).length < reach:
+                best, reach = i, (q - self.mouse).length
+        return best
+
+    def side_at(self, reach=9):
+        """The side of the line under the mouse: a click there puts a point in."""
+        n, best = len(self.pts), None
+        for i in range(n if self.closed and n > 2 else n - 1):
+            a, b = self.to2d(self.mw @ self.pts[i]), self.to2d(self.mw @ self.pts[(i + 1) % n])
+            if a is None or b is None or (b - a).length < 1e-6:
+                continue
+            t = min(max((self.mouse - a).dot(b - a) / (b - a).length_squared, 0), 1)
+            far = (a.lerp(b, t) - self.mouse).length
+            if far < reach:
+                best, reach = i, far
+        return best
+
+    def straight(self, q):
+        """Shift: 15 degree steps from the point before."""
+        k = self.drag if self.drag is not None else len(self.pts)
+        if k == 0 or not self.pts:
+            return q
+        a = self.pts[k - 1]
+        n = self.surf.nearest(a)[1]
+        u = Vector((1, 0, 0)) - n * n.x
+        u = u.normalized() if u.length > 0.1 else (Vector((0, 1, 0)) - n * n.y).normalized()
+        v, d = n.cross(u), q - a
+        t = math.radians(15)
+        t *= round(math.atan2(d.dot(v), d.dot(u)) / t)
+        return Vector(self.surf.nearest(a + (u * math.cos(t) + v * math.sin(t)) * math.hypot(d.dot(u), d.dot(v)))[0])
+
+    # ---- the line itself
+    def update(self, context, final=True):
+        """The groove follows the points."""
+        n = len(self.pts)
+        if n < 2:
+            self.drop()
+            return
+        if not final and self.cost > self.SLOW:
+            self.due = True
+            return
+        t = time.perf_counter()
+        corner = self.corner if self.corner is not None else soft_corner(self.pts, self.closed and n > 2, self.width)
+        if self.curve is None:
+            d = defaults_for(self.target)
+            row = dict(groove_on=False, rivet_sides=3, rivet_offset=0.0, rivet_size=d["rivet_size"] * 2, rivet_spacing=d["rivet_spacing"] * 1.6) \
+                if self.only else {}
+            self.curve = make_panel_line(context, self.target, self.pts, closed=self.closed and n > 2, hatch=self.hatch, rivets=self.rivets,
+                                         width=self.width, depth=self.depth, corner=corner, edge=self.edge, profile=self.profile, **row)
+        else:
+            s = self.curve.modpro_pline
+            set_points(self.curve, self.pts, self.closed and n > 2)
+            for k, v in (("hatch", self.hatch and self.closed and n > 2), ("rivets", self.rivets), ("width", self.width), ("depth", self.depth), ("corner", corner), ("edge", self.edge), ("profile", self.profile)):
+                s[k] = v
+            rebuild(context, self.curve)
+        context.view_layer.update()
+        self.cost, self.due = time.perf_counter() - t, False
+
+    def seam(self):
+        """G: a hairline seam, two plates side by side; again: back to a groove."""
+        d, now = seam_for(self.target), defaults_for(self.target)
+        if self.profile == 2 and abs(self.width - d["width"]) < d["width"] * 0.01:
+            d = dict(width=now["width"], depth=now["depth"], profile=0, edge=0.5)
+        self.width, self.depth, self.profile, self.edge = d["width"], d["depth"], d["profile"], d["edge"]
+
+    def drop(self):
+        if self.curve is not None and not self.edit:
+            remove_line(self.curve)
+            self.curve = None
+
+    def cancel(self, context):
+        if self.edit:
+            pts, vals, self.profile = self.before
+            self.edge = vals["edge"]
+            self.pts, self.closed = pts, vals["closed"]
+            self.hatch, self.rivets, self.width, self.depth, self.corner = (vals[k] for k in ("hatch", "rivets", "width", "depth", "corner"))
+            self.update(context)
+        else:
+            self.drop()
+        return 'CANCEL'
+
+    def take_out(self, context, i):
+        if len(self.pts) <= 2 and self.edit:
+            self.note = "a line needs two points"
+            return
+        self.pts.pop(i)
+        self.near = self.drag = None
+        self.update(context)
+
+    def handle(self, context, ev):
+        t, press = ev.type, ev.value == 'PRESS'
+        if ev.alt or t in {'MIDDLEMOUSE', 'TRACKPADPAN', 'TRACKPADZOOM'} or t in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and not ev.ctrl or \
+                t.startswith('NDOF') or t.startswith('NUMPAD_') and t[7:].isdigit():
+            return 'PASS'
+        self.mouse = Vector((ev.mouse_region_x, ev.mouse_region_y))
+        if t in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
+            self.hover = self.hit(*self.mouse)
+            if self.drag is not None and self.hover is not None:
+                if not self.moved and (self.mouse - self.down).length < 4:
+                    return 'RUN'
+                self.moved = True
+                self.pts[self.drag] = self.straight(self.hover) if ev.shift else self.hover.copy()
+                self.update(context, False)
+            elif self.drag is None:
+                self.near = self.point_at()
+                self.seg = self.side_at() if self.near is None else None
+                if ev.shift and self.hover is not None and self.pts:
+                    self.hover = self.straight(self.hover)
+            return 'RUN'
+        if t == 'LEFTMOUSE':
+            if press:
+                return self.click(context, ev)
+            if self.drag is not None:
+                first, self.drag = self.drag == 0 and not self.moved and self.fresh is False, None
+                if first and not self.edit and not self.closed and len(self.pts) > 2:       # a click on the first point closes it
+                    self.closed = True
+                    self.update(context)
+                elif self.moved or self.due:
+                    self.update(context)
+            return 'RUN'
+        if not press:
+            return 'RUN'
+        self.note = ""
+        if t in {'RET', 'NUMPAD_ENTER', 'SPACE'} or t == 'RIGHTMOUSE' and self.near is None:
+            if self.due:
+                self.update(context)
+            return 'DONE' if self.curve is not None else 'CANCEL'
+        if t in {'RIGHTMOUSE', 'X', 'DEL'} and self.near is not None:
+            self.take_out(context, self.near)
+        elif t == 'ESC':
+            return self.cancel(context)
+        elif t == 'BACK_SPACE' and self.pts:
+            self.take_out(context, len(self.pts) - 1)
+        elif t == 'C':
+            self.closed = not self.closed
+            self.update(context)
+        elif t == 'H':
+            self.hatch = not self.hatch
+            self.closed = self.closed or self.hatch
+            self.update(context)
+        elif t == 'R':
+            self.rivets = not self.rivets
+            self.update(context)
+        elif t == 'G':
+            self.seam()
+            self.update(context)
+        elif t == 'P':
+            self.profile = (self.profile + 1) % 3
+            self.update(context)
+        elif t in {'EQUAL', 'NUMPAD_PLUS', 'MINUS', 'NUMPAD_MINUS'}:
+            k = 1.2 if t in {'EQUAL', 'NUMPAD_PLUS'} else 1 / 1.2
+            self.width, self.depth = self.width * k, self.depth * k
+            self.update(context)
+        elif t in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'}:   # with Ctrl
+            now = self.corner if self.corner is not None else soft_corner(self.pts, self.closed, self.width) if len(self.pts) > 1 else self.width * 4
+            self.corner = max(now, self.width) * 1.25 if t == 'WHEELUPMOUSE' else 0.0 if now < self.width * 1.3 else now / 1.25
+            self.update(context)
+        return 'RUN'
+
+    def click(self, context, ev):
+        self.near = self.point_at()
+        self.seg = self.side_at() if self.near is None else None
+        self.hover = self.hit(*self.mouse) or self.hover
+        self.moved, self.down, self.fresh, self.note = False, self.mouse.copy(), False, ""
+        if self.near is not None:
+            self.drag = self.near
+            return 'RUN'
+        q = self.hit(*self.mouse)
+        if q is None:
+            return 'RUN'
+        self.fresh = True
+        if self.seg is not None:
+            self.pts.insert(self.seg + 1, q)
+            self.drag = self.seg + 1
+        elif self.edit and self.closed:
+            self.note = "click on the line to put a point in"
+            return 'RUN'
+        else:
+            q = self.straight(q) if ev.shift else q
+            a, b = (self.to2d(self.mw @ p) for p in (self.pts[0], self.pts[-1])) if len(self.pts) > 1 else (None, None)
+            if self.edit and a is not None and b is not None and (a - self.mouse).length < (b - self.mouse).length:
+                self.pts.insert(0, q)                   # an open line grows at the nearer end
+                self.drag = 0
+            else:
+                self.pts.append(q)
+                self.drag = len(self.pts) - 1
+        self.near, self.seg = self.drag, None
+        self.update(context)
+        return 'RUN'
+
+    def readout(self):
+        from .modalkeys import unit
+        kind = "Hatch" if self.hatch and self.closed else "Rivet Line" if self.only and self.rivets else "Panel Line"
+        rows = [("Points", f"{len(self.pts)} · {'closed' if self.closed else 'open'}"), ("Width", f"{unit(self.width)} · {PROFILES[self.profile][1].lower()}"),
+                ("Corners", "as drawn" if self.corner == 0 else unit(self.corner) if self.corner else "soft")]
+        if self.rivets:
+            rows.append(("Rivets", "on"))
+        return kind, "EDIT" if self.edit else "DRAW", rows, [
+            ("LMB", "point, or drag one"), ("on the line", "put a point in"), ("RMB / X on a point", "take it out"), ("Shift", "15° steps"),
+            ("C", "close"), ("Ctrl+Wheel", "corner radius"), ("+ −", "width"), ("G", "hairline seam"), ("P", "round / V / square"), ("H", "hatch"), ("R", "rivets"), ("Enter", "done"), ("Esc", "cancel")]
 
 
-def _draw_cb():
-    pts = _draw["pts"]
-    if not pts:
-        return
-    shader = gpu.shader.from_builtin('UNIFORM_COLOR')
-    gpu.state.blend_set('ALPHA')
-    gpu.state.depth_test_set('NONE')
-    gpu.state.line_width_set(2.5)
+def draw_line(L):
+    import gpu as G
+    w = lambda p: tuple(L.mw @ p)           # noqa: E731
+    pts = [w(p) for p in L.pts]
     line = list(pts)
-    if _draw["hover"] is not None:
-        line = line + [_draw["hover"]]
-    if _draw["closed"] and len(pts) >= 3:
-        line = line + [pts[0]]
-    batch = batch_for_shader(shader, 'LINE_STRIP', {"pos": line})
-    shader.uniform_float("color", (1.0, 0.78, 0.2, 1.0))
-    batch.draw(shader)
-    gpu.state.point_size_set(8)
-    batch = batch_for_shader(shader, 'POINTS', {"pos": pts})
-    shader.uniform_float("color", (1.0, 1.0, 1.0, 1.0))
-    batch.draw(shader)
-    gpu.state.line_width_set(1.0)
-    gpu.state.point_size_set(1)
-    gpu.state.depth_test_set('LESS_EQUAL')
-    gpu.state.blend_set('NONE')
+    if L.closed and len(pts) > 2:
+        line.append(pts[0])
+    G.state.blend_set('ALPHA')
+    G.state.depth_test_set('NONE')
+    try:
+        sh = G.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
+        sh.uniform_float("viewportSize", G.state.viewport_get()[2:])
+        rows = [(line, (1.0, 0.78, 0.2, 0.9))]
+        if L.hover is not None and L.drag is None and L.near is None and L.seg is None and pts and not (L.edit and L.closed):
+            rows.append(([pts[-1], w(L.hover)], (1.0, 0.78, 0.2, 0.4)))
+        if L.seg is not None and L.drag is None:
+            rows.append(([pts[L.seg], pts[(L.seg + 1) % len(pts)]], (0.29, 0.87, 0.5, 1.0)))
+        for r, c in rows:
+            if len(r) > 1:
+                b = batch_for_shader(sh, 'LINE_STRIP', {"pos": r})
+                for col, wide in (((0, 0, 0, 0.45 * c[3]), 3.5), (c, 1.6)):
+                    sh.uniform_float("color", col)
+                    sh.uniform_float("lineWidth", wide)
+                    b.draw(sh)
+        sh = G.shader.from_builtin('POINT_UNIFORM_COLOR')
+        dots = [(p, (0.29, 0.87, 0.5, 1) if i in {L.near, L.drag} else (1, 1, 1, 1), 12 if i in {L.near, L.drag} else 8) for i, p in enumerate(pts)]
+        if L.hover is not None and L.drag is None and L.near is None:
+            dots.append((w(L.hover), (1.0, 0.78, 0.2, 1), 7))
+        for p, c, size in dots:
+            for col, more in (((0, 0, 0, 0.6), 3), (c, 0)):
+                G.state.point_size_set(size + more)
+                sh.uniform_float("color", col)
+                batch_for_shader(sh, 'POINTS', {"pos": [p]}).draw(sh)
+    finally:
+        G.state.point_size_set(1.0)
+        G.state.depth_test_set('NONE')
+        G.state.blend_set('NONE')
 
 
 class MODPRO_OT_panel_line_draw(bpy.types.Operator):
-    """Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows
-the curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / − width,
-Backspace undoes a point, Enter or right click finishes, Esc cancels"""
+    """Draw a panel line on the part: click points on its surface, the groove is cut while you draw. Drag a point to move it, click
+on the line to put one in, right click on one to take it out. C closes it, H makes it a hatch, R adds rivets"""
     bl_idname = "modpro.panel_line_draw"
     bl_label = "Draw Panel Line"
     bl_options = {'REGISTER', 'UNDO'}
 
     hatch: BoolProperty(name="Hatch", default=False, options={'SKIP_SAVE'})
     rivets: BoolProperty(name="Rivets", default=False, options={'SKIP_SAVE'})
+    edit: BoolProperty(name="Edit", default=False, options={'SKIP_SAVE', 'HIDDEN'})
+    seam: BoolProperty(name="Seam", default=False, options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
         o = context.active_object
-        return o is not None and o.type == 'MESH' and context.mode == 'OBJECT' and context.area \
+        return o is not None and context.mode == 'OBJECT' and (o.type == 'MESH' or owner_of(o) is not None) and context.area \
             and context.area.type == 'VIEW_3D'
 
+    @staticmethod
+    def picked(o):
+        """The line to edit: the active one, or the newest on the active part."""
+        c = owner_of(o)
+        if c is not None:
+            return c
+        mine = [x for x in bpy.data.objects if x.type == 'CURVE' and x.modpro_pline.target is o]
+        return max(mine, key=lambda x: x.name) if mine else None
+
     def invoke(self, context, event):
-        self.target = context.active_object
-        self.surf = Surface(context, self.target)
-        self.mw = self.target.matrix_world.copy()
-        self.inv = self.mw.inverted()
-        self.pts = []
-        self.closed = self.hatch
-        self.only = self.rivets and not self.hatch          # Rivet Line: a row of rivets, no groove behind it
-        self.width_k = 1.0
-        _draw.update(pts=[], closed=self.closed, hover=None)
-        if _draw["handle"] is None:
-            _draw["handle"] = bpy.types.SpaceView3D.draw_handler_add(_draw_cb, (), 'WINDOW', 'POST_VIEW')
-        from .edgetools import overlay_on
-        overlay_on()
-        self._text(context, event)
+        o = context.active_object
+        c = self.picked(o) if self.edit else None
+        if self.edit and c is None:
+            self.report({'WARNING'}, "No panel line here yet: draw one first")
+            return {'CANCELLED'}
+        target = c.modpro_pline.target if c is not None else owner_of(o).modpro_pline.target if owner_of(o) is not None else o
+        region = context.region if context.region.type == 'WINDOW' else next(r for r in context.area.regions if r.type == 'WINDOW')
+        self.line = Line(context, target, region, context.space_data.region_3d, c, self.hatch, self.rivets, self.seam)
+        add = bpy.types.SpaceView3D.draw_handler_add
+        _draw["handles"] = [add(self._view, (context.area,), 'WINDOW', 'POST_VIEW'), add(self._card, (context.area,), 'WINDOW', 'POST_PIXEL')]
         context.window_manager.modal_handler_add(self)
+        context.area.tag_redraw()
         return {'RUNNING_MODAL'}
 
-    def _hit(self, context, event):
-        region, rv3d = context.region, context.region_data
-        co = (event.mouse_region_x, event.mouse_region_y)
-        o = self.inv @ view3d_utils.region_2d_to_origin_3d(region, rv3d, co)
-        d = (self.inv.to_3x3() @ view3d_utils.region_2d_to_vector_3d(region, rv3d, co)).normalized()
-        loc, _n = self.surf.ray(o, d)
-        return loc
+    def _view(self, area):
+        try:
+            if bpy.context.area == area:
+                draw_line(self.line)
+        except Exception as e:                          # a drawing error must not stop the tool
+            print("Mako panel line:", e)
 
-    def _text(self, context, event):
-        from .edgetools import hud, WHITE, GOLD, GREY, _redraw
-        kind = "HATCH" if (self.hatch and self.closed) else "RIVET LINE" if self.only and self.rivets else "PANEL LINE"
-        hud(event, [(kind, WHITE, 12),
-                    (f"{len(self.pts)} points · {'closed' if self.closed else 'open'} · rivets "
-                     f"{'on' if self.rivets else 'off'} · width ×{self.width_k:.2f}", GOLD, 11),
-                    ("click = point · C close · H hatch · R rivets · + − width · Backspace undo · Enter done", GREY,
-                     9.5)])
-        _redraw(context)
-
-    def _sync_draw(self):
-        _draw["pts"] = [self.mw @ p for p in self.pts]
-        _draw["closed"] = self.closed
+    def _card(self, area):
+        from . import modalkeys as MK
+        try:
+            if bpy.context.area == area:
+                L = self.line
+                title, chip, rows, keys = L.readout()
+                MK.draw_card(L.region, L.mouse, title, chip, rows, keys, True, L.note)
+        except Exception as e:
+            print("Mako panel line:", e)
 
     def _end(self, context):
-        if _draw["handle"] is not None:
-            bpy.types.SpaceView3D.draw_handler_remove(_draw["handle"], 'WINDOW')
-            _draw["handle"] = None
-        _draw.update(pts=[], hover=None)
-        from .edgetools import overlay_off, _redraw
-        overlay_off()
-        _redraw(context)
+        _stop_drawing()
+        if context.area is not None:
+            context.area.tag_redraw()
+
+    def cancel(self, context):
+        self._end(context)
 
     def modal(self, context, event):
-        if event.type == 'MOUSEMOVE':
-            loc = self._hit(context, event)
-            _draw["hover"] = (self.mw @ loc) if loc is not None else None
-            self._text(context, event)
-        elif event.type == 'LEFTMOUSE' and event.value == 'PRESS':
-            loc = self._hit(context, event)
-            if loc is not None:
-                self.pts.append(loc)
-                self._sync_draw()
-            self._text(context, event)
-        elif event.type == 'BACK_SPACE' and event.value == 'PRESS' and self.pts:
-            self.pts.pop()
-            self._sync_draw()
-            self._text(context, event)
-        elif event.type == 'C' and event.value == 'PRESS':
-            self.closed = not self.closed
-            self._sync_draw()
-            self._text(context, event)
-        elif event.type == 'H' and event.value == 'PRESS':
-            self.hatch = not self.hatch
-            if self.hatch:
-                self.closed = True
-            self._sync_draw()
-            self._text(context, event)
-        elif event.type == 'R' and event.value == 'PRESS':
-            self.rivets = not self.rivets
-            self._text(context, event)
-        elif event.type in {'EQUAL', 'NUMPAD_PLUS'} and event.value == 'PRESS':
-            self.width_k *= 1.25
-            self._text(context, event)
-        elif event.type in {'MINUS', 'NUMPAD_MINUS'} and event.value == 'PRESS':
-            self.width_k /= 1.25
-            self._text(context, event)
-        elif event.type in {'RET', 'NUMPAD_ENTER', 'SPACE', 'RIGHTMOUSE'} and event.value == 'PRESS':
+        L = self.line
+        try:
+            r = L.handle(context, event)
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
             self._end(context)
-            if len(self.pts) < 2:
-                return {'CANCELLED'}
-            d = defaults_for(self.target)
-            only = self.only and self.rivets
-            row = dict(groove_on=False, rivet_sides=3, rivet_offset=0.0, rivet_size=d["rivet_size"] * 2 * self.width_k,
-                       rivet_spacing=d["rivet_spacing"] * 1.6) if only else {}
-            curve = make_panel_line(context, self.target, self.pts, closed=self.closed and len(self.pts) >= 3,
-                                    hatch=self.hatch, rivets=self.rivets,
-                                    width=d["width"] * self.width_k, depth=d["depth"] * self.width_k, **row)
-            for o in context.selected_objects:
-                o.select_set(False)
-            curve.select_set(True)
-            context.view_layer.objects.active = curve
-            self.report({'INFO'}, "Panel line ready · adjust it in the Settings card · Tab to move its points")
-            return {'FINISHED'}
-        elif event.type == 'ESC' and event.value == 'PRESS':
-            self._end(context)
-            return {'CANCELLED'}
-        elif event.type in {'MIDDLEMOUSE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'TRACKPADPAN', 'TRACKPADZOOM'}:
+            self.report({'ERROR'}, f"Panel Line stopped: {e}")
+            return {'FINISHED'} if L.curve is not None else {'CANCELLED'}
+        if context.area is not None:
+            context.area.tag_redraw()
+        if r == 'PASS':
             return {'PASS_THROUGH'}
-        return {'RUNNING_MODAL'}
+        if r == 'RUN':
+            return {'RUNNING_MODAL'}
+        self._end(context)
+        if r == 'CANCEL':
+            return {'CANCELLED'}
+        for o in context.selected_objects:
+            o.select_set(False)
+        L.curve.select_set(True)
+        context.view_layer.objects.active = L.curve
+        self.report({'INFO'}, "Panel line ready · Edit Line Points opens it again")
+        return {'FINISHED'}
+
+
+_draw = {"handles": []}
+
+
+def _stop_drawing():
+    for h in _draw["handles"]:
+        try:
+            bpy.types.SpaceView3D.draw_handler_remove(h, 'WINDOW')
+        except (ValueError, RuntimeError):
+            pass
+    _draw["handles"] = []
 
 
 class MODPRO_OT_panel_line_from_curve(bpy.types.Operator):
@@ -845,6 +1236,7 @@ def draw_settings(layout, obj):
     col.prop(s, "groove_on", toggle=True)
     col.prop(s, "width")
     col.prop(s, "corner")
+    col.prop(s, "edge")
     if not (s.hatch and s.closed):
         col.prop(s, "depth")
         col.row(align=True).prop(s, "profile", expand=True)
@@ -859,6 +1251,7 @@ def draw_settings(layout, obj):
         col.prop(s, "rivet_offset")
         col.row(align=True).prop(s, "rivet_sides", expand=True)
         col.row(align=True).prop(s, "rivet_style", expand=True)
+    box.operator("modpro.panel_line_draw", text="Edit Line Points", icon='EDITMODE_HLT').edit = True
     box.operator("modpro.panel_line_remove", icon='X')
     return True
 
@@ -879,9 +1272,7 @@ def unregister():
     _timers_clear()
     if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)
-    if _draw["handle"] is not None:
-        bpy.types.SpaceView3D.draw_handler_remove(_draw["handle"], 'WINDOW')
-        _draw["handle"] = None
+    _stop_drawing()
     del bpy.types.Object.modpro_pline
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

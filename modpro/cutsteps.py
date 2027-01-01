@@ -258,7 +258,7 @@ def _remake(st, draft=False):
             corners = {}
         elif d["every"][1] > 0:
             corners = {k: [v[0], v[1] * every[1] / d["every"][1]] for k, v in corners.items()}
-        FG.remake(obj, c, depth=st.cut_depth, mode=st.cut_mode, edge=st.cut_edge, lip=st.cut_bevel, every=every, corners=corners)
+        FG.remake(obj, c, depth=st.cut_depth, mode=st.cut_mode, edge=st.cut_edge, lip=st.cut_bevel, every=every, corners=corners, spin=st.grid_spin)
     else:
         set_round(obj, c, st.cut_round, st.cut_segments, st.cut_profile)
     if st.cut_in:
@@ -298,6 +298,8 @@ hsteps.fields({
         ('ROUND', "Round", "A soft, rounded rim"), ('CHAMFER', "Flat", "A flat bevel: crisp, machined"), ('SHARP', "Sharp", "A hard edge")]),
     "grid_corner": EnumProperty(name="Corners", default='SHARP', update=_upd_cut, description="The corners of the drawing", items=[
         ('SHARP', "Square", "Square corners"), ('FLAT', "45°", "Cut at an angle"), ('ROUND', "Round", "Rounded")]),
+    "grid_spin": IntProperty(name="Around", default=1, min=1, max=120, update=_upd_cut,
+                             description="How many times the drawing comes round its middle (1: once)"),
     "grid_csize": FloatProperty(name="Corner Size", default=0.01, min=0.0, subtype='DISTANCE', precision=4, step=1, update=_upd_cut,
                                 description="How much of every corner is cut or rounded"),
     "cut_fill": FloatProperty(name="Hole Size", default=0.6, min=0.05, max=0.98, subtype='FACTOR', update=_upd_cut,
@@ -487,6 +489,7 @@ def _fill(obj, st, m, c):
         d = FG.unpack(c)
         st.op = 'GRID'
         st.cut_mode, st.cut_depth, st.cut_edge, st.cut_bevel = d["mode"], d["depth"], d["edge"], d["lip"]
+        st.grid_spin = d.get("spin", 1)
         st.grid_corner, st.grid_csize, st.cut_tone = d["every"][0], d["every"][1], c.get("modpro_tone", 'PART')
     elif got:
         p, r = got
@@ -841,7 +844,7 @@ hsteps.kind('STENCIL', _run, "Stencil", "detail_stamp",
              ("cut_fill", "Hole Size"), ("cut_count", "Across"), ("cut_tone", "Tone"), ("cut_in", "In Mesh")), mods=_mods)
 G.SHOWN['STENCIL'] = _shown
 hsteps.kind('GRID', _run, "Grid Cut", "face_grid",
-            (("cut_mode", "Type"), ("cut_depth", "Depth"), ("grid_corner", "Corners"), ("grid_csize", "Corner Size"), ("cut_edge", "Edge"),
+            (("cut_mode", "Type"), ("cut_depth", "Depth"), ("grid_spin", "Around"), ("grid_corner", "Corners"), ("grid_csize", "Corner Size"), ("cut_edge", "Edge"),
              ("cut_bevel", "Bevel"), ("cut_tone", "Tone"), ("cut_in", "In Mesh")), mods=_mods)
 G.SHOWN['GRID'] = lambda st, f: st.grid_corner != 'SHARP' if f == "grid_csize" else _shown(st, f)
 

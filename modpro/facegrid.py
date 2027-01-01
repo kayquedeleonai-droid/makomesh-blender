@@ -307,6 +307,110 @@ class Grid:
         return {"mode": self.mode, "count": self.count, "size": self.size, "turn": self.turn}
 
 
+def _round(ring):
+    """(centre, radius) of a ring that is a circle, else None."""
+    if len(ring) < 8:
+        return None
+    a = _area(ring)
+    if abs(a) < 1e-18:
+        return None
+    x = y = 0.0
+    for i in range(len(ring)):
+        p, q = ring[i - 1], ring[i]
+        k = p.x * q.y - q.x * p.y
+        x, y = x + (p.x + q.x) * k, y + (p.y + q.y) * k
+    c = Vector((x, y)) / (6 * a)
+    d = [(q - c).length for q in ring]
+    r = sum(d) / len(d)
+    return (c, r) if max(d) - min(d) < r * 0.02 else None
+
+
+class Round(Grid):
+    """Slices and rings around a middle: the face's own, or that of a round hole. Cells are pieces of a ring."""
+
+    def __init__(self, face, count=24, turn=0.0, center=None, copies=8, at=None):
+        self.mode, self.count, self.turn, self.size = 'ROUND', max(1, int(count)), turn, 0.0
+        self.copies = copies
+        c, s = math.cos(turn), math.sin(turn)
+        self.x, self.y = Vector((c, s)), Vector((-s, c))
+        if center is None:
+            got = _round(face.base)
+            lo = Vector((min(p.x for p in face.base), min(p.y for p in face.base)))
+            hi = Vector((max(p.x for p in face.base), max(p.y for p in face.base)))
+            center = got[0] if got else (lo + hi) / 2
+            if at is not None:                          # beside a round hole: around that one
+                for q in filter(None, map(_round, face.rings[1:])):
+                    if (at - q[0]).length < q[1] * 2.5:
+                        center = q[0]
+        self.mid = self.o = Vector(center)
+        near, far = 1e18, 0.0
+        for i in range(len(face.base)):
+            a, b = face.base[i - 1], face.base[i]
+            d = b - a
+            t = min(max((self.mid - a).dot(d) / max(d.length_squared, 1e-20), 0), 1)
+            near, far = min(near, (a + d * t - self.mid).length), max(far, (b - self.mid).length)
+        self.nx = self.count
+        self.reach = max(near, far * 0.05)
+        n = max(1, round(self.nx / (math.tau * 0.66)))   # cells about as long as wide, two thirds out
+        self.step = (self.reach if near > far * 0.05 else far) / n
+        self.ny = max(1, math.ceil(far / self.step - 0.02))
+        self.cell = Vector((self.step, self.step))
+        self.face, self._lines = face, {}
+
+    def to(self, p):
+        """Plane -> (slices, rings)."""
+        d = p - self.mid
+        return Vector((math.atan2(d.dot(self.y), d.dot(self.x)) % math.tau / math.tau * self.nx, d.length / self.step))
+
+    def out(self, c):
+        a = math.tau * c[0] / self.nx
+        return self.mid + (self.x * math.cos(a) + self.y * math.sin(a)) * (c[1] * self.step)
+
+    def arc(self, a, b, r):
+        k = max(1, math.ceil(abs(b - a) / self.nx * 360 / 5 - 1e-6))
+        return [self.out((a + (b - a) * i / k, r)) for i in range(k + 1)]
+
+    def block(self, p, q, square=False):
+        a, b = self.to(p), self.to(q)
+        i, j, m, n = math.floor(a.x), math.floor(a.y), math.floor(b.x), math.floor(b.y)
+        d = (m - i + self.nx // 2) % self.nx - self.nx // 2     # the short way round
+        if getattr(self, "way", 0) * d < 0:                     # ... but a drag past half the circle goes on
+            d += self.nx if self.way > 0 else -self.nx
+        if square:
+            k = max(abs(d), abs(n - j))
+            d, n = k if d >= 0 else -k, j + (k if n >= j else -k)
+        d = max(-self.nx, min(self.nx, d))
+        x0, x1, y0, y1 = min(i, i + d), max(i, i + d) + 1, max(min(j, n), 0), max(j, n) + 1
+        x1 = min(x1, x0 + self.nx)
+        top = self.arc(x0, x1, y1)
+        if y0 == 0:
+            pts = top[:-1] if x1 - x0 == self.nx else top + [self.mid.copy()]
+        else:
+            pts = top + self.arc(x1, x0, y0)
+        return pts, (x1 - x0, y1 - y0)
+
+    def lines(self, rings, step=1):
+        if step in self._lines:
+            return self._lines[step]
+        segs = []
+        for r in range(step, self.ny + 1, step):
+            pts = self.arc(0, self.nx, min(r, self.ny))
+            segs += [(a, b, False) for a, b in zip(pts, pts[1:])]
+        each = max(1, self.nx // max(self.copies, 1)) if self.copies > 1 else max(1, self.nx // 4)
+        for i in range(0, self.nx, step if self.nx % step == 0 else 1):
+            first = 0 if i % each == 0 else 1            # the middle stays readable
+            segs += [(self.out((i, r / 4)), self.out((i, (r + 1) / 4)), i % each == 0) for r in range(first * 4, self.ny * 4)]
+        mid = np.array([((a.x + b.x) / 2, (a.y + b.y) / 2) for a, b, _s in segs])
+        on = np.zeros(len(mid), bool)
+        for r in rings:
+            on ^= _within(r, mid)
+        self._lines[step] = [s for s, k in zip(segs, on) if k]
+        return self._lines[step]
+
+    def data(self):
+        return {"mode": 'ROUND', "count": self.count, "size": 0.0, "turn": self.turn, "center": [self.mid.x, self.mid.y], "copies": self.copies}
+
+
 # ---------------------------------------------------------------- the drawing: shapes -> outlines
 def circle(c, r, n=72):
     return [c + Vector((math.cos(math.tau * k / n), math.sin(math.tau * k / n))) * r for k in range(n)]
@@ -323,12 +427,19 @@ def _within(ring, pts):
     return (cross & (x < at)).sum(1) % 2 == 1
 
 
-def mirrored(shapes, sym, mid, gx, gy):
-    """The shapes and their reflections about the middle of the face. sym: (left-right, up-down)."""
+def turned(q, mid, a):
+    d, c, s = q - mid, math.cos(a), math.sin(a)
+    return Vector((mid.x + d.x * c - d.y * s, mid.y + d.x * s + d.y * c))
+
+
+def mirrored(shapes, sym, mid, gx, gy, spin=1):
+    """The shapes, their reflections about the middle (sym: left-right, up-down) and their copies around it."""
     out = list(shapes)
     for on, ax in zip(sym, (gx, gy)):
         if on:
             out += [{**s, "p": [q - ax * 2 * (q - mid).dot(ax) for q in s["p"]][::-1]} for s in out]
+    if spin > 1:
+        out = [{**s, "p": [turned(q, mid, math.tau * k / spin) for q in s["p"]]} for k in range(spin) for s in out]
     return out
 
 
@@ -413,6 +524,15 @@ def corner_key(q, cell):
     return f"{round(q.x / cell * 100)},{round(q.y / cell * 100)}"
 
 
+def style_at(styles, q, cell, other):
+    """The style of the corner at q; a copy that was turned may land a hair beside its key."""
+    got = styles.get(corner_key(q, cell))
+    if got is None and styles:
+        x, y = round(q.x / cell * 100), round(q.y / cell * 100)
+        got = next((styles[k] for i in (-1, 0, 1) for j in (-1, 0, 1) if (k := f"{x + i},{y + j}") in styles), None)
+    return got if got is not None else other
+
+
 def corners_of(ring):
     """Indices of the real corners (the points of a circle are not)."""
     n = len(ring)
@@ -423,9 +543,48 @@ def shape_corners(ring, styles, every, cell):
     """The outline with its corners cut flat or rounded. styles: {corner: (style, size)}, every: the style of the others."""
     n, out = len(ring), []
     real = set(corners_of(ring))
-    want = {i: styles.get(corner_key(ring[i], cell), every) for i in real}
+    want = {i: style_at(styles, ring[i], cell, every) for i in real}
     want = {i: w for i, w in want.items() if w[0] != 'SHARP' and w[1] > 0}
+    gone, bent = set(), {}
+    for i in want:                                      # a corner at the end of an arc: it may take more than one of its points
+        q, side = ring[i], []
+        for way in (-1, 1):
+            pts, j, far = [q], i, 0.0
+            while True:
+                j = (j + way) % n
+                far += (ring[j] - pts[-1]).length
+                pts.append(ring[j])
+                if j in real or j == i:
+                    break
+            side.append((pts, far * (0.499 if j in want else 0.98)))
+        t = min(want[i][1], side[0][1], side[1][1])
+        if t <= min((s[0][1] - q).length for s in side) * 0.98:
+            continue
+        ends = []
+        for way, (pts, _far) in zip((-1, 1), side):
+            left = t
+            for k in range(1, len(pts)):
+                ln = (pts[k] - pts[k - 1]).length
+                if ln >= left:
+                    ends.append((pts[k - 1].lerp(pts[k], left / max(ln, 1e-12)), (pts[k - 1] - pts[k]).normalized()))
+                    break
+                left -= ln
+                gone.add((i + way * k) % n)
+        (s, u), (e, v) = ends
+        if want[i][0] == 'FLAT':
+            bent[i] = [s, e]
+            continue
+        turn = abs(math.atan2(u.x * v.y - u.y * v.x, -u.dot(v)))
+        k = max(4, math.ceil(turn / math.radians(5)))
+        h = 4 / 3 * math.tan(turn / 4) / max(math.tan(turn / 2), 1e-6) * t if turn < 3 else t * 0.6
+        a, b = s + u * h, e + v * h
+        bent[i] = [s * (1 - x) ** 3 + a * 3 * x * (1 - x) ** 2 + b * 3 * x * x * (1 - x) + e * x ** 3 for x in (j / k for j in range(k + 1))]
     for i, q in enumerate(ring):
+        if i in gone:
+            continue
+        if i in bent:
+            out += bent[i]
+            continue
         if i not in want:
             out.append(q)
             continue
@@ -453,7 +612,7 @@ def shape_corners(ring, styles, every, cell):
 def outlines(draw, face_mid=None):
     """[(outline, [holes])] of a drawing with its symmetry and corners."""
     g = draw["axes"]
-    shapes = mirrored(draw["shapes"], draw["sym"], g["mid"], g["x"], g["y"])
+    shapes = mirrored(draw["shapes"], draw["sym"], g["mid"], g["x"], g["y"], draw.get("spin", 1))
     cut = lambda r: shape_corners(r, draw["corners"], draw["every"], g["cell"])         # noqa: E731
     return [(cut(o), [cut(h) for h in hs]) for o, hs in region_of(shapes)]
 
@@ -563,13 +722,15 @@ def overrun(pieces, free, far, tol):
     ln = np.maximum(np.linalg.norm(d, axis=1), 1e-12)
     d /= ln[:, None]
 
-    def on_border(p, q):
-        ok = np.ones(len(a), bool)
-        for x in (p, q):
+    def on_border(p, q):                                # both ends and the middle: an arc may run along many short edges
+        if (q - p).length < tol * 3:
+            return False
+        for x in (p, q, (p + q) / 2):
             v = np.array((x.x, x.y)) - a
             along = (v * d).sum(1)
-            ok &= (np.abs(d[:, 0] * v[:, 1] - d[:, 1] * v[:, 0]) < tol) & (along > -tol) & (along < ln + tol)
-        return bool(ok.any())
+            if not ((np.abs(d[:, 0] * v[:, 1] - d[:, 1] * v[:, 0]) < tol) & (along > -tol) & (along < ln + tol)).any():
+                return False
+        return True
     for outer, holes in pieces:
         for r in (outer, *holes):
             k = len(r)
@@ -594,7 +755,7 @@ def overrun(pieces, free, far, tol):
 
 # ---------------------------------------------------------------- a drawing and its cut
 def new_drawing(cell):
-    return {"shapes": [], "sym": [False, False], "corners": {}, "every": ['SHARP', cell / 2], "depth": 0.0, "mode": 'RECESS',
+    return {"shapes": [], "sym": [False, False], "spin": 1, "corners": {}, "every": ['SHARP', cell / 2], "depth": 0.0, "mode": 'RECESS',
             "edge": 'ROUND', "lip": 0.2, "join": True}
 
 
@@ -602,7 +763,7 @@ def pack(draw, grid, face_key, free, size):
     g = draw["axes"]
     two = lambda q: [round(q.x, 7), round(q.y, 7)]          # noqa: E731
     return json.dumps({
-        **{k: draw[k] for k in ("sym", "corners", "every", "depth", "mode", "edge", "lip", "join")}, "version": 1,
+        "spin": draw.get("spin", 1), "rimtol": draw.get("rimtol", 0.0), **{k: draw[k] for k in ("sym", "corners", "every", "depth", "mode", "edge", "lip", "join")}, "version": 1,
         "shapes": [{"p": [two(q) for q in s["p"]], "hole": bool(s.get("hole")), "round": bool(s.get("round"))} for s in draw["shapes"]],
         "axes": {"mid": two(g["mid"]), "x": two(g["x"]), "y": two(g["y"]), "cell": g["cell"]},
         "grid": grid, "plane": list(face_key), "size": size, "rim": [two(q) for q in draw.get("rim", ())],
@@ -655,7 +816,7 @@ def solid(draw, free, size, closed):
     bottom = -size * 1.05 if mode == 'THROUGH' and closed else None
     rows = ST.cut_profile(d, e, draw["edge"], top, 0.0 if mode == 'THROUGH' else min(e, d * 0.2), 4, 0.0, bottom)
     rows = ring_at(rows, -e - ring)
-    push = overrun(pieces, free, size * 0.02, size * 2e-5)
+    push = overrun(pieces, free, size * 0.02, max(size * 2e-5, draw.get("rimtol", 0.0)))
     return build_mesh("Grid Cut", pieces, rows, sheet, push), (size * 1.05 if bottom else d)
 
 
@@ -730,6 +891,7 @@ class Session:
         self.target, self.region, self.rv3d = target, region, rv3d
         self.state, self.tool = 'AIM', _last["tool"]
         self.red = False                        # what is drawn next: a hole
+        self.copies = _last.get("copies", 8)    # how often a drawing comes round on the round grid
         self.done = []                          # cuts finished in this run
         self.draw = self.cutter = None
         self.memory = {}                        # plane -> grid
@@ -816,7 +978,11 @@ class Session:
         if self.face.tiny:                      # a curved face: a flat grid of its own size
             g["mode"] = 'FIXED'
             g["size"] = g["size"] or nice(self.size / 40)
-        self.grid = Grid(self.face, g["mode"], g["count"], g["size"], g["turn"], g.get("origin"))
+        if g["mode"] == 'ROUND':
+            self.grid = Round(self.face, g["count"], g["turn"], g.get("center"), g.get("copies", self.copies), self.at)
+            self.copies = self.grid.copies
+        else:
+            self.grid = Grid(self.face, g["mode"], g["count"], g["size"], g["turn"], g.get("origin"))
         if not self.face.tiny:
             _last.update(mode=self.grid.mode, count=self.grid.count, size=self.grid.size)
         self.memory[self.face.key()] = (self.grid.data(), self.face.frame, self.face.base)
@@ -832,6 +998,14 @@ class Session:
             return 'RUN'
         if ev.ctrl:
             return self._corner_size(1.25 if up else 0.8)
+        if self.grid.mode == 'ROUND':
+            if ev.shift:
+                if not self._locked():
+                    self._round(turn=self.grid.turn + math.pi / self.grid.nx * (1 if up else -1))
+            else:
+                k = self.copies if self.copies > 2 else 4
+                self._round(count=min(max(self.grid.count + (k if up else -k), k), 240))
+            return 'RUN'
         if ev.shift:
             if not self._locked():
                 size = self.grid.size if self.grid.mode == 'FIXED' else min(self.grid.cell)
@@ -845,6 +1019,38 @@ class Session:
             self._grid(mode='FIXED', size=nice(self.grid.size * (0.5 if up else 2.0)), turn=self.grid.turn)
         self._axes()
         return 'RUN'
+
+    def _round(self, **kw):
+        g = self.grid.data() if self.grid.mode == 'ROUND' else {"count": 24, "turn": 0.0}
+        self._grid({"center": g.get("center"), "count": g["count"], "turn": g["turn"]}, mode='ROUND', size=0.0, copies=self.copies, **kw)
+        self._axes()
+
+    def round(self, context):
+        """R: a round grid, and what is drawn comes round; again: back."""
+        if self.face is None:
+            return
+        if self.face.tiny:
+            self.note = "the round grid needs a flat face"
+            return
+        if self.draw is not None:                       # the drawing keeps its grid: only its copies come and go
+            self.draw["spin"] = 1 if self.draw.get("spin", 1) > 1 else max(self.copies, 2)
+            return self.refresh(context)
+        if self.grid.mode == 'ROUND':
+            return self._grid(mode='FIT', count=8, turn=0.0)
+        if self.copies < 2:
+            self.copies = 8
+        self.around(context, self.copies)
+
+    def around(self, context, n):
+        """The number of copies around the middle; the slices stay a multiple of it."""
+        n = min(max(n, 1), 120)
+        self.copies = _last["copies"] = n
+        if self.draw is not None:
+            self.draw["spin"] = n
+            self.refresh(context)
+        else:
+            old = self.grid.count if self.grid.mode == 'ROUND' else 24
+            self._round(count=n * max(1, round(old / n)) if n > 2 else max(old // 4 * 4, 8))
 
     def follow_edge(self):
         """F: the grid runs along the border edge nearest to the mouse, whole cells on it; again: back to automatic."""
@@ -889,6 +1095,7 @@ class Session:
         """A new drawing (the one that is cut already is finished)."""
         if self.draw is None:
             self.draw = new_drawing(min(self.grid.cell))
+            self.draw["spin"] = self.copies if self.grid.mode == 'ROUND' else 1
             self._axes()
             self.state = 'DRAW'
 
@@ -929,7 +1136,7 @@ class Session:
             return None
         g = self.draw["axes"]
         best = None
-        for o, hs in region_of(mirrored(self.draw["shapes"], self.draw["sym"], g["mid"], g["x"], g["y"])):
+        for o, hs in region_of(mirrored(self.draw["shapes"], self.draw["sym"], g["mid"], g["x"], g["y"], self.draw.get("spin", 1))):
             for r in (o, *hs):
                 for i in corners_of(r):
                     s = self.to2d(self.world(r[i]))
@@ -943,7 +1150,8 @@ class Session:
         for on, ax in zip(self.draw["sym"], (g["x"], g["y"])):
             if on:
                 out += [p - ax * 2 * (p - g["mid"]).dot(ax) for p in out]
-        return out
+        n = self.draw.get("spin", 1)
+        return [turned(p, g["mid"], math.tau * k / n) for k in range(n) for p in out]
 
     def corner_style(self, context):
         """C: the corner under the mouse, or all of them: square, cut at 45°, round."""
@@ -987,6 +1195,8 @@ class Session:
         d = self.draw
         if d["join"] and d["depth"] <= 0:
             return False
+        disc = _round(self.face.base)                   # arcs drawn along a round border: both are polygons, a hair apart
+        d["rimtol"] = disc[1] * (1 - math.cos(math.pi / min(len(self.face.base), 72))) * 1.3 if disc else 0.0
         d["rim"] = self.face.base if len(self.face.base) <= 400 else []
         c, why = make(context, self.target, self.cutter, d, self.face.frame, self.free, self.size, self.grid.data(), self.face.key())
         if c is None:
@@ -1088,6 +1298,12 @@ class Session:
             self.red = not self.red
             if self.red and self.draw is None:
                 self.red, self.note = False, "draw something solid first: a hole goes into it"
+        elif t == 'R':
+            self.round(context)
+        elif t in {'UP_ARROW', 'DOWN_ARROW', 'RIGHT_ARROW', 'LEFT_ARROW'}:
+            now = self.draw.get("spin", 1) if self.draw else self.copies
+            if self.face is not None and (now > 1 or self.grid.mode == 'ROUND'):
+                self.around(context, now + (1 if t in {'UP_ARROW', 'RIGHT_ARROW'} else -1))
         elif t == 'F':
             self.follow_edge()
         elif t == 'G':
@@ -1161,7 +1377,11 @@ class Session:
         if self.state == 'AIM' and self.start is None and not self.poly:
             self.aim(x, y)
         elif self.face is not None:
-            self.at = self.plane_point(x, y) or self.at
+            was, self.at = self.at, self.plane_point(x, y) or self.at
+            if self.start is not None and self.grid.mode == 'ROUND' and was is not None:
+                a, b, n = self.grid.to(was).x, self.grid.to(self.at).x, self.grid.nx
+                self.swept += (b - a + n / 2) % n - n / 2
+                self.grid.way = 1 if self.swept > n * 0.45 else -1 if self.swept < -n * 0.45 else 0
         return 'RUN'
 
     def _down(self, context, x, y, ev):
@@ -1183,7 +1403,7 @@ class Session:
             if self.face is None:
                 return 'RUN'
             self.at = self.plane_point(x, y)
-        self.start = self.at.copy()
+        self.start, self.swept, self.grid.way = self.at.copy(), 0.0, 0
         if self.tool == 'LINES':
             q = self._snap(self.at, ev)
             if ev.shift and self.poly:                  # 45 degree steps
@@ -1273,7 +1493,9 @@ class Session:
                 self.set_depth(abs(v) if out else -abs(v))
                 self.try_cut(context)
             elif self.face is not None and not self._locked():
-                if self.grid.mode == 'FIT':
+                if self.grid.mode == 'ROUND':
+                    self.around(context, int(round(abs(v) * (bpy.context.scene.unit_settings.scale_length or 1.0))))
+                elif self.grid.mode == 'FIT':
                     self._grid(count=min(max(int(abs(v) * (bpy.context.scene.unit_settings.scale_length or 1.0)), 1), 64), turn=self.grid.turn)
                 else:
                     self._grid(mode='FIXED', size=abs(v), turn=self.grid.turn)
@@ -1373,6 +1595,8 @@ def scene(s, shift=False):
             (hard if strong else soft).extend((w(a), w(b)))
         out["lines"] += [(soft, (1, 1, 1, 0.5), 1.0), (hard, (1, 1, 1, 0.9), 1.3)]
         out["lines"].append(([p for r in s.face.rings for p in loop(r)], (1, 1, 1, 0.9), 1.5))
+    if (s.draw.get("spin", 1) if s.draw else s.copies if s.grid.mode == 'ROUND' else 1) > 1:
+        out["dots"].append((w(s.draw["axes"]["mid"] if s.draw else s.grid.mid), (*AMBER, 1.0), 9.0))
     sym = s.draw["sym"] if s.draw else getattr(s, "sym", [False, False])
     if any(sym):
         g, far = s.grid, s.size
@@ -1408,12 +1632,19 @@ def scene(s, shift=False):
     if s.start is not None:
         got = s.live(type("E", (), {"shift": shift}))
         if got:
-            out["fills"].append(([w(got[0][i]) for t in cap([got[0]]) for i in t], (*now, 0.35)))
-            out["lines"].append((loop(got[0]), (*now, 1.0), 2.5))
+            for o, hs in region_of([{"p": got[0]}]):
+                pts = [q for r in (o, *hs) for q in r]
+                tris = [pts[i] for t in cap([o, *hs]) for i in t]
+                n = s.draw.get("spin", 1) if s.draw else s.copies if s.grid.mode == 'ROUND' else 1
+                for k in range(max(n, 1)):              # the copies show fainter while it is drawn
+                    t = (lambda q: q) if k == 0 else lambda q, a=math.tau * k / n: turned(q, s.draw["axes"]["mid"] if s.draw else s.grid.mid, a)
+                    out["fills"].append(([w(t(q)) for q in tris], (*now, 0.35 if k == 0 else 0.14)))
+                    for r in (o, *hs):
+                        out["lines"].append((loop([t(q) for q in r]), (*now, 1.0 if k == 0 else 0.45), 2.5 if k == 0 else 1.5))
     elif s.at is not None and s.press is None and not s.poly and s.state in {'AIM', 'DRAW'} or s.red and s.at is not None and not s.poly:
         if s.tool == 'CELLS' and not (s.hit_drawing(s.at) and not s.red):
             r, _n = s.grid.block(s.at, s.at)
-            out["fills"].append(([w(r[i]) for i in (0, 1, 2, 0, 2, 3)], (*now, 0.22)))
+            out["fills"].append(([w(r[i]) for t in cap([r]) for i in t], (*now, 0.22)))
             out["lines"].append((loop(r), (*now, 0.9), 1.5))
         elif s.tool != 'CELLS':
             out["dots"].append((w(s.grid.snap(s.at)), (*now, 1.0), 9.0))
@@ -1452,10 +1683,13 @@ def readout(s):
         return "Face Grid", "AIM", [("Point at", "a face of the part")], [("Esc", "leave")]
     g = s.grid
     size = unit(g.cell.x) if abs(g.cell.x - g.cell.y) < g.cell.x * 1e-3 else f"{unit(g.cell.x)} × {unit(g.cell.y)}"
-    rows = [("Grid", f"{g.nx} × {g.ny} · {size}"), ("Draw", f"{tool} · {'red: a hole' if s.red else 'blue: solid'}")]
+    spin = s.draw.get("spin", 1) if s.draw else s.copies if g.mode == 'ROUND' else 1
+    rows = [("Grid", f"{g.nx} × {g.ny} · {size}" if g.mode != 'ROUND' else f"round · {g.nx} slices × {g.ny} rings"), ("Draw", f"{tool} · {'red: a hole' if s.red else 'blue: solid'}")]
+    if spin > 1 or g.mode == 'ROUND':
+        rows.append(("Around", f"{spin} ×" if spin > 1 else "once"))
     got = s.live() if s.start is not None else None
     if got and s.tool == 'CELLS':
-        rows.append(("Size", f"{got[1][0]} × {got[1][1]} cells · {unit(got[1][0] * g.cell.x)} × {unit(got[1][1] * g.cell.y)}"))
+        rows.append(("Size", f"{got[1][0]} × {got[1][1]} cells" + (f" · {unit(got[1][0] * g.cell.x)} × {unit(got[1][1] * g.cell.y)}" if g.mode != 'ROUND' else f" · {got[1][0] * 360 / g.nx:.4g}°")))
     elif got:
         rows.append(("Radius", unit(got[1])))
     d = s.draw
@@ -1472,11 +1706,11 @@ def readout(s):
     chip = {'AIM': "AIM", 'DRAW': "DRAW", 'PULL': "PULL"}.get(s.state) or {'RELIEF': "RAISED", 'RECESS': "CUT", 'THROUGH': "HOLE"}[d["mode"]]
     if s.state == 'AIM':
         keys = [("LMB", {'CELLS': "drag cells", 'LINES': "click corners, drag one to round it", 'CIRCLE': "drag a circle"}[s.tool]), ("Tab", "cells / lines / circle"),
-                ("Wheel", "more / fewer cells"), ("Shift+Wheel", "turn"), ("F", "along this edge"), ("G", "fit / fixed size"), ("S", "symmetry"),
+                ("Wheel", "more / fewer cells"), ("Shift+Wheel", "turn"), ("R", "round grid, repeats around"), ("↑ ↓", "how many around"), ("F", "along this edge"), ("G", "fit / fixed size"), ("S", "symmetry"),
                 ("0-9 Enter", "exact"), ("Enter", "done")]
     else:
         keys = [("Drag the drawing", "push in / pull out"), ("X", "blue solid / red hole"), ("Tab", "cells / lines / circle"), ("C", "corners"),
-                ("Ctrl+Wheel", "corner size"), ("S", "symmetry"), ("I", "in / out"), ("T", "through"), ("N", "own part"), ("0-9 Enter", "depth, - is out"), ("RMB", "back"),
+                ("Ctrl+Wheel", "corner size"), ("S", "symmetry"), ("R", "repeat around"), ("↑ ↓", "how many"), ("I", "in / out"), ("T", "through"), ("N", "own part"), ("0-9 Enter", "depth, - is out"), ("RMB", "back"),
                 ("Enter", "done")]
     return "Face Grid", chip, rows, keys + [("H", "help")]
 

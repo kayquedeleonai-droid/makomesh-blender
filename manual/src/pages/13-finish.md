@@ -32,6 +32,8 @@ Point at a face: a grid lies on it. Draw, then take the drawing itself and push 
 | Number, [[Enter]] | Before drawing: cells across, or their size. With a drawing: its depth |
 | [[Ctrl+Wheel]] | Size of the corners |
 | [[S]] | Symmetry: left-right, up-down, both |
+| [[R]] | Round grid: what you draw comes round the middle. With a drawing: repeat it around |
+| [[↑]] [[↓]] | How many around |
 | [[I]] | Turn it in or out |
 | [[T]] | Through the part |
 | [[N]] | A part of its own instead of joined to this one |
@@ -42,6 +44,11 @@ Point at a face: a grid lies on it. Draw, then take the drawing itself and push 
 :::
 
 ![Draw in blue, holes in red, pull, done.](img/models/face_grid.png "A curved outline with two slots and a circle, pulled out of the face.")
+
+#### Around a middle
+[[R]] lays slices and rings around the middle of the face, or around a round hole beside the mouse. Draw one cell, circle or shape and it comes round: bolt holes, pockets, teeth, notches in the rim. [[↑]] and [[↓]] change how many; before drawing you can also type the number. Drag cells all the way round for a full ring. Later, **Around** in the step's values changes it.
+
+![One drawing, six times around; a part made with four of them.](img/models/face_grid_round.png "The round grid, and a wheel with pockets, bolt holes, teeth and notches.")
 
 :::tool modpro.face_grid|edit=True
 Pick the **Grid Cut** in the History and run it: the drawing is in your hand again, with its shapes, holes and corners.

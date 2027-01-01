@@ -137,6 +137,8 @@ def bake_history(context, obj):
         history.bake(obj)
         return [], [m.name for m in obj.modifiers]
     mode = context.mode
+    from . import panellines
+    lines = [o for o in bpy.data.objects if o.type == 'CURVE' and o.modpro_pline.target is obj]
     held = [m.name for m in obj.modifiers if m.type in LIVE_ONLY and m.show_viewport]
     for n in held:
         obj.modifiers[n].show_viewport = False
@@ -146,6 +148,8 @@ def bake_history(context, obj):
         for n in held:
             if obj.modifiers.get(n) is not None:
                 obj.modifiers[n].show_viewport = True
+    for c in lines:                                     # their grooves are in the mesh now: the lines would cut them again
+        panellines.let_go(c)
     if mode == 'EDIT_MESH':
         with _ctx(obj):
             bpy.ops.object.mode_set(mode='EDIT')

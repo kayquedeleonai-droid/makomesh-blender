@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.92.1</span>
+  <span class="ver">v0.93.0</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -65,7 +65,7 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg><span>Mako Mesh 0.92.1 · Blender 4.5.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg><span>Mako Mesh 0.93.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Hard S: details &amp; bevels</h1>
     <p class="lede">Everything that makes a part read as hard surface — details placed where you point, patterns, grips and panel lines, Sharpen in one click, bevels per edge, chamfers turned into fillets and back, support loops and creases for Subdivision.</p>
   </div>
@@ -123,6 +123,14 @@
 <td>Symmetry: left-right, up-down, both</td>
 </tr>
 <tr>
+<td><span class="kc"><kbd>R</kbd></span></td>
+<td>Round grid: what you draw comes round the middle. With a drawing: repeat it around</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>↑</kbd></span> <span class="kc"><kbd>↓</kbd></span></td>
+<td>How many around</td>
+</tr>
+<tr>
 <td><span class="kc"><kbd>I</kbd></span></td>
 <td>Turn it in or out</td>
 </tr>
@@ -154,6 +162,9 @@
 </table></div>
 </section>
 <figure class="shot"><a href="img/models/face_grid.png" class="zoom"><img alt="Draw in blue, holes in red, pull, done." src="img/models/face_grid.png" loading="lazy"></a><figcaption>A curved outline with two slots and a circle, pulled out of the face.</figcaption></figure>
+<h4>Around a middle</h4>
+<p><span class="kc"><kbd>R</kbd></span> lays slices and rings around the middle of the face, or around a round hole beside the mouse. Draw one cell, circle or shape and it comes round: bolt holes, pockets, teeth, notches in the rim. <span class="kc"><kbd>↑</kbd></span> and <span class="kc"><kbd>↓</kbd></span> change how many; before drawing you can also type the number. Drag cells all the way round for a full ring. Later, <strong>Around</strong> in the step's values changes it.</p>
+<figure class="shot"><a href="img/models/face_grid_round.png" class="zoom"><img alt="One drawing, six times around; a part made with four of them." src="img/models/face_grid_round.png" loading="lazy"></a><figcaption>The round grid, and a wheel with pockets, bolt holes, teeth and notches.</figcaption></figure>
 <section class="tool" id="tool-face_grid|edit=True" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.face_grid|edit=True">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg></span><div class="tt"><h3 id="modpro-face-grid-edit-true"><a class="anchor" href="#modpro-face-grid-edit-true" aria-hidden="true">#</a>modpro.face_grid|edit=True</h3><p class="where"></p></div></header>
 <p>Pick the <strong>Grid Cut</strong> in the History and run it: the drawing is in your hand again, with its shapes, holes and corners.</p>
@@ -460,9 +471,11 @@
 </ul>
 <h4 class="tg-h">Panel lines</h4>
 <ul class="tg">
-<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21"/></svg></span><div><b>Panel Line</b><span>Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows the curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / − width, Backspace undoes a point, Enter or right click finishes, Esc cancels</span></div></li>
-<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9h19 M3.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M8.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M13.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M18.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0"/></svg></span><div><b>Rivet Line</b><span>Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows the curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / − width, Backspace undoes a point, Enter or right click finishes, Esc cancels</span></div></li>
-<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M8.5 8H15.5A1.5 1.5 0 0 1 17 9.5V14.5A1.5 1.5 0 0 1 15.5 16H8.5A1.5 1.5 0 0 1 7 14.5V9.5A1.5 1.5 0 0 1 8.5 8Z M10.5 12h3"/></svg></span><div><b>Hatch</b><span>Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows the curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / − width, Backspace undoes a point, Enter or right click finishes, Esc cancels</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21"/></svg></span><div><b>Panel Line</b><span>Draw a panel line on the part: click points on its surface, the groove is cut while you draw. Drag a point to move it, click on the line to put one in, right click on one to take it out. C closes it, H makes it a hatch, R adds rivets</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.500h7.300v13H3Z M13.700 5.500H21v13h-7.300Z M12 3v18"/></svg></span><div><b>Seam Line</b><span>Draw a panel line on the part: click points on its surface, the groove is cut while you draw. Drag a point to move it, click on the line to put one in, right click on one to take it out. C closes it, H makes it a hatch, R adds rivets</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9h19 M3.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M8.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M13.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M18.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0"/></svg></span><div><b>Rivet Line</b><span>Draw a panel line on the part: click points on its surface, the groove is cut while you draw. Drag a point to move it, click on the line to put one in, right click on one to take it out. C closes it, H makes it a hatch, R adds rivets</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M8.5 8H15.5A1.5 1.5 0 0 1 17 9.5V14.5A1.5 1.5 0 0 1 15.5 16H8.5A1.5 1.5 0 0 1 7 14.5V9.5A1.5 1.5 0 0 1 8.5 8Z M10.5 12h3"/></svg></span><div><b>Hatch</b><span>Draw a panel line on the part: click points on its surface, the groove is cut while you draw. Drag a point to move it, click on the line to put one in, right click on one to take it out. C closes it, H makes it a hatch, R adds rivets</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18L9.500 8.500L14.500 13L20.500 5 M1.700 18a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M8.200 8.500a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M19.200 5a1.300 1.300 0 1 0 2.600 0a1.300 1.300 0 1 0 -2.600 0 M14.500 13V21L16.700 18.900L20 18.800Z"/></svg></span><div><b>Edit Line Points</b><span>Draw a panel line on the part: click points on its surface, the groove is cut while you draw. Drag a point to move it, click on the line to put one in, right click on one to take it out. C closes it, H makes it a hatch, R adds rivets</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_from_curve"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 15c5 0 5-6 9-6s5 3 9 3"/></svg></span><div><b>Curve to Panel</b><span>Turn the selected curve into a panel line on the active part (its points are pressed onto the surface)</span></div></li>
 </ul>
 <h4 class="tg-h">Sharpen</h4>
@@ -545,7 +558,7 @@
   </div>
   <nav class="pn"><a class="prev" href="cuts.html"><span>Previous</span>Cuts</a><a class="next" href="smart-inset.html"><span>Next</span>Smart Inset</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.92.1 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.93.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
     <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>

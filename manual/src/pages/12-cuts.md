@@ -161,11 +161,34 @@ The design stays hidden as a reference. Run Quad Cage again on the cage to redo 
 ## Panel lines, text and logos
 
 :::tool modpro.panel_line_draw
-#### Keys while drawing
-Click points on the part's surface. [[C]] closes the line, [[H]] turns a closed line into a hatch, [[R]] adds rivets, [[+]] / [[-]] change the width, [[Backspace]] removes the last point.
+Click points on the part's surface: the groove is cut while you draw, and it follows curves and runs over hard edges.
 
-**Rivet Line** and **Hatch** start the same tool with rivets or hatching on. **Curve to Panel** presses a selected curve onto the active part as a panel line.
+| Key | What it does |
+|---|---|
+| Drag a point | Move it |
+| Click on the line | Put a point in |
+| [[RMB]] or [[X]] on a point | Take it out |
+| [[Shift]] | Steps of 15° |
+| [[C]], or a click on the first point | Close the line |
+| [[Ctrl+Wheel]] | Radius of the corners, down to sharp |
+| [[+]] / [[-]] | Width |
+| [[G]] | A hairline seam, like two plates side by side; again: back to a groove |
+| [[P]] | Round, V or square |
+| [[H]] / [[R]] | Hatch / rivets |
+| [[Enter]] / [[Esc]] | Done / cancel |
+
+Its balloon has **Width**, **Depth**, **Corners**, **Edge** (crisp to soft) and **Shape**: all of them live.
 :::
+
+:::tool modpro.panel_line_draw|seam=True
+The same tool, starting with the hairline: narrow and deep, with straight walls and crisp edges.
+:::
+
+:::tool modpro.panel_line_draw|edit=True
+Opens a finished line again, with the keys above. Pick the line, or the part: then it is the newest one on it.
+:::
+
+**Rivet Line** and **Hatch** start the same tool with rivets or a hatch on. **Curve to Panel** presses a selected curve onto the active part as a panel line.
 
 **Emboss**, **Engrave** and **Emboss Logo** raise or sink text or a logo on the part:
 

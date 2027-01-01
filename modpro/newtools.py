@@ -18,6 +18,8 @@ NEW_TOOLS = [
     ("acabamento", "Auto Panels", "modpro.auto_panels", "auto_panels", "Divide the selected faces into panels"),
     ("acabamento", "Face Grid", "modpro.face_grid", "face_grid", "Draw on a grid on the face, then push or pull"),
     ("acabamento", "Edit Grid Drawing", "modpro.face_grid|edit=True", "face_grid_edit", "Open a Grid Cut again"),
+    ("acabamento", "Seam Line", "modpro.panel_line_draw|seam=True", "panel_seam", "A hairline between two plates"),
+    ("acabamento", "Edit Line Points", "modpro.panel_line_draw|edit=True", "panel_line_edit", "Move a panel line's points"),
     ("acabamento", "Stencils", "modpro.stencil_library", "stencil_lib", "Details to place on the part, by picture"),
     ("acabamento", "Surface Grip", "modpro.surface_grip", "surface_grip",
      "Knurling, weaves, metal finishes or panel lines as a material: fine relief with no geometry"),
@@ -333,8 +335,12 @@ TIPS = {
     "modpro.quad_cage_back": ("Back to Design", "Delete the Quad Cage and show the design it was built from"),
     "modpro.pattern_fill": ("Pattern Fill", "Fill the selected faces with a pattern, one of 212 shapes: grids, vents, screws, "
                             "panels. Holes, recesses or relief, as one live cut"),
-    "modpro.panel_line_draw@panel_line": ("Panel Line", "Click points on the part: the line becomes a fine crease that "
-                                          "follows its curves. Move the points later in Edit Mode"),
+    "modpro.panel_line_draw@panel_line": ("Panel Line", "Click points on the part: the groove is cut while you draw. Drag "
+                                          "a point to move it, click on the line to put one in"),
+    "modpro.panel_line_draw|seam=True": ("Seam Line", "Click points on the part: a hairline gap, like two plates side by side. "
+                                         "Width, depth and edges in its balloon"),
+    "modpro.panel_line_draw|edit=True": ("Edit Line Points", "Open a panel line again: drag its points on the part, put "
+                                         "points in, take them out. The groove follows"),
     "modpro.panel_line_draw@panel_rivets": ("Rivet Line", "Click points on the part: a row of rivets along the line, evenly "
                                             "spaced. Size and spacing stay editable"),
     "modpro.panel_line_draw@panel_hatch": ("Hatch", "Click the corners of a panel on the part: a deep, straight gap sets "
@@ -760,8 +766,8 @@ LAYOUT = {
         ("Face grid", ["modpro.face_grid@face_grid", "modpro.face_grid@face_grid_edit"]),
         ("Stencils", ["modpro.stencil_library", "modpro.pattern_fill", "modpro.edge_kit", "modpro.auto_panels"]),
         ("Surface", ["modpro.surface_grip", "modpro.tone|kind=LIGHT", "modpro.tone|kind=MID", "modpro.tone|kind=DARK"]),
-        ("Panel lines", ["modpro.panel_line_draw@panel_line", "modpro.panel_line_draw@panel_rivets",
-                    "modpro.panel_line_draw@panel_hatch", "modpro.panel_line_from_curve"]),
+        ("Panel lines", ["modpro.panel_line_draw@panel_line", "modpro.panel_line_draw|seam=True", "modpro.panel_line_draw@panel_rivets",
+                    "modpro.panel_line_draw@panel_hatch", "modpro.panel_line_draw|edit=True", "modpro.panel_line_from_curve"]),
         ("Sharpen", ["modpro.sharpen", "modpro.sharpen_step", "modpro.sharpen_clear", "modpro.finish"]),
         ("Bevel & fillet", ["modpro.variable_bevel", "modpro.bevel_width", "modpro.vertex_bevel", "modpro.clean_bevel",
                             "modpro.to_fillet", "modpro.to_chamfer", "modpro.unchamfer", "modpro.strip_width", "modpro.variable_fillet",
@@ -918,7 +924,7 @@ GLYPHS = {
     "modpro.crease_set_new|source=HARD": "mark_crease", "modpro.draw_cutter_repeat": "repeat_cut",
     "modpro.pattern_fill": "pattern_fill",
     "modpro.toggle_cutters|everything=True": "cutters_all", "modpro.cuts_in_edit": "cuts_edit",
-    "modpro.face_grid": "face_grid", "modpro.face_grid|edit=True": "face_grid_edit", "modpro.stencil_library": "stencil_lib", "modpro.surface_grip": "surface_grip", "modpro.detail_stamp": "detail_stamp", "modpro.round_cut": "round_cut",
+    "modpro.face_grid": "face_grid", "modpro.face_grid|edit=True": "face_grid_edit", "modpro.panel_line_draw|edit=True": "panel_line_edit", "modpro.panel_line_draw|seam=True": "panel_seam", "modpro.stencil_library": "stencil_lib", "modpro.surface_grip": "surface_grip", "modpro.detail_stamp": "detail_stamp", "modpro.round_cut": "round_cut",
     "modpro.cuts_into_mesh": "cuts_mesh", "modpro.edge_kit": "edge_kit", "modpro.auto_panels": "auto_panels",
     "modpro.tone|kind=LIGHT": "tone_light", "modpro.tone|kind=MID": "tone_mid", "modpro.tone|kind=DARK": "tone_dark",
     "modpro.bevel_width": "bevel_width", "modpro.strip_width": "strip_width", "modpro.smart_menu": "smart_menu",

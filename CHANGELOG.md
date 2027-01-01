@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.93.0
+
+- **Face Grid, round grid:** press **R** for slices and rings around the middle of the face, or around a round hole beside the mouse. What you draw comes round: holes, pockets, triangles, teeth, notches in the rim. The arrow keys change how many, and **Around** does it later in the History. Drag all the way round for a full ring.
+- Corners cut flat or rounded now work on arcs too.
+- **Panel Line, Rivet Line and Hatch** are cut while you draw. Lines start with small soft corners and round ends, and a tight bend no longer leaves broken geometry.
+- Panel lines run over hard edges of the part without breaking off.
+- **Seam Line** (new): a hairline gap, like two plates side by side. The line's balloon now has Width, Depth, Corners, Edge and Shape.
+- **Edit Line Points** (new): open a line again and drag its points on the part, put points in, take them out. Ctrl+Wheel changes the corner radius.
+
 ## 0.92.1
 
 - **Delete History** bakes everything you see into the mesh: steps, cuts, stencils and modifiers. Before, the cuts stayed live and came back as steps. Hidden modifiers, rigs and simulations are kept. **Bake up to Here** does the same for the cuts up to that step.
