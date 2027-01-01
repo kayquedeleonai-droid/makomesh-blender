@@ -125,6 +125,33 @@ def apply_upto(context, obj, name=None, apply_hidden_target=True):
     return applied, kept, notes
 
 
+LIVE_ONLY = {'ARMATURE', 'CLOTH', 'SOFT_BODY', 'FLUID', 'PARTICLE_SYSTEM', 'PARTICLE_INSTANCE', 'COLLISION', 'DYNAMIC_PAINT', 'EXPLODE'}
+
+
+def bake_history(context, obj):
+    """Delete History: what is seen becomes the mesh (steps, cuts, stencils, modifiers) and nothing is left to edit.
+    Hidden modifiers, rigs and simulations stay. (applied, kept)."""
+    from . import cutsteps, history
+    cutsteps.flush()
+    if obj.type != 'MESH' or not any(m.show_viewport and m.type not in LIVE_ONLY for m in obj.modifiers):
+        history.bake(obj)
+        return [], [m.name for m in obj.modifiers]
+    mode = context.mode
+    held = [m.name for m in obj.modifiers if m.type in LIVE_ONLY and m.show_viewport]
+    for n in held:
+        obj.modifiers[n].show_viewport = False
+    try:
+        applied, kept, _notes = apply_upto(context, obj)
+    finally:
+        for n in held:
+            if obj.modifiers.get(n) is not None:
+                obj.modifiers[n].show_viewport = True
+    if mode == 'EDIT_MESH':
+        with _ctx(obj):
+            bpy.ops.object.mode_set(mode='EDIT')
+    return applied, kept
+
+
 class MODPRO_OT_apply_all(bpy.types.Operator):
     """Apply every visible modifier of the selected parts (hidden ones are kept). Always works: history, shared meshes, curves, shape keys are handled"""
     bl_idname = "modpro.apply_all"

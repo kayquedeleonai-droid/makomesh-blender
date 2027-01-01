@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-theme="light" class="print">
-<head><meta charset="utf-8"><title>Mako Mesh 0.92.0 · User Manual</title>
+<head><meta charset="utf-8"><title>Mako Mesh 0.92.1 · User Manual</title>
 <link rel="stylesheet" href="assets/manual.css">
 <style>
 html.print .cover{background:#0a0d13;color:#e8eef6;-webkit-print-color-adjust:exact;print-color-adjust:exact;
@@ -21,7 +21,7 @@ html.print .cover .cv-sign{color:#4fb3ff;font-size:13pt;font-weight:600;letter-s
   <div class="cv-rule"></div>
   <h1>User Manual</h1>
   <p class="cv-tag">Model faster. Edit anything.</p>
-  <p class="cv-meta">Version 0.92.0 · Blender 4.5.0+ · tested on Blender 5.3.1 · January 2027</p>
+  <p class="cv-meta">Version 0.92.1 · Blender 4.5.0+ · tested on Blender 5.3.1 · January 2027</p>
   <div class="cv-sign">Modeling faster.</div>
 </section>
 <section class="ptoc"><h2>Contents</h2><ol><li><a href="#p-index">Mako Mesh Manual</a></li><li><a href="#p-getting-started">Getting Started</a></li><li><a href="#p-create">Create</a></li><li><a href="#p-curves-deform">Curves &amp; Deform</a></li><li><a href="#p-cuts">Cuts</a></li><li><a href="#p-finish">Hard S: details &amp; bevels</a></li><li><a href="#p-smart-inset">Smart Inset</a></li><li><a href="#p-edit-mode">Edit Mode Tools</a></li><li><a href="#p-history">History</a></li><li><a href="#p-scatter">Scatter</a></li><li><a href="#p-retopo">Retopo</a></li><li><a href="#p-measure-pivot">Measure, Pivot &amp; Align</a></li><li><a href="#p-export-qc">Export &amp; Studio QC</a></li><li><a href="#p-bake-uv">Bake &amp; UV</a></li><li><a href="#p-workflow">Palette, Shortcuts, Profiles &amp; Favorites</a></li><li><a href="#p-preferences">Preferences</a></li><li><a href="#p-keymaps">Keymaps</a></li><li><a href="#p-more-modules">Display, Library &amp; Extra Modules</a></li><li><a href="#p-troubleshooting">Troubleshooting &amp; FAQ</a></li><li><a href="#p-changelog">Changelog</a></li><li><a href="#p-license">License &amp; Credits</a></li></ol></section>
@@ -911,6 +911,10 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <td>Symmetry: left-right, up-down, both</td>
 </tr>
 <tr>
+<td><span class="kc"><kbd>I</kbd></span></td>
+<td>Turn it in or out</td>
+</tr>
+<tr>
 <td><span class="kc"><kbd>T</kbd></span></td>
 <td>Through the part</td>
 </tr>
@@ -1777,7 +1781,7 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 </tr>
 <tr>
 <td>Bake and clear</td>
-<td><strong>Delete History</strong> keeps the mesh as it is and clears the steps. It asks once more: click again within five seconds.</td>
+<td><strong>Delete History</strong> bakes what you see into the mesh (steps, cuts, stencils, modifiers) and clears the list. Hidden modifiers and rigs stay. It asks once more: click again within five seconds.</td>
 </tr>
 </tbody>
 </table></div>
@@ -3313,7 +3317,12 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 </section>
 
 <aside class="co co-note"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 11v5.5 M12 7.6v.1"/></svg><b>Where is it?</b></div><p><strong>Contact Us</strong> is in <em>Display › Help</em>, <strong>Send Feedback</strong> in the About card (click the <strong>MAKO Mesh</strong> wordmark), and both in the command palette (“feedback”).</p></aside></article>
-<article class="pp" id="p-changelog"><h1 class="ph">Changelog</h1><section class="rel" id="v0-92-0"><h2 id="0-92-0"><a class="anchor" href="#0-92-0" aria-hidden="true">#</a><span class="ver">0.92.0</span></h2><ul>
+<article class="pp" id="p-changelog"><h1 class="ph">Changelog</h1><section class="rel" id="v0-92-1"><h2 id="0-92-1"><a class="anchor" href="#0-92-1" aria-hidden="true">#</a><span class="ver">0.92.1</span></h2><ul>
+<li><strong>Delete History</strong> bakes everything you see into the mesh: steps, cuts, stencils and modifiers. Before, the cuts stayed live and came back as steps. Hidden modifiers, rigs and simulations are kept. <strong>Bake up to Here</strong> does the same for the cuts up to that step.</li>
+<li><strong>Face Grid:</strong> <strong>I</strong> turns a drawing in or out. Round walls shade clean where edges of the part run under them.</li>
+<li>The panel no longer blinks when you confirm a balloon with the check mark.</li>
+</ul></section>
+<section class="rel" id="v0-92-0"><h2 id="0-92-0"><a class="anchor" href="#0-92-0" aria-hidden="true">#</a><span class="ver">0.92.0</span></h2><ul>
 <li><strong>Face Grid</strong> (new, in Hard S): a grid lies on the face under the mouse, turned the way the face runs, with whole cells from edge to edge. Change the number of cells, turn it, line it up with an edge, or use a fixed size.</li>
 <li>Draw on it with <strong>cells, lines and circles</strong>. Touching shapes become one. Drag a corner of a line to round it, or point at any corner and press C.</li>
 <li><strong>Blue is solid, red is a hole.</strong> Put red shapes inside blue ones and they stay open.</li>

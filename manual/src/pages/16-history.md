@@ -41,7 +41,7 @@ Click the **History** bar at the bottom of the panel to open the card. Rows are 
 | Repeat it | **Copy** in the toolbar |
 | Put it on other parts | Select them, make this part active, then **Copy to selected** |
 | Keep a hand edit as a step | **Record** turns what you did by hand into a step |
-| Bake and clear | **Delete History** keeps the mesh as it is and clears the steps. It asks once more: click again within five seconds. |
+| Bake and clear | **Delete History** bakes what you see into the mesh (steps, cuts, stencils, modifiers) and clears the list. Hidden modifiers and rigs stay. It asks once more: click again within five seconds. |
 
 For a modifier row, Up / Down / Copy / Delete act on the modifier, its eye hides it, and **Apply** makes it part of the mesh.
 

@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.92.1
+
+- **Delete History** bakes everything you see into the mesh: steps, cuts, stencils and modifiers. Before, the cuts stayed live and came back as steps. Hidden modifiers, rigs and simulations are kept. **Bake up to Here** does the same for the cuts up to that step.
+- **Face Grid:** **I** turns a drawing in or out. Round walls shade clean where edges of the part run under them.
+- The panel no longer blinks when you confirm a balloon with the check mark.
+
 ## 0.92.0
 
 - **Face Grid** (new, in Hard S): a grid lies on the face under the mouse, turned the way the face runs, with whole cells from edge to edge. Change the number of cells, turn it, line it up with an edge, or use a fixed size.

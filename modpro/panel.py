@@ -3755,7 +3755,7 @@ def _draw_history(context, c, x, top, w, s):
         if _chip(c, bx, yy, bw2, 24 * s, label, ("hist", act), s):
             state["tip"] = {
                 'BAKE': ("Apply modifier", "Make the selected modifier part of the mesh") if selm is not None else
-                ("Delete History", "Keep the mesh as it is now and clear its steps"),
+                ("Delete History", "Bake what you see into the mesh (steps, cuts, stencils, modifiers) and clear the list"),
                 'COPY_TO': ("Copy to selected", f"Add this step to the {len(others)} other selected "
                             f"part{'s' if len(others) != 1 else ''} too (found there by its place on the part)")}[act] \
                 + (bx, yy)
@@ -5988,6 +5988,8 @@ def do_action(context, key, act, event=None):
             got = sum(len(x.modpro_hist.steps) for x in _hist_others(context)) - n_before
             toast(f"Copied to {got} part{'s' if got != 1 else ''}" if got else
                   "The step didn't fit on the other parts")
+        elif act[1] == 'BAKE' and 'FINISHED' in res:
+            toast("Baked into the mesh")
         elif 'CANCELLED' in res:
             toast(f"{dict(HIST_BTNS).get(act[1], 'History')}: nothing to do here")
     elif kind == "tutorial":

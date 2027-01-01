@@ -32,6 +32,7 @@ Point at a face: a grid lies on it. Draw, then take the drawing itself and push 
 | Number, [[Enter]] | Before drawing: cells across, or their size. With a drawing: its depth |
 | [[Ctrl+Wheel]] | Size of the corners |
 | [[S]] | Symmetry: left-right, up-down, both |
+| [[I]] | Turn it in or out |
 | [[T]] | Through the part |
 | [[N]] | A part of its own instead of joined to this one |
 | [[Shift]] | Square block; lines in 45° steps; fine depth |

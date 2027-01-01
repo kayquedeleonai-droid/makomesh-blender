@@ -623,6 +623,18 @@ def unpack(ob):
     return d
 
 
+def ring_at(rows, h):
+    """A ring around the walls close to the face of the part. Where edges of the part run into a wall the cut leaves extra
+    points on it: they stay in that thin strip and the wall above shades smooth."""
+    for i, (a, b) in enumerate(zip(rows, rows[1:])):
+        if a[0] > h > b[0]:
+            if min(a[0] - h, h - b[0]) < abs(h) * 0.2 or a[0] - b[0] < abs(h) * 2:
+                return rows
+            t = (a[0] - h) / (a[0] - b[0])
+            return [*rows[:i + 1], (h, a[1] + (b[1] - a[1]) * t), *rows[i + 1:]]
+    return rows
+
+
 def solid(draw, free, size, closed):
     """(mesh, depth of its lowest point) of a drawing, in its own frame; (None, why) when it has no area."""
     pieces = outlines(draw)
@@ -630,16 +642,19 @@ def solid(draw, free, size, closed):
         return None, "nothing to cut: draw something blue"
     d, cell, mode = max(draw["depth"], size * 1e-5), draw["axes"]["cell"], draw["mode"]
     e = 0.0 if draw["edge"] == 'SHARP' else min(draw["lip"] * 0.2 * cell, d * 0.45)
+    ring = min(d * 0.03, cell * 0.03)
     if not draw["join"]:
         rows = ST.solid_profile(0.0, d, 'FLAT', cell, max(e, size * 1e-5), 4) if e else [(d, 0.0), (0.0, 0.0)]
         return build_mesh("Grid Part", pieces, rows), 0.0
     if mode == 'RELIEF':
         low = -size * 0.004
         rows = ST.solid_profile(low, d, 'FLAT', cell, e, 4) if e else [(d, 0.0), (low, 0.0)]
+        rows = ring_at(rows, ring)
         return build_mesh("Grid Cut", pieces, rows), size * 0.01
     top, sheet = size * 0.01 + e, mode == 'THROUGH' and not closed
     bottom = -size * 1.05 if mode == 'THROUGH' and closed else None
     rows = ST.cut_profile(d, e, draw["edge"], top, 0.0 if mode == 'THROUGH' else min(e, d * 0.2), 4, 0.0, bottom)
+    rows = ring_at(rows, -e - ring)
     push = overrun(pieces, free, size * 0.02, size * 2e-5)
     return build_mesh("Grid Cut", pieces, rows, sheet, push), (size * 1.05 if bottom else d)
 
@@ -1083,6 +1098,8 @@ class Session:
             self.symmetry(context)
         elif t == 'T' and self.draw is not None and self.pieces:
             self.through(context)
+        elif t == 'I' and self.draw is not None and self.pieces:
+            self.invert(context)
         elif t == 'N' and self.draw is not None:
             self.draw["join"] = not self.draw["join"]
             if self.draw["mode"] != 'RELIEF' and not self.draw["join"]:
@@ -1109,6 +1126,17 @@ class Session:
         else:
             d["mode"], d["depth"] = 'THROUGH', max(d["depth"], min(self.grid.cell) * 0.25, self.wall)
         self.raw = -d["depth"]
+        self.try_cut(context)
+
+    def invert(self, context):
+        """I: what went in comes out, and the other way round. A flat drawing comes out."""
+        d = self.draw
+        v = d["depth"] if d["depth"] > 0 else min(self.grid.cell) * 0.5
+        out = d["mode"] != 'RELIEF' or self.state != 'HOT'
+        self.measure()
+        if d["mode"] == 'THROUGH':
+            v = min(self.grid.cell) * 0.5
+        self.set_depth(v if out else -v)
         self.try_cut(context)
 
     def _snap(self, q, ev):
@@ -1448,7 +1476,7 @@ def readout(s):
                 ("0-9 Enter", "exact"), ("Enter", "done")]
     else:
         keys = [("Drag the drawing", "push in / pull out"), ("X", "blue solid / red hole"), ("Tab", "cells / lines / circle"), ("C", "corners"),
-                ("Ctrl+Wheel", "corner size"), ("S", "symmetry"), ("T", "through"), ("N", "own part"), ("0-9 Enter", "depth, - is out"), ("RMB", "back"),
+                ("Ctrl+Wheel", "corner size"), ("S", "symmetry"), ("I", "in / out"), ("T", "through"), ("N", "own part"), ("0-9 Enter", "depth, - is out"), ("RMB", "back"),
                 ("Enter", "done")]
     return "Face Grid", chip, rows, keys + [("H", "help")]
 

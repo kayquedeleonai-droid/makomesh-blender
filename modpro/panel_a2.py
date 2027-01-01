@@ -4014,7 +4014,7 @@ def _draw_hist_card(context, c, o, x, top, w, s):
         label = "Sure? Click again" if armed else ("Delete History" if rw_ >= p.tw("Delete History", fs) + S(16, s)
                                                      else "Delete all")
         act_, danger = ("a2_hist_clear",), True
-        tip_ = ("Delete History", "Keep the mesh as it is now and clear its steps · asks once more")
+        tip_ = ("Delete History", "Bake what you see into the mesh (steps, cuts, stencils, modifiers) and clear the list · asks once more")
     hv = c.hit(rest_x, yy, rw_, bs, act_, clipped=False)
     armed = danger and time.time() - p.state.get("hist_confirm", 0.0) < CONFIRM_S
     if armed:

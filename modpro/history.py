@@ -2115,7 +2115,7 @@ class MODPRO_OT_hist(bpy.types.Operator):
         ('UP', "Move Up", "Do this step earlier"),
         ('DOWN', "Move Down", "Do this step later"),
         ('RECORD', "Record Manual Edit", "Record what you changed by hand now"),
-        ('BAKE', "Bake History", "Keep the mesh as it is and clear the history"),
+        ('BAKE', "Bake History", "Bake what you see into the mesh (steps, cuts, stencils, modifiers) and clear the history"),
         ('REBUILD', "Rebuild", "Rebuild the part from the history"),
         ('UNLOCK', "Unlock", "Remove the manual topology edit that locks the earlier steps (that manual edit is lost)"),
         ('COPY_TO', "Copy to Selected", "Add this step to the other selected parts too"),
@@ -2132,7 +2132,7 @@ class MODPRO_OT_hist(bpy.types.Operator):
                 'DUPLICATE': "Repeat the step right after", 'UP': "Do this step earlier",
                 'DOWN': "Do this step later",
                 'RECORD': "Record what you changed by hand now",
-                'BAKE': "Keep the mesh as it is and clear the history",
+                'BAKE': "Bake what you see into the mesh (steps, cuts, stencils, modifiers) and clear the history",
                 'REBUILD': "Rebuild the part from the history",
                 'UNLOCK': "Remove the manual topology edit that locks the earlier steps (that manual edit is lost)",
                 'COPY_TO': "Add this step to the other selected parts too (found there by its place on the part)",
@@ -2165,7 +2165,16 @@ class MODPRO_OT_hist(bpy.types.Operator):
         if a == 'BAKE_TO':
             if not 0 <= i < len(h.steps):
                 return {'CANCELLED'}
-            n = bake_to(obj, i)
+            from . import applymods, cutsteps
+            cutsteps.flush()
+            live = [m for m in (cutsteps.step_cut(st)[0] for st in h.steps[:i + 1] if st.op in CUT_OPS) if m is not None]
+            if live and all(st.op in CUT_OPS for st in h.steps[i + 1:]):     # cuts are modifiers: they go into the mesh too
+                mods, n = list(obj.modifiers), i + 1
+                last = max(live, key=lambda m: next(k for k, x in enumerate(mods) if x == m))
+                applymods.apply_upto(context, obj, last.name)
+                cutsteps.sync(obj)
+            else:
+                n = bake_to(obj, i)
             if not n:
                 self.report({'WARNING'}, "Nothing to bake")
                 return {'CANCELLED'}
@@ -2180,7 +2189,13 @@ class MODPRO_OT_hist(bpy.types.Operator):
             self.report({'INFO'}, "Nothing changed" if st is None else f"Recorded: {st.name}")
             return {'FINISHED'}
         if a == 'BAKE':
-            bake(obj)
+            from . import applymods
+            n = len(h.steps)
+            done, kept = applymods.bake_history(context, obj)
+            msg = f"Baked into the mesh: {n} step{'s' if n != 1 else ''}, {len(done)} modifier{'s' if len(done) != 1 else ''}"
+            if kept:
+                msg += f" · kept {', '.join(kept[:3])}{'…' if len(kept) > 3 else ''}"
+            self.report({'INFO'}, msg)
             return {'FINISHED'}
         if a == 'REBUILD':
             replay(obj)

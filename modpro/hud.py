@@ -167,7 +167,7 @@ def _bbox_corners(pts):
 _dismissed = set()        # parts whose balloon was confirmed (✓ or a click away)
 
 
-FADE_OUT = 0.26          # seconds: the balloon fades, settles a little smaller and drifts down after ✓
+FADE_OUT = 0.18          # seconds: the balloon fades, settles a little smaller and drifts down after ✓
 _fading = {}             # object name -> (t0, {region key: box centre in region coordinates})
 
 
@@ -689,43 +689,17 @@ def _draw_fading(context, region, key, ui):
     title, color, rows, corners, ref = c
     cx, cy = centres[key]
     sc = 1.0 - 0.05 * e
-    a = 1.0 - e
-    # drawn once at full strength into an image, then that image fades: no seams where shapes overlap
-    rw, rh = int(region.width), int(region.height)
-    off = _fade_off.get("off")
-    if off is None or _fade_off.get("size") != (rw, rh):
-        if off is not None:
-            off.free()
-        off = gpu.types.GPUOffScreen(rw, rh)
-        _fade_off.update(off=off, size=(rw, rh))
-    with off.bind():
-        fb = gpu.state.active_framebuffer_get()
-        fb.clear(color=(0.0, 0.0, 0.0, 0.0))
+    # drawn straight to the screen, only fainter: making an image in the middle of a frame made the panel blink
+    global _ALPHA
+    _ALPHA = 1.0 - e
+    try:
         with gpu.matrix.push_pop():
-            gpu.matrix.load_matrix(Matrix.Identity(4))
-            gpu.matrix.push_projection()
-            gpu.matrix.load_projection_matrix(Matrix(((2 / rw, 0, 0, -1), (0, 2 / rh, 0, -1), (0, 0, 1, 0),
-                                                      (0, 0, 0, 1))))
-            gpu.state.blend_set('ALPHA_PREMULT')
+            gpu.matrix.translate((cx - cx * sc, (cy - 7 * s * e) - cy * sc))
+            gpu.matrix.scale((sc, sc))
             _draw_box(context, region, key, title, color, rows, corners, ref, ui)
-            gpu.matrix.pop_projection()
-    global _blit_sh
-    if _blit_sh is None:
-        _blit_sh = gpu.shader.from_builtin('IMAGE_COLOR')
-    k_ = sc
-    ox_, oy_ = cx - cx * k_, (cy - 7 * s * e) - cy * k_
-    quad = [(ox_, oy_), (ox_ + rw * k_, oy_), (ox_ + rw * k_, oy_ + rh * k_), (ox_, oy_ + rh * k_)]
-    bt = batch_for_shader(_blit_sh, 'TRI_FAN', {"pos": quad, "texCoord": [(0, 0), (1, 0), (1, 1), (0, 1)]})
-    gpu.state.blend_set('ALPHA_PREMULT')
-    _blit_sh.bind()
-    _blit_sh.uniform_sampler("image", off.texture_color)
-    _blit_sh.uniform_float("color", (a, a, a, a))
-    bt.draw(_blit_sh)
-    gpu.state.blend_set('NONE')
-
-
-_fade_off = {}
-_blit_sh = None
+    finally:
+        _ALPHA = 1.0
+        gpu.state.blend_set('NONE')
 
 
 def _sizes(context, title, rows, open_):
