@@ -355,11 +355,53 @@ def _seam_group(cutter, operation):
     return g
 
 
+def is_round(m):
+    """The Bevel that rounds the rim of the cut just before it (cutsteps.set_round)."""
+    return m.type == 'BEVEL' and m.edge_weight == "mk_round"
+
+
+def cut_operation(m):
+    return m.operation if m.type == 'BOOLEAN' else seam_info(m)[1]
+
+
+def mark_rim(g, name):
+    """The node cut also writes the edges where it meets the part into an attribute of its own."""
+    g["modpro_round"] = True
+    n, L = g.nodes, g.links.new
+    out = next(x for x in n if x.bl_idname == 'NodeGroupOutput')
+    st = n.new('GeometryNodeStoreNamedAttribute')
+    st.data_type, st.domain = 'FLOAT', 'EDGE'
+    st.inputs["Name"].default_value = name
+    L(out.inputs[0].links[0].from_socket, st.inputs["Geometry"])
+    L(n["Boolean"].outputs["Intersecting Edges"], next(s for s in st.inputs if s.name == "Value" and s.enabled))
+    L(st.outputs[0], out.inputs[0])
+
+
+def to_node_cut(target, m, cutter):
+    """A plain Boolean cut as its node version: same name, place, solver and switches."""
+    idx = list(target.modifiers).index(m)
+    keep = (m.name, m.show_viewport, m.show_render)
+    op, solver = m.operation, m.solver
+    target.modifiers.remove(m)
+    m = _seam_mod(target, cutter, op, keep[0])
+    m.show_viewport, m.show_render = keep[1:]
+    boo = m.node_group.nodes["Boolean"]
+    if solver in {i.identifier for i in boo.bl_rna.properties["solver"].enum_items}:
+        boo.solver = solver
+    set_boolean_flags(m, target, cutter)
+    mats = target.data.materials
+    if len(mats) and mats[0] is not None and cutter.type == 'MESH' and not any(cutter.data.materials):
+        cutter.data.materials.clear()
+        cutter.data.materials.append(mats[0])     # the walls keep the part's material (nodes join the slots of both)
+    target.modifiers.move(len(target.modifiers) - 1, idx)
+    return m
+
+
 def _place_cut(target, m):
     """Cuts go first in the stack, in the order they were made (before the Seam Bevel and the rest)."""
     idx = list(target.modifiers).index(m)
-    cuts = {x for x, _c, _o in cut_mods(target)}
-    first = next((k for k, mm in enumerate(target.modifiers) if mm not in cuts), idx)
+    cuts = {x for x, _c, _o in cut_mods(target)} | {x for x in target.modifiers if is_round(x)}
+    first = next((k for k, mm in enumerate(target.modifiers) if mm not in cuts and mm.name != SHADE_CAP), idx)
     if first < idx:
         target.modifiers.move(idx, first)
 
@@ -711,7 +753,7 @@ def set_seam(target, on):
     if "modpro_seam" in target:
         del target["modpro_seam"]
     for m, cutter, op in list(cut_mods(target)):
-        if m.type != 'NODES':
+        if m.type != 'NODES' or m.node_group.get("modpro_stencil") or m.node_group.get("modpro_round"):
             continue
         idx = list(target.modifiers).index(m)
         show = (m.show_viewport, m.show_render)
@@ -1310,6 +1352,8 @@ class MODPRO_OT_apply_cutters(bpy.types.Operator):
         target.modpro.live = False
         cutters = [c for _m, c in cuts]
         names = [m.name for m, _c in cuts]
+        mine = set(names)
+        names = [m.name for m in target.modifiers if m.name in mine or is_round(m)]     # each with its round edge
         seam = target.modifiers.get(SEAM_BEVEL)
         if seam is not None:
             names.append(seam.name)
@@ -1333,9 +1377,10 @@ class MODPRO_OT_apply_cutters(bpy.types.Operator):
                 bpy.data.node_groups.remove(g)
         if "modpro_seam" in target:
             del target["modpro_seam"]
-        at = target.data.attributes.get(SEAM_ATTR)
-        if at is not None:                       # node cuts leave their seam marks: nothing uses them once applied
-            target.data.attributes.remove(at)
+        for key in (SEAM_ATTR, "mk_round"):      # node cuts leave their marks: nothing uses them once applied
+            at = target.data.attributes.get(key)
+            if at is not None:
+                target.data.attributes.remove(at)
         if self.clean:
             # full design-first cleanup: also dissolves the coplanar splits the boolean leaves
             from .boolclean import boolean_cleanup

@@ -9,6 +9,14 @@ The panel reads NEW_TOOLS and puts each tool in its section (an unknown icon key
 
 NEW_TOOLS = [
     ("cortes", "Cuts in Edit", "modpro.cuts_in_edit", "cuts_edit", "Live cuts show in Edit Mode too"),
+    ("cortes", "Round Cut", "modpro.round_cut", "round_cut", "Round the edge a cut leaves"),
+    ("cortes", "Cuts into Mesh", "modpro.cuts_into_mesh", "cuts_mesh", "Live cuts become part of the mesh, still editable"),
+    ("acabamento", "Light Tone", "modpro.tone|kind=LIGHT", "tone_light", "Light grey paint"),
+    ("acabamento", "Mid Tone", "modpro.tone|kind=MID", "tone_mid", "Mid grey paint"),
+    ("acabamento", "Dark Tone", "modpro.tone|kind=DARK", "tone_dark", "Near-black paint"),
+    ("acabamento", "Edge Kit", "modpro.edge_kit", "edge_kit", "Details along the selected edges"),
+    ("acabamento", "Auto Panels", "modpro.auto_panels", "auto_panels", "Divide the selected faces into panels"),
+    ("acabamento", "Stencil Library", "modpro.stencil_library", "stencil_lib", "All the stencils with their pictures"),
     ("acabamento", "Detail Stamp", "modpro.detail_stamp", "detail_stamp", "Place a detail exactly where you point"),
     ("acabamento", "Surface Grip", "modpro.surface_grip", "surface_grip",
      "Knurling, weaves, metal finishes or panel lines as a material: fine relief with no geometry"),
@@ -109,7 +117,7 @@ NEW_TOOLS += [
 ]
 NEW_TOOLS += [   # retopo + texturing pipeline (autoquads.py, patterns.py, uvtools.py, bake.py)
     ("retopo", "Auto Quads", "modpro.auto_quads", "quads",
-     "One click from a dense sculpt / scan / AI mesh (millions of triangles) to clean quads: face count, hard "
+     "One click from a dense sculpt or scan (millions of triangles) to clean quads: face count, hard "
      "edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"),
     ("retopo", "Patch Patterns", "modpro.patch_pattern_modal", "gridfill",
      "Mouse by a hole (or select its border): fill it with quads and wheel through the layouts — grid, 1, 2 or 3 "
@@ -295,8 +303,19 @@ TIPS = {
                                               "is in view. The cuts stay live"),
     "modpro.cuts_in_edit": ("Cuts in Edit", "Live cuts show in Edit Mode too, so you see what they remove while you "
                             "model. Turn it off when a heavy part gets slow to edit"),
-    "modpro.detail_stamp": ("Detail Stamp", "Place a detail exactly where you point: 87 shapes, one click each, live. "
+    "modpro.stencil_library": ("Stencil Library", "All the stencils with their pictures, by family: triangles, panels, "
+                               "symbols, screws, tubes, vents, wear. Click one and place it on the part"),
+    "modpro.detail_stamp": ("Detail Stamp", "Place a detail exactly where you point: 212 shapes, one click each, live. "
                             "Wheel = size, Shift+wheel = turn, A / D = other shape"),
+    "modpro.round_cut": ("Round Cut", "Round the edges a cut leaves, live: drag = radius, wheel = smoothness. The picked cut, or "
+                         "every cut of the part"),
+    "modpro.cuts_into_mesh": ("Cuts into Mesh", "Put the live cuts into the mesh as History steps: select, bevel and extrude "
+                              "their edges in Edit Mode. The cutters stay, so nothing is lost"),
+    "modpro.edge_kit": ("Edge Kit", "A row of screws, pins, slots or any stencil along the selected edges"),
+    "modpro.auto_panels": ("Auto Panels", "Divides the selected faces into panels with joints, screws and sunken plates"),
+    "modpro.tone|kind=LIGHT": ("Light Tone", "Light grey paint: the selected faces, the selected stencils or the whole part"),
+    "modpro.tone|kind=MID": ("Mid Tone", "Mid grey paint: the selected faces, the selected stencils or the whole part"),
+    "modpro.tone|kind=DARK": ("Dark Tone", "Near-black paint: the selected faces, the selected stencils or the whole part"),
     "modpro.surface_grip": ("Surface Grip", "20 fine surfaces as a material: knurling, weaves, metal finishes, "
                             "panel lines. Relief with no geometry, at real scale"),
     "modpro.toggle_cutters": (None, "Show or hide the active part's cutters (the number is how many it has)"),
@@ -309,9 +328,8 @@ TIPS = {
     "modpro.quad_cage": ("Quad Cage", "Rebuild a cut part as an all-quad SubD cage that keeps its hard edges "
                          "(support loops or creases)"),
     "modpro.quad_cage_back": ("Back to Design", "Delete the Quad Cage and show the design it was built from"),
-    "modpro.pattern_fill": ("Pattern Fill", "Fill the selected faces with one of 87 shapes: grids, vents, screws, "
-                            "sci-fi panels. Holes, recesses or relief, with sharp, chamfered or round edges. A live "
-                            "cut: no loops run across the part"),
+    "modpro.pattern_fill": ("Pattern Fill", "Fill the selected faces with a pattern, one of 212 shapes: grids, vents, screws, "
+                            "panels. Holes, recesses or relief, as one live cut"),
     "modpro.panel_line_draw@panel_line": ("Panel Line", "Click points on the part: the line becomes a recessed "
                                           "panel groove"),
     "modpro.panel_line_draw@panel_rivets": ("Rivet Line", "A panel groove with rivets along it: click points on "
@@ -418,7 +436,7 @@ TIPS = {
     "modpro.edit_edge_flow": ("Edge Flow", "Make the selected loops follow the curvature around them. Editable"),
     "modpro.patch_pattern_modal": ("Patch Fill", "Mouse by a hole: fill it with quads and wheel through layouts "
                                    "(grid, 1, 2 or 3 poles)"),
-    "modpro.auto_quads": ("Auto Quads", "One click from a dense sculpt, scan or AI mesh to clean quads: face "
+    "modpro.auto_quads": ("Auto Quads", "One click from a dense sculpt or scan to clean quads: face "
                           "count, hard edges, symmetry"),
     "modpro.smart_retopo": ("Smart Retopo", "Rebuild a designed part as even quads that follow its shape. Design "
                             "first, topology later"),
@@ -727,6 +745,7 @@ LAYOUT = {
                      "modpro.add_cutter@cut_sphere", "modpro.selected_to_cutters", "modpro.draw_cutter_adjust",
                      "modpro.toggle_cutters|everything=False", "modpro.toggle_cutters|everything=True",
                      "modpro.cuts_in_edit", "modpro.apply_cutters"]),
+        ("Work on the cut", ["modpro.round_cut", "modpro.cuts_into_mesh"]),
         ("Clean up", ["modpro.boolean_cleanup", "modpro.seam_bevel", "modpro.quad_cage", "modpro.quad_cage_back"]),
         ("Text & logo", ["modpro.emboss@emboss", "modpro.emboss@engrave", "modpro.emboss@emboss_logo"]),
         ("Section view", ["modpro.section#Cut X", "modpro.section#Cut Y", "modpro.section#Cut Z",
@@ -734,16 +753,19 @@ LAYOUT = {
                           "modpro.section|action=REMOVE"]),
     ],
     "acabamento": [
-        ("Detail", ["modpro.detail_stamp", "modpro.pattern_fill", "modpro.surface_grip", "modpro.panel_line_draw@panel_line", "modpro.panel_line_draw@panel_rivets",
+        ("Stencils", ["modpro.stencil_library", "modpro.detail_stamp", "modpro.pattern_fill", "modpro.edge_kit", "modpro.auto_panels"]),
+        ("Surface", ["modpro.surface_grip", "modpro.tone|kind=LIGHT", "modpro.tone|kind=MID", "modpro.tone|kind=DARK"]),
+        ("Panel lines", ["modpro.panel_line_draw@panel_line", "modpro.panel_line_draw@panel_rivets",
                     "modpro.panel_line_draw@panel_hatch", "modpro.panel_line_from_curve"]),
         ("Sharpen", ["modpro.sharpen", "modpro.sharpen_step", "modpro.sharpen_clear", "modpro.finish"]),
         ("Bevel & fillet", ["modpro.variable_bevel", "modpro.bevel_width", "modpro.vertex_bevel", "modpro.clean_bevel",
                             "modpro.to_fillet", "modpro.to_chamfer", "modpro.unchamfer", "modpro.strip_width", "modpro.variable_fillet",
                             "modpro.variable_fillet|clear=True"]),
-        ("SubD", ["modpro.support_loops", "modpro.crease_set_new|source=SELECTED", "modpro.crease_set_new|source=HARD",
-                  "modpro.crease_set_edit|action=ADD", "modpro.crease_set_edit|action=REMOVE",
-                  "modpro.crease_set_edit|action=SELECT", "modpro.crease_set_edit|action=REFIND",
-                  "modpro.crease_set_edit|action=DELETE", "modpro.smooth_preview@sm_cage", "modpro.smooth_preview@sm_both",
+        ("Creases", ["modpro.crease_set_new|source=SELECTED", "modpro.crease_set_new|source=HARD",
+                     "modpro.crease_set_edit|action=SELECT", "modpro.crease_set_edit|action=ADD",
+                     "modpro.crease_set_edit|action=REMOVE", "modpro.crease_set_edit|action=REFIND",
+                     "modpro.crease_set_edit|action=DELETE"]),
+        ("SubD", ["modpro.support_loops", "modpro.smooth_preview@sm_cage", "modpro.smooth_preview@sm_both",
                   "modpro.smooth_preview@sm_smooth"]),
         ("Shading", ["modpro.shade@auto", "modpro.shade@smooth", "modpro.shade@flat"]),
         ("Add modifier", ["modpro.add_modifier@mod_bevel", "modpro.add_modifier@mod_normals",
@@ -826,10 +848,10 @@ PINNED = {
                "modpro.add@c_rect", "modpro.pipe"],
     "cortes": ["modpro.draw_cutter", "modpro.instant_cut", "modpro.add_cutter@cut_box", "modpro.add_cutter@cut_cyl",
                "modpro.boolean_cleanup", "modpro.quad_cage", "modpro.edge_cutter", "modpro.apply_cutters",
-               "modpro.draw_cutter_adjust", "modpro.seam_bevel", "modpro.toggle_cutters|everything=False"],
-    "acabamento": ["modpro.detail_stamp", "modpro.pattern_fill", "modpro.panel_line_draw@panel_line", "modpro.sharpen",
-                   "modpro.sharpen_step", "modpro.variable_bevel", "modpro.vertex_bevel",
-                   "modpro.to_fillet", "modpro.to_chamfer", "modpro.unchamfer", "modpro.clean_bevel",
+               "modpro.round_cut", "modpro.cuts_into_mesh", "modpro.toggle_cutters|everything=False"],
+    "acabamento": ["modpro.stencil_library", "modpro.detail_stamp", "modpro.pattern_fill", "modpro.panel_line_draw@panel_line", "modpro.sharpen",
+                   "modpro.variable_bevel", "modpro.vertex_bevel", "modpro.to_fillet", "modpro.to_chamfer",
+                   "modpro.sharpen_step", "modpro.unchamfer", "modpro.clean_bevel",
                    "modpro.support_loops", "modpro.auto_seams_uv", "modpro.sharpen_clear"],
     "retopo": ["modpro.quad_draw", "modpro.make_live", "modpro.retopo_relax", "modpro.edit_edge_flow",
                "modpro.patch_pattern_modal", "modpro.auto_quads", "modpro.smart_retopo", "modpro.check_mesh",
@@ -891,7 +913,9 @@ GLYPHS = {
     "modpro.crease_set_new|source=HARD": "mark_crease", "modpro.draw_cutter_repeat": "repeat_cut",
     "modpro.pattern_fill": "pattern_fill",
     "modpro.toggle_cutters|everything=True": "cutters_all", "modpro.cuts_in_edit": "cuts_edit",
-    "modpro.surface_grip": "surface_grip", "modpro.detail_stamp": "detail_stamp",
+    "modpro.stencil_library": "stencil_lib", "modpro.surface_grip": "surface_grip", "modpro.detail_stamp": "detail_stamp", "modpro.round_cut": "round_cut",
+    "modpro.cuts_into_mesh": "cuts_mesh", "modpro.edge_kit": "edge_kit", "modpro.auto_panels": "auto_panels",
+    "modpro.tone|kind=LIGHT": "tone_light", "modpro.tone|kind=MID": "tone_mid", "modpro.tone|kind=DARK": "tone_dark",
     "modpro.bevel_width": "bevel_width", "modpro.strip_width": "strip_width", "modpro.smart_menu": "smart_menu",
     "modpro.sheet_pick": "sheet_pick",
     "wm.call_menu|name=MODPRO_MT_profiles": "Settings", "modpro.shortcuts": "keys_edit",

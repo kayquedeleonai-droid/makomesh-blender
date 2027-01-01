@@ -74,6 +74,14 @@ STEP_FIELDS = {
     "segments": IntProperty(name="Segments", default=3, min=1, max=100, soft_max=24, update=_step_upd),
     "profile": FloatProperty(name="Profile", default=0.5, min=0.0, max=1.0, subtype='FACTOR', update=_step_upd),
     "vertices": BoolProperty(name="Vertices Only", default=False, update=_step_upd),
+    "bev_corner": EnumProperty(name="Corner", default='EVEN', update=_step_upd, items=[
+        ('EVEN', "Even", "The same round everywhere, with a ball in the corner"),
+        ('RUN', "Run Through", "The edges along one axis get a wide round and the others follow around it, like a machined part"),
+        ('CUT', "Cut Corner", "The corner is cut flat where the rounds meet")]),
+    "bev_wide": FloatProperty(name="Wide Edges", default=4.0, min=1.0, max=30.0, soft_max=12.0, update=_step_upd,
+                              description="Run Through: how many times wider the round of the main edges is"),
+    "bev_axis": EnumProperty(name="Wide Along", default='Z', update=_step_upd, items=[('X', "X", ""), ('Y', "Y", ""), ('Z', "Z", "")],
+                             description="Run Through: the main edges are the ones along this axis"),
     "pl_width": _dist("Width", 0.03, 1e-4, 0.1),
     "pl_depth": _dist("Depth", 0.03, 1e-4, 0.1),
     "flat_plane": EnumProperty(name="Plane", default='AUTO', update=_step_upd, items=[
@@ -502,6 +510,41 @@ def _match_np(pts, recs, extra, normalized, lo, size, tol):
     return out
 
 
+SRC, SRC_C = "mk_src", "mk_src_c"        # faces left of a face a cut went through: 1, and where its middle was
+
+
+def mark_sources(bm):
+    """Before a cut made in the mesh: every face remembers its middle, so a later step finds what is left of it."""
+    a = bm.faces.layers.int.get(SRC) or bm.faces.layers.int.new(SRC)
+    b = bm.faces.layers.float_vector.get(SRC_C) or bm.faces.layers.float_vector.new(SRC_C)
+    for f in bm.faces:
+        f[a] = 1
+        f[b] = f.calc_center_median()
+
+
+def drop_sources(bm):
+    for seq, k in ((bm.faces.layers.int, SRC), (bm.faces.layers.float_vector, SRC_C)):
+        lay = seq.get(k)
+        if lay is not None:
+            seq.remove(lay)
+
+
+def _from_sources(bm, recs, tol):
+    """Faces for recs (middle + normal), counting every piece a cut left of a face as that face; None when one is lost."""
+    a, b = bm.faces.layers.int.get(SRC), bm.faces.layers.float_vector.get(SRC_C)
+    if a is None or b is None or not recs:
+        return None
+    out = []
+    left = [(f.index, f[b].copy(), f.normal) for f in bm.faces if f[a]]
+    for r in recs:
+        c, n = Vector(r[0:3]), Vector(r[6:9])
+        got = [i for i, q, m in left if (q - c).length < tol and m.dot(n) > 0.999]
+        if not got:
+            return None
+        out += got
+    return out
+
+
 def restore(bm, packed, out=None, need=None):
     """Select again what a step was applied to. Exact places first; when an earlier step changed the part, the
     places relative to its box, for the kind of element the step works on (need: 'FACE', 'EDGE' / 'LOOP', 'VERT'
@@ -556,7 +599,7 @@ def restore(bm, packed, out=None, need=None):
     elif need == 'VERT' and d["v"] and usual != "v":
         mains = ["v", usual]
     sel = None
-    flush = False
+    flush = sel_rel = False
     passes = [(False, None)] + [(True, m) for m in mains]
     for (normalized, main), (tf, te, tv) in zip(passes, [(tight, tight, tight)] + [(0.35, 0.3, 0.2)] * len(mains)):
         # exact position: restore everything (marked faces, edges and vertices)
@@ -575,7 +618,13 @@ def restore(bm, packed, out=None, need=None):
             continue
         sel = (faces, edges, verts)
         flush = normalized and main == "e" and bool(d["f"])
+        sel_rel = normalized
         break
+    if (sel is None or flush or sel_rel) and d["f"] and need in {None, 'FACE', 'ANY'}:
+        bm.faces.index_update()
+        got = _from_sources(bm, d["f"], tight)
+        if got:
+            sel, flush = (got, [], []), False
     if sel is None:
         return False
     bm.verts.ensure_lookup_table()
@@ -681,7 +730,7 @@ stats = {"hit": 0, "miss": 0, "steps_run": 0, "resumed_at": -1}
 PURE_OPS = {'MOVE', 'CHECKPOINT', 'EXTRUDE', 'INSET', 'SMART_INSET', 'BEVEL', 'PANEL_LINE', 'CIRCLE', 'HOLE',
             'FLATTEN', 'STRAIGHTEN', 'RELAX', 'SUBDIVIDE', 'MERGE', 'BRIDGE', 'GRID_FILL', 'FILL', 'DISSOLVE',
             'QUADS', 'MARK', 'SYMMETRIZE', 'CLEANUP', 'SUPPORT', 'CIRCULARIZE', 'SPIN', 'BEND', 'SMOOTH_SUB',
-            'EDGE_FLOW', 'MM_WIDTH', 'MM_FILLET', 'MM_CHAMFER', 'MM_UNCHAMFER', 'BLEND_UNION'}
+            'EDGE_FLOW', 'MM_WIDTH', 'MM_FILLET', 'MM_CHAMFER', 'MM_UNCHAMFER', 'BLEND_UNION', 'CUT', 'STENCIL'}
 
 
 class _Snap:
@@ -1046,6 +1095,7 @@ def replay_to_bm(obj, upto=None):
         if st.broken != (not ok):
             st.broken = not ok
     drop_numbers(bm)
+    drop_sources(bm)
     bm.normal_update()
     if small and end - start > 1 and end > begin:
         # the finished part too: values seen before (a drag back, undo + redo, the timeline's last frame) are free
@@ -1488,6 +1538,12 @@ def record_manual(obj):
             st = _new_step(h, 'CHECKPOINT')
             st.mesh = me
             save_result(obj, cur)
+        if st is not None:
+            was, h.active = h.active, len(h.steps) - 1
+            n = len(h.steps)
+            settle_cuts(h)
+            st = h.steps[h.active]
+            h.active = was if was < h.active or was < 0 else min(was + 1, n - 1)
         if expected is not None:
             expected.free()
     finally:
@@ -1553,6 +1609,25 @@ def _drop_new_history(obj, started):
     clear_cache(obj)
 
 
+CUT_OPS = {'CUT', 'STENCIL'}          # cutsteps.py
+
+
+def settle_cuts(h):
+    """Live cuts act after every mesh step, so their steps stay at the end: the ones a new step left behind move there
+    (same order). Cuts made in the mesh keep their place. The picked step stays picked."""
+    while True:
+        last = max((i for i, st in enumerate(h.steps) if st.op not in CUT_OPS or st.cut_in), default=-1)
+        i = next((i for i in range(last) if h.steps[i].op in CUT_OPS and not h.steps[i].cut_in), None)
+        if i is None:
+            return
+        n = len(h.steps) - 1
+        h.steps.move(i, n)
+        if h.active == i:
+            h.active = n
+        elif h.active > i:
+            h.active -= 1
+
+
 def add_step(context, op, **params):
     """Run an action on the current selection and store it as a History step."""
     global _guard
@@ -1610,6 +1685,8 @@ def add_step(context, op, **params):
         save_result(obj, new)
         new.free()
         h.active = len(h.steps) - 1
+        settle_cuts(h)
+        st = h.steps[h.active]
         sync_linked(obj)
     finally:
         _guard = False
@@ -2129,8 +2206,8 @@ class MODPRO_OT_hist(bpy.types.Operator):
             if not others:
                 self.report({'WARNING'}, "Select the other parts too (the one with the step last)")
                 return {'CANCELLED'}
-            if h.steps[i].op in {'CHECKPOINT', 'MOVE'}:
-                self.report({'WARNING'}, "Manual edits belong to their part: they can't be copied")
+            if h.steps[i].op in {'CHECKPOINT', 'MOVE', 'CUT', 'STENCIL'}:
+                self.report({'WARNING'}, "Manual edits and cuts belong to their part: they can't be copied")
                 return {'CANCELLED'}
             ok, bad = copy_to(obj, i, others)
             msg = f"{h.steps[i].name} copied to {len(ok)} part{'s' if len(ok) != 1 else ''}"
@@ -2148,6 +2225,9 @@ class MODPRO_OT_hist(bpy.types.Operator):
                 bpy.data.meshes.remove(me)
             h.active = min(i, len(h.steps) - 1)
         elif a == 'DUPLICATE':
+            if h.steps[i].op in CUT_OPS:
+                self.report({'WARNING'}, "Duplicate the cutter instead (Shift+D): the copy gets its own step")
+                return {'CANCELLED'}
             if h.steps[i].op == 'CHECKPOINT':
                 self.report({'WARNING'}, "A manual topology edit can't be repeated")
                 return {'CANCELLED'}
@@ -2172,6 +2252,8 @@ class MODPRO_OT_hist(bpy.types.Operator):
                 return {'CANCELLED'}
             h.steps.move(i, j)
             h.active = j
+            from . import cutsteps
+            cutsteps.absorb(obj)         # a cut moved before a mesh step is made there, in the mesh
         replay(obj, check_manual=False)
         if dropped:
             reconcile_mods(obj, dropped)

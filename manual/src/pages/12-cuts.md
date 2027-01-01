@@ -96,6 +96,18 @@ The cut stays editable: select the cutter to change Width, Segments and Shape. *
 
 :::sprite modpro_edge_cutter caption="Edge Cutter: a clean bevel made with a cut."
 
+## Work on the cut
+
+Every cut is a step of the [History](history.html#cuts-and-stencils).
+
+:::tool modpro.round_cut
+Move the mouse for the radius, [[Wheel]] for how smooth it is. It rounds the cut picked in the History, or every cut of the part when none is picked. Each cut keeps its own radius in its History step.
+:::
+
+:::tool modpro.cuts_into_mesh
+The cuts become real geometry of the part at their place in the History, so that the next steps can work on what they left. They stay steps: move the cutter and the part follows.
+:::
+
 ## Clean up
 
 The **Clean up** family: **Boolean Cleanup**, **Seam Bevel**, **Blend Union**, **Quad Cage** and **Back to Design**.

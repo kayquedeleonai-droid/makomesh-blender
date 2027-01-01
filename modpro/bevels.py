@@ -34,7 +34,7 @@ def _step_index(obj, st):
     for i, s in enumerate(h.steps):
         if s == st:
             return i
-    return len(h.steps) - 1
+    return h.active
 
 
 def remove_step(obj, index):

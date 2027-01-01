@@ -32,7 +32,7 @@ from . import history as H
 from . import geomops as G
 
 LOCAL_FIELDS = {"vb_uid"}          # per-part ids: never copied as a value, never shared
-NOT_COPIED = {'MOVE', 'CHECKPOINT'}  # hand edits belong to their part
+NOT_COPIED = {'MOVE', 'CHECKPOINT', 'CUT', 'STENCIL'}  # hand edits and cuts belong to their part
 ROLL_MS = 120.0                    # a rebuild slower than this: drag with the rollback
 
 
@@ -246,6 +246,7 @@ def paste(targets, recs, linked=False, missing='SKIP', scale_to=None, src=None):
             H._drop_new_history(o, started)
         else:
             h.active = len(h.steps) - 1
+            H.settle_cuts(h)
         out[o.name] = (got if missing == 'SKIP' else got - len(bad), names)
     return out, refused
 

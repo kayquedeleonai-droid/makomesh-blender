@@ -630,10 +630,15 @@ def _new_tools(sec, seen=()):
             sk, label, idn, ic, tip = e
         except (TypeError, ValueError):
             continue
-        if cat2sec.get(sk, sk) != sec or not isinstance(idn, str) or "." not in idn or idn in have:
+        props = {}
+        if isinstance(idn, str) and "|" in idn:             # the same tool with a set value: "modpro.tone|kind=DARK"
+            idn, pr = idn.split("|", 1)
+            props = dict(kv.split("=", 1) for kv in pr.split(","))
+        if cat2sec.get(sk, sk) != sec or not isinstance(idn, str) or "." not in idn or (idn in have and not props):
             continue
-        have.add(idn)
-        out.append({"idname": idn, "text": label or _op_label(idn), "icon": ic, "props": {}, "enabled": True,
+        if not props:
+            have.add(idn)
+        out.append({"idname": idn, "text": label or _op_label(idn), "icon": ic, "props": props, "enabled": True,
                     "depress": False, "desc": tip or ""})
     return out
 
@@ -3328,10 +3333,18 @@ MOD_ICONS = {'BEVEL': "mod_bevel", 'ARRAY': "mod_array", 'BOOLEAN': "mod_boolean
              'MULTIRES': "mod_subsurf"}
 
 
+_INTERNAL = {"MP Stencil Normals", "MP Shade Capture", "MP Shade Restore"}        # shading helpers, not work of the user
+
+
 def _hist_mods(o):
     """The object's modifiers as History rows (they act after every step, live)."""
     from .hs_tools import _twin
-    return [m for m in o.modifiers if not _twin(m)] if o is not None else []
+    if o is None:
+        return []
+    from .cutsteps import OPS, _mods
+    h = getattr(o, "modpro_hist", None)
+    mine = {n for st in h.steps if st.op in OPS for n in _mods(st)} if h is not None else set()     # shown as steps
+    return [m for m in o.modifiers if not _twin(m) and m.name not in mine and m.name not in _INTERNAL]
 
 
 def _hist_window(h, extra=0):

@@ -314,6 +314,14 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.89.0": ("Stencils: 212 details for hard surface", [
+        "Stencil Library: triangles, panels, symbols, screws, pipes, connectors, pistons, vents and wear, with pictures.",
+        "Detail Stamp cuts live under the mouse: hold S for the depth, hold B for the bevel. Flat, cylinder or sphere.",
+        "Cuts and stencils are History steps: change depth, bevel, size and tone, turn them off, move or delete them.",
+        "Round Cut: round the edges a cut left, as much or as little as you want.",
+        "Light, Mid and Dark Tone: three neutral paints, for the part or only for the inside of a stencil.",
+        "New: Bevel corner styles, Edge Kit along edges, Auto Panels on a face, and Creases in Hard S.",
+    ]),
     "0.88.0": ("Hard S: a home for hard-surface detail", [
         "Hard S replaces Finish, right after Edit: the same tools, plus everything for detail.",
         "Detail Stamp: point at the part and click to place a vent, screw, hatch or triangle exactly there, live.",

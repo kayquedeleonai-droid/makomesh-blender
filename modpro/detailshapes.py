@@ -12,9 +12,11 @@ import math
 from mathutils import Matrix, Vector
 
 V = Vector
+DETAIL = 1          # multiplies the points of every curve (2: single stencils; 1: patterns with many cells)
 
 
 def ngon(n, r, rot=0.0, c=(0, 0)):
+    n = n * DETAIL if n >= 16 else n            # a circle; fewer sides are a real polygon
     return [V((c[0] + math.cos(rot + math.tau * k / n) * r, c[1] + math.sin(rot + math.tau * k / n) * r))
             for k in range(n)]
 
@@ -55,13 +57,14 @@ def stroke(pts, w):
 
 
 def arc_band(r0, r1, a0, a1, seg=None):
-    seg = seg or max(3, int(abs(a1 - a0) / 0.2))
+    seg = (seg or max(3, int(abs(a1 - a0) / 0.14))) * DETAIL
     an = [a0 + (a1 - a0) * k / seg for k in range(seg + 1)]
     return [V((math.cos(a) * r1, math.sin(a) * r1)) for a in an] + \
         [V((math.cos(a) * r0, math.sin(a) * r0)) for a in reversed(an)]
 
 
 def capsule(length, width, seg=6):
+    seg = seg * DETAIL
     r = width / 2
     h = max(length / 2 - r, 0.0)
     out = [V((h + math.cos(a) * r, math.sin(a) * r))
@@ -71,6 +74,7 @@ def capsule(length, width, seg=6):
 
 def star3(reach, width, seg=6):
     """Three rounded arms at 90°, 210° and 330°: one closed ring."""
+    seg = seg * DETAIL
     h = width / 2
     out = []
     for k in range(3):
@@ -106,7 +110,8 @@ def offset_ring(ring, d):
 
 def round_ring(ring, r, seg=5, grow=0.0, least=1e-6):
     """Every corner of the ring as an arc: radius r, plus grow on outer corners and minus it on inner ones, so rings of
-    different sizes run parallel. seg + 1 points per corner, always."""
+    different sizes run parallel. Always the same number of points per corner."""
+    seg = seg * DETAIL
     out, n = [], len(ring)
     for i, p in enumerate(ring):
         a, b = ring[i - 1] - p, ring[(i + 1) % n] - p
@@ -277,8 +282,8 @@ def build(key, gap=0.4, width=0.28, corner=0.25):
     if key == 'BRICK':
         return [[P(chamfered(1 - gap * 0.35, 0.5 - gap * 0.35, 0.14, corners="0101"), rad=r * 0.4)]], 0.3, gap * 0.35
     if key == 'SCALES':
-        h = 0.5 - gap * 0.25
-        x = 0.5 - gap * 0.2
+        h = 0.5 - gap * 0.45
+        x = 0.5 - gap * 0.35
         return [[P([V((0, -h)), V((x, -h * 0.35)), V((x, h * 0.62)), V((0, 0.02)), V((-x, h * 0.62)),
                     V((-x, -h * 0.35))], rad=r * 0.3)]], 0.3, gap * 0.25
     if key == 'ARROWS':
@@ -323,7 +328,7 @@ def build(key, gap=0.4, width=0.28, corner=0.25):
         out = [G(lambda g: ngon(56, 0.49 + g), 0.02), D(0.1)]
         for k in range(n):
             a = math.tau * k / n
-            rr = [0.17 + 0.26 * j / 6 for j in range(7)]
+            rr = [0.17 + 0.26 * j / (6 * DETAIL) for j in range(6 * DETAIL + 1)]
             land = 0.028 + 0.03 * gap                       # the metal between two blades, the same all along
             wide = [pi / n - math.asin(land / 2 / q) for q in rr]
             side = [V((math.cos(a + e + tw * (q - 0.17) / 0.26), math.sin(a + e + tw * (q - 0.17) / 0.26))) * q
@@ -378,7 +383,7 @@ def build(key, gap=0.4, width=0.28, corner=0.25):
     if key == 'CHEV3':
         return [[P(stroke([(-0.3, y - 0.13), (0, y + 0.13), (0.3, y - 0.13)], 0.11), rad=0.01) for y in (-0.27, 0, 0.27)]], 0.1, 0.12
     if key == 'KEYHOLE':
-        return [[P(chamfered(0.6, 0.9, 0.12), rad=0.02), D(0.13, (0, 0.14), 2.4), S(0.4, 0.13, pi / 2, (0, -0.1), 2.4)]], 0.13, 0.1
+        return [[P(chamfered(0.6, 0.9, 0.12), rad=0.02), D(0.13, (0, 0.14), 2.4), S(0.4, 0.13, pi / 2, (0, -0.1), 2.41)]], 0.13, 0.1
     if key == 'DATABAR':
         out, x = [], -0.45
         for a in (0.05, 0.02, 0.08, 0.03, 0.03, 0.07, 0.02, 0.05, 0.09, 0.03, 0.05):

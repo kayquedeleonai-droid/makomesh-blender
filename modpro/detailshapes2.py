@@ -83,6 +83,7 @@ def scooped(n, size, rot, d, rn, seg=6):
     h = math.pi / 2 - math.pi / n
     b = h - math.asin(min(d / rn, 0.98 * math.sin(h)))
     out = []
+    seg = seg * DS.DETAIL
     for p in ngon(n, size, rot):
         a = math.atan2(-p.y, -p.x)
         out += [p + V((math.cos(t), math.sin(t))) * rn for t in (a + b - 2 * b * k / seg for k in range(seg + 1))]
@@ -91,6 +92,7 @@ def scooped(n, size, rot, d, rn, seg=6):
 
 def lens(length, width, seg=8):
     """A tread-plate lozenge: two arcs with blunt tips."""
+    seg = seg * DS.DETAIL
     t = [-1 + 2 * k / seg for k in range(seg + 1)]
     low = [V((x * length / 2, -width / 2 * (1 - 0.6 * x * x))) for x in t]
     return low + [-p for p in low]
@@ -98,6 +100,7 @@ def lens(length, width, seg=8):
 
 def moon(r, x0, seg=12):
     """The part of a circle to the right of x0."""
+    seg = seg * DS.DETAIL
     a = math.acos(x0 / r)
     return [V((math.cos(t) * r, math.sin(t) * r)) for t in (-a + 2 * a * k / seg for k in range(seg + 1))]
 

@@ -21,19 +21,25 @@ from mathutils.geometry import intersect_point_tri_2d
 from . import detailshapes as DS
 from . import detailshapes2 as DS2
 from . import hs_tools as HS
+from . import stencil as ST
+from . import stencils_mech as MECH
+from . import stencils_scifi as SCIFI
 
 KEY = "modpro_pattern"
 MAX_CELLS = 4000
-MAX_POINTS = 150000
-CATALOG = {**DS.C, **DS2.C2}
-_FAMILIES = ("Grids", "Vents", "Sci-fi", "Details", "Fasteners", "Markings")
+MAX_POINTS = 220000
+STENCILS = {**SCIFI.C3, **MECH.C3}            # shapes made to be placed one by one
+CATALOG = {**DS.C, **DS2.C2, **STENCILS}
+_FAMILIES = ("Grids", "Vents", "Sci-fi", "Triangles", "Panels", "Symbols", "Details", "Screws", "Fasteners", "Tubes",
+             "Connectors", "Mechanisms", "Markings", "Wear")
 CATALOG = {k: v for f in _FAMILIES for k, v in CATALOG.items() if v[2] == f}
 KEYS_ = list(CATALOG)
 _items = []
 
 
 def build_shape(key, *settings):
-    return (DS2.build2 if key in DS2.C2 else DS.build)(key, *settings)
+    make = SCIFI.build3 if key in SCIFI.C3 else MECH.build3 if key in MECH.C3 else DS2.build2 if key in DS2.C2 else DS.build
+    return make(key, *settings)
 
 
 def pattern_items(self, context):
@@ -58,7 +64,7 @@ LAYOUTS = [
     ('MIRROR', "Mirror", "Two shapes, one on each side of the middle"),
 ]
 EDGES = [
-    ('AUTO', "Auto", "A fine chamfer, and none on the thin markings"),
+    ('AUTO', "Auto", "A fine rounded lip, and none on the thin markings"),
     ('SHARP', "Sharp", "Straight edge"),
     ('CHAMFER', "Chamfer", "Flat chamfer around every shape"),
     ('ROUND', "Round", "Rounded lip around every shape"),
@@ -122,7 +128,7 @@ def is_curved(reg):
 
 # ---------------------------------------------------------------- the cutter
 DEFAULTS = dict(pattern='DOT', layout='AUTO', mode='AUTO', across=0, seed=0, gap=0.4, depth=0.0, margin=0.3, rotation=0.0,
-                corner=0.25, width=0.28, edge='AUTO', edge_size=0.35, count=6, radius=0.3, offset_u=0.0, offset_v=0.0,
+                corner=0.25, width=0.28, edge='AUTO', edge_size=0.5, count=6, radius=0.3, offset_u=0.0, offset_v=0.0,
                 conform=False)
 
 
@@ -131,66 +137,18 @@ def resolve(params):
     p = {**DEFAULTS, **params}
     _n, _t, family, _l, across, through = CATALOG[p["pattern"]]
     if p["layout"] == 'AUTO':
-        p["layout"] = 'SINGLE' if (family in {"Details", "Markings"} and across == 1) or p["pattern"] in {'BOLTS4', 'FLANGE'} else 'FILL'
+        one = across == 1 and (family in {"Details", "Markings"} or p["pattern"] in STENCILS)
+        p["layout"] = 'SINGLE' if one or p["pattern"] in {'BOLTS4', 'FLANGE'} else 'FILL'
     if p["mode"] == 'AUTO':
         p["mode"] = 'THROUGH' if through else 'RECESS'
     if p["edge"] == 'AUTO':
-        p["edge"] = 'SHARP' if family == "Markings" else 'CHAMFER'
+        p["edge"] = 'SHARP' if family == "Markings" else 'ROUND'
     p["across"] = p["across"] or across
     return p
 
 
-def _profile(p, pitch, depth, reg, conform, thin, wall):
-    """[(height, how far the ring grows)] from top to bottom."""
-    eps = pitch * 0.05
-    hi, lo = (0.0, 0.0) if conform else (reg["hi"], reg["lo"])
-    e = 0.0 if p["edge"] == 'SHARP' else min(p["edge_size"] * 0.07 * pitch, wall * 0.3)
-    if p["mode"] != 'THROUGH':
-        e = min(e, depth * 0.6)
-    if p["mode"] == 'RELIEF':
-        e = min(e, thin * 0.35)
-    if p["edge"] == 'ROUND':
-        lip = [(-e + e * math.cos(a), e - e * math.sin(a)) for a in (math.pi / 2 * k / 4 for k in range(5))]
-    else:
-        lip = [(0.0, e), (-e, 0.0)] if e > 0 else []
-    if p["mode"] == 'RELIEF':
-        return [(hi + depth + h, g - e) for h, g in lip] + ([] if lip else [(hi + depth, 0.0)]) + [(lo - eps, 0.0)]
-    bottom = lo - depth if p["mode"] == 'RECESS' else reg["low"] - max(eps, abs(reg["low"]) * 0.02)
-    if not lip:
-        return [(hi + eps, 0.0), (bottom, 0.0)]
-    # the lip crosses the surface at an angle: a ring lying exactly on it would make the boolean's faces degenerate
-    (h0, g0), (h1, g1) = lip[0], lip[1]
-    k = 0.15
-    first = (h0 + (h0 - h1) * k, g0 + (g0 - g1) * k)
-    base = 0.0 if hi - lo < 1e-9 or conform else lo
-    return [(hi + eps, first[1]), (base + first[0], first[1])] + [(base + h, g) for h, g in lip[1:]] + [(bottom, 0.0)]
-
-
-def _shape(bm, rings, c, x, y, n, holes=None):
-    """One closed piece from its rings, top to bottom; holes: the rings of the island left standing in it."""
-    def rows_of(rr):
-        return [[bm.verts.new(c + x * q.x + y * q.y + n * h) for q in r] for h, r in rr]
-
-    def skin(a, b):
-        k = len(a)
-        for i in range(k):
-            j = (i + 1) % k
-            bm.faces.new((b[i], b[j], a[j], a[i]))
-    rows = rows_of(rings)
-    for a, b in zip(rows, rows[1:]):
-        skin(a, b)
-    if holes is None:
-        bm.faces.new(rows[0])
-        bm.faces.new(rows[-1][::-1])
-        return
-    inner = rows_of(holes)
-    for a, b in zip(inner, inner[1:]):
-        skin(b, a)
-    skin(inner[0], rows[0])
-    skin(rows[-1], inner[-1])
-
-
-LOOSE = {'OCTAGON', 'DIAMOND', 'DOT'}        # shapes whose pieces may be left out one by one; the others come whole or not at all
+EXACT = {'SCALES'}         # plates that nest into each other: Manifold joins their thin walls badly
+LOOSE = {'ORTHOGRID', 'OCTAGON', 'DIAMOND', 'DOT'}        # shapes whose pieces may be left out one by one; the others come whole or not at all
 
 
 def _fits(ring, q, rot, margin, grow, inside):
@@ -204,8 +162,30 @@ def _fits(ring, q, rot, margin, grow, inside):
     return inside(mid)
 
 
-def build_mesh(reg, params, surface=None):
-    """(mesh, number of shapes) or (None, why)."""
+def _region_wrap(reg, surf, u, v, n, c, us, vs):
+    """(Wrap, test, half sizes) for a curved region: the surface walked from its middle, and who is inside it."""
+    from mathutils.bvhtree import BVHTree
+    co = [Vector(a) for t in reg["tris"] for a in t]
+    tree = BVHTree.FromPolygons(co, [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(len(reg["tris"]))])
+    size = max(us, vs)
+    tol = size * 2e-3
+
+    def on(p):
+        hit = tree.find_nearest(p)
+        return hit[0] is not None and hit[3] < tol
+    wr = ST.Wrap(surf, c, n, u, size * 0.9, size * 0.9, 24)
+    reach = []
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        k = 0
+        lim = wr.nx if dx else wr.ny
+        while k < lim and on(wr.grid[(dx * (k + 1), dy * (k + 1))][0]):
+            k += 1
+        reach.append((k + 0.5) * wr.step)
+    return wr, lambda q: on(wr.at(q.x, q.y)[0]), reach
+
+
+def build_mesh(reg, params, surface=None, wrap=None):
+    """(mesh, number of shapes) or (None, why). surface: lay the shapes on it; wrap: a ready ST.Wrap (Detail Stamp)."""
     p = resolve(params)
     c, n, u = Vector(reg["c"]), Vector(reg["n"]), Vector(reg["u"])
     u = Matrix.Rotation(p["rotation"], 3, n) @ u
@@ -214,17 +194,24 @@ def build_mesh(reg, params, surface=None):
     xs, ys = [a.x for t in flat for a in t], [a.y for t in flat for a in t]
     us, vs = max(xs) - min(xs), max(ys) - min(ys)
     shift = Vector(((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2))
+    ground, within = ST.Flat(c, n, u), None
+    if wrap is not None:
+        ground = wrap
+    elif surface is not None:
+        wr, test, (e, w, t, b) = _region_wrap(reg, surface, u, v, n, c, us, vs)
+        if not wr.flat():
+            ground, within = wr, test
+            us, vs, shift = e + w, t + b, Vector(((e - w) / 2, (t - b) / 2))
     short = min(us, vs)
     # the margin is a share of a cell: solve the pitch so that Across cells + both margins fill the short side
     pitch = short / (max(p["across"], 1) + 2 * p["margin"])
     margin = p["margin"] * pitch
-    depth = p["depth"] if p["depth"] > 0 else pitch * (0.08 if p["mode"] == 'RELIEF' else DS.DEPTH[CATALOG[p["pattern"]][2]])
-    variants, thin, wall = build_shape(p["pattern"], p["gap"], p["width"], p["corner"])
-    thin, wall = thin * pitch, wall * pitch
+    cat = CATALOG[p["pattern"]]
+    depth = p["depth"] if p["depth"] > 0 else pitch * (0.08 if p["mode"] == 'RELIEF' else DS.DEPTH.get(cat[2], 0.06))
     off = Vector((p["offset_u"] * us, p["offset_v"] * vs))
     lay = p["layout"]
     if lay == 'FILL':
-        cells = DS.lattice(CATALOG[p["pattern"]][3], (us - 2 * margin) / pitch, (vs - 2 * margin) / pitch, p["seed"])
+        cells = DS.lattice(cat[3], (us - 2 * margin) / pitch, (vs - 2 * margin) / pitch, p["seed"])
         spots = [(shift + Vector((a, b)) * pitch, t, k) for a, b, t, k in cells]
     elif lay == 'RADIAL':
         k = max(p["count"], 1)
@@ -235,6 +222,25 @@ def build_mesh(reg, params, surface=None):
         spots = [(shift + off - d, 0.0, 0), (shift + off + d, math.pi if p["pattern"] == 'TRIANGLE' else 0.0, 0)]
     else:
         spots = [(shift + off, 0.0, p["seed"])]
+    if "spots" in reg:                                 # Edge Kit, Auto Panels: the places come with the region
+        pitch, lay = reg["cell"], 'GIVEN'
+        margin = 0.0
+        depth = p["depth"] if p["depth"] > 0 else pitch * (0.08 if p["mode"] == 'RELIEF' else DS.DEPTH.get(cat[2], 0.06))
+        spots = [(Vector(q[:2]), q[2], i) for i, q in enumerate(reg["spots"])]
+    DS.DETAIL = 2 if len(spots) <= 12 and "panels" not in reg else 1           # few shapes are looked at from close by
+    try:
+        return _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay)
+    finally:
+        DS.DETAIL = 1
+
+
+def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay):
+    if "panels" in reg:
+        from .autodetail import panel_pieces
+        one, thin, wall = panel_pieces(reg["panels"])
+        variants = [one]
+    else:
+        variants, thin, wall = build_shape(p["pattern"], p["gap"], p["width"], p["corner"])
     if len(spots) * max(map(len, variants)) > MAX_CELLS:
         return None, f"{len(spots) * max(map(len, variants))} shapes is too many: lower Across"
     boxes = [(t, min(a.x for a in t), max(a.x for a in t), min(a.y for a in t), max(a.y for a in t)) for t in flat]
@@ -243,123 +249,155 @@ def build_mesh(reg, params, surface=None):
     def inside(q):
         return any(x0 - tol <= q.x <= x1 + tol and y0 - tol <= q.y <= y1 + tol and intersect_point_tri_2d(q, *t)
                    for t, x0, x1, y0, y1 in boxes)
+    inside = within or inside
+    curved = ground.step is not None
+    eps = pitch * 0.05
+    hi, lo = (ground.sag(), 0.0) if curved else (reg["hi"], reg["lo"])
+    relief, through = p["mode"] == 'RELIEF', p["mode"] == 'THROUGH'
+    seg = 6 if DS.DETAIL > 1 else 4
+    lip = 0.0 if p["edge"] == 'SHARP' else min(p["edge_size"] * min(0.05, wall * 0.45), wall * 0.48)        # in cells
+    d_ = depth / pitch
 
-    # a groove around an island never goes through: the island would fall out
-    prof = {(k, isl): _profile({**p, "mode": 'RECESS'} if isl and p["mode"] == 'THROUGH' else p, pitch, depth * k, reg,
-                               surface is not None, thin, wall)
-            for k, isl in {(w[1], len(w) > 2) for v_ in variants for w in v_}}
-    grow = max(g for q in prof.values() for _h, g in q)
+    def floor_under(piece, variant):
+        """Depth factor of the recess a deeper piece starts from (0: the surface)."""
+        pts = piece[0](0.0)
+        pts = pts[::max(1, len(pts) // 8)]
+        best = 0.0
+        for w in variant:
+            if best < w[1] < piece[1] and not (len(w) > 3 and w[3].get("add")):
+                r = w[0](0.0)
+                hole = w[2](0.0) if len(w) > 2 and w[2] is not None else None
+                if all(ST.inside(r, q) and not (hole and ST.inside(hole, q)) for q in pts):
+                    best = w[1]
+        return best
 
-    def sized(ring, w):
-        return [(h, [a * pitch for a in ring(g / pitch)]) for h, g in prof[(w[1], len(w) > 2)]]
-    ready = [[([a * pitch for a in w[0](0.0)], sized(w[0], w), sized(w[2], w) if len(w) > 2 else None) for w in v_]
-             for v_ in variants]
+    def profile(piece, variant):
+        """([(height, growth)], is the piece a hole?), heights and growth in cells."""
+        k, isl, o = piece[1], len(piece) > 2 and piece[2] is not None, piece[3] if len(piece) > 3 else {}
+        if o.get("add"):
+            return ST.solid_profile(o["from"] * d_, o["to"] * d_ + o.get("h", 0.0), o.get("prof", 'FLAT'), o.get("w", thin),
+                                    max(lip, 0.006), seg), False
+        if relief:
+            return ST.solid_profile(-0.05 + (lo - hi) / pitch * (not curved), hi / pitch * (not curved) + k * d_, 'FLAT', thin,
+                                    lip, seg) if lip else [(hi / pitch * (not curved) + k * d_, 0.0), (-0.05 + (lo - hi) / pitch * (not curved), 0.0)], False
+        k0 = floor_under(piece, variant)
+        e = min(lip, (k - k0) * d_ * 0.6)
+        base = (0.0 if curved else lo / pitch) - k0 * d_
+        hole = through and not isl
+        fl = 0.0 if p["edge"] == 'SHARP' or lay == 'FILL' and len(spots) > 12 else min(e, (k - k0) * d_ * 0.35, thin * 0.2)
+        return ST.cut_profile((k - k0) * d_, e, p["edge"], base + k0 * d_ * 0.3 if k0 else (hi + eps) / pitch, fl, seg, base,
+                              (reg["low"] - max(eps, abs(reg["low"]) * 0.02)) / pitch if hole else None), hole
+    # every depth is its own operand of the node, and so is every solid: what overlaps inside one operand would break it
+    levels = sorted({w[1] for v_ in variants for w in v_ if not (len(w) > 3 and w[3].get("add"))})
+    cuts, adds = len(levels), 0
+    ready = []
+    for v_ in variants:
+        row, k_add = [], 0
+        for w in v_:
+            prof, hole = profile(w, v_)
+            add = len(w) > 3 and w[3].get("add")
+            part = cuts + k_add if add else levels.index(w[1])
+            k_add += bool(add)
+            sizes = [(h * pitch, [a * pitch for a in w[0](g)]) for h, g in prof]
+            holes = [(h * pitch, [a * pitch for a in w[2](g)]) for h, g in prof] if len(w) > 2 and w[2] is not None else None
+            row.append(([a * pitch for a in w[0](0.0)], sizes, holes, part, hole, max(0, len(prof) - 2)))
+        adds = max(adds, k_add)
+        ready.append(row)
+    if adds > ST.MAX_ADD:
+        return None, "this shape has too many solids"
     points = len(spots) * max((sum(len(w[0]) * len(w[1]) for w in v_) for v_ in ready), default=0)
     if points > MAX_POINTS:
         return None, "too much detail for one cut: lower Across, or use a simpler Edge"
-    bm, made = bmesh.new(), 0
+    grow = lip * pitch
+    me, made = ST.Mesher(), 0
     for q, turn, number in spots:
         rot = Matrix.Rotation(turn, 2)
         pieces = ready[number % len(ready)]
         if lay == 'FILL':               # a shape past the border (or in a hole of the selection) is left out
             pieces = [w for w in pieces if _fits(w[0], q, rot, margin, grow, inside)] if len(ready) == 1 and \
                 p["pattern"] in LOOSE else (pieces if all(_fits(w[0], q, rot, margin, grow, inside) for w in pieces) else [])
-        for ring, sizes, holes in pieces:
-            mid = q + rot @ (sum(ring, Vector((0, 0))) / len(ring))
-            base, nn = c + u * mid.x + v * mid.y, n
-            if surface is not None:
-                hit = surface.nearest(base)
-                base, nn = Vector(hit[0]), Vector(hit[1]).normalized()
-            x = (u - nn * u.dot(nn)).normalized()
-            y = nn.cross(x)
-            sizes, holes = ([(h, [q + rot @ a - mid for a in w]) for h, w in z] if z else None for z in (sizes, holes))
-            _shape(bm, sizes, base, x, y, nn, holes)
+        for _ring, sizes, holes, part, hole, lips in pieces:
+            sizes, holes = ([(h, [q + rot @ a for a in w]) for h, w in z] if z else None for z in (sizes, holes))
+            me.piece(ground, sizes, part, hole, lips, holes)
             made += 1
     if not made:
-        bm.free()
         return None, "No whole shape fits in the selected faces: raise Across or lower Margin"
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new("Pattern")
-    bm.to_mesh(me)
-    bm.free()
-    return me, made
+    out = me.mesh("Pattern")
+    out["mk_ops"] = (cuts, adds)
+    out["mk_depth"] = depth
+    return out, made
 
 
 def _surface(obj, reg, conform):
+    """The part as it is without its cuts (a shape lies on the surface, not in the holes made before)."""
     if not conform:
         return None
     from .panellines import Surface
-    return Surface(bpy.context, obj)
+    cuts = [m for m, _c, _o in HS.cut_mods(obj) if m.show_viewport]
+    for m in cuts:
+        m.show_viewport = False
+    try:
+        bpy.context.view_layer.update()
+        return Surface(bpy.context, obj)
+    finally:
+        for m in cuts:
+            m.show_viewport = True
 
 
-def apply_pattern(target, reg, params, cutter=None):
-    """Make (or remake) the live cutter. (cutter, message); cutter None when nothing could be made."""
+def apply_pattern(target, reg, params, cutter=None, matrix=None, wrap=None, check=True):
+    """Make (or remake) the live cutter. (cutter, message); cutter None when nothing could be made. matrix: the cutter's
+    own place on the part (Detail Stamp: the region is given around its origin)."""
     p = resolve(params)
     try:
-        me, info = build_mesh(reg, p, _surface(target, reg, p["conform"]))
+        me, info = build_mesh(reg, p, _surface(target, reg, p["conform"]) if wrap is None and matrix is None else None, wrap)
     except (ZeroDivisionError, ValueError):       # a shape closed up at extreme settings
         return None, "these settings close the shape: lower Spacing"
     if me is None:
         return None, info
+    tone = cutter.get("modpro_tone", 'PART') if cutter is not None else 'PART'
+    if tone != 'PART':
+        from .autodetail import tone_material
+        me.materials.append(tone_material(tone))
+    elif len(target.data.materials) and target.data.materials[0] is not None:
+        me.materials.append(target.data.materials[0])       # the walls get the part's material, not a slot of their own
     label = CATALOG[p["pattern"]][0]
-    old_data = cutter
+    fresh = cutter is None
     op = 'UNION' if p["mode"] == 'RELIEF' else 'DIFFERENCE'
-    if cutter is None:
+    if fresh:
         cutter = bpy.data.objects.new(f"Pattern {label}", me)
         for col in (target.users_collection or [bpy.context.scene.collection])[:1]:
             col.objects.link(cutter)
-        cutter.matrix_world = target.matrix_world.copy()
+        cutter.matrix_world = target.matrix_world @ matrix if matrix is not None else target.matrix_world
         HS._style_cutter(cutter, target)
-        HS._add_boolean(target, cutter, op)
     else:
         old, cutter.data = cutter.data, me
         if old.users == 0:
             bpy.data.meshes.remove(old)
-        from .drawcut import set_operation
-        set_operation(target, cutter, op)
-        if all(c is not cutter for _m, c, _o in HS.cut_mods(target)):      # a duplicated pattern: it cuts too
-            HS._add_boolean(target, cutter, op)
-    _pick_solver(target, cutter, p["conform"] or p["pattern"] in EXACT or (p["pattern"], p["mode"]) == ('HEX', 'RELIEF'))
-    cutter[KEY] = json.dumps({"p": p, "r": reg})
-    if not _result_ok(target, cutter):
-        if old_data is None:
+    cuts, adds = me["mk_ops"]
+    ST.set_modifier(target, cutter, op, cuts, adds, 'EXACT' if p["pattern"] in EXACT else 'MANIFOLD')
+    cutter[KEY] = json.dumps({"p": p, "r": reg if matrix is None and "stamp" not in reg else reg})
+    if check and not _result_ok(target, cutter):
+        if fresh:
             _discard(target, cutter)
             return None, "these settings break the part: lower Spacing, or pick another Edge"
         info = f"{info}, but the cut left open edges"
     return cutter, f"{label}: {info} shape{'s' if info != 1 else ''}"
 
 
-# shapes whose pieces overlap on purpose (a drive deeper than its recess), and deep V shapes: Manifold leaves folded faces
-EXACT = {'HANDLE', 'KEYHOLE', 'GREEBLE', 'SCALES', 'ARROWS', *DS2.DEEP2}
-
-
-def _pick_solver(target, cutter, exact):
-    """A pattern is many separate closed shapes: the Manifold solver cuts them many times faster than Exact. On a
-    curved region it can leave slivers, and it needs a closed part: Exact there."""
-    ids = {i.identifier for i in bpy.types.BooleanModifier.bl_rna.properties["solver"].enum_items}
-    want = 'MANIFOLD' if "MANIFOLD" in ids and not exact and HS._is_closed(target) else 'EXACT'
-    for m, c, _o in HS.cut_mods(target):
-        if c is cutter:
-            box = m if m.type == 'BOOLEAN' else m.node_group.nodes["Boolean"]
-            box.solver = want
-            if want == 'EXACT':
-                HS.set_boolean_flags(m, target, cutter)
-
-
 def _result_ok(target, cutter):
-    """The live result is closed; when it isn't, the other solver gets a try."""
+    """The live result is closed; when it isn't, the Exact solver gets a try."""
     if HS.cut_result_ok(target)[0]:
         return True
     for m, c, _o in HS.cut_mods(target):
-        if c is cutter:
-            box = m if m.type == 'BOOLEAN' else m.node_group.nodes["Boolean"]
-            was = box.solver
-            box.solver = 'MANIFOLD' if was == 'EXACT' else 'EXACT'
-            HS.set_boolean_flags(m, target, cutter)
+        if c is cutter and m.type == 'NODES':
+            boxes = [n for n in m.node_group.nodes if n.bl_idname == 'GeometryNodeMeshBoolean']
+            was = [b.solver for b in boxes]
+            for b in boxes:
+                b.solver = 'EXACT'
             if HS.cut_result_ok(target)[0]:
                 return True
-            box.solver = was
-            HS.set_boolean_flags(m, target, cutter)
+            for b, k in zip(boxes, was):
+                b.solver = k
     return False
 
 
@@ -367,6 +405,7 @@ def _discard(target, cutter):
     for m, c, _o in list(HS.cut_mods(target)):
         if c is cutter:
             target.modifiers.remove(m)
+    ST.tidy_normals(target)
     me = cutter.data
     bpy.data.objects.remove(cutter)
     if me.users == 0:
@@ -403,7 +442,7 @@ class MODPRO_OT_pattern_fill(bpy.types.Operator):
                           description="Clear border around the region, in cells")
     rotation: FloatProperty(name="Rotation", default=0.0, subtype='ANGLE')
     edge: EnumProperty(name="Edge", items=EDGES, default='AUTO')
-    edge_size: FloatProperty(name="Edge Size", default=0.35, min=0.02, max=1.0, subtype='FACTOR')
+    edge_size: FloatProperty(name="Bevel", default=0.5, min=0.02, max=2.0, soft_max=1.0, subtype='FACTOR')
     count: IntProperty(name="Count", default=6, min=1, max=200)
     radius: FloatProperty(name="Radius", default=0.3, min=0.0, max=2.0, description="Distance from the middle, "
                           "as a share of the region")
@@ -437,7 +476,11 @@ class MODPRO_OT_pattern_fill(bpy.types.Operator):
         o = context.active_object
         got = stored(o) if o.mode == 'OBJECT' else None
         if got and o.parent is not None and o.parent.type == 'MESH':
-            cutter, msg = apply_pattern(o.parent, got[1], self._params(), cutter=o)
+            if "stamp" in got[1]:
+                from . import detailstamp
+                cutter, msg = detailstamp.rebuild(o.parent, o, **{**self._params(), "layout": 'SINGLE', "across": 1, "margin": 0.0})
+            else:
+                cutter, msg = apply_pattern(o.parent, got[1], self._params(), cutter=o)
         else:
             reg = read_region(o)
             if reg is None:

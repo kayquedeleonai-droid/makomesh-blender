@@ -2,6 +2,19 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.89.0
+
+- **Stencils**: 212 details you place on the part, 125 of them new: triangles, armor panels, tech symbols, screws and bolts, pipes and hoses, connectors, hinges and pistons, vents, and wear. They are smooth, real geometry, and they sit on flat faces, cylinders and spheres.
+- **Stencil Library** (new): the pictures of every stencil by family. Click one and place it. Tab opens it from Detail Stamp.
+- **Detail Stamp** cuts live under the mouse: hold S for how deep it sinks, hold B for its bevel, W / X for another family. Run it with a stencil selected to pick it up and put it somewhere else.
+- **Cuts and stencils are History steps**: change their depth, bevel, size or tone there, turn them off, move them or delete them. In Mesh makes the cut at its place in the History, so later steps can work on it.
+- **Round Cut** (new): round the edges of one cut, as much or as little as you want.
+- **Bevel corners**: three ways for a bevel to meet at a corner: even, one direction running through, or cut.
+- **Light, Mid and Dark Tone** (new): three neutral paints for hard surface, for the part or only for the inside of a stencil.
+- **Edge Kit and Auto Panels** (new, first version): screws, pins or slots along the selected edges, and a face divided into panels.
+- **Creases** have their own family in Hard S.
+- Flat floors and plates of stencils shade flat, without a grey gradient. Shading helpers no longer show as rows in the History.
+
 ## 0.88.0
 
 - **Hard S replaces Finish**, right after Edit: every tool of Finish, plus everything for hard-surface detail. Panel Line, Rivet Line, Hatch and Curve to Panel moved here from Cuts.

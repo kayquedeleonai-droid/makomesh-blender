@@ -36,7 +36,8 @@ FIELDS = {
     'EXTRUDE': [("amount", "Distance"), ("ext_elem", "Extrude"), ("ext_dir", "Direction"), ("individual", "Individual Faces")],
     'INSET': [("thickness", "Thickness"), ("depth", "Depth"), ("inset_individual", "Individual"),
               ("outset", "Outset"), ("inset_round", "Round Corners"), ("inset_keep", "Keep Shape")],
-    'BEVEL': [("width", "Size"), ("segments", "Segments"), ("profile", "Profile"), ("vertices", "Vertices Only")],
+    'BEVEL': [("width", "Size"), ("segments", "Segments"), ("profile", "Profile"), ("vertices", "Vertices Only"),
+              ("bev_corner", "Corner"), ("bev_wide", "Wide Edges"), ("bev_axis", "Wide Along")],
     'PANEL_LINE': [("pl_width", "Width"), ("pl_depth", "Depth")],
     'CIRCLE': [("influence", "Influence"), ("circle_cuts", "Extra Divisions"), ("uniform", "Even Spacing")],
     'HOLE': [("hole_margin", "Margin"), ("hole_segments", "Sides"), ("hole_thickness", "Rim"),
@@ -290,8 +291,51 @@ def _bevel(bm, offset, segments, profile, vertices):
     return res['faces']
 
 
+def _bevel_ops(bm, edges, width, segments, profile, cut=False):
+    return bmesh.ops.bevel(bm, geom=list({v for e in edges for v in e.verts}) + edges, offset=width, offset_type='OFFSET',
+                           profile_type='SUPERELLIPSE', segments=segments, profile=profile, affect='EDGES', clamp_overlap=True,
+                           material=-1, loop_slide=True, mark_seam=False, mark_sharp=False, harden_normals=False,
+                           face_strength_mode='NONE', miter_outer='SHARP', miter_inner='SHARP', spread=0.1,
+                           vmesh_method='CUTOFF' if cut else 'ADJ')['faces']
+
+
+def bevel_run_through(bm, width, segments, profile, ratio, axis):
+    """The upright edges get a wide round first; then the others get theirs, and it follows around the wide ones: the
+    corner of a machined part, where the widest edge runs through."""
+    mark = bm.edges.layers.int.get("mk_bev") or bm.edges.layers.int.new("mk_bev")
+    edges = sel_edges(bm)
+    up = Vector([axis == k for k in "XYZ"])
+    wide = [e for e in edges if e.calc_length() > 1e-9 and abs((e.verts[1].co - e.verts[0].co).normalized().dot(up)) > 0.9]
+    rest = [e for e in edges if e not in set(wide)]
+    if not wide or not rest:
+        return None
+    rs = set(rest)
+    ends = [v.co.copy() for v in {v for e in wide for v in e.verts} if any(x in rs for x in v.link_edges)]
+    for e in bm.edges:
+        e[mark] = 1 if e in rs else 0
+    made = set(_bevel_ops(bm, wide, width * ratio, max(segments, 2) * 2, profile))
+    todo = [e for e in bm.edges if e[mark]]
+    for e in bm.edges:              # the new round's own outline at those corners: the second bevel goes around it
+        lf = e.link_faces
+        if not e[mark] and len(lf) == 2 and (lf[0] in made) != (lf[1] in made):
+            flat = lf[1] if lf[0] in made else lf[0]
+            mid = (e.verts[0].co + e.verts[1].co) / 2
+            if abs(flat.normal.dot(up)) > 0.6 and min((mid - q).length for q in ends) < width * ratio * 1.6:
+                todo.append(e)
+    lo, hi = {f for f in made}, _bevel_ops(bm, list(dict.fromkeys(todo)), width, segments, profile)
+    bm.edges.layers.int.remove(bm.edges.layers.int["mk_bev"])
+    return [f for f in lo if f.is_valid] + [f for f in hi if f.is_valid]
+
+
 def bevel(bm, p):
-    faces = _bevel(bm, p.width, p.segments, p.profile, p.vertices)
+    how = getattr(p, "bev_corner", 'EVEN')
+    faces = None
+    if not p.vertices and how == 'RUN':
+        faces = bevel_run_through(bm, p.width, p.segments, p.profile, p.bev_wide, p.bev_axis)
+    elif not p.vertices and how == 'CUT':
+        faces = _bevel_ops(bm, sel_edges(bm), p.width, p.segments, p.profile, True) if sel_edges(bm) else []
+    if faces is None:
+        faces = _bevel(bm, p.width, p.segments, p.profile, p.vertices)
     if not faces:
         return False
     select_only(bm, faces=faces)

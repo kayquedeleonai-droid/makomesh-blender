@@ -482,7 +482,7 @@ Shift: fine). Bends the selected faces, or the flat area under the mouse. A Hist
         if st is None:
             return False
         h = self.obj.modpro_hist
-        self.step_index = len(h.steps) - 1
+        self.step_index = h.active
         self.x0 = event.mouse_region_x
         self.edge_pts = (self.obj.matrix_world @ a, self.obj.matrix_world @ b)
         return True

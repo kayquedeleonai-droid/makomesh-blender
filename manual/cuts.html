@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.88.0</span>
+  <span class="ver">v0.89.0</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -65,7 +65,7 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M14.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M8.6 15.4L18 3 M15.4 15.4L6 3"/></svg><span>Mako Mesh 0.88.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M14.5 17.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M8.6 15.4L18 3 M15.4 15.4L6 3"/></svg><span>Mako Mesh 0.89.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Cuts</h1>
     <p class="lede">Draw a cutter right on the surface, cut a hole in one stroke, keep every cutter live — then clean the result and turn it into quads.</p>
   </div>
@@ -234,6 +234,19 @@
 </section>
 
 <figure class="sprite"><div class="sp" style="--frames:12;background-image:url(img/explainers/modpro_edge_cutter.png)" role="img" aria-label="Edge Cutter: a clean bevel made with a cut."></div><figcaption>Edge Cutter: a clean bevel made with a cut.</figcaption></figure>
+<h2 id="work-on-the-cut"><a class="anchor" href="#work-on-the-cut" aria-hidden="true">#</a>Work on the cut</h2>
+<p>Every cut is a step of the <a href="history.html#cuts-and-stencils">History</a>.</p>
+<section class="tool" id="tool-round_cut" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.round_cut">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h5.500a3.500 3.500 0 0 1 3.500 3.500v8 M3 20V8.500 M3 20h9 M15.500 4.500a5 5 0 0 1 5 5 M18 2.500l2.500 2 M20.500 9.500l1.500-2.500"/></svg></span><div class="tt"><h3 id="round-cut"><a class="anchor" href="#round-cut" aria-hidden="true">#</a>Round Cut</h3><p class="where">Cuts tab</p></div></header>
+<p class="what">Round the edge a cut leaves, live: the picked cut (its step in the History, or the selected cutters), else every cut of the part. Drag = radius, wheel = smoothness, Shift = fine</p>
+<p>Move the mouse for the radius, <span class="kc"><kbd>Wheel</kbd></span> for how smooth it is. It rounds the cut picked in the History, or every cut of the part when none is picked. Each cut keeps its own radius in its History step.</p>
+</section>
+
+<section class="tool" id="tool-cuts_into_mesh" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.cuts_into_mesh">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h17v17h-17Z M8.500 8.500h7v7h-7Z M3.500 3.500l5 5 M20.500 3.500l-5 5 M3.500 20.500l5-5 M20.500 20.500l-5-5"/></svg></span><div class="tt"><h3 id="cuts-into-mesh"><a class="anchor" href="#cuts-into-mesh" aria-hidden="true">#</a>Cuts into Mesh</h3><p class="where">Cuts tab</p></div></header>
+<p class="what">Put the live cuts of this part into the mesh, as History steps: then you can select, bevel and extrude their edges in Edit Mode. Nothing is lost: the cutters stay, and In Mesh in the step&#x27;s balloon takes a cut back out</p>
+<p>The cuts become real geometry of the part at their place in the History, so that the next steps can work on what they left. They stay steps: move the cutter and the part follows.</p>
+</section>
 <h2 id="clean-up"><a class="anchor" href="#clean-up" aria-hidden="true">#</a>Clean up</h2>
 <p>The <strong>Clean up</strong> family: <strong>Boolean Cleanup</strong>, <strong>Seam Bevel</strong>, <strong>Blend Union</strong>, <strong>Quad Cage</strong> and <strong>Back to Design</strong>.</p>
 <section class="tool" id="tool-seam_bevel" style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.seam_bevel">
@@ -394,6 +407,11 @@
 <li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.cuts_in_edit"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5h5v5h7v-5h5v12h-17Z M8.500 3.500h7v6h-7Z"/></svg></span><div><b>Cuts in Edit</b><span>Show the live cuts of this part in Edit Mode too, so you see what they remove while you model. On by itself for light parts; turn it off when editing gets slow, or on for a heavy part</span></div></li>
 <li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.apply_cutters"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8 L11 4 L19 8 L11 12Z M3 12.5 L11 16.5 L19 12.5 M14 18.2l2.6 2.6L21.5 15.5"/></svg></span><div><b>Apply Cuts</b><span>Apply every cut to the mesh and delete the cutters. Do it before Boolean Cleanup or Quad Cage</span></div></li>
 </ul>
+<h4 class="tg-h">Work on the cut</h4>
+<ul class="tg">
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.round_cut"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h5.500a3.500 3.500 0 0 1 3.500 3.500v8 M3 20V8.500 M3 20h9 M15.500 4.500a5 5 0 0 1 5 5 M18 2.500l2.500 2 M20.500 9.500l1.500-2.500"/></svg></span><div><b>Round Cut</b><span>Round the edge a cut leaves, live: the picked cut (its step in the History, or the selected cutters), else every cut of the part. Drag = radius, wheel = smoothness, Shift = fine</span></div></li>
+<li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.cuts_into_mesh"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h17v17h-17Z M8.500 8.500h7v7h-7Z M3.500 3.500l5 5 M20.500 3.500l-5 5 M3.500 20.500l5-5 M20.500 20.500l-5-5"/></svg></span><div><b>Cuts into Mesh</b><span>Put the live cuts of this part into the mesh, as History steps: then you can select, bevel and extrude their edges in Edit Mode. Nothing is lost: the cutters stay, and In Mesh in the step&#x27;s balloon takes a cut back out</span></div></li>
+</ul>
 <h4 class="tg-h">Clean up</h4>
 <ul class="tg">
 <li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.boolean_cleanup"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5h11v11h-11Z M18 2.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z M17.5 14l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5Z"/></svg></span><div><b>Boolean Cleanup</b><span>After the cuts: weld seams, collapse tiny edges, fix slivers and normals, dissolve flat splits. The cuts stay live</span></div></li>
@@ -423,12 +441,12 @@
   </div>
   <nav class="pn"><a class="prev" href="curves-deform.html"><span>Previous</span>Curves &amp; Deform</a><a class="next" href="finish.html"><span>Next</span>Hard S: details &amp; bevels</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.88.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.89.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
     <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>
 </main>
-<aside class="toc"><p>On this page</p><ul><li><a href="#which-cut-tool">Which cut tool?</a></li><li><a href="#live-cutters">Live cutters</a></li><li><a href="#clean-up">Clean up</a></li><li><a href="#panel-lines-text-and-logos">Panel lines, text and logos</a></li><li><a href="#section-view">Section View</a></li><li><a href="#every-cuts-tool">Every Cuts tool</a></li></ul></aside>
+<aside class="toc"><p>On this page</p><ul><li><a href="#which-cut-tool">Which cut tool?</a></li><li><a href="#live-cutters">Live cutters</a></li><li><a href="#work-on-the-cut">Work on the cut</a></li><li><a href="#clean-up">Clean up</a></li><li><a href="#panel-lines-text-and-logos">Panel lines, text and logos</a></li><li><a href="#section-view">Section View</a></li><li><a href="#every-cuts-tool">Every Cuts tool</a></li></ul></aside>
 </div>
 <div id="lb" class="lb" hidden><img alt=""></div>
 <script src="assets/search-index.js"></script>

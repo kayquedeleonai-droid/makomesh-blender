@@ -3668,12 +3668,15 @@ def _hist_rows(o):
         tag = "locked" if locked else (history.broken_word(h, i) if st.broken and st.enabled else "")
         if not tag and st.op == 'MOVE':
             tag = p._move_kind(st)
+        if not tag and st.op in history.CUT_OPS:
+            tag = "in mesh" if st.cut_in else ("stencil" if st.op == 'STENCIL' else "live cut")
         rows.append((i, st.name, GO.ICONS.get(st.op, "proc"), st.enabled, locked, st.broken, tag))
     for m in p._hist_mods(o):
         rows.append((("m", m.name), m.name, p.MOD_ICONS.get(m.type, "proc"), m.show_viewport, False, False, "live"))
     return rows
 
 
+HIST_HUE = {'CUT': "ff6b57", 'STENCIL': "4ade80"}        # a step's kind by its color: cuts red, stencils green, mesh steps blue
 HROW_A2 = 26            # a History row
 HTOOL = 24              # the History toolbar's buttons (icon buttons 24 x 24)
 CONFIRM_S = 5.0         # seconds "Delete History" waits for its confirming second click
@@ -3881,7 +3884,7 @@ def _draw_hist_card(context, c, o, x, top, w, s):
             p._lock_icon(rx + S(26, s), yy + rh / 2, S(14, s), col("txt", a) if sel else col("label", a))
         else:
             p._row_icon(ic, name, rx + S(18, s), int(yy + (rh - S(16, s)) / 2), S(16, s), a,
-                        "b69cff" if is_mod else BRAND2)
+                        "b69cff" if is_mod else HIST_HUE.get(h.steps[idx].op, BRAND2) if idx >= 0 else BRAND2)
         right = rx + rw - S(26, s)
         show_x = not is_mod and idx >= 0 and (hv or sel)
         if show_x:

@@ -3,7 +3,7 @@
  "manifest": {
   "schema_version": "1.0.0",
   "id": "modpro",
-  "version": "0.88.0",
+  "version": "0.89.0",
   "name": "Mako Mesh",
   "tagline": "Hard-surface modeling with procedural parts and editable history",
   "maintainer": "Kayque Deleon <kayquedeleonai@gmail.com>",
@@ -1967,6 +1967,24 @@
        "desc": "Live cuts show in Edit Mode too"
       },
       {
+       "text": "Round Cut",
+       "idname": "modpro.round_cut",
+       "props": {},
+       "icon": "round_cut",
+       "icon_name": "round_cut",
+       "icon_path": "M3 8.5h5.500a3.500 3.500 0 0 1 3.500 3.500v8 M3 20V8.500 M3 20h9 M15.500 4.500a5 5 0 0 1 5 5 M18 2.500l2.500 2 M20.500 9.500l1.500-2.500",
+       "desc": "Round the edge a cut leaves"
+      },
+      {
+       "text": "Cuts into Mesh",
+       "idname": "modpro.cuts_into_mesh",
+       "props": {},
+       "icon": "cuts_mesh",
+       "icon_name": "cuts_mesh",
+       "icon_path": "M3.500 3.500h17v17h-17Z M8.500 8.500h7v7h-7Z M3.500 3.500l5 5 M20.500 3.500l-5 5 M3.500 20.500l5-5 M20.500 20.500l-5-5",
+       "desc": "Live cuts become part of the mesh, still editable"
+      },
+      {
        "text": "Instant Cut",
        "idname": "modpro.instant_cut",
        "props": {},
@@ -2544,6 +2562,66 @@
      "title": "New tools",
      "tiles": [
       {
+       "text": "Light Tone",
+       "idname": "modpro.tone",
+       "props": {
+        "kind": "LIGHT"
+       },
+       "icon": "tone_light",
+       "icon_name": "tone_light",
+       "icon_path": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
+       "desc": "Light grey paint"
+      },
+      {
+       "text": "Mid Tone",
+       "idname": "modpro.tone",
+       "props": {
+        "kind": "MID"
+       },
+       "icon": "tone_mid",
+       "icon_name": "tone_mid",
+       "icon_path": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M12 4v16 M12 8h6.500 M12 12h8 M12 16h6.500",
+       "desc": "Mid grey paint"
+      },
+      {
+       "text": "Dark Tone",
+       "idname": "modpro.tone",
+       "props": {
+        "kind": "DARK"
+       },
+       "icon": "tone_dark",
+       "icon_name": "tone_dark",
+       "icon_path": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M5.500 8h13 M4 12h16 M5.500 16h13 M8.500 5h7 M8.500 19h7 M4.600 10h14.800 M4.600 14h14.800",
+       "desc": "Near-black paint"
+      },
+      {
+       "text": "Edge Kit",
+       "idname": "modpro.edge_kit",
+       "props": {},
+       "icon": "edge_kit",
+       "icon_name": "edge_kit",
+       "icon_path": "M3 20.500L20.500 3 M5.200 11.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M9.200 7.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M13.200 3.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0",
+       "desc": "Details along the selected edges"
+      },
+      {
+       "text": "Auto Panels",
+       "idname": "modpro.auto_panels",
+       "props": {},
+       "icon": "auto_panels",
+       "icon_name": "auto_panels",
+       "icon_path": "M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01",
+       "desc": "Divide the selected faces into panels"
+      },
+      {
+       "text": "Stencil Library",
+       "idname": "modpro.stencil_library",
+       "props": {},
+       "icon": "stencil_lib",
+       "icon_name": "stencil_lib",
+       "icon_path": "M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500",
+       "desc": "All the stencils with their pictures"
+      },
+      {
        "text": "Detail Stamp",
        "idname": "modpro.detail_stamp",
        "props": {},
@@ -3081,7 +3159,7 @@
        "icon": "quads",
        "icon_name": "quads",
        "icon_path": "M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5",
-       "desc": "One click from a dense sculpt / scan / AI mesh (millions of triangles) to clean quads: face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"
+       "desc": "One click from a dense sculpt or scan (millions of triangles) to clean quads: face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"
       },
       {
        "text": "Patch Patterns",
@@ -6524,6 +6602,24 @@
        "desc": "Live cuts show in Edit Mode too"
       },
       {
+       "text": "Round Cut",
+       "idname": "modpro.round_cut",
+       "props": {},
+       "icon": "round_cut",
+       "icon_name": "round_cut",
+       "icon_path": "M3 8.5h5.500a3.500 3.500 0 0 1 3.500 3.500v8 M3 20V8.500 M3 20h9 M15.500 4.500a5 5 0 0 1 5 5 M18 2.500l2.500 2 M20.500 9.500l1.500-2.500",
+       "desc": "Round the edge a cut leaves"
+      },
+      {
+       "text": "Cuts into Mesh",
+       "idname": "modpro.cuts_into_mesh",
+       "props": {},
+       "icon": "cuts_mesh",
+       "icon_name": "cuts_mesh",
+       "icon_path": "M3.500 3.500h17v17h-17Z M8.500 8.500h7v7h-7Z M3.500 3.500l5 5 M20.500 3.500l-5 5 M3.500 20.500l5-5 M20.500 20.500l-5-5",
+       "desc": "Live cuts become part of the mesh, still editable"
+      },
+      {
        "text": "Instant Cut",
        "idname": "modpro.instant_cut",
        "props": {},
@@ -7100,6 +7196,66 @@
      "title": "New tools",
      "tiles": [
       {
+       "text": "Light Tone",
+       "idname": "modpro.tone",
+       "props": {
+        "kind": "LIGHT"
+       },
+       "icon": "tone_light",
+       "icon_name": "tone_light",
+       "icon_path": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
+       "desc": "Light grey paint"
+      },
+      {
+       "text": "Mid Tone",
+       "idname": "modpro.tone",
+       "props": {
+        "kind": "MID"
+       },
+       "icon": "tone_mid",
+       "icon_name": "tone_mid",
+       "icon_path": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M12 4v16 M12 8h6.500 M12 12h8 M12 16h6.500",
+       "desc": "Mid grey paint"
+      },
+      {
+       "text": "Dark Tone",
+       "idname": "modpro.tone",
+       "props": {
+        "kind": "DARK"
+       },
+       "icon": "tone_dark",
+       "icon_name": "tone_dark",
+       "icon_path": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M5.500 8h13 M4 12h16 M5.500 16h13 M8.500 5h7 M8.500 19h7 M4.600 10h14.800 M4.600 14h14.800",
+       "desc": "Near-black paint"
+      },
+      {
+       "text": "Edge Kit",
+       "idname": "modpro.edge_kit",
+       "props": {},
+       "icon": "edge_kit",
+       "icon_name": "edge_kit",
+       "icon_path": "M3 20.500L20.500 3 M5.200 11.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M9.200 7.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M13.200 3.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0",
+       "desc": "Details along the selected edges"
+      },
+      {
+       "text": "Auto Panels",
+       "idname": "modpro.auto_panels",
+       "props": {},
+       "icon": "auto_panels",
+       "icon_name": "auto_panels",
+       "icon_path": "M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01",
+       "desc": "Divide the selected faces into panels"
+      },
+      {
+       "text": "Stencil Library",
+       "idname": "modpro.stencil_library",
+       "props": {},
+       "icon": "stencil_lib",
+       "icon_name": "stencil_lib",
+       "icon_path": "M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500",
+       "desc": "All the stencils with their pictures"
+      },
+      {
        "text": "Detail Stamp",
        "idname": "modpro.detail_stamp",
        "props": {},
@@ -7637,7 +7793,7 @@
        "icon": "quads",
        "icon_name": "quads",
        "icon_path": "M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5",
-       "desc": "One click from a dense sculpt / scan / AI mesh (millions of triangles) to clean quads: face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"
+       "desc": "One click from a dense sculpt or scan (millions of triangles) to clean quads: face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"
       },
       {
        "text": "Patch Patterns",
@@ -10424,8 +10580,18 @@
   "acabamento": {
    "object": [
     [
-     "Detail",
+     "Stencils",
      [
+      {
+       "text": "Stencil Library",
+       "orig": "Stencil Library",
+       "idname": "modpro.stencil_library",
+       "props": {},
+       "icon": "stencil_lib",
+       "icon_name": "stencil_lib",
+       "icon_path": "M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500",
+       "desc": "All the stencils with their pictures, by family: triangles, panels, symbols, screws, tubes, vents, wear. Click one and place it on the part"
+      },
       {
        "text": "Detail Stamp",
        "orig": "Detail Stamp",
@@ -10434,7 +10600,7 @@
        "icon": "detail_stamp",
        "icon_name": "detail_stamp",
        "icon_path": "M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3",
-       "desc": "Place a detail exactly where you point: 87 shapes, one click each, live. Wheel = size, Shift+wheel = turn, A / D = other shape"
+       "desc": "Place a detail exactly where you point: 212 shapes, one click each, live. Wheel = size, Shift+wheel = turn, A / D = other shape"
       },
       {
        "text": "Pattern Fill",
@@ -10444,8 +10610,33 @@
        "icon": "pattern_fill",
        "icon_name": "pattern_fill",
        "icon_path": "M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0",
-       "desc": "Fill the selected faces with one of 87 shapes: grids, vents, screws, sci-fi panels. Holes, recesses or relief, with sharp, chamfered or round edges. A live cut: no loops run across the part"
+       "desc": "Fill the selected faces with a pattern, one of 212 shapes: grids, vents, screws, panels. Holes, recesses or relief, as one live cut"
       },
+      {
+       "text": "Edge Kit",
+       "orig": "Edge Kit",
+       "idname": "modpro.edge_kit",
+       "props": {},
+       "icon": "edge_kit",
+       "icon_name": "edge_kit",
+       "icon_path": "M3 20.500L20.500 3 M5.200 11.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M9.200 7.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M13.200 3.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0",
+       "desc": "A row of screws, pins, slots or any stencil along the selected edges"
+      },
+      {
+       "text": "Auto Panels",
+       "orig": "Auto Panels",
+       "idname": "modpro.auto_panels",
+       "props": {},
+       "icon": "auto_panels",
+       "icon_name": "auto_panels",
+       "icon_path": "M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01",
+       "desc": "Divides the selected faces into panels with joints, screws and sunken plates"
+      }
+     ]
+    ],
+    [
+     "Surface",
+     [
       {
        "text": "Surface Grip",
        "orig": "Surface Grip",
@@ -10456,6 +10647,47 @@
        "icon_path": "M3.500 3.500h17v17h-17Z M3.500 12L12 3.500 M3.500 20.500l17-17 M12 20.500L20.500 12 M12 3.500l8.500 8.500 M3.500 3.500l17 17 M3.500 12l8.500 8.500",
        "desc": "20 fine surfaces as a material: knurling, weaves, metal finishes, panel lines. Relief with no geometry, at real scale"
       },
+      {
+       "text": "Light Tone",
+       "orig": "Light Tone",
+       "idname": "modpro.tone",
+       "props": {
+        "kind": "LIGHT"
+       },
+       "icon": "tone_light",
+       "icon_name": "tone_light",
+       "icon_path": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
+       "desc": "Light grey paint: the selected faces, the selected stencils or the whole part"
+      },
+      {
+       "text": "Mid Tone",
+       "orig": "Mid Tone",
+       "idname": "modpro.tone",
+       "props": {
+        "kind": "MID"
+       },
+       "icon": "tone_mid",
+       "icon_name": "tone_mid",
+       "icon_path": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M12 4v16 M12 8h6.500 M12 12h8 M12 16h6.500",
+       "desc": "Mid grey paint: the selected faces, the selected stencils or the whole part"
+      },
+      {
+       "text": "Dark Tone",
+       "orig": "Dark Tone",
+       "idname": "modpro.tone",
+       "props": {
+        "kind": "DARK"
+       },
+       "icon": "tone_dark",
+       "icon_name": "tone_dark",
+       "icon_path": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M5.500 8h13 M4 12h16 M5.500 16h13 M8.500 5h7 M8.500 19h7 M4.600 10h14.800 M4.600 14h14.800",
+       "desc": "Near-black paint: the selected faces, the selected stencils or the whole part"
+      }
+     ]
+    ],
+    [
+     "Panel lines",
+     [
       {
        "text": "Panel Line",
        "orig": "Panel Line",
@@ -10643,18 +10875,8 @@
      ]
     ],
     [
-     "SubD",
+     "Creases",
      [
-      {
-       "text": "Support Loops",
-       "orig": "Support Loops",
-       "idname": "modpro.support_loops",
-       "props": {},
-       "icon": "support_loops",
-       "icon_name": "support_loops",
-       "icon_path": "M3 3h18v18h-18Z M6.5 3v18 M3 17.5h18",
-       "desc": "Add holding loops beside the hard edges so Subdivision keeps the corners crisp. Editable"
-      },
       {
        "text": "Crease Set",
        "orig": "New Crease Set",
@@ -10690,6 +10912,21 @@
        "icon_name": "Crease Set",
        "icon_path": "M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M14 15.5h7.5 M14 20h7.5",
        "desc": "Delete the active crease set"
+      }
+     ]
+    ],
+    [
+     "SubD",
+     [
+      {
+       "text": "Support Loops",
+       "orig": "Support Loops",
+       "idname": "modpro.support_loops",
+       "props": {},
+       "icon": "support_loops",
+       "icon_name": "support_loops",
+       "icon_path": "M3 3h18v18h-18Z M6.5 3v18 M3 17.5h18",
+       "desc": "Add holding loops beside the hard edges so Subdivision keeps the corners crisp. Editable"
       },
       {
        "text": "SubD Cage",
@@ -11089,8 +11326,18 @@
    ],
    "edit": [
     [
-     "Detail",
+     "Stencils",
      [
+      {
+       "text": "Stencil Library",
+       "orig": "Stencil Library",
+       "idname": "modpro.stencil_library",
+       "props": {},
+       "icon": "stencil_lib",
+       "icon_name": "stencil_lib",
+       "icon_path": "M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500",
+       "desc": "All the stencils with their pictures, by family: triangles, panels, symbols, screws, tubes, vents, wear. Click one and place it on the part"
+      },
       {
        "text": "Detail Stamp",
        "orig": "Detail Stamp",
@@ -11099,7 +11346,7 @@
        "icon": "detail_stamp",
        "icon_name": "detail_stamp",
        "icon_path": "M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3",
-       "desc": "Place a detail exactly where you point: 87 shapes, one click each, live. Wheel = size, Shift+wheel = turn, A / D = other shape"
+       "desc": "Place a detail exactly where you point: 212 shapes, one click each, live. Wheel = size, Shift+wheel = turn, A / D = other shape"
       },
       {
        "text": "Pattern Fill",
@@ -11109,8 +11356,33 @@
        "icon": "pattern_fill",
        "icon_name": "pattern_fill",
        "icon_path": "M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0",
-       "desc": "Fill the selected faces with one of 87 shapes: grids, vents, screws, sci-fi panels. Holes, recesses or relief, with sharp, chamfered or round edges. A live cut: no loops run across the part"
+       "desc": "Fill the selected faces with a pattern, one of 212 shapes: grids, vents, screws, panels. Holes, recesses or relief, as one live cut"
       },
+      {
+       "text": "Edge Kit",
+       "orig": "Edge Kit",
+       "idname": "modpro.edge_kit",
+       "props": {},
+       "icon": "edge_kit",
+       "icon_name": "edge_kit",
+       "icon_path": "M3 20.500L20.500 3 M5.200 11.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M9.200 7.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M13.200 3.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0",
+       "desc": "A row of screws, pins, slots or any stencil along the selected edges"
+      },
+      {
+       "text": "Auto Panels",
+       "orig": "Auto Panels",
+       "idname": "modpro.auto_panels",
+       "props": {},
+       "icon": "auto_panels",
+       "icon_name": "auto_panels",
+       "icon_path": "M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01",
+       "desc": "Divides the selected faces into panels with joints, screws and sunken plates"
+      }
+     ]
+    ],
+    [
+     "Surface",
+     [
       {
        "text": "Surface Grip",
        "orig": "Surface Grip",
@@ -11121,6 +11393,47 @@
        "icon_path": "M3.500 3.500h17v17h-17Z M3.500 12L12 3.500 M3.500 20.500l17-17 M12 20.500L20.500 12 M12 3.500l8.500 8.500 M3.500 3.500l17 17 M3.500 12l8.500 8.500",
        "desc": "20 fine surfaces as a material: knurling, weaves, metal finishes, panel lines. Relief with no geometry, at real scale"
       },
+      {
+       "text": "Light Tone",
+       "orig": "Light Tone",
+       "idname": "modpro.tone",
+       "props": {
+        "kind": "LIGHT"
+       },
+       "icon": "tone_light",
+       "icon_name": "tone_light",
+       "icon_path": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
+       "desc": "Light grey paint: the selected faces, the selected stencils or the whole part"
+      },
+      {
+       "text": "Mid Tone",
+       "orig": "Mid Tone",
+       "idname": "modpro.tone",
+       "props": {
+        "kind": "MID"
+       },
+       "icon": "tone_mid",
+       "icon_name": "tone_mid",
+       "icon_path": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M12 4v16 M12 8h6.500 M12 12h8 M12 16h6.500",
+       "desc": "Mid grey paint: the selected faces, the selected stencils or the whole part"
+      },
+      {
+       "text": "Dark Tone",
+       "orig": "Dark Tone",
+       "idname": "modpro.tone",
+       "props": {
+        "kind": "DARK"
+       },
+       "icon": "tone_dark",
+       "icon_name": "tone_dark",
+       "icon_path": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M5.500 8h13 M4 12h16 M5.500 16h13 M8.500 5h7 M8.500 19h7 M4.600 10h14.800 M4.600 14h14.800",
+       "desc": "Near-black paint: the selected faces, the selected stencils or the whole part"
+      }
+     ]
+    ],
+    [
+     "Panel lines",
+     [
       {
        "text": "Panel Line",
        "orig": "Panel Line",
@@ -11320,18 +11633,8 @@
      ]
     ],
     [
-     "SubD",
+     "Creases",
      [
-      {
-       "text": "Support Loops",
-       "orig": "Support Loops",
-       "idname": "modpro.support_loops",
-       "props": {},
-       "icon": "support_loops",
-       "icon_name": "support_loops",
-       "icon_path": "M3 3h18v18h-18Z M6.5 3v18 M3 17.5h18",
-       "desc": "Add holding loops beside the hard edges so Subdivision keeps the corners crisp. Editable"
-      },
       {
        "text": "Crease Set",
        "orig": "New Crease Set",
@@ -11367,6 +11670,21 @@
        "icon_name": "Crease Set",
        "icon_path": "M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M14 15.5h7.5 M14 20h7.5",
        "desc": "Delete the active crease set"
+      }
+     ]
+    ],
+    [
+     "SubD",
+     [
+      {
+       "text": "Support Loops",
+       "orig": "Support Loops",
+       "idname": "modpro.support_loops",
+       "props": {},
+       "icon": "support_loops",
+       "icon_name": "support_loops",
+       "icon_path": "M3 3h18v18h-18Z M6.5 3v18 M3 17.5h18",
+       "desc": "Add holding loops beside the hard edges so Subdivision keeps the corners crisp. Editable"
       },
       {
        "text": "SubD Cage",
@@ -11940,6 +12258,31 @@
      ]
     ],
     [
+     "Work on the cut",
+     [
+      {
+       "text": "Round Cut",
+       "orig": "Round Cut",
+       "idname": "modpro.round_cut",
+       "props": {},
+       "icon": "round_cut",
+       "icon_name": "round_cut",
+       "icon_path": "M3 8.5h5.500a3.500 3.500 0 0 1 3.500 3.500v8 M3 20V8.500 M3 20h9 M15.500 4.500a5 5 0 0 1 5 5 M18 2.500l2.500 2 M20.500 9.500l1.500-2.500",
+       "desc": "Round the edges a cut leaves, live: drag = radius, wheel = smoothness. The picked cut, or every cut of the part"
+      },
+      {
+       "text": "Cuts into Mesh",
+       "orig": "Cuts into Mesh",
+       "idname": "modpro.cuts_into_mesh",
+       "props": {},
+       "icon": "cuts_mesh",
+       "icon_name": "cuts_mesh",
+       "icon_path": "M3.500 3.500h17v17h-17Z M8.500 8.500h7v7h-7Z M3.500 3.500l5 5 M20.500 3.500l-5 5 M3.500 20.500l5-5 M20.500 20.500l-5-5",
+       "desc": "Put the live cuts into the mesh as History steps: select, bevel and extrude their edges in Edit Mode. The cutters stay, so nothing is lost"
+      }
+     ]
+    ],
+    [
      "Clean up",
      [
       {
@@ -12299,6 +12642,31 @@
        "icon_name": "apply",
        "icon_path": "M3 8 L11 4 L19 8 L11 12Z M3 12.5 L11 16.5 L19 12.5 M14 18.2l2.6 2.6L21.5 15.5",
        "desc": "Apply every cut to the mesh and delete the cutters. Do it before Boolean Cleanup or Quad Cage"
+      }
+     ]
+    ],
+    [
+     "Work on the cut",
+     [
+      {
+       "text": "Round Cut",
+       "orig": "Round Cut",
+       "idname": "modpro.round_cut",
+       "props": {},
+       "icon": "round_cut",
+       "icon_name": "round_cut",
+       "icon_path": "M3 8.5h5.500a3.500 3.500 0 0 1 3.500 3.500v8 M3 20V8.500 M3 20h9 M15.500 4.500a5 5 0 0 1 5 5 M18 2.500l2.500 2 M20.500 9.500l1.500-2.500",
+       "desc": "Round the edges a cut leaves, live: drag = radius, wheel = smoothness. The picked cut, or every cut of the part"
+      },
+      {
+       "text": "Cuts into Mesh",
+       "orig": "Cuts into Mesh",
+       "idname": "modpro.cuts_into_mesh",
+       "props": {},
+       "icon": "cuts_mesh",
+       "icon_name": "cuts_mesh",
+       "icon_path": "M3.500 3.500h17v17h-17Z M8.500 8.500h7v7h-7Z M3.500 3.500l5 5 M20.500 3.500l-5 5 M3.500 20.500l5-5 M20.500 20.500l-5-5",
+       "desc": "Put the live cuts into the mesh as History steps: select, bevel and extrude their edges in Edit Mode. The cutters stay, so nothing is lost"
       }
      ]
     ],
@@ -13123,7 +13491,7 @@
        "icon": "quads",
        "icon_name": "auto_quads",
        "icon_path": "M3 8.5h11.5V20H3Z M3 14.25h11.5 M8.75 8.5V20 M18.5 2.5v6 M15.5 5.5h6",
-       "desc": "One click from a dense sculpt, scan or AI mesh to clean quads: face count, hard edges, symmetry"
+       "desc": "One click from a dense sculpt or scan to clean quads: face count, hard edges, symmetry"
       },
       {
        "text": "Smart Retopo",
@@ -13305,7 +13673,7 @@
        "icon": "quads",
        "icon_name": "auto_quads",
        "icon_path": "M3 8.5h11.5V20H3Z M3 14.25h11.5 M8.75 8.5V20 M18.5 2.5v6 M15.5 5.5h6",
-       "desc": "One click from a dense sculpt, scan or AI mesh to clean quads: face count, hard edges, symmetry"
+       "desc": "One click from a dense sculpt or scan to clean quads: face count, hard edges, symmetry"
       },
       {
        "text": "Smart Retopo",
@@ -15779,6 +16147,10 @@
    "label": "Attach",
    "desc": "Place the selected part on another surface: it follows the mouse standing on the surface's normal.\nClick places it \u00b7 wheel turns it (Ctrl: 5\u00b0 steps) \u00b7 Shift+click places a copy and keeps going \u00b7 Esc cancels"
   },
+  "modpro.auto_panels": {
+   "label": "Auto Panels",
+   "desc": "Divides the selected faces into panels with fine joints, screws and a few sunken plates. Seed gives another\nlayout. One live cut, one History step"
+  },
   "modpro.auto_quads": {
    "label": "Auto Quads",
    "desc": "One click from a dense sculpt, scan or AI mesh to clean quads: target face count, hard edges kept,\nsymmetry, your Quad Draw strokes as guides, more quads where it bends. Works on millions of triangles"
@@ -15939,6 +16311,10 @@
    "label": "Cuts in Edit",
    "desc": "Show the live cuts of this part in Edit Mode too, so you see what they remove while you model. On by itself for\nlight parts; turn it off when editing gets slow, or on for a heavy part"
   },
+  "modpro.cuts_into_mesh": {
+   "label": "Cuts into Mesh",
+   "desc": "Put the live cuts of this part into the mesh, as History steps: then you can select, bevel and extrude their edges in\nEdit Mode. Nothing is lost: the cutters stay, and In Mesh in the step's balloon takes a cut back out"
+  },
   "modpro.cutter_array": {
    "label": "Array Cuts",
    "desc": "Repeat the active cutter: a row of cuts (linear) or a ring of cuts (radial, around the 3D cursor)"
@@ -15953,7 +16329,7 @@
   },
   "modpro.detail_stamp": {
    "label": "Detail Stamp",
-   "desc": "Place a detail exactly where you point: click leaves it on the part as a live cut, as many as you want.\nWheel = size, Shift + wheel or Q / E = turn, A / D = other shape, M = hole / recess / relief,\nC = sharp / chamfer / round, Ctrl = snap to the middle of the face, Backspace = undo one, Enter = done"
+   "desc": "Place a stencil exactly where you point: it cuts live under the mouse, click leaves it there, as many as you want.\nHold S and move = how deep it sinks, hold B and move = its bevel, wheel = size, Shift + wheel or Q / E = turn,\nA / D = other shape, W / X = other family, Tab = Stencil Library, M = hole / recess / relief,\nCtrl = snap to the middle of the face, Backspace = take one back.\nWith a stencil selected: pick it up and put it somewhere else"
   },
   "modpro.distribute": {
    "label": "Distribute",
@@ -15982,6 +16358,10 @@
   "modpro.edge_cutter": {
    "label": "Edge Cutter",
    "desc": "A clean bevel made with a boolean cut, in Edit or Object Mode: point at an edge, press and drag for the\nwidth, wheel for segments, C flat/round, Tab what to cut (face border, loop, edge). Uses the selected edges\nwhen there are any. The cut stays editable (select the cutter: Width, Segments, Shape)"
+  },
+  "modpro.edge_kit": {
+   "label": "Edge Kit",
+   "desc": "A row of details along the selected edges, evenly spaced on the face next to them: screws, pins, slots, or any\nstencil. One live cut for each face"
   },
   "modpro.edgecut_match": {
    "label": "Use Part's Bevel",
@@ -16567,6 +16947,10 @@
    "label": "Apply Group",
    "desc": "Apply the group / factor change of this mechanism"
   },
+  "modpro.round_cut": {
+   "label": "Round Cut",
+   "desc": "Round the edge a cut leaves, live: the picked cut (its step in the History, or the selected cutters), else every cut\nof the part. Drag = radius, wheel = smoothness, Shift = fine"
+  },
   "modpro.ruler": {
    "label": "Ruler",
    "desc": "Blender's ruler: drag to measure distances and angles anywhere"
@@ -16895,6 +17279,14 @@
    "label": "Split Loose Parts",
    "desc": "Make a separate part of every loose piece, each with its own origin at its center.\nModifiers and materials are kept"
   },
+  "modpro.stencil_library": {
+   "label": "Stencil Library",
+   "desc": "All the stencils with their pictures: click one and place it on the part"
+  },
+  "modpro.stencil_pick": {
+   "label": "Use Stencil",
+   "desc": "Put this stencil under the mouse"
+  },
   "modpro.step": {
    "label": "Action",
    "desc": "Run the action and keep it in the part's history"
@@ -16970,6 +17362,10 @@
   "modpro.toggle_cutters": {
    "label": "Show/Hide Cuts",
    "desc": "Show/hide the active part's cutters"
+  },
+  "modpro.tone": {
+   "label": "Tone",
+   "desc": "Three neutral paints that tell the plates of a part apart: on the selected faces (Edit Mode), the picked stencil of\nthe History or the selected cutters, else the whole part"
   },
   "modpro.tool_search": {
    "label": "Search Mako Tools",
@@ -17135,7 +17531,7 @@
    "idname": "modpro.step_drag",
    "type": "E",
    "value": "PRESS",
-   "ctrl": false,
+   "ctrl": true,
    "shift": false,
    "alt": false,
    "oskey": false,
@@ -17143,7 +17539,7 @@
    "props": {
     "op": "EXTRUDE"
    },
-   "string": "E"
+   "string": "Ctrl E"
   },
   {
    "keymap": "Mesh",
@@ -17526,6 +17922,62 @@
    "Live cuts show in Edit Mode too"
   ],
   [
+   "cortes",
+   "Round Cut",
+   "modpro.round_cut",
+   "round_cut",
+   "Round the edge a cut leaves"
+  ],
+  [
+   "cortes",
+   "Cuts into Mesh",
+   "modpro.cuts_into_mesh",
+   "cuts_mesh",
+   "Live cuts become part of the mesh, still editable"
+  ],
+  [
+   "acabamento",
+   "Light Tone",
+   "modpro.tone|kind=LIGHT",
+   "tone_light",
+   "Light grey paint"
+  ],
+  [
+   "acabamento",
+   "Mid Tone",
+   "modpro.tone|kind=MID",
+   "tone_mid",
+   "Mid grey paint"
+  ],
+  [
+   "acabamento",
+   "Dark Tone",
+   "modpro.tone|kind=DARK",
+   "tone_dark",
+   "Near-black paint"
+  ],
+  [
+   "acabamento",
+   "Edge Kit",
+   "modpro.edge_kit",
+   "edge_kit",
+   "Details along the selected edges"
+  ],
+  [
+   "acabamento",
+   "Auto Panels",
+   "modpro.auto_panels",
+   "auto_panels",
+   "Divide the selected faces into panels"
+  ],
+  [
+   "acabamento",
+   "Stencil Library",
+   "modpro.stencil_library",
+   "stencil_lib",
+   "All the stencils with their pictures"
+  ],
+  [
    "acabamento",
    "Detail Stamp",
    "modpro.detail_stamp",
@@ -17782,7 +18234,7 @@
    "Auto Quads",
    "modpro.auto_quads",
    "quads",
-   "One click from a dense sculpt / scan / AI mesh (millions of triangles) to clean quads: face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"
+   "One click from a dense sculpt or scan (millions of triangles) to clean quads: face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"
   ],
   [
    "retopo",

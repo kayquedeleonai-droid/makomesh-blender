@@ -6,29 +6,38 @@ cat: finish
 summary: Everything that makes a part read as hard surface — details placed where you point, patterns, grips and panel lines, Sharpen in one click, bevels per edge, chamfers turned into fillets and back, support loops and creases for Subdivision.
 ---
 
-Hard-surface tools live in the **Hard S** tab: **Detail**, **Sharpen**, **Bevel & fillet**, **SubD**, **Shading**, **Add modifier**, **UV & bake** and **Export**; weld beads, decals and the studio light wait in **Extras**. Bevel itself ([[Ctrl+B]]) is a History step in Edit Mode — see [Edit Mode tools](edit-mode.html).
+Hard-surface tools live in the **Hard S** tab: **Stencils**, **Surface**, **Panel lines**, **Sharpen**, **Bevel & fillet**, **Creases**, **SubD**, **Shading**, **Add modifier**, **UV & bake** and **Export**; weld beads, decals and the studio light wait in **Extras**. Bevel itself ([[Ctrl+B]]) is a History step in Edit Mode — see [Edit Mode tools](edit-mode.html).
 
 ![The Hard S tab, all tools shown.](img/panel/tab_acabamento_all.png "Hard S, expanded."){.narrow}
 
-## Details
+## Stencils
 
-Details are live cuts: the part keeps its own topology, and no loops run across it.
+A stencil is a finished detail — a vent, a hatch, a triangle, a screw, a pipe in its channel — that you place on the part. It is a **live cut**: the part keeps its own topology, no loops run across it, and it follows flat faces, cylinders and spheres. Each one is a step of the [History](history.html#cuts-and-stencils) with its own depth, bevel, size and colour.
+
+:::tool modpro.stencil_library
+Opens the pictures of every stencil, one family at a time: grids, vents, sci-fi, triangles, panels, symbols, screws, tubes, connectors, mechanisms, markings and wear. Click one and it is under your mouse.
+:::
+
+![Some of the stencils.](img/models/stencils.png "Part of the library. Everything is real geometry.")
 
 :::tool modpro.detail_stamp
 #### Keys
 | Key | What it does |
 |---|---|
 | [[LMB]] | Place one, as many as you want |
+| [[Tab]] | Open the Stencil Library |
+| [[A]] / [[D]] | Other shape of the family |
+| [[W]] / [[X]] | Other family |
+| Hold [[S]] and move | How deep it sinks |
+| Hold [[B]] and move | Its bevel, from sharp to round |
 | [[Wheel]] | Size |
 | [[Shift+Wheel]], [[Q]] / [[E]] | Turn |
-| [[A]] / [[D]] | Other shape |
 | [[M]] | Hole, recess or relief |
-| [[C]] | Sharp, chamfered or round edge |
 | [[Ctrl]] | Snap to the middle of the face |
 | [[Backspace]] | Take the last one back |
 | [[Enter]] / [[Esc]] | Done |
 
-To move one later, turn on **Cutters**, select it and move it like any part.
+To move one later, turn on **Cutters**, select it and run **Detail Stamp** again: it is under your mouse, with its settings.
 :::
 
 :::tool modpro.pattern_fill
@@ -37,11 +46,25 @@ Select faces in Edit Mode, then click **Pattern Fill**. The part goes back to Ob
 To change it later, turn on **Cutters**, select the pattern's cutter and run **Pattern Fill** again.
 :::
 
+:::tool modpro.edge_kit
+Select an edge loop or a few edges, then run it: screws, pins, slots or dashes walk along them at an even spacing, a little inside the face.
+:::
+
+:::tool modpro.auto_panels
+Select a flat face and run it: it is divided into panels with fine joints, screws at the corners and some sunken plates. Change **Seed** for another layout.
+:::
+
+## Surface and tones
+
+:::tool modpro.tone title="Light, Mid and Dark Tone"
+Three neutral paints that read well together: a light shell, a mid grey for plates and a dark one for what is deep. They go to the selected faces, the whole part, or only to the inside of the selected stencil.
+:::
+
 :::tool modpro.surface_grip
 Fine relief as a material on the selected faces: no geometry. See it in Material Preview or Rendered.
 :::
 
-**Panel Line**, **Rivet Line**, **Hatch** and **Curve to Panel** are in this family too: see [Panel lines](cuts.html#panel-lines-text-and-logos).
+**Panel Line**, **Rivet Line**, **Hatch** and **Curve to Panel** have their own family, **Panel lines**: see [Panel lines](cuts.html#panel-lines-text-and-logos).
 
 ## The one-click finish
 

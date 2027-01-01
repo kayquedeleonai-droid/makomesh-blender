@@ -1,0 +1,668 @@
+# Mako Mesh — Cuts and stencils as History steps, and a round edge for every cut
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""Every live cut of a part is a step of its History: on / off, delete, its values in the balloon.
+
+Two states, one step:
+- Live (how a cut starts): a modifier on top of the mesh. These steps stay at the end of the History, after every mesh
+  step, because that is where they act. Moving the cutter is instant.
+- In the mesh ("In Mesh", or moved up before another step): the History itself makes the cut, at its place in the order.
+  The steps after it work on the cut shape (bevel the rim, extrude the floor). The cutter stays: move it and the part is
+  rebuilt. The modifier is kept switched off and tells how to cut.
+
+A cut and its step know each other by an id stored on the cutter. sync(obj) brings the two together: new cuts get a step,
+steps whose cut is gone go away. It runs from a timer after something changed, never in the middle of a modal tool."""
+import math
+import uuid
+
+import bmesh
+import bpy
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
+
+from . import geomops as G
+from . import hs_tools as HS
+from . import stencil as ST
+from . import hsteps
+
+CID = "modpro_cid"
+IN = "modpro_in_mesh"
+ROUND_ATTR = "mk_round"
+TMP = "Mako_cut_tmp"
+OPS = ('CUT', 'STENCIL')
+BASE_MAX = 400000            # vertices: heavier parts keep their cuts as plain modifiers (no copy of the mesh is made)
+
+
+# ---------------------------------------------------------------- who is who
+def cid_of(cutter, make=True):
+    if make and not cutter.get(CID):
+        cutter[CID] = uuid.uuid4().hex[:10]
+    return cutter.get(CID, "")
+
+
+def cuts(obj):
+    """[(modifier, cutter)] of the part's own Mako cuts (panel lines have their curve: not here)."""
+    return [(m, c) for m, c, _o in HS.cut_mods(obj) if c.get(HS.CUTTER_TAG) is not None and not c.get("modpro_pline_owner")]
+
+
+def find(obj, cid):
+    return next(((m, c) for m, c in cuts(obj) if c.get(CID) == cid), (None, None)) if cid else (None, None)
+
+
+def step_cut(st):
+    """(modifier, cutter) of a cut step, or (None, None)."""
+    o = getattr(st, "id_data", None)
+    return find(o, st.cut_id) if o is not None and st.op in OPS else (None, None)
+
+
+def step_of(obj, cutter):
+    cid = cutter.get(CID)
+    return next((st for st in obj.modpro_hist.steps if st.op in OPS and st.cut_id == cid), None) if cid else None
+
+
+def round_of(obj, m):
+    """The Bevel that rounds the rim of cut m: right after it."""
+    i = obj.modifiers.find(m.name)
+    n = obj.modifiers[i + 1] if 0 <= i < len(obj.modifiers) - 1 else None
+    return n if n is not None and HS.is_round(n) else None
+
+
+# ---------------------------------------------------------------- a round rim for one cut
+def set_round(obj, cutter, width, segments=6, profile=0.5):
+    """Round the edge one cut leaves on the part (0: back to a hard edge). Only that cut's rim: every cut has its own."""
+    m = next((m for m, c in cuts(obj) if c is cutter), None)
+    if m is None:
+        return False
+    bev = round_of(obj, m)
+    if width <= 1e-7:
+        if bev is not None:
+            obj.modifiers.remove(bev)
+        return True
+    if bev is not None and (m.type != 'NODES' or not m.node_group.get("modpro_round")):
+        obj.modifiers.remove(bev)
+        bev = None
+    if m.type == 'BOOLEAN':                    # the node version of the cut knows its rim
+        m = HS.to_node_cut(obj, m, cutter)
+    if not m.node_group.get("modpro_round"):
+        HS.mark_rim(m.node_group, ROUND_ATTR)
+    if bev is None:
+        bev = obj.modifiers.new(f"Round {cutter.name}", 'BEVEL')
+        bev.limit_method, bev.edge_weight = 'WEIGHT', ROUND_ATTR
+        bev.use_clamp_overlap = True
+        bev.harden_normals = False
+        bev.show_expanded = False
+        bev.show_viewport, bev.show_render, bev.show_in_editmode = m.show_viewport, m.show_render, m.show_in_editmode
+        obj.modifiers.move(len(obj.modifiers) - 1, obj.modifiers.find(m.name) + 1)
+    bev.width, bev.segments, bev.profile = width, segments, profile
+    return True
+
+
+# ---------------------------------------------------------------- the steps
+def _quiet(fn):
+    from . import history as H
+    was, H._guard = H._guard, True
+    try:
+        return fn()
+    finally:
+        H._guard = was
+
+
+def _upd_cut(self, context):
+    """A value of a cut step changed: the cut follows; a cut in the mesh rebuilds the part."""
+    from . import history as H
+    if H._guard:
+        return
+    obj = self.id_data
+    m, c = step_cut(self)
+    if m is None:
+        return
+    if self.op == 'STENCIL':
+        from . import detailstamp as DT
+        from . import patternfill as PF
+        from .autodetail import paint_cutter
+        p, r = PF.stored(c)
+        paint_cutter(obj, c, self.cut_tone)
+        s = {"depth": self.cut_depth, "edge": 'ROUND' if self.cut_bevel > 0.01 else 'SHARP', "edge_size": max(self.cut_bevel, 0.02)}
+        if "stamp" in r:
+            DT.rebuild(obj, c, self.cut_size, **s)
+        else:
+            PF.apply_pattern(obj, r, {**p, **s}, c)
+    else:
+        set_round(obj, c, self.cut_round, self.cut_segments, self.cut_profile)
+    if self.cut_in:
+        refresh(obj, [self])
+    from . import hud
+    hud.tag_redraw()
+
+
+def _upd_in(self, context):
+    from . import history as H
+    if H._guard:
+        return
+    obj = self.id_data
+    if self.cut_in:
+        refresh(obj, [self], force=True)
+    else:
+        _quiet(lambda: H.settle_cuts(obj.modpro_hist))
+        H.replay(obj)
+        place_mods(obj)
+
+
+hsteps.fields({
+    "cut_id": StringProperty(),
+    "cut_sig": StringProperty(),
+    "cut_in": BoolProperty(name="In Mesh", default=False, update=_upd_in,
+                           description="The History makes this cut in the mesh, at its place in the order: the steps after "
+                                       "it work on the cut shape. Off: a live modifier on top of everything"),
+    "cut_round": FloatProperty(name="Round Edge", default=0.0, min=0.0, subtype='DISTANCE', precision=4, step=1, update=_upd_cut,
+                               description="Rounds the edge this cut leaves on the part"),
+    "cut_segments": IntProperty(name="Smoothness", default=6, min=1, max=32, update=_upd_cut, description="Segments of the round edge"),
+    "cut_profile": FloatProperty(name="Edge Shape", default=0.5, min=0.05, max=1.0, subtype='FACTOR', update=_upd_cut,
+                                 description="0.25: a flat chamfer, 0.5: round, higher: fuller"),
+    "cut_depth": FloatProperty(name="Depth", default=0.01, min=0.0, subtype='DISTANCE', precision=4, step=1, update=_upd_cut,
+                               description="How deep the stencil sinks (or how high it stands)"),
+    "cut_bevel": FloatProperty(name="Bevel", default=0.5, min=0.0, max=2.0, soft_max=1.0, subtype='FACTOR', update=_upd_cut,
+                               description="Size of the rounded lip of the stencil"),
+    "cut_tone": EnumProperty(name="Tone", default='PART', update=_upd_cut, description="Paint of the inside of the stencil", items=[
+        ('PART', "Part", "The part's own material"), ('LIGHT', "Light", ""), ('MID', "Mid", ""), ('DARK', "Dark", "")]),
+    "cut_size": FloatProperty(name="Size", default=0.2, min=1e-5, subtype='DISTANCE', precision=4, step=1, update=_upd_cut),
+})
+
+
+def _mods(st):
+    m, _c = step_cut(st)
+    if m is None:
+        return set()
+    r = round_of(st.id_data, m)
+    return {m.name} | ({r.name} if r is not None else set())
+
+
+def _run(bm, p):
+    """The step itself: nothing for a live cut (its modifier does it), the real cut for one in the mesh."""
+    if not p.cut_in:
+        return True
+    obj = p.id_data
+    m, c = step_cut(p)
+    if m is None:
+        return False
+    from . import history as H
+    H.mark_sources(bm)
+    return cut_bm(bm, obj, m, round_of(obj, m))
+
+
+def cut_bm(bm, obj, m, bev=None):
+    me = bpy.data.meshes.new(TMP)
+    bm.to_mesh(me)
+    for mat in obj.data.materials:
+        me.materials.append(mat)
+    ob = bpy.data.objects.new(TMP, me)
+    bpy.context.scene.collection.objects.link(ob)
+    res = None
+    try:
+        ob.matrix_world = obj.matrix_world
+        n = ob.modifiers.new("Cut", m.type)
+        if m.type == 'NODES':
+            n.node_group = m.node_group
+        else:
+            for k in ("object", "operation", "solver", "use_self", "use_hole_tolerant", "double_threshold", "material_mode"):
+                if hasattr(m, k):
+                    setattr(n, k, getattr(m, k))
+        if bev is not None:
+            b = ob.modifiers.new("Round", 'BEVEL')
+            for k in ("limit_method", "edge_weight", "width", "segments", "profile", "use_clamp_overlap", "miter_outer", "miter_inner"):
+                setattr(b, k, getattr(bev, k))
+        dg = bpy.context.evaluated_depsgraph_get()
+        dg.update()
+        res = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+        if not len(res.polygons):
+            return False
+        for k in (ROUND_ATTR, HS.SEAM_ATTR, "mk_part", "mk_deep"):
+            a = res.attributes.get(k)
+            if a is not None:
+                res.attributes.remove(a)
+        bm.clear()
+        bm.from_mesh(res)
+        for f in bm.faces:
+            f.select = False
+        return True
+    finally:
+        bpy.data.objects.remove(ob)
+        bpy.data.meshes.remove(me)
+        if res is not None:
+            bpy.data.meshes.remove(res)
+
+
+def signature(obj, st):
+    """What an in-mesh cut depends on: the cutter's place on the part, its shape and how it cuts."""
+    m, c = step_cut(st)
+    if m is None:
+        return ""
+    import numpy as np
+    me = c.data
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    mx = obj.matrix_world.inverted_safe() @ c.matrix_world
+    r = round_of(obj, m)
+    vals = (tuple(round(v, 5) for row in mx for v in row), len(me.polygons), hash(np.round(co, 5).tobytes()),
+            str([(x.type, x.show_viewport) for x in c.modifiers]),
+            m.type, HS.cut_operation(m), m.solver if m.type == 'BOOLEAN' else "",
+            (round(r.width, 6), r.segments, round(r.profile, 3)) if r is not None else ())
+    return str(hash(vals))
+
+
+def refresh(obj, steps=None, force=False):
+    """Rebuild the part when an in-mesh cut changed (its cutter moved, its values)."""
+    from . import history as H
+    todo = []
+    for st in steps or [s for s in obj.modpro_hist.steps if s.op in OPS and s.cut_in]:
+        sig = signature(obj, st)
+        if sig != st.cut_sig or force:
+            todo.append((st, sig))
+    if not todo:
+        return False
+
+    def put():
+        for st, sig in todo:
+            st.cut_sig = sig
+    H.record_manual(obj)
+    _quiet(put)
+    H.replay(obj, check_manual=False)
+    place_mods(obj)
+    return True
+
+
+def place_mods(obj):
+    """Modifiers of in-mesh cuts stay off (the mesh has the cut already); the live ones show as their step says."""
+    for st in obj.modpro_hist.steps:
+        if st.op not in OPS:
+            continue
+        m, c = step_cut(st)
+        if m is None:
+            continue
+        show = st.enabled and not st.cut_in
+        for x in (m, round_of(obj, m)):
+            if x is not None and (x.show_viewport != show or x.show_render != show):
+                x.show_viewport = x.show_render = show
+        if bool(c.get(IN)) != st.cut_in:
+            if st.cut_in:
+                c[IN] = True
+            else:
+                del c[IN]
+
+
+def _title(c):
+    from . import patternfill as PF
+    got = PF.stored(c)
+    if c.name.startswith(("Edge Kit", "Auto Panels")):
+        return c.name.split(".")[0]
+    if got:
+        return PF.CATALOG.get(got[0]["pattern"], ("Stencil",))[0]
+    n = c.name.split(".")[0]
+    return {"Cutter": "Cut", "Draw Cutter": "Draw Cut"}.get(n, n if n.lower().startswith(("cut", "instant")) else f"Cut {n}")[:60]
+
+
+def _fill(obj, st, m, c):
+    """The step's values from the cut as it is."""
+    from . import detailshapes as DS
+    from . import patternfill as PF
+    got = PF.stored(c)
+    if got:
+        p, r = got
+        st.op = 'STENCIL'
+        st.cut_size = r.get("stamp", 0.0) or 1.0
+        pitch = r.get("stamp")
+        auto = (pitch or 0.0) * (0.08 if p["mode"] == 'RELIEF' else DS.DEPTH.get(PF.CATALOG[p["pattern"]][2], 0.06)) if pitch else \
+            float(c.data.get("mk_depth", 0.01))
+        st.cut_depth = p["depth"] if p["depth"] > 0 else auto
+        st.cut_bevel = 0.0 if p["edge"] == 'SHARP' else p["edge_size"]
+        st.cut_tone = c.get("modpro_tone", 'PART')
+    else:
+        st.op = 'CUT'
+        bev = round_of(obj, m)
+        if bev is not None:
+            st.cut_round, st.cut_segments, st.cut_profile = bev.width, bev.segments, bev.profile
+
+
+def sync(obj):
+    """Every cut of the part has its step, every cut step its cut, in an order that holds. True when something changed."""
+    from . import history as H
+    if obj is None or obj.type != 'MESH' or H.not_editable(obj) or obj.data.users > 1:
+        return False
+    h = obj.modpro_hist
+    mine = cuts(obj)
+    seen = set()
+    for _m, c in mine:                        # a duplicated cutter starts with the id of the first
+        if c.get(CID) in seen:
+            del c[CID]
+        seen.add(cid_of(c))
+    steps = {st.cut_id for st in h.steps if st.op in OPS}
+    dead = [i for i, st in enumerate(h.steps) if st.op in OPS and st.cut_id not in seen]
+    gone = [(m, c) for m, c in mine if c.get(IN) and cid_of(c) not in steps]        # baked with the History: the mesh has it
+    new = [(m, c) for m, c in mine if cid_of(c) not in steps and not c.get(IN)]
+    for m, c in gone:
+        drop_cut(obj, m, c)
+    if new and len(obj.data.vertices) > BASE_MAX and not len(h.steps):
+        new = []
+    if not (dead or new or gone):
+        return False
+    lost = any(h.steps[i].cut_in for i in dead)
+
+    def work():
+        for i in reversed(dead):
+            h.steps.remove(i)
+        if new and not len(h.steps) and h.base_mesh is None and not h.result_sig:
+            bm, owned = H.current_bm(obj)
+            H.start_history(obj, bm)
+            if owned:
+                bm.free()
+        for m, c in new:
+            st = H._new_step(h, 'STENCIL' if _is_stencil(c) else 'CUT', _title(c))
+            st.cut_id = cid_of(c)
+            _fill(obj, st, m, c)
+        H.settle_cuts(h)
+        if new:
+            h.active = next((i for i, s in enumerate(h.steps) if s.op in OPS and s.cut_id == cid_of(new[-1][1])), h.active)
+        h.active = min(h.active, len(h.steps) - 1)
+    _quiet(work)
+    if lost:
+        H.replay(obj)
+    if not len(h.steps):
+        hsteps.drop_empty_history(obj)
+    from . import hud
+    try:
+        hud.ensure_running()
+        hud.tag_redraw()
+    except Exception:
+        pass
+    return True
+
+
+def _is_stencil(c):
+    from . import patternfill as PF
+    return PF.stored(c) is not None
+
+
+def drop_cut(obj, m, c):
+    """Take a cut off the part: its modifiers and its cutter (unless another part is cut by it)."""
+    r = round_of(obj, m)
+    g = m.node_group if m.type == 'NODES' else None
+    for x in (r, m):
+        if x is not None:
+            obj.modifiers.remove(x)
+    ST.tidy_normals(obj)
+    if g is not None and g.users == 0:
+        bpy.data.node_groups.remove(g)
+    if any(k is c for o in bpy.data.objects if o.type == 'MESH' and o is not obj for _m, k, _o in HS.cut_mods(o)):
+        return
+    me = c.data
+    for ch in list(c.children):
+        bpy.data.objects.remove(ch)
+    bpy.data.objects.remove(c)
+    if me.users == 0:
+        bpy.data.meshes.remove(me)
+
+
+def absorb(obj):
+    """After a step was moved by hand: a live cut that now stands before a mesh step goes into the mesh there."""
+    h = obj.modpro_hist
+    last = max((i for i, st in enumerate(h.steps) if st.op not in OPS), default=-1)
+    todo = [st for i, st in enumerate(h.steps) if i < last and st.op in OPS and not st.cut_in]
+
+    def put():
+        for st in todo:
+            st.cut_in = True
+            st.cut_sig = signature(obj, st)
+    if todo:
+        _quiet(put)
+    return bool(todo)
+
+
+# ---------------------------------------------------------------- History hooks
+def _install():
+    from . import history as H
+    if getattr(H, "_mako_cutsteps", None):
+        return
+    orig = H._mako_cutsteps = H.reconcile_mods
+
+    def reconcile_mods(obj, dropped=(), _o=orig):
+        gone = [(m, c) for m, c in cuts(obj) if m.name in dropped and c.get(CID) and step_of(obj, c) is None]
+        for m, c in gone:
+            names = {m.name} | ({round_of(obj, m).name} if round_of(obj, m) else set())
+            dropped = set(dropped) - names
+            drop_cut(obj, m, c)
+        _o(obj, dropped)
+        place_mods(obj)
+    H.reconcile_mods = reconcile_mods
+
+
+def _uninstall():
+    from . import history as H
+    if getattr(H, "_mako_cutsteps", None):
+        H.reconcile_mods = H._mako_cutsteps
+        H._mako_cutsteps = None
+
+
+_queue = set()
+
+
+def _busy():
+    from . import modalkeys
+    return bool(modalkeys._live)
+
+
+def _tick():
+    """After something changed: cuts and steps together, in-mesh cuts rebuilt when their cutter moved."""
+    if _busy():
+        return 0.2
+    names = list(_queue)
+    _queue.clear()
+    for n in names:
+        o = bpy.data.objects.get(n)
+        if o is None or o.type != 'MESH' or o.library is not None:
+            continue
+        try:
+            sync(o)
+            if o.mode == 'OBJECT':
+                refresh(o)
+        except Exception as e:              # a bookkeeping error must never stop the user
+            print("Mako cuts in the History:", e)
+    return None
+
+
+def _wants(o):
+    """Cheap test: does this part have a cut without a step, or the other way round?"""
+    ids = {st.cut_id for st in o.modpro_hist.steps if st.op in OPS}
+    mine = {c.get(CID) for _m, c in cuts(o)}
+    return ids != mine
+
+
+@bpy.app.handlers.persistent
+def _on_depsgraph(scene, depsgraph=None):
+    from . import history as H
+    if H._guard:
+        return
+    dg = depsgraph or bpy.context.evaluated_depsgraph_get()
+    for u in dg.updates:
+        o = getattr(u.id, "original", None)
+        if not isinstance(o, bpy.types.Object) or o.type != 'MESH' or o.name == TMP:
+            continue
+        if o.get(HS.CUTTER_TAG) is not None:
+            if o.parent is not None and o.get(IN):
+                _queue.add(o.parent.name)
+        elif (len(o.modifiers) or len(o.modpro_hist.steps)) and _wants(o):
+            _queue.add(o.name)
+    if _queue and not bpy.app.timers.is_registered(_tick):
+        bpy.app.timers.register(_tick, first_interval=0.05)
+
+
+# ---------------------------------------------------------------- tools
+class MODPRO_OT_round_cut(bpy.types.Operator):
+    """Round the edge a cut leaves, live: the picked cut (its step in the History, or the selected cutters), else every cut
+    of the part. Drag = radius, wheel = smoothness, Shift = fine"""
+    bl_idname = "modpro.round_cut"
+    bl_label = "Round Cut"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    width: FloatProperty(name="Radius", default=0.0, min=0.0, subtype='DISTANCE', precision=4)
+    segments: IntProperty(name="Smoothness", default=6, min=1, max=32)
+    profile: FloatProperty(name="Edge Shape", default=0.5, min=0.05, max=1.0, subtype='FACTOR')
+
+    @classmethod
+    def poll(cls, context):
+        o = context.active_object
+        return o is not None and o.type == 'MESH' and o.library is None and context.mode == 'OBJECT'
+
+    def _targets(self, context):
+        o = context.active_object
+        sel = [c for c in context.selected_objects if c.get(HS.CUTTER_TAG) is not None and c.parent is not None and c.parent.type == 'MESH']
+        if sel:
+            return [(c.parent, c) for c in sel if not _is_stencil(c)]
+        sync(o)
+        h = o.modpro_hist
+        if 0 <= h.active < len(h.steps) and h.steps[h.active].op == 'CUT':
+            _m, c = step_cut(h.steps[h.active])
+            if c is not None:
+                return [(o, c)]
+        return [(o, c) for _m, c in cuts(o) if not _is_stencil(c)]
+
+    def _apply(self, todo, width):
+        for o, c in todo:
+            st = step_of(o, c)
+            if st is None:
+                set_round(o, c, width, self.segments, self.profile)
+                continue
+
+            def put(st=st):
+                st.cut_round, st.cut_segments, st.cut_profile = width, self.segments, self.profile
+            _quiet(put)
+            set_round(o, c, width, self.segments, self.profile)
+            if st.cut_in:
+                refresh(o, [st])
+
+    def execute(self, context):
+        todo = self._targets(context)
+        if not todo:
+            self.report({'INFO'}, "No cuts to round on this part (a stencil has its own Bevel in the History)")
+            return {'CANCELLED'}
+        self._apply(todo, self.width)
+        return {'FINISHED'}
+
+    def invoke(self, context, event):
+        self.todo = self._targets(context)
+        if not self.todo:
+            return self.execute(context)
+        self.before = [(o, c, *self._now(o, c)) for o, c in self.todo]
+        w = self.before[0][2]
+        self.segments, self.profile = self.before[0][3], self.before[0][4]
+        size = max(max(self.todo[0][0].dimensions), 1e-4)
+        self.width = w or size * 0.01
+        self.w0, self.x0 = self.width, event.mouse_region_x
+        self._apply(self.todo, self.width)
+        context.window_manager.modal_handler_add(self)
+        from .edgetools import overlay_on
+        overlay_on()
+        self._text(context, event)
+        return {'RUNNING_MODAL'}
+
+    @staticmethod
+    def _now(o, c):
+        m = next(m for m, k in cuts(o) if k is c)
+        b = round_of(o, m)
+        return (b.width, b.segments, b.profile) if b is not None else (0.0, 6, 0.5)
+
+    def _text(self, context, event):
+        from .edgetools import GOLD, GREY, WHITE, _redraw, hud
+        from .modalkeys import unit
+        n = len(self.todo)
+        hud(event, [("ROUND CUT" + (f" · {n} cuts" if n > 1 else ""), WHITE, 12),
+                    (f"radius {unit(self.width)} · {self.segments} segments", GOLD, 11),
+                    ("move = radius · wheel = smoothness · Shift = fine · click done · Esc back", GREY, 9.5)])
+        _redraw(context)
+
+    def modal(self, context, event):
+        from .edgetools import _redraw, overlay_off
+        t, press = event.type, event.value == 'PRESS'
+        if t == 'MOUSEMOVE':
+            d = (event.mouse_region_x - self.x0) * (0.1 if event.shift else 1.0)
+            self.width = self.w0 * math.exp(max(min(d / 120, 8), -12))
+            self._apply(self.todo, self.width)
+            self._text(context, event)
+        elif t in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and not event.alt:
+            self.segments = min(max(self.segments + (1 if t == 'WHEELUPMOUSE' else -1), 1), 32)
+            self._apply(self.todo, self.width)
+            self._text(context, event)
+        elif press and t in {'LEFTMOUSE', 'RET', 'NUMPAD_ENTER', 'SPACE'} and not event.alt:
+            overlay_off()
+            _redraw(context)
+            return {'FINISHED'}
+        elif press and t in {'ESC', 'RIGHTMOUSE'}:
+            for o, c, w, s, p in self.before:
+                self.segments, self.profile = s, p
+                self._apply([(o, c)], w)
+            overlay_off()
+            _redraw(context)
+            return {'CANCELLED'}
+        elif t in {'MIDDLEMOUSE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} or event.alt:
+            return {'PASS_THROUGH'}
+        return {'RUNNING_MODAL'}
+
+
+class MODPRO_OT_cuts_into_mesh(bpy.types.Operator):
+    """Put the live cuts of this part into the mesh, as History steps: then you can select, bevel and extrude their edges in
+    Edit Mode. Nothing is lost: the cutters stay, and In Mesh in the step's balloon takes a cut back out"""
+    bl_idname = "modpro.cuts_into_mesh"
+    bl_label = "Cuts into Mesh"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        o = context.active_object
+        return o is not None and o.type == 'MESH' and o.library is None and context.mode == 'OBJECT'
+
+    def execute(self, context):
+        o = context.active_object
+        if o.get(HS.CUTTER_TAG) is not None and o.parent is not None:
+            o = o.parent
+        sync(o)
+        todo = [st for st in o.modpro_hist.steps if st.op in OPS and st.enabled and not st.cut_in]
+        if not todo:
+            self.report({'INFO'}, "No live cuts on this part")
+            return {'CANCELLED'}
+
+        def put():
+            for st in todo:
+                st.cut_in = True
+        _quiet(put)
+        refresh(o, todo, force=True)
+        bad = [st.name for st in todo if st.broken]
+        self.report({'WARNING'} if bad else {'INFO'}, f"Didn't work: {', '.join(bad)}" if bad else
+                    f"{len(todo)} cut{'s' if len(todo) != 1 else ''} in the mesh: work on their edges in Edit Mode")
+        return {'FINISHED'}
+
+
+hsteps.kind('CUT', _run, "Cut", "cut_box",
+            (("cut_round", "Round Edge"), ("cut_segments", "Smoothness"), ("cut_profile", "Edge Shape"), ("cut_in", "In Mesh")),
+            mods=_mods)
+hsteps.kind('STENCIL', _run, "Stencil", "detail_stamp",
+            (("cut_depth", "Depth"), ("cut_bevel", "Bevel"), ("cut_size", "Size"), ("cut_tone", "Tone"), ("cut_in", "In Mesh")), mods=_mods)
+
+_classes = (MODPRO_OT_round_cut, MODPRO_OT_cuts_into_mesh)
+
+
+def register():
+    for c in _classes:
+        bpy.utils.register_class(c)
+    _install()
+    if _on_depsgraph not in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
+
+
+def unregister():
+    if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)
+    if bpy.app.timers.is_registered(_tick):
+        bpy.app.timers.unregister(_tick)
+    _queue.clear()
+    _uninstall()
+    for c in reversed(_classes):
+        bpy.utils.unregister_class(c)

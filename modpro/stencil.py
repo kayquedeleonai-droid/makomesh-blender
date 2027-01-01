@@ -1,0 +1,399 @@
+# Mako Mesh — Stencil engine: turns a catalog shape into a smooth live cutter, on flat or curved surfaces
+# Copyright (C) 2026 Kayque Deleon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
+"""The engine behind Pattern Fill and Detail Stamp.
+
+- Mesher: every piece of a shape is a stack of outlines (its profile: lip, wall, floor fillet), smooth-shaded, with only
+  real corners sharp. On a curved surface the whole shape is laid on it (Wrap: a small geodesic grid), so lips, walls
+  and floors follow a cylinder or a sphere.
+- One geometry-node modifier per stencil: it cuts the pieces (each depth is its own operand, so steps can overlap), then
+  adds the solids (tubes, screw heads). On an open surface (a plane) a hole is a hole: its deep walls are left out."""
+import math
+
+import bpy
+from mathutils import Matrix, Vector
+from mathutils.geometry import delaunay_2d_cdt, intersect_point_tri_2d
+
+PART = "mk_part"          # face attribute: which operand of the node group a face belongs to
+DEEP = "mk_deep"          # face attribute: wall / floor of a through piece (left out on an open surface)
+MAX_ADD = 24
+
+
+# ---------------------------------------------------------------- curved surfaces
+class Wrap:
+    """Lays flat (x, y) on a surface: a grid walked along it from the middle, step by step, so lengths stay true."""
+
+    def __init__(self, surf, c, n, u, hx, hy, cells=10):
+        self.surf = surf
+        c, n = surf.nearest(Vector(c))
+        c, n = Vector(c), Vector(n).normalized()
+        u = (Vector(u) - n * Vector(u).dot(n)).normalized()
+        self.n0, self.u0, self.c0 = n, u, c
+        self.step = max(hx, hy) / cells
+        self.nx, self.ny = (max(2, math.ceil(h / self.step - 1e-6)) + 1 for h in (hx, hy))
+        self.grid = {}
+        self.cache = {}
+        self.turn = 0.0                        # the sharpest bend between two neighbours of the grid
+        for sy in (1, -1):
+            p, nn, uu = c, n, u
+            for j in range(self.ny + 1):
+                if j:
+                    p, nn, uu = self._walk(p, nn, uu, nn.cross(uu) * sy)
+                if j or sy == 1:
+                    for sx in (1, -1):
+                        q, m, w = p, nn, uu
+                        for i in range(self.nx + 1):
+                            if i:
+                                q, m, w = self._walk(q, m, w, w * sx)
+                            self.grid[(i * sx, j * sy)] = (q, m)
+
+    def _walk(self, p, n, u, d):
+        k = 4
+        for _ in range(k):
+            d = (d - n * d.dot(n)).normalized()
+            q, m = self.surf.nearest(p + d * self.step / k)
+            q, m = Vector(q), Vector(m).normalized()
+            self.turn = max(self.turn, n.angle(m, 0.0) if n.length else 0.0)
+            short = (q - p).length
+            if 0 < short < self.step / k * 0.999:            # the nearest point falls a little short on a curve
+                q, m = self.surf.nearest(p + (q - p) * (self.step / k / short))
+                q, m = Vector(q), Vector(m).normalized()
+            ax = n.cross(m)
+            if ax.length > 1e-9:
+                r = Matrix.Rotation(n.angle(m), 3, ax)
+                d, u = r @ d, r @ u
+            p, n = q, m
+        return p, n, (u - n * u.dot(n)).normalized()
+
+    def flat(self):
+        """Is the surface a plane under the whole grid?"""
+        tol = self.step * 1e-3
+        return all(abs((p - self.c0).dot(self.n0)) < tol for p, _m in self.grid.values())
+
+    def hard(self):
+        """A hard edge runs under the grid: laying the shape over it would fold it."""
+        return self.turn > 0.6
+
+    def sag(self):
+        return max(abs((p - self.c0).dot(self.n0)) for p, _m in self.grid.values())
+
+    def at(self, x, y):
+        key = (round(x / self.step, 7), round(y / self.step, 7))
+        got = self.cache.get(key)
+        if got:
+            return got
+        fx = min(max(key[0], -self.nx), self.nx - 1e-9)
+        fy = min(max(key[1], -self.ny), self.ny - 1e-9)
+        i, j = math.floor(fx), math.floor(fy)
+        a, b = fx - i, fy - j
+        g = self.grid
+        w = (((i, j), (1 - a) * (1 - b)), ((i + 1, j), a * (1 - b)), ((i, j + 1), (1 - a) * b), ((i + 1, j + 1), a * b))
+        p = sum((g[k][0] * t for k, t in w), Vector())
+        n = sum((g[k][1] * t for k, t in w), Vector()).normalized()
+        q = self.surf.nearest(p)[0]
+        got = self.cache[key] = (Vector(q), n)
+        return got
+
+
+class Flat:
+    def __init__(self, c, n, u):
+        self.c0, self.n0, self.u0 = Vector(c), Vector(n), Vector(u)
+        self.v0 = self.n0.cross(self.u0)
+        self.step = None
+
+    def at(self, x, y):
+        return self.c0 + self.u0 * x + self.v0 * y, self.n0
+
+
+# ---------------------------------------------------------------- profiles: [(height, growth)] from top to bottom
+def _arc(k, n):
+    return math.pi / 2 * k / n
+
+
+def cut_profile(depth, edge, style, top, floor=0.0, seg=6, base=0.0, bottom=None):
+    """A recess: lip (sharp, chamfer or round), wall, floor with a small fillet. bottom: a hole goes there instead."""
+    low = base - depth if bottom is None else bottom
+    e = 0.0 if style == 'SHARP' else edge
+    if e <= 0:
+        rows = [(top, 0.0)]
+    elif style == 'ROUND':
+        lip = [(-e + e * math.cos(_arc(k, seg)), e - e * math.sin(_arc(k, seg))) for k in range(seg + 1)]
+        (h0, g0), (h1, g1) = lip[0], lip[1]
+        # the lip crosses the surface at a slant: an outline lying exactly on it would make degenerate faces
+        rows = [(top, g0 + (g0 - g1) * 0.15), (base + h0 + (h0 - h1) * 0.15, g0 + (g0 - g1) * 0.15)]
+        rows += [(base + h, g) for h, g in lip[1:]]
+    else:
+        rows = [(top, e * 1.15), (base + e * 0.15, e * 1.15), (base - e, 0.0)]
+    f = floor if bottom is None else 0.0
+    if f > 0:
+        n = max(3, seg // 2)
+        rows += [(low + f - f * math.sin(_arc(k, n)), -(f - f * math.cos(_arc(k, n)))) for k in range(n + 1)]
+    else:
+        rows.append((low, 0.0))
+    return rows
+
+
+def solid_profile(lo, hi, prof, w, edge, seg=6):
+    """Something that stands up: a small round lip, a full half-round (tube) or a shallow dome."""
+    if prof == 'TUBE':
+        r, n = w / 2 * 0.96, seg * 2
+        cap = [(hi - r + r * math.sin(a), -(r - r * math.cos(a))) for a in (math.pi / 2 * (0.97 - 0.97 * k / n) for k in range(n + 1))]
+    elif prof == 'DOME':
+        r, n = w / 2 * 0.985, seg * 2
+        d = min(w * 0.22, (hi - lo) * 0.45)
+        cap = [(hi - d + d * math.sin(a), -(r - r * math.cos(a))) for a in (math.pi / 2 * (0.98 - 0.98 * k / n) for k in range(n + 1))]
+    else:
+        e = min(edge, (hi - lo) * 0.4, w * 0.3)
+        cap = [(hi - e + e * math.sin(a), -(e - e * math.cos(a))) for a in (math.pi / 2 * (1 - k / seg) for k in range(seg + 1))]
+    return cap + [(lo, 0.0)]
+
+
+# ---------------------------------------------------------------- mesher
+class Mesher:
+    def __init__(self):
+        self.co, self.faces, self.part, self.deep = [], [], [], []
+
+    def _row(self, ground, pts, h):
+        i0 = len(self.co)
+        for p in pts:
+            q, n = ground.at(p.x, p.y)
+            self.co.append(q + n * h)
+        return list(range(i0, len(self.co)))
+
+    def _face(self, f, part, deep):
+        self.faces.append(f)
+        self.part.append(part)
+        self.deep.append(deep)
+
+    def _skin(self, a, b, part, deep):
+        for i in range(len(a)):
+            j = (i + 1) % len(a)
+            self._face((b[i], b[j], a[j], a[i]), part, deep)
+
+    def _cap(self, ground, row, pts, h, up, part, deep, hole=None, hole_pts=None):
+        def add(f):
+            self._face(tuple(f) if up else tuple(reversed(f)), part, deep)
+        if ground.step is None:
+            if hole is None:
+                add(row)
+            else:
+                for i in range(len(row)):
+                    j = (i + 1) % len(row)
+                    add((row[i], row[j], hole[j], hole[i]))
+            return
+        step = ground.step
+        xs, ys = [p.x for p in pts], [p.y for p in pts]
+        ids, flat = list(row), list(pts)
+        edges = []
+        if hole is not None:
+            k = len(flat)
+            ids += hole
+            flat += hole_pts
+            edges = [(k + i, k + (i + 1) % len(hole)) for i in range(len(hole))]
+        keep = step * 0.45
+        near = {}
+        for p in flat:
+            near.setdefault((math.floor(p.x / keep), math.floor(p.y / keep)), []).append(p)
+        grid = []
+        for i in range(math.ceil(min(xs) / step), math.floor(max(xs) / step) + 1):
+            for j in range(math.ceil(min(ys) / step), math.floor(max(ys) / step) + 1):
+                q = Vector((i * step, j * step))
+                a, b = math.floor(q.x / keep), math.floor(q.y / keep)
+                if inside(pts, q) and not (hole_pts and inside(hole_pts, q)) and not any(
+                        (q - p).length < keep for s in (-1, 0, 1) for t in (-1, 0, 1) for p in near.get((a + s, b + t), ())):
+                    grid.append(q)
+        out = delaunay_2d_cdt(flat + grid, edges, [list(range(len(pts)))], 1, step * 1e-6)
+        new = self._row(ground, grid, h)
+        ids += new
+        names = []
+        for k, src in enumerate(out[3]):
+            names.append(ids[src[0]] if src else self._row(ground, [Vector(out[0][k])], h)[0])
+        for f in out[2]:
+            mid = sum((Vector(out[0][k]) for k in f), Vector((0, 0))) / len(f)
+            if hole_pts and inside(hole_pts, mid):
+                continue
+            add([names[k] for k in f])
+
+    def piece(self, ground, rows, part, deep=False, lip=0, holes=None):
+        """rows: [(height, outline)] top to bottom; holes: the same for the island left standing in the middle.
+        lip: the first rows that stay on an open surface."""
+        if ground.step is not None:
+            cuts = [max(1, math.ceil((p - rows[-1][1][i - 1]).length / (ground.step * 0.8))) for i, p in enumerate(rows[-1][1])]
+            rows = [(h, _split(r, cuts)) for h, r in rows]
+            holes = [(h, _split(r, cuts)) for h, r in holes] if holes else None
+        ring = [self._row(ground, r, h) for h, r in rows]
+        for k, (a, b) in enumerate(zip(ring, ring[1:])):
+            self._skin(a, b, part, deep and k >= lip)
+        if holes is None:
+            self._cap(ground, ring[0], rows[0][1], rows[0][0], True, part, False)
+            self._cap(ground, ring[-1], rows[-1][1], rows[-1][0], False, part, deep)
+            return
+        inner = [self._row(ground, r, h) for h, r in holes]
+        for a, b in zip(inner, inner[1:]):
+            self._skin(b, a, part, False)
+        self._cap(ground, ring[0], rows[0][1], rows[0][0], True, part, False, inner[0], holes[0][1])
+        self._cap(ground, ring[-1], rows[-1][1], rows[-1][0], False, part, False, inner[-1], holes[-1][1])
+
+    def mesh(self, name, sharp=0.56):
+        import numpy as np
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(self.co, [], self.faces)
+        for key, vals in ((PART, self.part), (DEEP, self.deep)):
+            a = me.attributes.new(key, 'INT', 'FACE')
+            a.data.foreach_set("value", np.array(vals, np.int32))
+        me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
+        me.update()
+        if hasattr(me, "set_sharp_from_angle"):
+            me.set_sharp_from_angle(angle=sharp)
+        return me
+
+
+def _split(ring, cuts):
+    out = []
+    for i, p in enumerate(ring):
+        a = ring[i - 1]
+        out += [a.lerp(p, k / cuts[i]) for k in range(1, cuts[i] + 1)]
+    return out
+
+
+def inside(ring, q):
+    odd = False
+    for i, b in enumerate(ring):
+        a = ring[i - 1]
+        if (a.y > q.y) != (b.y > q.y) and q.x < (b.x - a.x) * (q.y - a.y) / (b.y - a.y) + a.x:
+            odd = not odd
+    return odd
+
+
+# ---------------------------------------------------------------- the live modifier
+def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=False):
+    """cuts / adds: how many operands cut and how many are added (face attribute mk_part: 0.. cuts, then adds)."""
+    from . import hs_tools as HS
+    g = HS._seam_group(cutter, operation)          # part, cutter, mirrored parts and the seam mark: as every cut
+    g["modpro_stencil"] = True
+    n, L = g.nodes, g.links.new
+    first = n["Boolean"]
+    ids = {i.identifier for i in first.bl_rna.properties["solver"].enum_items}
+    solver = solver if solver in ids else 'EXACT'
+    first.solver = solver
+    src = next(x for x in n if x.bl_idname == 'GeometryNodeFlipFaces').outputs[0]
+    attr = n.new('GeometryNodeInputNamedAttribute')
+    attr.data_type = 'INT'
+    attr.inputs["Name"].default_value = PART
+
+    def operand(k):
+        eq = n.new('FunctionNodeCompare')
+        eq.data_type, eq.operation = 'INT', 'EQUAL'
+        a, b = _ab(eq)
+        L(next(x for x in attr.outputs if x.enabled), a)
+        b.default_value = k
+        sep = n.new('GeometryNodeSeparateGeometry')
+        sep.domain = 'FACE'
+        L(src, sep.inputs["Geometry"])
+        L(eq.outputs[0], sep.inputs["Selection"])
+        return sep.outputs["Selection"]
+    store = next(x for x in n if x.bl_idname == 'GeometryNodeStoreNamedAttribute')
+    if cuts + adds > 1:
+        sock = first.inputs[1]
+        for ln in [ln for ln in sock.links if ln.from_node.bl_idname == 'GeometryNodeFlipFaces']:
+            g.links.remove(ln)
+        for k in range(cuts):
+            L(operand(k), sock)
+    def crisp(boo):
+        """Where two pieces meet there is a real edge: without it smooth shading runs from a floor into a hole."""
+        sm = n.new('GeometryNodeSetShadeSmooth')
+        sm.domain = 'EDGE'
+        L(boo.outputs["Mesh"], sm.inputs[0])
+        L(boo.outputs["Intersecting Edges"], sm.inputs["Selection"])
+        sm.inputs["Shade Smooth"].default_value = False
+        return sm.outputs[0]
+    out = crisp(first)
+    if adds:
+        u = n.new('GeometryNodeMeshBoolean')
+        u.name = "Add"
+        u.operation, u.solver = 'UNION', solver
+        L(out, u.inputs[1])
+        for k in range(cuts, cuts + adds):
+            L(operand(k), u.inputs[1])
+        out = crisp(u)
+    if open_:
+        deep = n.new('GeometryNodeInputNamedAttribute')
+        deep.data_type = 'INT'
+        deep.inputs["Name"].default_value = DEEP
+        gt = n.new('FunctionNodeCompare')
+        gt.data_type, gt.operation = 'INT', 'GREATER_THAN'
+        L(next(x for x in deep.outputs if x.enabled), _ab(gt)[0])
+        dl = n.new('GeometryNodeDeleteGeometry')
+        dl.domain = 'FACE'
+        L(out, dl.inputs["Geometry"])
+        L(gt.outputs[0], dl.inputs["Selection"])
+        out = dl.outputs[0]
+    L(out, store.inputs["Geometry"])
+    last = store.outputs[0]
+    for key in (PART, DEEP):
+        rm = n.new('GeometryNodeRemoveAttribute')
+        rm.inputs["Name"].default_value = key
+        L(last, rm.inputs["Geometry"])
+        last = rm.outputs[0]
+    L(last, next(x for x in n if x.bl_idname == 'NodeGroupOutput').inputs[0])
+    return g
+
+
+def _ab(node):
+    """The two live inputs of a Compare node (older Blenders list the sockets of every data type)."""
+    on = [s for s in node.inputs if s.enabled and s.name in {"A", "B"}]
+    return on[0], on[1]
+
+
+def is_stencil(m):
+    return m.type == 'NODES' and m.node_group is not None and bool(m.node_group.get("modpro_stencil"))
+
+
+NORMALS = "MP Stencil Normals"
+
+
+def tidy_normals(target):
+    """Flat floors and plates read flat, without a grey gradient from their rounded lips: weighted normals at the end
+    of the stack while the part has stencils. A Weighted Normal of the user's own is left alone."""
+    from . import hs_tools as HS
+    mods = target.modifiers
+    mine = mods.get(NORMALS)
+    if not any(is_stencil(m) for m in mods):
+        if mine is not None:
+            mods.remove(mine)
+        return
+    if any(m.type == 'WEIGHTED_NORMAL' and m.name != NORMALS for m in mods):
+        if mine is not None:
+            mods.remove(mine)
+        return
+    if mine is None:
+        mine = mods.new(NORMALS, 'WEIGHTED_NORMAL')
+        mine.keep_sharp = True
+        mine.show_expanded = False
+    last = len(mods) - 1 - (mods.get(HS.SHADE_RES) is not None) - sum(getattr(m, "use_pin_to_last", False) for m in mods)
+    if mods.find(NORMALS) != last:
+        mods.move(mods.find(NORMALS), last)
+
+
+def set_modifier(target, cutter, operation, cuts, adds, solver='MANIFOLD'):
+    """Make or remake the stencil's modifier on the part (same place, name and switches)."""
+    from . import hs_tools as HS
+    closed = HS._is_closed(target)
+    g = node_group(cutter, operation, cuts, adds, solver if closed else 'EXACT', not closed)
+    m = next((m for m, c, _o in HS.cut_mods(target) if c is cutter), None)
+    if m is not None and m.type == 'BOOLEAN':
+        target.modifiers.remove(m)
+        m = None
+    if m is None:
+        m = target.modifiers.new(f"Cut {cutter.name}", 'NODES')
+        m.node_group = g
+        HS._place_cut(target, m)
+        HS.ensure_clean_shading(target)
+        tidy_normals(target)
+    else:
+        old, m.node_group = m.node_group, g
+        if old is not None and old.users == 0:
+            bpy.data.node_groups.remove(old)
+    HS.set_boolean_flags(m, target, None)
+    return m

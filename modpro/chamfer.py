@@ -1266,7 +1266,7 @@ class _StripModal:
         from . import modalkeys as MK
         obj = context.active_object
         self.obj_name = obj.name
-        self.index = len(obj.modpro_hist.steps) - 1
+        self.index = obj.modpro_hist.active
         self.last_x = event.mouse_region_x
         self.mouse = (event.mouse_region_x, event.mouse_region_y)
         self.typed = MK.Typed(self._fields())
