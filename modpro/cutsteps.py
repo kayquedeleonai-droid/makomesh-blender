@@ -14,6 +14,7 @@ Two states, one step:
 A cut and its step know each other by an id stored on the cutter. sync(obj) brings the two together: new cuts get a step,
 steps whose cut is gone go away. It runs from a timer after something changed, never in the middle of a modal tool."""
 import math
+import time
 import uuid
 
 import bmesh
@@ -107,30 +108,138 @@ def _quiet(fn):
         H._guard = was
 
 
+# A dragged slider sends a change for every pixel. The value is kept at once and the cut follows from a timer: a light
+# one with the newest values while they change, the final one when they rest (or when the drag ends: flush).
+REST = 0.3                  # seconds without a change before the final cut
+DRAFT = "mk_draft"          # on a cutter: it is a light one, the final one is still to be made
+LIVE = None                 # tests: True / False instead of "not in background"
+_due = {}                   # (part, cut id) -> [when it changed last, light cut made for this change?]
+_cost = [0.0]
+
+
 def _upd_cut(self, context):
     """A value of a cut step changed: the cut follows; a cut in the mesh rebuilds the part."""
     from . import history as H
-    if H._guard:
+    if H._guard or step_cut(self)[0] is None:
         return
-    obj = self.id_data
-    m, c = step_cut(self)
-    if m is None:
+    if not (LIVE if LIVE is not None else not bpy.app.background):
+        _remake(self)
         return
-    if self.op == 'STENCIL':
+    _due[(self.id_data.name, self.cut_id)] = [time.perf_counter(), False]
+    if not bpy.app.timers.is_registered(_follow):
+        bpy.app.timers.register(_follow, first_interval=0.0)
+
+
+def _pending():
+    """[(key, step)] of what is due; what is gone is forgotten."""
+    out = []
+    for key in list(_due):
+        o = bpy.data.objects.get(key[0])
+        st = next((s for s in o.modpro_hist.steps if s.cut_id == key[1]), None) if o is not None else None
+        if st is None or step_cut(st)[0] is None:
+            del _due[key]
+        else:
+            out.append((key, st))
+    return out
+
+
+def _follow():
+    wait = None
+    for key, st in _pending():
+        t, drawn = _due[key]
+        rest = time.perf_counter() - t > REST
+        if drawn and not rest:
+            wait = 0.03
+            continue
+        t0 = time.perf_counter()
+        try:
+            _remake(st, draft=not rest)
+            bpy.context.view_layer.update()
+        except Exception as e:                      # a bad value must not stop the timer for good
+            print("Mako cut step:", e)
+            rest = True
+        _cost[0] = time.perf_counter() - t0
+        if rest:
+            _due.pop(key, None)
+        elif key in _due:
+            _due[key][1] = True
+        # leave the interface some room to show the value between two cuts
+        wait = 0.0 if wait is None and not _due else min(max(_cost[0] * 0.4, 0.02), 0.25)
+    return wait if _due else None
+
+
+@bpy.app.handlers.persistent
+def flush(_a=None, _b=None):
+    """Make what is still to be made, now: the end of a drag, before an undo step or a save."""
+    for key, st in _pending():
+        _due.pop(key, None)
+        try:
+            _remake(st)
+        except Exception as e:
+            print("Mako cut step:", e)
+
+
+@bpy.app.handlers.persistent
+def _finish_light(_a=None, _b=None):
+    """After an undo or a load: a cut that was still a light one gets its final shape."""
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and len(o.modpro_hist.steps):
+            for st in o.modpro_hist.steps:
+                if st.op == 'STENCIL' and (step_cut(st)[1] or {}).get(DRAFT):
+                    _due[(o.name, st.cut_id)] = [0.0, True]
+    if _due and not bpy.app.timers.is_registered(_follow):
+        bpy.app.timers.register(_follow, first_interval=0.05)
+
+
+def stencil_params(st):
+    """The stencil's settings as its step says."""
+    s = {"edge": st.cut_edge if st.cut_bevel > 0.01 else 'SHARP', "edge_size": max(st.cut_bevel, 0.02)}
+    if st.is_property_set("cut_mode"):
+        s["mode"] = st.cut_mode
+        s["gap"] = min(max(1.0 - st.cut_fill, 0.02), 0.95)
+        if st.cut_count:
+            s["across"] = st.cut_count
+    s["depth"] = st.cut_depth
+    return s
+
+
+def change_shape(st, pattern):
+    """Another stencil at the same place, with the same settings."""
+    import json
+    from . import patternfill as PF
+    _m, c = step_cut(st)
+    p, r = PF.stored(c)
+    c[PF.KEY] = json.dumps({"p": {**p, "pattern": pattern}, "r": r})
+    _remake(st)
+    _quiet(lambda: setattr(st, "name", PF.CATALOG[pattern][0]))
+
+
+def _remake(st, draft=False):
+    """Make the cut of a step again with the step's values."""
+    obj = st.id_data
+    _m, c = step_cut(st)
+    if st.op == 'STENCIL':
         from . import detailstamp as DT
         from . import patternfill as PF
         from .autodetail import paint_cutter
         p, r = PF.stored(c)
-        paint_cutter(obj, c, self.cut_tone)
-        s = {"depth": self.cut_depth, "edge": 'ROUND' if self.cut_bevel > 0.01 else 'SHARP', "edge_size": max(self.cut_bevel, 0.02)}
+        if c.get("modpro_tone", 'PART') != st.cut_tone:
+            paint_cutter(obj, c, st.cut_tone)
+        s = stencil_params(st)
         if "stamp" in r:
-            DT.rebuild(obj, c, self.cut_size, **s)
+            s.pop("across", None)
+            got = DT.rebuild(obj, c, st.cut_size, check=not draft, draft=draft, **s)
         else:
-            PF.apply_pattern(obj, r, {**p, **s}, c)
+            got = PF.apply_pattern(obj, r, {**p, **s}, c, check=not draft, draft=draft)
+        if got[0] is not None:
+            if draft:
+                c[DRAFT] = True
+            elif c.get(DRAFT):
+                del c[DRAFT]
     else:
-        set_round(obj, c, self.cut_round, self.cut_segments, self.cut_profile)
-    if self.cut_in:
-        refresh(obj, [self])
+        set_round(obj, c, st.cut_round, st.cut_segments, st.cut_profile)
+    if st.cut_in:
+        refresh(obj, [st])
     from . import hud
     hud.tag_redraw()
 
@@ -159,6 +268,15 @@ hsteps.fields({
     "cut_segments": IntProperty(name="Smoothness", default=6, min=1, max=32, update=_upd_cut, description="Segments of the round edge"),
     "cut_profile": FloatProperty(name="Edge Shape", default=0.5, min=0.05, max=1.0, subtype='FACTOR', update=_upd_cut,
                                  description="0.25: a flat chamfer, 0.5: round, higher: fuller"),
+    "cut_mode": EnumProperty(name="Type", default='RECESS', update=_upd_cut, description="What the stencil does to the part", items=[
+        ('THROUGH', "Hole", "Open all the way through: you see the other side"),
+        ('RECESS', "Sunk", "Pressed into the surface, with a floor"), ('RELIEF', "Raised", "Stands up from the surface")]),
+    "cut_edge": EnumProperty(name="Edge", default='ROUND', update=_upd_cut, description="How the rim looks", items=[
+        ('ROUND', "Round", "A soft, rounded rim"), ('CHAMFER', "Flat", "A flat bevel: crisp, machined"), ('SHARP', "Sharp", "A hard edge")]),
+    "cut_fill": FloatProperty(name="Hole Size", default=0.6, min=0.05, max=0.98, subtype='FACTOR', update=_upd_cut,
+                              description="How much of its cell each shape fills"),
+    "cut_count": IntProperty(name="Across", default=0, min=0, max=100, soft_max=30, update=_upd_cut,
+                             description="Shapes across the short side"),
     "cut_depth": FloatProperty(name="Depth", default=0.01, min=0.0, subtype='DISTANCE', precision=4, step=1, update=_upd_cut,
                                description="How deep the stencil sinks (or how high it stands)"),
     "cut_bevel": FloatProperty(name="Bevel", default=0.5, min=0.0, max=2.0, soft_max=1.0, subtype='FACTOR', update=_upd_cut,
@@ -301,6 +419,33 @@ def _title(c):
     return {"Cutter": "Cut", "Draw Cutter": "Draw Cut"}.get(n, n if n.lower().startswith(("cut", "instant")) else f"Cut {n}")[:60]
 
 
+def _fill_more(st, p, r):
+    from . import patternfill as PF
+    q = PF.resolve(p)
+    st.cut_mode, st.cut_fill = q["mode"], 1.0 - p["gap"]
+    st.cut_edge = p["edge"] if p["edge"] in {'CHAMFER', 'SHARP'} else 'ROUND'
+    st.cut_count = q["across"] if "stamp" not in r and "spots" not in r and "panels" not in r and q["layout"] == 'FILL' else 0
+
+
+def _old(obj):
+    """Stencil steps of files from before the Type existed."""
+    return [st for st in obj.modpro_hist.steps if st.op == 'STENCIL' and not st.is_property_set("cut_mode")]
+
+
+def _shown(st, field):
+    """The values that do something: a hole has no depth, a single stencil has a size, a pattern a hole size."""
+    if field == "cut_depth":
+        return st.cut_mode != 'THROUGH' or not HS._is_closed(st.id_data)        # on a sheet: how thick the rim of the hole is
+    if field == "cut_bevel":
+        return st.cut_edge != 'SHARP'
+    if field in {"cut_size", "cut_fill", "cut_count"}:
+        from . import patternfill as PF
+        got = PF.stored(step_cut(st)[1]) if step_cut(st)[1] is not None else None
+        single = bool(got and "stamp" in got[1])
+        return single if field == "cut_size" else not single and (st.cut_count > 0 or field == "cut_fill" and "panels" not in (got[1] if got else {}))
+    return True
+
+
 def _fill(obj, st, m, c):
     """The step's values from the cut as it is."""
     from . import detailshapes as DS
@@ -311,10 +456,10 @@ def _fill(obj, st, m, c):
         st.op = 'STENCIL'
         st.cut_size = r.get("stamp", 0.0) or 1.0
         pitch = r.get("stamp")
-        auto = (pitch or 0.0) * (0.08 if p["mode"] == 'RELIEF' else DS.DEPTH.get(PF.CATALOG[p["pattern"]][2], 0.06)) if pitch else \
-            float(c.data.get("mk_depth", 0.01))
+        auto = PF.auto_depth(p["pattern"], PF.resolve(p)["mode"], pitch, True) if pitch else float(c.data.get("mk_depth", 0.01))
         st.cut_depth = p["depth"] if p["depth"] > 0 else auto
         st.cut_bevel = 0.0 if p["edge"] == 'SHARP' else p["edge_size"]
+        _fill_more(st, p, r)
         st.cut_tone = c.get("modpro_tone", 'PART')
     else:
         st.op = 'CUT'
@@ -329,6 +474,10 @@ def sync(obj):
     if obj is None or obj.type != 'MESH' or obj.get("modpro_preview") or H.not_editable(obj) or obj.data.users > 1:
         return False
     h = obj.modpro_hist
+    for st in _old(obj):
+        got = PF_stored(step_cut(st)[1])
+        if got:
+            _quiet(lambda: _fill_more(st, *got))
     mine = cuts(obj)
     seen = set()
     for _m, c in mine:                        # a duplicated cutter starts with the id of the first
@@ -375,6 +524,11 @@ def sync(obj):
     except Exception:
         pass
     return True
+
+
+def PF_stored(c):
+    from . import patternfill as PF
+    return PF.stored(c) if c is not None else None
 
 
 def _is_stencil(c):
@@ -471,6 +625,8 @@ def _tick():
 
 def _wants(o):
     """Cheap test: does this part have a cut without a step, or the other way round?"""
+    if _old(o):
+        return True
     ids = {st.cut_id for st in o.modpro_hist.steps if st.op in OPS}
     mine = {c.get(CID) for _m, c in cuts(o)}
     return ids != mine
@@ -644,8 +800,11 @@ hsteps.kind('CUT', _run, "Cut", "cut_box",
             (("cut_round", "Round Edge"), ("cut_segments", "Smoothness"), ("cut_profile", "Edge Shape"), ("cut_in", "In Mesh")),
             mods=_mods)
 hsteps.kind('STENCIL', _run, "Stencil", "detail_stamp",
-            (("cut_depth", "Depth"), ("cut_bevel", "Bevel"), ("cut_size", "Size"), ("cut_tone", "Tone"), ("cut_in", "In Mesh")), mods=_mods)
+            (("cut_mode", "Type"), ("cut_depth", "Depth"), ("cut_edge", "Edge"), ("cut_bevel", "Bevel"), ("cut_size", "Size"),
+             ("cut_fill", "Hole Size"), ("cut_count", "Across"), ("cut_tone", "Tone"), ("cut_in", "In Mesh")), mods=_mods)
+G.SHOWN['STENCIL'] = _shown
 
+_HOOKS = (("save_pre", flush), ("undo_post", _finish_light), ("redo_post", _finish_light), ("load_post", _finish_light))
 _classes = (MODPRO_OT_round_cut, MODPRO_OT_cuts_into_mesh)
 
 
@@ -655,14 +814,24 @@ def register():
     _install()
     if _on_depsgraph not in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
+    for name, fn in _HOOKS:
+        h = getattr(bpy.app.handlers, name)
+        if fn not in h:
+            h.append(fn)
 
 
 def unregister():
     if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)
-    if bpy.app.timers.is_registered(_tick):
-        bpy.app.timers.unregister(_tick)
+    for name, fn in _HOOKS:
+        h = getattr(bpy.app.handlers, name)
+        if fn in h:
+            h.remove(fn)
+    for fn in (_tick, _follow):
+        if bpy.app.timers.is_registered(fn):
+            bpy.app.timers.unregister(fn)
     _queue.clear()
+    _due.clear()
     _uninstall()
     for c in reversed(_classes):
         bpy.utils.unregister_class(c)

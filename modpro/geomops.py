@@ -32,6 +32,15 @@ ICONS = {
     'BEND': "bend_face", 'SMOOTH_SUB': "sm_smooth",
 }
 # editable fields of each step (property, label)
+SHOWN = {}          # step kind -> function(step, field): is this value of any use right now?
+
+
+def fields_of(st):
+    """[(property, label)] of a step, without the values that do nothing in its present state."""
+    test = SHOWN.get(st.op)
+    return [f for f in FIELDS.get(st.op, []) if test is None or test(st, f[0])]
+
+
 FIELDS = {
     'EXTRUDE': [("amount", "Distance"), ("ext_elem", "Extrude"), ("ext_dir", "Direction"), ("individual", "Individual Faces")],
     'INSET': [("thickness", "Thickness"), ("depth", "Depth"), ("inset_individual", "Individual"),

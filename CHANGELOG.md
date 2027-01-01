@@ -2,6 +2,17 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.91.0
+
+- **Stencils is one tool now.** Detail Stamp and the Stencil Library are together: a window with every picture by family, click one and place it.
+- **Sunk, Raised or Hole** for every stencil and pattern, in the window, while placing (I inverts, M cycles) and later in the History step.
+- **Edge: Round, Flat or Sharp.** Flat is a crisp, machined bevel. New stencils start with a finer edge.
+- **Clean on sheets.** On a part without thickness, sunk stencils now have their floor, and holes have a clean rim; Depth sets how thick that rim is.
+- **Pattern Fill opens the pictures**, so every pattern is one click away. Its step has Hole Size and Across.
+- **Sliders answer at once.** Depth, edge and size change while you drag, with a light version; the final one comes when you let go.
+- **Panel Line, Rivet Line and Hatch rebuilt.** They no longer rebuild themselves over and over, a straight line stays two points, and the crease has fine rounded lips and proper corners. Rivet Line is a row of rivets without a groove, evenly spaced. Hatch is a deep, clean gap around a panel, on flat and curved parts.
+- Hatches made before this version are converted when you change one of their settings.
+
 ## 0.90.0
 
 - **Detail Stamp is much faster.** While you move, the stencil is a light version; it becomes the final one when the mouse rests or when you click. Only the area around the mouse is cut, so the speed no longer depends on how many stencils the part already has.

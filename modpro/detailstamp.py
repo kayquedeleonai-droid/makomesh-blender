@@ -26,7 +26,7 @@ _run = {"on": False, "tick": 0.0, "shape": None, "next": None}      # the stamp 
 _rings = {}                              # outlines to draw: shape -> its line points
 OPEN, AWAY = "MP Preview Open", "mk_away"
 PREVIEW = "modpro_preview"               # on the preview object: the name of the part it stands for
-_last = {"pattern": 'TRIANGLE', "size": 0.0, "depth": 1.0, "bevel": 0.5}
+_last = {"pattern": 'TRIANGLE', "size": 0.0, "depth": 1.0, "bevel": 0.25, "mode": 'RECESS', "edge": 'ROUND'}
 
 
 def frame(normal, angle=0.0, up=None):
@@ -459,6 +459,17 @@ def shape_now():
     return _run["shape"] if running() else _last["pattern"]
 
 
+def last():
+    return dict(_last)
+
+
+def remember(**kw):
+    """What the Stencils window was set to; a stamp that is running takes it too."""
+    _last.update(kw)
+    if running():
+        _run["set"] = {k: v for k, v in kw.items() if k in {"mode", "edge"}}
+
+
 def change_to(key):
     """Another shape for the stamp that is running (Stencil Library)."""
     _run["next"] = key
@@ -467,7 +478,7 @@ def change_to(key):
 class MODPRO_OT_detail_stamp(bpy.types.Operator):
     """Place a stencil exactly where you point: it cuts live under the mouse, click leaves it there, as many as you want.
     Hold S and move = how deep it sinks, hold B and move = its bevel, wheel = size, Shift + wheel or Q / E = turn,
-    A / D = other shape, W / X = other family, Tab = Stencil Library, M = hole / recess / relief,
+    A / D = other shape, W / X = other family, Tab = Stencil Library, I = invert (sunk / raised), M = sunk / raised / hole, F = round / flat / sharp edge,
     Ctrl = snap to the middle of the face, Backspace = take one back.
     With a stencil selected: pick it up and put it somewhere else"""
     bl_idname = "modpro.detail_stamp"
@@ -518,7 +529,8 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
         if moving is not None:
             p, r = PF.stored(moving)
             self.shape, self.size, self.params = p["pattern"], r["stamp"], dict(p)
-            self.mode_, self.angle = p["mode"], 0.0
+            self.mode_, self.angle = PF.resolve({**p, "layout": 'SINGLE'})["mode"], 0.0
+            self.edge_ = p["edge"] if p["edge"] in {'CHAMFER', 'SHARP'} else 'ROUND'
             base = self._auto_depth()
             self.deep, self.bevel = (p["depth"] / base if p["depth"] > 0 else 1.0), (p["edge_size"] if p["edge"] != 'SHARP' else 0.0)
             f = frame_of(target, moving)
@@ -532,19 +544,18 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
             big = max(max(target.dimensions), 1e-4)
             self.size = self.size or (_last["size"] if big * 0.01 < _last["size"] < big else 0.0) or big * 0.2
             self.size /= target.matrix_world.median_scale or 1.0
-            self.mode_, self.angle = 'AUTO', 0.0
+            self.mode_, self.angle, self.edge_ = _last["mode"], 0.0, _last["edge"]
             self.deep, self.bevel = _last["depth"], _last["bevel"]
         if _draw["handle"] is None and not bpy.app.background:
             _draw["handle"] = bpy.types.SpaceView3D.draw_handler_add(_draw_cb, (), 'WINDOW', 'POST_VIEW')
 
     def _auto_depth(self):
-        mode = PF.resolve({"pattern": self.shape, "mode": self.mode_, "layout": 'SINGLE'})["mode"]
-        return self.size * (0.08 if mode == 'RELIEF' else DS.DEPTH.get(PF.CATALOG[self.shape][2], 0.06))
+        return PF.auto_depth(self.shape, self.mode_, self.size, True)
 
     def _settings(self):
         keep = {k: self.params[k] for k in ("gap", "width", "corner", "seed") if k in self.params}
         return {**keep, "pattern": self.shape, "mode": self.mode_, "depth": self._auto_depth() * self.deep,
-                "edge": 'ROUND' if self.bevel > 0.01 else 'SHARP', "edge_size": max(self.bevel, 0.02)}
+                "edge": self.edge_ if self.bevel > 0.01 else 'SHARP', "edge_size": max(self.bevel, 0.02)}
 
     # --- aiming ---
     def _aim(self, context, event):
@@ -590,7 +601,7 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
             return
         s = self._settings()
         key = (json.dumps(s, sort_keys=True), round(self.size, 9), self.wrap is None)
-        if s["mode"] == 'THROUGH' or self.mode_ == 'AUTO' and PF.resolve({"pattern": self.shape, "layout": 'SINGLE'})["mode"] == 'THROUGH':
+        if s["mode"] == 'THROUGH':
             pre.whole()
         else:
             pre.near(self.m, self.size, s["depth"])
@@ -622,16 +633,16 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
 
     def _text(self, context, event):
         from .edgetools import GOLD, GREY, WHITE, _redraw, hud
-        mode = PF.resolve({"pattern": self.shape, "mode": self.mode_, "layout": 'SINGLE'})["mode"]
+        mode = self.mode_
         names = {a: b for a, b, _d in PF.MODES}
         fam = PF.CATALOG[self.shape][2]
         mates = [k for k in PF.KEYS_ if PF.CATALOG[k][2] == fam]
         hud(event, [(("MOVE STENCIL · " if self.moving else "DETAIL STAMP · ") + PF.CATALOG[self.shape][0]
                      + f"  ·  {fam} {mates.index(self.shape) + 1}/{len(mates)}", WHITE, 12),
-                    (f"{names[mode]} · depth ×{self.deep:.2f} · bevel {self.bevel:.0%}"
+                    (f"{names[mode]} · depth ×{self.deep:.2f} · {dict(PF.EDGE_NAMES)[self.edge_]} edge {self.bevel:.0%}"
                      + ("" if self.moving else f" · {len(self.made)} placed"), GOLD, 11),
                     ("Tab library · click place · hold S depth · hold B bevel · wheel size · Shift+wheel or Q E turn · "
-                     "A D shape · W X family · M mode · Ctrl middle of face · Enter done", GREY, 9.5)])
+                     "A D shape · W X family · I invert · M hole · F edge · Ctrl middle of face · Enter done", GREY, 9.5)])
         _redraw(context)
 
     # --- placing ---
@@ -685,7 +696,7 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
             _draw["handle"] = None
         _draw["lines"] = ()
         if self.moving is None:
-            _last.update(pattern=self.shape, size=self.size, depth=self.deep, bevel=self.bevel)
+            _last.update(pattern=self.shape, size=self.size, depth=self.deep, bevel=self.bevel, mode=self.mode_, edge=self.edge_)
         from .edgetools import _redraw, overlay_off
         overlay_off()
         _redraw(context)
@@ -694,6 +705,10 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
         t, press = event.type, event.value == 'PRESS'
         if t == 'TIMER':
             _run["tick"] = time.perf_counter()
+            if _run.get("set"):
+                got = _run.pop("set")
+                self.mode_, self.edge_ = got.get("mode", self.mode_), got.get("edge", self.edge_)
+                self._changed(context, event)
             if _run["next"]:
                 self.shape, _run["next"] = _run["next"], None
                 self._changed(context, event)
@@ -758,9 +773,16 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
         elif press and t == 'TAB':
             bpy.ops.modpro.stencil_library('INVOKE_DEFAULT')
         elif press and t == 'M':
-            order = ['THROUGH', 'RECESS', 'RELIEF']
-            now = PF.resolve({"pattern": self.shape, "mode": self.mode_, "layout": 'SINGLE'})["mode"]
+            order = ['RECESS', 'RELIEF', 'THROUGH']
+            now = self.mode_
             self.mode_ = order[(order.index(now) + 1) % 3]
+            self._changed(context, event)
+        elif press and t == 'I':                # the same design the other way round
+            self.mode_ = 'RECESS' if self.mode_ == 'RELIEF' else 'RELIEF'
+            self._changed(context, event)
+        elif press and t == 'F':
+            order = ['ROUND', 'CHAMFER', 'SHARP']
+            self.edge_ = order[(order.index(self.edge_) + 1) % 3]
             self._changed(context, event)
         elif press and (t == 'BACK_SPACE' or (t == 'Z' and (event.ctrl or event.oskey))):
             self._undo_one()

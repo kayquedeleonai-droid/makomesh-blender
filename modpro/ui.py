@@ -508,7 +508,7 @@ class VIEW3D_PT_modpro_history(ModProPanel, bpy.types.Panel):
             col = box.column(align=True)
             col.use_property_split = True
             col.use_property_decorate = False
-            for p_, label in G.FIELDS.get(st.op, []):
+            for p_, label in G.fields_of(st):
                 col.prop(st, p_, text=label)
             if st.op == 'SPIN':
                 col.prop(st, "spin_center", text="Center")
@@ -772,7 +772,7 @@ class VIEW3D_PT_modpro_scatter(ModProPanel, bpy.types.Panel):
             box = layout.box()
             box.label(text=f"{i + 1}. {st.name}", icon_value=icon("sc_fill"))
             col = box.column(align=True)
-            for k, lab in G.FIELDS.get(st.op, []):
+            for k, lab in G.fields_of(st):
                 col.prop(st, k, text=lab)
             for k, (x, _w, nm) in enumerate(SC.sources(st)):
                 col.prop(st, f"sc_w{k}", text=nm, slider=True)

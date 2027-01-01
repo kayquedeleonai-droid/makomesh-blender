@@ -3969,11 +3969,14 @@ def live_settings(obj):
         rows = []
         if p.closed:
             rows.append(("Hatch", p, "hatch", 'BOOL', None))
-        rows.append(("Width", p, "width", 'DIST', None))
+        if not (p.hatch and p.closed):
+            rows.append(("Groove", p, "groove_on", 'BOOL', None))
+        if p.groove_on or p.hatch and p.closed:
+            rows.append(("Width", p, "width", 'DIST', None))
         rows.append(("Corner Radius (G2)", p, "corner", 'DIST', None))
         if p.hatch and p.closed:
-            rows.append(("Hatch Thickness", p, "hatch_depth", 'DIST', None))
-        else:
+            rows.append(("Gap Depth", p, "hatch_depth", 'DIST', None))
+        elif p.groove_on:
             rows += [("Depth", p, "depth", 'DIST', None),
                      ("Profile", p, "profile", 'ENUM_STR', [("U", "Round"), ("V", "V"), ("SQUARE", "Square")])]
         rows.append(("Rivets", p, "rivets", 'BOOL', None))

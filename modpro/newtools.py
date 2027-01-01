@@ -16,8 +16,7 @@ NEW_TOOLS = [
     ("acabamento", "Dark Tone", "modpro.tone|kind=DARK", "tone_dark", "Near-black paint"),
     ("acabamento", "Edge Kit", "modpro.edge_kit", "edge_kit", "Details along the selected edges"),
     ("acabamento", "Auto Panels", "modpro.auto_panels", "auto_panels", "Divide the selected faces into panels"),
-    ("acabamento", "Stencil Library", "modpro.stencil_library", "stencil_lib", "All the stencils with their pictures"),
-    ("acabamento", "Detail Stamp", "modpro.detail_stamp", "detail_stamp", "Place a detail exactly where you point"),
+    ("acabamento", "Stencils", "modpro.stencil_library", "stencil_lib", "Details to place on the part, by picture"),
     ("acabamento", "Surface Grip", "modpro.surface_grip", "surface_grip",
      "Knurling, weaves, metal finishes or panel lines as a material: fine relief with no geometry"),
     ("acabamento", "Pattern Fill", "modpro.pattern_fill", "pattern_fill",
@@ -303,10 +302,8 @@ TIPS = {
                                               "is in view. The cuts stay live"),
     "modpro.cuts_in_edit": ("Cuts in Edit", "Live cuts show in Edit Mode too, so you see what they remove while you "
                             "model. Turn it off when a heavy part gets slow to edit"),
-    "modpro.stencil_library": ("Stencil Library", "All the stencils with their pictures, by family: triangles, panels, "
-                               "symbols, screws, tubes, vents, wear. Click one and place it on the part"),
-    "modpro.detail_stamp": ("Detail Stamp", "Place a detail exactly where you point: 212 shapes, one click each, live. "
-                            "Wheel = size, Shift+wheel = turn, A / D = other shape"),
+    "modpro.stencil_library": ("Stencils", "212 details by picture: panels, triangles, screws, tubes, vents, wear. Click one, "
+                               "then click on the part. Sunk, raised or a hole"),
     "modpro.round_cut": ("Round Cut", "Round the edges a cut leaves, live: drag = radius, wheel = smoothness. The picked cut, or "
                          "every cut of the part"),
     "modpro.cuts_into_mesh": ("Cuts into Mesh", "Put the live cuts into the mesh as History steps: select, bevel and extrude "
@@ -330,11 +327,12 @@ TIPS = {
     "modpro.quad_cage_back": ("Back to Design", "Delete the Quad Cage and show the design it was built from"),
     "modpro.pattern_fill": ("Pattern Fill", "Fill the selected faces with a pattern, one of 212 shapes: grids, vents, screws, "
                             "panels. Holes, recesses or relief, as one live cut"),
-    "modpro.panel_line_draw@panel_line": ("Panel Line", "Click points on the part: the line becomes a recessed "
-                                          "panel groove"),
-    "modpro.panel_line_draw@panel_rivets": ("Rivet Line", "A panel groove with rivets along it: click points on "
-                                            "the part"),
-    "modpro.panel_line_draw@panel_hatch": ("Hatch", "A hatch (closed panel outline): click points on the part"),
+    "modpro.panel_line_draw@panel_line": ("Panel Line", "Click points on the part: the line becomes a fine crease that "
+                                          "follows its curves. Move the points later in Edit Mode"),
+    "modpro.panel_line_draw@panel_rivets": ("Rivet Line", "Click points on the part: a row of rivets along the line, evenly "
+                                            "spaced. Size and spacing stay editable"),
+    "modpro.panel_line_draw@panel_hatch": ("Hatch", "Click the corners of a panel on the part: a deep, straight gap sets "
+                                           "it apart"),
     "modpro.panel_line_from_curve": ("Curve to Panel", "Turn the selected curve into a panel line on the active "
                                      "part"),
     "modpro.emboss@emboss": ("Emboss", "Click on the part: raised text (or the selected logo curve) that hugs "
@@ -753,7 +751,7 @@ LAYOUT = {
                           "modpro.section|action=REMOVE"]),
     ],
     "acabamento": [
-        ("Stencils", ["modpro.stencil_library", "modpro.detail_stamp", "modpro.pattern_fill", "modpro.edge_kit", "modpro.auto_panels"]),
+        ("Stencils", ["modpro.stencil_library", "modpro.pattern_fill", "modpro.edge_kit", "modpro.auto_panels"]),
         ("Surface", ["modpro.surface_grip", "modpro.tone|kind=LIGHT", "modpro.tone|kind=MID", "modpro.tone|kind=DARK"]),
         ("Panel lines", ["modpro.panel_line_draw@panel_line", "modpro.panel_line_draw@panel_rivets",
                     "modpro.panel_line_draw@panel_hatch", "modpro.panel_line_from_curve"]),
@@ -849,7 +847,7 @@ PINNED = {
     "cortes": ["modpro.draw_cutter", "modpro.instant_cut", "modpro.add_cutter@cut_box", "modpro.add_cutter@cut_cyl",
                "modpro.boolean_cleanup", "modpro.quad_cage", "modpro.edge_cutter", "modpro.apply_cutters",
                "modpro.round_cut", "modpro.cuts_into_mesh", "modpro.toggle_cutters|everything=False"],
-    "acabamento": ["modpro.stencil_library", "modpro.detail_stamp", "modpro.pattern_fill", "modpro.panel_line_draw@panel_line", "modpro.sharpen",
+    "acabamento": ["modpro.stencil_library", "modpro.pattern_fill", "modpro.panel_line_draw@panel_line", "modpro.sharpen",
                    "modpro.variable_bevel", "modpro.vertex_bevel", "modpro.to_fillet", "modpro.to_chamfer",
                    "modpro.sharpen_step", "modpro.unchamfer", "modpro.clean_bevel",
                    "modpro.support_loops", "modpro.auto_seams_uv", "modpro.sharpen_clear"],

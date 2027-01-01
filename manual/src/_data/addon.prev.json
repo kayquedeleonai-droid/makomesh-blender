@@ -3,7 +3,7 @@
  "manifest": {
   "schema_version": "1.0.0",
   "id": "modpro",
-  "version": "0.89.0",
+  "version": "0.91.0",
   "name": "Mako Mesh",
   "tagline": "Hard-surface modeling with procedural parts and editable history",
   "maintainer": "Kayque Deleon <kayquedeleonai@gmail.com>",
@@ -2613,22 +2613,13 @@
        "desc": "Divide the selected faces into panels"
       },
       {
-       "text": "Stencil Library",
+       "text": "Stencils",
        "idname": "modpro.stencil_library",
        "props": {},
        "icon": "stencil_lib",
        "icon_name": "stencil_lib",
        "icon_path": "M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500",
-       "desc": "All the stencils with their pictures"
-      },
-      {
-       "text": "Detail Stamp",
-       "idname": "modpro.detail_stamp",
-       "props": {},
-       "icon": "detail_stamp",
-       "icon_name": "detail_stamp",
-       "icon_path": "M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3",
-       "desc": "Place a detail exactly where you point"
+       "desc": "Details to place on the part, by picture"
       },
       {
        "text": "Surface Grip",
@@ -7247,22 +7238,13 @@
        "desc": "Divide the selected faces into panels"
       },
       {
-       "text": "Stencil Library",
+       "text": "Stencils",
        "idname": "modpro.stencil_library",
        "props": {},
        "icon": "stencil_lib",
        "icon_name": "stencil_lib",
        "icon_path": "M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500",
-       "desc": "All the stencils with their pictures"
-      },
-      {
-       "text": "Detail Stamp",
-       "idname": "modpro.detail_stamp",
-       "props": {},
-       "icon": "detail_stamp",
-       "icon_name": "detail_stamp",
-       "icon_path": "M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3",
-       "desc": "Place a detail exactly where you point"
+       "desc": "Details to place on the part, by picture"
       },
       {
        "text": "Surface Grip",
@@ -10583,24 +10565,14 @@
      "Stencils",
      [
       {
-       "text": "Stencil Library",
-       "orig": "Stencil Library",
+       "text": "Stencils",
+       "orig": "Stencils",
        "idname": "modpro.stencil_library",
        "props": {},
        "icon": "stencil_lib",
        "icon_name": "stencil_lib",
        "icon_path": "M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500",
-       "desc": "All the stencils with their pictures, by family: triangles, panels, symbols, screws, tubes, vents, wear. Click one and place it on the part"
-      },
-      {
-       "text": "Detail Stamp",
-       "orig": "Detail Stamp",
-       "idname": "modpro.detail_stamp",
-       "props": {},
-       "icon": "detail_stamp",
-       "icon_name": "detail_stamp",
-       "icon_path": "M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3",
-       "desc": "Place a detail exactly where you point: 212 shapes, one click each, live. Wheel = size, Shift+wheel = turn, A / D = other shape"
+       "desc": "212 details by picture: panels, triangles, screws, tubes, vents, wear. Click one, then click on the part. Sunk, raised or a hole"
       },
       {
        "text": "Pattern Fill",
@@ -10696,7 +10668,7 @@
        "icon": "panel_line",
        "icon_name": "Panel Line",
        "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21",
-       "desc": "Click points on the part: the line becomes a recessed panel groove"
+       "desc": "Click points on the part: the line becomes a fine crease that follows its curves. Move the points later in Edit Mode"
       },
       {
        "text": "Rivet Line",
@@ -10708,7 +10680,7 @@
        "icon": "panel_rivets",
        "icon_name": "panel_rivets",
        "icon_path": "M2.5 9h19 M3.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M8.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M13.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M18.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0",
-       "desc": "A panel groove with rivets along it: click points on the part"
+       "desc": "Click points on the part: a row of rivets along the line, evenly spaced. Size and spacing stay editable"
       },
       {
        "text": "Hatch",
@@ -10720,7 +10692,7 @@
        "icon": "panel_hatch",
        "icon_name": "panel_hatch",
        "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M8.5 8H15.5A1.5 1.5 0 0 1 17 9.5V14.5A1.5 1.5 0 0 1 15.5 16H8.5A1.5 1.5 0 0 1 7 14.5V9.5A1.5 1.5 0 0 1 8.5 8Z M10.5 12h3",
-       "desc": "A hatch (closed panel outline): click points on the part"
+       "desc": "Click the corners of a panel on the part: a deep, straight gap sets it apart"
       },
       {
        "text": "Curve to Panel",
@@ -11329,24 +11301,14 @@
      "Stencils",
      [
       {
-       "text": "Stencil Library",
-       "orig": "Stencil Library",
+       "text": "Stencils",
+       "orig": "Stencils",
        "idname": "modpro.stencil_library",
        "props": {},
        "icon": "stencil_lib",
        "icon_name": "stencil_lib",
        "icon_path": "M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500",
-       "desc": "All the stencils with their pictures, by family: triangles, panels, symbols, screws, tubes, vents, wear. Click one and place it on the part"
-      },
-      {
-       "text": "Detail Stamp",
-       "orig": "Detail Stamp",
-       "idname": "modpro.detail_stamp",
-       "props": {},
-       "icon": "detail_stamp",
-       "icon_name": "detail_stamp",
-       "icon_path": "M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3",
-       "desc": "Place a detail exactly where you point: 212 shapes, one click each, live. Wheel = size, Shift+wheel = turn, A / D = other shape"
+       "desc": "212 details by picture: panels, triangles, screws, tubes, vents, wear. Click one, then click on the part. Sunk, raised or a hole"
       },
       {
        "text": "Pattern Fill",
@@ -11442,7 +11404,7 @@
        "icon": "panel_line",
        "icon_name": "Panel Line",
        "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21",
-       "desc": "Click points on the part: the line becomes a recessed panel groove"
+       "desc": "Click points on the part: the line becomes a fine crease that follows its curves. Move the points later in Edit Mode"
       },
       {
        "text": "Rivet Line",
@@ -11454,7 +11416,7 @@
        "icon": "panel_rivets",
        "icon_name": "panel_rivets",
        "icon_path": "M2.5 9h19 M3.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M8.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M13.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M18.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0",
-       "desc": "A panel groove with rivets along it: click points on the part"
+       "desc": "Click points on the part: a row of rivets along the line, evenly spaced. Size and spacing stay editable"
       },
       {
        "text": "Hatch",
@@ -11466,7 +11428,7 @@
        "icon": "panel_hatch",
        "icon_name": "panel_hatch",
        "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M8.5 8H15.5A1.5 1.5 0 0 1 17 9.5V14.5A1.5 1.5 0 0 1 15.5 16H8.5A1.5 1.5 0 0 1 7 14.5V9.5A1.5 1.5 0 0 1 8.5 8Z M10.5 12h3",
-       "desc": "A hatch (closed panel outline): click points on the part"
+       "desc": "Click the corners of a panel on the part: a deep, straight gap sets it apart"
       },
       {
        "text": "Curve to Panel",
@@ -16329,7 +16291,7 @@
   },
   "modpro.detail_stamp": {
    "label": "Detail Stamp",
-   "desc": "Place a stencil exactly where you point: it cuts live under the mouse, click leaves it there, as many as you want.\nHold S and move = how deep it sinks, hold B and move = its bevel, wheel = size, Shift + wheel or Q / E = turn,\nA / D = other shape, W / X = other family, Tab = Stencil Library, M = hole / recess / relief,\nCtrl = snap to the middle of the face, Backspace = take one back.\nWith a stencil selected: pick it up and put it somewhere else"
+   "desc": "Place a stencil exactly where you point: it cuts live under the mouse, click leaves it there, as many as you want.\nHold S and move = how deep it sinks, hold B and move = its bevel, wheel = size, Shift + wheel or Q / E = turn,\nA / D = other shape, W / X = other family, Tab = Stencil Library, I = invert (sunk / raised), M = sunk / raised / hole, F = round / flat / sharp edge,\nCtrl = snap to the middle of the face, Backspace = take one back.\nWith a stencil selected: pick it up and put it somewhere else"
   },
   "modpro.distribute": {
    "label": "Distribute",
@@ -17280,12 +17242,12 @@
    "desc": "Make a separate part of every loose piece, each with its own origin at its center.\nModifiers and materials are kept"
   },
   "modpro.stencil_library": {
-   "label": "Stencil Library",
-   "desc": "All the stencils with their pictures: click one and place it on the part"
+   "label": "Stencils",
+   "desc": "Place a detail on the part: pick it by its picture, then click where you want it, as many times as you like. Each one\ncan sink in, stand up or be a hole"
   },
   "modpro.stencil_pick": {
    "label": "Use Stencil",
-   "desc": "Put this stencil under the mouse"
+   "desc": "Use this stencil"
   },
   "modpro.step": {
    "label": "Action",
@@ -17972,17 +17934,10 @@
   ],
   [
    "acabamento",
-   "Stencil Library",
+   "Stencils",
    "modpro.stencil_library",
    "stencil_lib",
-   "All the stencils with their pictures"
-  ],
-  [
-   "acabamento",
-   "Detail Stamp",
-   "modpro.detail_stamp",
-   "detail_stamp",
-   "Place a detail exactly where you point"
+   "Details to place on the part, by picture"
   ],
   [
    "acabamento",

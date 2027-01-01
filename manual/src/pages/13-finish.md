@@ -15,37 +15,45 @@ Hard-surface tools live in the **Hard S** tab: **Stencils**, **Surface**, **Pane
 A stencil is a finished detail — a vent, a hatch, a triangle, a screw, a pipe in its channel — that you place on the part. It is a **live cut**: the part keeps its own topology, no loops run across it, and it follows flat faces, cylinders and spheres. Each one is a step of the [History](history.html#cuts-and-stencils) with its own depth, bevel, size and colour.
 
 :::tool modpro.stencil_library
-Opens the pictures of every stencil, one family at a time: grids, vents, sci-fi, triangles, panels, symbols, screws, tubes, connectors, mechanisms, markings and wear. Click one and it is under your mouse.
-:::
+Opens the pictures of every stencil by family. Click a picture, then click on the part, as many times as you like.
 
-![Some of the stencils.](img/models/stencils.png "Part of the library. Everything is real geometry.")
+Below the pictures you choose what it does to the part:
 
-:::tool modpro.detail_stamp
-#### Keys
+- **Sunk** — pressed into the surface, with a floor.
+- **Raised** — the same design the other way round, standing up.
+- **Hole** — open, you see the other side. On a sheet without thickness, **Depth** is how thick the rim of the hole is.
+
+And how its edge looks: **Round**, **Flat** (a crisp, machined bevel) or **Sharp**. All of it can be changed later in the stencil's History step.
+
+#### Keys while placing
 | Key | What it does |
 |---|---|
-| [[LMB]] | Place one, as many as you want |
-| [[Tab]] | Open the Stencil Library |
+| [[LMB]] | Place one |
+| [[Tab]] | Open the pictures again |
 | [[A]] / [[D]] | Other shape of the family |
 | [[W]] / [[X]] | Other family |
+| [[I]] | Invert: sunk or raised |
+| [[M]] | Sunk, raised or hole |
+| [[F]] | Round, flat or sharp edge |
 | Hold [[S]] and move | How deep it sinks |
-| Hold [[B]] and move | Its bevel, from sharp to round |
+| Hold [[B]] and move | Size of its edge |
 | [[Wheel]] | Size |
 | [[Shift+Wheel]], [[Q]] / [[E]] | Turn |
-| [[M]] | Hole, recess or relief |
 | [[Ctrl]] | Snap to the middle of the face |
 | [[Backspace]] | Take the last one back |
 | [[Enter]] / [[Esc]] | Done |
 
 While you move, you see a light version of the stencil; it turns into the final one when the mouse rests or when you click.
 
-To move one later, turn on **Cutters**, select it and run **Detail Stamp** again: it is under your mouse, with its settings.
+To move one later, turn on **Cutters**, select it and click **Stencils**: it is under your mouse, with its settings.
 :::
 
-:::tool modpro.pattern_fill
-Select faces in Edit Mode, then click **Pattern Fill**. The part goes back to Object Mode so you see the result. **Across** is how many cells fit the short side, so a pattern always fits whole, whatever the size of the part. **Placement** fills the faces, places one shape, turns copies around the middle, or mirrors two. **Follow Surface** turns every shape to a curved face.
+![Some of the stencils.](img/models/stencils.png "Part of the library. Everything is real geometry.")
 
-To change it later, turn on **Cutters**, select the pattern's cutter and run **Pattern Fill** again.
+:::tool modpro.pattern_fill
+Select faces in Edit Mode, click **Pattern Fill** and pick a picture: it repeats over the faces. The part goes back to Object Mode so you see the result.
+
+The pattern's History step has its **Type** (sunk, raised, hole), **Depth**, **Edge**, **Hole Size** and **Across**, how many fit the short side. Spacing, margin, rotation and placement (fill, single, radial, mirror) are in *Adjust Last Operation*, and again when you select the pattern's cutter and run **Pattern Fill**.
 :::
 
 :::tool modpro.edge_kit

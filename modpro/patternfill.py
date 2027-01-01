@@ -52,9 +52,9 @@ def pattern_items(self, context):
 
 MODES = [
     ('AUTO', "Auto", "Hole, recess or relief: what suits the shape"),
-    ('THROUGH', "Hole", "Cut all the way through"),
-    ('RECESS', "Recess", "A shallow marking, not a hole"),
-    ('RELIEF', "Relief", "Raised instead of cut"),
+    ('THROUGH', "Hole", "Open: you see the other side"),
+    ('RECESS', "Sunk", "Pressed into the surface, with a floor"),
+    ('RELIEF', "Raised", "The same design, standing up from the surface"),
 ]
 LAYOUTS = [
     ('AUTO', "Auto", "Fill the faces, or one shape in the middle for the shapes of the Details family"),
@@ -128,7 +128,7 @@ def is_curved(reg):
 
 # ---------------------------------------------------------------- the cutter
 DEFAULTS = dict(pattern='DOT', layout='AUTO', mode='AUTO', across=0, seed=0, gap=0.4, depth=0.0, margin=0.3, rotation=0.0,
-                corner=0.25, width=0.28, edge='AUTO', edge_size=0.5, count=6, radius=0.3, offset_u=0.0, offset_v=0.0,
+                corner=0.25, width=0.28, edge='AUTO', edge_size=0.25, count=6, radius=0.3, offset_u=0.0, offset_v=0.0,
                 conform=False)
 
 
@@ -140,7 +140,7 @@ def resolve(params):
         one = across == 1 and (family in {"Details", "Markings"} or p["pattern"] in STENCILS)
         p["layout"] = 'SINGLE' if one or p["pattern"] in {'BOLTS4', 'FLANGE'} else 'FILL'
     if p["mode"] == 'AUTO':
-        p["mode"] = 'THROUGH' if through else 'RECESS'
+        p["mode"] = 'THROUGH' if through and p["layout"] != 'SINGLE' else 'RECESS'
     if p["edge"] == 'AUTO':
         p["edge"] = 'SHARP' if family == "Markings" else 'ROUND'
     p["across"] = p["across"] or across
@@ -149,6 +149,15 @@ def resolve(params):
 
 EXACT = {'SCALES'}         # plates that nest into each other: Manifold joins their thin walls badly
 LOOSE = {'ORTHOGRID', 'OCTAGON', 'DIAMOND', 'DOT'}        # shapes whose pieces may be left out one by one; the others come whole or not at all
+
+
+EDGE_NAMES = (('ROUND', "Round"), ('CHAMFER', "Flat"), ('SHARP', "Sharp"))
+
+
+def auto_depth(pattern, mode, cell, single=False):
+    """A depth that suits a shape of this size. One stencil is a detail of the surface: it stays shallow."""
+    d = 0.08 if mode == 'RELIEF' else DS.DEPTH.get(CATALOG[pattern][2], 0.06)
+    return cell * (min(d, 0.2 if CATALOG[pattern][2] == "Vents" and pattern in SCIFI.C3 else 0.06) if single and mode != 'RELIEF' else d)
 
 
 def _fits(ring, q, rot, margin, grow, inside):
@@ -184,9 +193,10 @@ def _region_wrap(reg, surf, u, v, n, c, us, vs):
     return wr, lambda q: on(wr.at(q.x, q.y)[0]), reach
 
 
-def build_mesh(reg, params, surface=None, wrap=None, draft=False):
+def build_mesh(reg, params, surface=None, wrap=None, draft=False, shell=False):
     """(mesh, number of shapes) or (None, why). surface: lay the shapes on it; wrap: a ready ST.Wrap (Detail Stamp);
-    draft: a light version to drag around."""
+    draft: a light version to drag around; shell: the part is a sheet without thickness: a hole gets a rim as deep as
+    Depth says, and nothing below it."""
     p = resolve(params)
     c, n, u = Vector(reg["c"]), Vector(reg["n"]), Vector(reg["u"])
     u = Matrix.Rotation(p["rotation"], 3, n) @ u
@@ -208,7 +218,7 @@ def build_mesh(reg, params, surface=None, wrap=None, draft=False):
     pitch = short / (max(p["across"], 1) + 2 * p["margin"])
     margin = p["margin"] * pitch
     cat = CATALOG[p["pattern"]]
-    depth = p["depth"] if p["depth"] > 0 else pitch * (0.08 if p["mode"] == 'RELIEF' else DS.DEPTH.get(cat[2], 0.06))
+    depth = p["depth"] if p["depth"] > 0 else auto_depth(p["pattern"], p["mode"], pitch, "stamp" in reg)
     off = Vector((p["offset_u"] * us, p["offset_v"] * vs))
     lay = p["layout"]
     if lay == 'FILL':
@@ -226,11 +236,11 @@ def build_mesh(reg, params, surface=None, wrap=None, draft=False):
     if "spots" in reg:                                 # Edge Kit, Auto Panels: the places come with the region
         pitch, lay = reg["cell"], 'GIVEN'
         margin = 0.0
-        depth = p["depth"] if p["depth"] > 0 else pitch * (0.08 if p["mode"] == 'RELIEF' else DS.DEPTH.get(cat[2], 0.06))
+        depth = p["depth"] if p["depth"] > 0 else auto_depth(p["pattern"], p["mode"], pitch, "stamp" in reg)
         spots = [(Vector(q[:2]), q[2], i) for i, q in enumerate(reg["spots"])]
     DS.DETAIL = 2 if len(spots) <= 12 and "panels" not in reg and not draft else 1           # few shapes are looked at from close by
     try:
-        return _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay, draft)
+        return _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay, draft, shell)
     finally:
         DS.DETAIL = 1
 
@@ -259,7 +269,8 @@ def _light(key, variants, tol):
     return out
 
 
-def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay, draft=False):
+def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay, draft=False, shell=False):
+    many = len(spots) > 60
     if "panels" in reg:
         from .autodetail import panel_pieces
         one, thin, wall = panel_pieces(reg["panels"])
@@ -267,7 +278,7 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
     else:
         how = (p["pattern"], p["gap"], p["width"], p["corner"])
         variants, thin, wall = build_shape(*how)
-        variants = _light((*how, DS.DETAIL, draft), variants, 1.2e-3 if draft else 2e-4)
+        variants = _light((*how, DS.DETAIL, draft, many), variants, (6e-3 if many else 1.2e-3) if draft else 2e-4)
     if len(spots) * max(map(len, variants)) > MAX_CELLS:
         return None, f"{len(spots) * max(map(len, variants))} shapes is too many: lower Across"
     boxes = [(t, min(a.x for a in t), max(a.x for a in t), min(a.y for a in t), max(a.y for a in t)) for t in flat]
@@ -281,7 +292,7 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
     eps = pitch * 0.05
     hi, lo = (ground.sag(), 0.0) if curved else (reg["hi"], reg["lo"])
     relief, through = p["mode"] == 'RELIEF', p["mode"] == 'THROUGH'
-    seg = 2 if draft else 4
+    seg = (1 if many else 2) if draft else 4
     tall = 3 if draft else 6 if DS.DETAIL > 1 else 4          # pipes and domes: their rounding is the shape itself
     lip = 0.0 if p["edge"] == 'SHARP' else min(p["edge_size"] * min(0.05, wall * 0.45), wall * 0.48)        # in cells
     d_ = depth / pitch
@@ -303,7 +314,8 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
         """([(height, growth)], is the piece a hole?), heights and growth in cells."""
         k, isl, o = piece[1], len(piece) > 2 and piece[2] is not None, piece[3] if len(piece) > 3 else {}
         if o.get("add"):
-            return ST.solid_profile(o["from"] * d_, o["to"] * d_ + o.get("h", 0.0), o.get("prof", 'FLAT'), o.get("w", thin),
+            up = -2 * o["from"] * d_ if relief else 0.0          # raised: what stood on a floor stands on that plate
+            return ST.solid_profile(o["from"] * d_ + up - (0.01 if relief else 0.0), o["to"] * d_ + up + o.get("h", 0.0), o.get("prof", 'FLAT'), o.get("w", thin),
                                     max(lip, 0.006), seg if o.get("prof", 'FLAT') == 'FLAT' else tall), False
         if relief:
             return ST.solid_profile(-0.05 + (lo - hi) / pitch * (not curved), hi / pitch * (not curved) + k * d_, 'FLAT', thin,
@@ -312,6 +324,8 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
         e = min(lip, (k - k0) * d_ * 0.6)
         base = (0.0 if curved else lo / pitch) - k0 * d_
         hole = through and not isl
+        if hole and shell:
+            return ST.cut_profile((k - k0) * d_, e, p["edge"], (hi + eps) / pitch, 0.0, seg, base), True
         fl = 0.0 if p["edge"] == 'SHARP' or lay == 'FILL' and len(spots) > 12 else min(e, (k - k0) * d_ * 0.35, thin * 0.2)
         return ST.cut_profile((k - k0) * d_, e, p["edge"], base + k0 * d_ * 0.3 if k0 else (hi + eps) / pitch, fl, seg, base,
                               (reg["low"] - max(eps, abs(reg["low"]) * 0.02)) / pitch if hole else None), hole
@@ -322,13 +336,15 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
     for v_ in variants:
         row, k_add = [], 0
         for w in v_:
+            if through and (len(w) > 3 and w[3].get("add") or shell and floor_under(w, v_)):
+                continue                # nothing stands, or starts, in the middle of a hole
             prof, hole = profile(w, v_)
             add = len(w) > 3 and w[3].get("add")
             part = cuts + k_add if add else levels.index(w[1])
             k_add += bool(add)
             sizes = [(h * pitch, [a * pitch for a in w[0](g)]) for h, g in prof]
             holes = [(h * pitch, [a * pitch for a in w[2](g)]) for h, g in prof] if len(w) > 2 and w[2] is not None else None
-            row.append(([a * pitch for a in w[0](0.0)], sizes, holes, part, hole, max(0, len(prof) - 2)))
+            row.append(([a * pitch for a in w[0](0.0)], sizes, holes, part, hole, len(prof) if shell else max(0, len(prof) - 2)))
         adds = max(adds, k_add)
         ready.append(row)
     if adds > ST.MAX_ADD:
@@ -337,23 +353,36 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
     if points > MAX_POINTS:
         return None, "too much detail for one cut: lower Across, or use a simpler Edge"
     grow = lip * pitch
-    me, made = ST.Mesher(), 0
+    me, made, same = ST.Mesher(), 0, {}
     for q, turn, number in spots:
         rot = Matrix.Rotation(turn, 2)
         pieces = ready[number % len(ready)]
         if lay == 'FILL':               # a shape past the border (or in a hole of the selection) is left out
             pieces = [w for w in pieces if _fits(w[0], q, rot, margin, grow, inside)] if len(ready) == 1 and \
                 p["pattern"] in LOOSE else (pieces if all(_fits(w[0], q, rot, margin, grow, inside) for w in pieces) else [])
+        if not pieces:
+            continue
+        made += len(pieces)
+        key = (number % len(ready), round(turn, 6), tuple(id(w) for w in pieces)) if not curved else len(same)
+        if key in same:
+            same[key][1].append(q)
+        else:
+            same[key] = (pieces, [q], rot)
+    for pieces, where, rot in same.values():
+        one = ST.Mesher() if len(where) > 1 else me
+        at = Vector((0, 0)) if len(where) > 1 else where[0]
         for _ring, sizes, holes, part, hole, lips in pieces:
-            sizes, holes = ([(h, [q + rot @ a for a in w]) for h, w in z] if z else None for z in (sizes, holes))
-            me.piece(ground, sizes, part, hole, lips, holes)
-            made += 1
+            sizes, holes = ([(h, [at + rot @ a for a in w]) for h, w in z] if z else None for z in (sizes, holes))
+            one.piece(ground, sizes, part, hole, lips, holes)
+        if one is not me:
+            me.repeat(one, [tuple(q) for q in where])
     if not made:
         return None, "No whole shape fits in the selected faces: raise Across or lower Margin"
     out = me.mesh("Pattern", ground, exact=not draft)
     LAST.update(src=me.src, top=hi + eps if curved and not relief else None)
     out["mk_ops"] = (cuts, adds)
     out["mk_depth"] = depth
+    out["mk_low"] = max(-min((h for v_ in ready for w in v_ for h, _r in w[1]), default=0.0), depth) + pitch * 0.05
     return out, made
 
 
@@ -378,7 +407,8 @@ def apply_pattern(target, reg, params, cutter=None, matrix=None, wrap=None, chec
     own place on the part (Detail Stamp: the region is given around its origin)."""
     p = resolve(params)
     try:
-        me, info = build_mesh(reg, p, _surface(target, reg, p["conform"]) if wrap is None and matrix is None else None, wrap, draft)
+        me, info = build_mesh(reg, p, _surface(target, reg, p["conform"]) if wrap is None and matrix is None else None, wrap, draft,
+                              not HS._is_closed(target))
     except (ZeroDivisionError, ValueError):       # a shape closed up at extreme settings
         return None, "these settings close the shape: lower Spacing"
     if me is None:
@@ -471,7 +501,7 @@ class MODPRO_OT_pattern_fill(bpy.types.Operator):
                           description="Clear border around the region, in cells")
     rotation: FloatProperty(name="Rotation", default=0.0, subtype='ANGLE')
     edge: EnumProperty(name="Edge", items=EDGES, default='AUTO')
-    edge_size: FloatProperty(name="Bevel", default=0.5, min=0.02, max=2.0, soft_max=1.0, subtype='FACTOR')
+    edge_size: FloatProperty(name="Bevel", default=0.25, min=0.02, max=2.0, soft_max=1.0, subtype='FACTOR')
     count: IntProperty(name="Count", default=6, min=1, max=200)
     radius: FloatProperty(name="Radius", default=0.3, min=0.0, max=2.0, description="Distance from the middle, "
                           "as a share of the region")
@@ -492,10 +522,8 @@ class MODPRO_OT_pattern_fill(bpy.types.Operator):
         if got:
             for k, v in got[0].items():
                 setattr(self, "layout_" if k == "layout" else k, v)
-        else:
-            self.across = 0
-            reg = read_region(o)
-            self.conform = bool(reg and is_curved(reg))
+        elif read_region(o) is not None and not self.properties.is_property_set("pattern"):
+            return bpy.ops.modpro.stencil_library('INVOKE_DEFAULT', goal='FILL') and {'CANCELLED'}
         return self.execute(context)
 
     def _params(self):
@@ -512,6 +540,8 @@ class MODPRO_OT_pattern_fill(bpy.types.Operator):
                 cutter, msg = apply_pattern(o.parent, got[1], self._params(), cutter=o)
         else:
             reg = read_region(o)
+            if reg is not None and not self.properties.is_property_set("conform"):
+                self.conform = is_curved(reg)
             if reg is None:
                 self.report({'WARNING'}, "Select the faces to fill")
                 return {'CANCELLED'}
@@ -555,8 +585,7 @@ class MODPRO_OT_pattern_fill(bpy.types.Operator):
             col.prop(self, "offset_u")
             col.prop(self, "offset_v")
         col.prop(self, "rotation")
-        if real["mode"] != 'THROUGH':
-            col.prop(self, "depth")
+        col.prop(self, "depth")
         col = lay.column(align=True)
         col.prop(self, "edge")
         if real["edge"] != 'SHARP':

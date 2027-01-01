@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.90.0</span>
+  <span class="ver">v0.91.0</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -65,7 +65,7 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg><span>Mako Mesh 0.90.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg><span>Mako Mesh 0.91.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Hard S: details &amp; bevels</h1>
     <p class="lede">Everything that makes a part read as hard surface — details placed where you point, patterns, grips and panel lines, Sharpen in one click, bevels per edge, chamfers turned into fillets and back, support loops and creases for Subdivision.</p>
   </div>
@@ -75,15 +75,17 @@
 <h2 id="stencils"><a class="anchor" href="#stencils" aria-hidden="true">#</a>Stencils</h2>
 <p>A stencil is a finished detail — a vent, a hatch, a triangle, a screw, a pipe in its channel — that you place on the part. It is a <strong>live cut</strong>: the part keeps its own topology, no loops run across it, and it follows flat faces, cylinders and spheres. Each one is a step of the <a href="history.html#cuts-and-stencils">History</a> with its own depth, bevel, size and colour.</p>
 <section class="tool" id="tool-stencil_library" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.stencil_library">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500"/></svg></span><div class="tt"><h3 id="stencil-library"><a class="anchor" href="#stencil-library" aria-hidden="true">#</a>Stencil Library</h3><p class="where">Hard S tab</p></div></header>
-<p class="what">All the stencils with their pictures, by family: triangles, panels, symbols, screws, tubes, vents, wear. Click one and place it on the part</p>
-<p>Opens the pictures of every stencil, one family at a time: grids, vents, sci-fi, triangles, panels, symbols, screws, tubes, connectors, mechanisms, markings and wear. Click one and it is under your mouse.</p>
-</section>
-<figure class="shot"><a href="img/models/stencils.png" class="zoom"><img alt="Some of the stencils." src="img/models/stencils.png" loading="lazy"></a><figcaption>Part of the library. Everything is real geometry.</figcaption></figure>
-<section class="tool" id="tool-detail_stamp" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.detail_stamp">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3"/></svg></span><div class="tt"><h3 id="detail-stamp"><a class="anchor" href="#detail-stamp" aria-hidden="true">#</a>Detail Stamp</h3><p class="where">Hard S tab</p></div></header>
-<p class="what">Place a stencil exactly where you point: it cuts live under the mouse, click leaves it there, as many as you want. Hold S and move = how deep it sinks, hold B and move = its bevel, wheel = size, Shift + wheel or Q / E = turn, A / D = other shape, W / X = other family, Tab = Stencil Library, M = hole / recess / relief, Ctrl = snap to the middle of the face, Backspace = take one back. With a stencil selected: pick it up and put it somewhere else</p>
-<h4>Keys</h4>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500"/></svg></span><div class="tt"><h3 id="stencils-x"><a class="anchor" href="#stencils-x" aria-hidden="true">#</a>Stencils</h3><p class="where">Hard S tab</p></div></header>
+<p class="what">Place a detail on the part: pick it by its picture, then click where you want it, as many times as you like. Each one can sink in, stand up or be a hole</p>
+<p>Opens the pictures of every stencil by family. Click a picture, then click on the part, as many times as you like.</p>
+<p>Below the pictures you choose what it does to the part:</p>
+<ul>
+<li><strong>Sunk</strong> — pressed into the surface, with a floor.</li>
+<li><strong>Raised</strong> — the same design the other way round, standing up.</li>
+<li><strong>Hole</strong> — open, you see the other side. On a sheet without thickness, <strong>Depth</strong> is how thick the rim of the hole is.</li>
+</ul>
+<p>And how its edge looks: <strong>Round</strong>, <strong>Flat</strong> (a crisp, machined bevel) or <strong>Sharp</strong>. All of it can be changed later in the stencil's History step.</p>
+<h4>Keys while placing</h4>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -94,11 +96,11 @@
 <tbody>
 <tr>
 <td><span class="kc"><kbd>LMB</kbd></span></td>
-<td>Place one, as many as you want</td>
+<td>Place one</td>
 </tr>
 <tr>
 <td><span class="kc"><kbd>Tab</kbd></span></td>
-<td>Open the Stencil Library</td>
+<td>Open the pictures again</td>
 </tr>
 <tr>
 <td><span class="kc"><kbd>A</kbd></span> / <span class="kc"><kbd>D</kbd></span></td>
@@ -109,12 +111,24 @@
 <td>Other family</td>
 </tr>
 <tr>
+<td><span class="kc"><kbd>I</kbd></span></td>
+<td>Invert: sunk or raised</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>M</kbd></span></td>
+<td>Sunk, raised or hole</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>F</kbd></span></td>
+<td>Round, flat or sharp edge</td>
+</tr>
+<tr>
 <td>Hold <span class="kc"><kbd>S</kbd></span> and move</td>
 <td>How deep it sinks</td>
 </tr>
 <tr>
 <td>Hold <span class="kc"><kbd>B</kbd></span> and move</td>
-<td>Its bevel, from sharp to round</td>
+<td>Size of its edge</td>
 </tr>
 <tr>
 <td><span class="kc"><kbd>Wheel</kbd></span></td>
@@ -123,10 +137,6 @@
 <tr>
 <td><span class="kc"><kbd>Shift</kbd><kbd>Wheel</kbd></span>, <span class="kc"><kbd>Q</kbd></span> / <span class="kc"><kbd>E</kbd></span></td>
 <td>Turn</td>
-</tr>
-<tr>
-<td><span class="kc"><kbd>M</kbd></span></td>
-<td>Hole, recess or relief</td>
 </tr>
 <tr>
 <td><span class="kc"><kbd>Ctrl</kbd></span></td>
@@ -143,14 +153,14 @@
 </tbody>
 </table></div>
 <p>While you move, you see a light version of the stencil; it turns into the final one when the mouse rests or when you click.</p>
-<p>To move one later, turn on <strong>Cutters</strong>, select it and run <strong>Detail Stamp</strong> again: it is under your mouse, with its settings.</p>
+<p>To move one later, turn on <strong>Cutters</strong>, select it and click <strong>Stencils</strong>: it is under your mouse, with its settings.</p>
 </section>
-
+<figure class="shot"><a href="img/models/stencils.png" class="zoom"><img alt="Some of the stencils." src="img/models/stencils.png" loading="lazy"></a><figcaption>Part of the library. Everything is real geometry.</figcaption></figure>
 <section class="tool" id="tool-pattern_fill" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.pattern_fill">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0"/></svg></span><div class="tt"><h3 id="pattern-fill"><a class="anchor" href="#pattern-fill" aria-hidden="true">#</a>Pattern Fill</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Fill the selected faces with a pattern of holes, recesses or relief: a live cut that adds no loops to the part. Select its cutter and run it again to change the settings</p>
-<p>Select faces in Edit Mode, then click <strong>Pattern Fill</strong>. The part goes back to Object Mode so you see the result. <strong>Across</strong> is how many cells fit the short side, so a pattern always fits whole, whatever the size of the part. <strong>Placement</strong> fills the faces, places one shape, turns copies around the middle, or mirrors two. <strong>Follow Surface</strong> turns every shape to a curved face.</p>
-<p>To change it later, turn on <strong>Cutters</strong>, select the pattern's cutter and run <strong>Pattern Fill</strong> again.</p>
+<p>Select faces in Edit Mode, click <strong>Pattern Fill</strong> and pick a picture: it repeats over the faces. The part goes back to Object Mode so you see the result.</p>
+<p>The pattern's History step has its <strong>Type</strong> (sunk, raised, hole), <strong>Depth</strong>, <strong>Edge</strong>, <strong>Hole Size</strong> and <strong>Across</strong>, how many fit the short side. Spacing, margin, rotation and placement (fill, single, radial, mirror) are in <em>Adjust Last Operation</em>, and again when you select the pattern's cutter and run <strong>Pattern Fill</strong>.</p>
 </section>
 
 <section class="tool" id="tool-edge_kit" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.edge_kit">
@@ -344,8 +354,7 @@
 <div class="tgrid">
 <h4 class="tg-h">Stencils</h4>
 <ul class="tg">
-<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.stencil_library"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500"/></svg></span><div><b>Stencil Library</b><span>All the stencils with their pictures, by family: triangles, panels, symbols, screws, tubes, vents, wear. Click one and place it on the part</span></div></li>
-<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.detail_stamp"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3"/></svg></span><div><b>Detail Stamp</b><span>Place a stencil exactly where you point: it cuts live under the mouse, click leaves it there, as many as you want. Hold S and move = how deep it sinks, hold B and move = its bevel, wheel = size, Shift + wheel or Q / E = turn, A / D = other shape, W / X = other family, Tab = Stencil Library, M = hole / recess / relief, Ctrl = snap to the middle of the face, Backspace = take one back. With a stencil selected: pick it up and put it somewhere else</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.stencil_library"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500"/></svg></span><div><b>Stencils</b><span>Place a detail on the part: pick it by its picture, then click where you want it, as many times as you like. Each one can sink in, stand up or be a hole</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.pattern_fill"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0"/></svg></span><div><b>Pattern Fill</b><span>Fill the selected faces with a pattern of holes, recesses or relief: a live cut that adds no loops to the part. Select its cutter and run it again to change the settings</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.edge_kit"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20.500L20.500 3 M5.200 11.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M9.200 7.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M13.200 3.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0"/></svg></span><div><b>Edge Kit</b><span>A row of details along the selected edges, evenly spaced on the face next to them: screws, pins, slots, or any stencil. One live cut for each face</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.auto_panels"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01"/></svg></span><div><b>Auto Panels</b><span>Divides the selected faces into panels with fine joints, screws and a few sunken plates. Seed gives another layout. One live cut, one History step</span></div></li>
@@ -444,7 +453,7 @@
   </div>
   <nav class="pn"><a class="prev" href="cuts.html"><span>Previous</span>Cuts</a><a class="next" href="smart-inset.html"><span>Next</span>Smart Inset</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.90.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.91.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
     <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>

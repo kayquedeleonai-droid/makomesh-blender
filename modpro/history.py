@@ -1811,7 +1811,7 @@ def step_summary(st, limit=4):
             bits.append(f"{len(d['s'])} face{'s' if len(d['s']) != 1 else ''} shaded")
         return " · ".join(bits) or "Hand edit"
     out = []
-    for k, label in G.FIELDS.get(st.op, [])[:limit]:
+    for k, label in G.fields_of(st)[:limit]:
         try:
             out.append(f"{label} {_fmt(st, k)}")
         except Exception:

@@ -509,6 +509,8 @@ def _start_roll(obj, idx, rest):
 
 def drag_end(d):
     """Release / Esc: the whole part is rebuilt once."""
+    from . import cutsteps
+    cutsteps.flush()
     r = d.get("roll")
     if not r:
         return

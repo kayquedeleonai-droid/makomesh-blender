@@ -28,7 +28,7 @@ The panel has two rows of tabs: **Create · Edit · Hard S · Cuts · Curves · 
 | [Create](create.html) | Primitives that stay editable, parts (bolts, nuts, rivets, vents, slots, springs), drawn shapes, splines, SDF blends |
 | [Curves & Deform](curves-deform.html) | Lathe, loft, sweeps, cables, pipes; bend, taper, twist, conform, radial array |
 | [Cuts](cuts.html) | Draw Cutter, Repeat Cut, Instant Cut, live cutters, Boolean Cleanup, Blend Union, Quad Cage, panel lines, section view |
-| [Hard S: details & bevels](finish.html) | Detail Stamp, Pattern Fill, Surface Grip, Panel Line, Sharpen, Variable Bevel, Bevel Width, Strip Width, To Fillet / To Chamfer / Remove Chamfer, support loops, creases, shading |
+| [Hard S: details & bevels](finish.html) | Stencils, Pattern Fill, Surface Grip, Panel Line, Sharpen, Variable Bevel, Bevel Width, Strip Width, To Fillet / To Chamfer / Remove Chamfer, support loops, creases, shading |
 | [Smart Inset](smart-inset.html) | The inset that never folds over itself |
 | [Edit Mode tools](edit-mode.html) | Extrude, Bridge, Multi-Cut, Quick Loops, Target Weld, Soft Select, Auto Symmetry and more |
 | [Retopo](retopo.html) | Make Live, Quad Draw, Auto Quads, Patch Fill, Topo Guide, Check Mesh, Mirror by ID |

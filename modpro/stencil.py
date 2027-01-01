@@ -16,6 +16,7 @@ from mathutils import Matrix, Vector
 from mathutils.geometry import delaunay_2d_cdt, intersect_point_tri_2d
 
 PART = "mk_part"          # face attribute: which operand of the node group a face belongs to
+SLAB = "mk_slab"                         # faces that only close a sheet while it is cut
 DEEP = "mk_deep"          # face attribute: wall / floor of a through piece (left out on an open surface)
 MAX_ADD = 24
 
@@ -182,7 +183,7 @@ class Mesher:
     """Points are kept as (x, y, height) over the ground and laid on it all at once, in mesh()."""
 
     def __init__(self):
-        self.src, self.faces, self.part, self.deep = [], [], [], []
+        self.src, self.faces, self.part, self.deep, self.tiles = [], [], [], [], []
 
     def _row(self, _ground, pts, h):
         i0 = len(self.src)
@@ -263,14 +264,40 @@ class Mesher:
         self._cap(ground, ring[0], rows[0][1], rows[0][0], True, part, False, inner[0], holes[0][1])
         self._cap(ground, ring[-1], rows[-1][1], rows[-1][0], False, part, False, inner[-1], holes[-1][1])
 
+    def repeat(self, proto, spots):
+        """Copies of what another Mesher holds, at these (x, y): a pattern is made once and laid out with arrays."""
+        self.tiles.append((proto, spots))
+
     def mesh(self, name, ground, sharp=0.56, exact=True):
         import numpy as np
+        srcs, totals, corners, parts, deeps, base = [], [], [], [], [], 0
+        for m, spots in [(self, [(0.0, 0.0)])] * bool(self.faces) + self.tiles:
+            src = np.array(m.src, float).reshape(-1, 3)
+            total = np.array([len(f) for f in m.faces], np.int32)
+            flat = np.fromiter((i for f in m.faces for i in f), np.int32, int(total.sum()))
+            at = np.array(spots, float).reshape(-1, 2)
+            n, k = len(at), len(src)
+            big = np.tile(src, (n, 1))
+            big[:, :2] += np.repeat(at, k, axis=0)
+            srcs.append(big)
+            totals.append(np.tile(total, n))
+            corners.append(np.tile(flat, n) + np.repeat(np.arange(n, dtype=np.int32) * k, len(flat)) + base)
+            parts.append(np.tile(np.array(m.part, np.int32), n))
+            deeps.append(np.tile(np.array(m.deep, np.int32), n))
+            base += n * k
+        src, total, corner = np.vstack(srcs), np.concatenate(totals), np.concatenate(corners).astype(np.int32)
+        self.src = src
         me = bpy.data.meshes.new(name)
-        src = np.array(self.src, float)
-        me.from_pydata(lay(src, ground, exact).tolist(), [], self.faces)
-        for key, vals in ((PART, self.part), (DEEP, self.deep)):
+        me.vertices.add(len(src))
+        me.vertices.foreach_set("co", lay(src, ground, exact).astype(np.float32).ravel())
+        me.loops.add(len(corner))
+        me.loops.foreach_set("vertex_index", corner)
+        me.polygons.add(len(total))
+        me.polygons.foreach_set("loop_start", np.concatenate(([0], np.cumsum(total)[:-1])).astype(np.int32))
+        me.update(calc_edges=True)
+        for key, vals in ((PART, parts), (DEEP, deeps)):
             a = me.attributes.new(key, 'INT', 'FACE')
-            a.data.foreach_set("value", np.array(vals, np.int32))
+            a.data.foreach_set("value", np.concatenate(vals))
         me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
         me.update()
         if hasattr(me, "set_sharp_from_angle"):
@@ -328,7 +355,7 @@ def inside(ring, q):
 
 
 # ---------------------------------------------------------------- the live modifier
-def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=False):
+def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=0.0):
     """cuts / adds: how many operands cut and how many are added (face attribute mk_part: 0.. cuts, then adds)."""
     from . import hs_tools as HS
     g = HS._seam_group(cutter, operation)          # part, cutter, mirrored parts and the seam mark: as every cut
@@ -355,6 +382,31 @@ def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=False):
         L(eq.outputs[0], sep.inputs["Selection"])
         return sep.outputs["Selection"]
     store = next(x for x in n if x.bl_idname == 'GeometryNodeStoreNamedAttribute')
+    if open_:
+        # a sheet is cut as a slab: a copy of it, moved inwards, and the sides close it. They are dropped afterwards, so
+        # the cut itself is always made on a solid (on an open mesh it loses floors and leaves ragged edges).
+        gi = next(x for x in n if x.bl_idname == 'NodeGroupInput').outputs[0]
+        to = next(ln.to_socket for ln in gi.links)
+        for ln in list(gi.links):
+            g.links.remove(ln)
+        ex = n.new('GeometryNodeExtrudeMesh')
+        ex.inputs["Offset Scale"].default_value = -float(open_)
+        ex.inputs["Individual"].default_value = False
+        mark = n.new('GeometryNodeStoreNamedAttribute')
+        mark.data_type, mark.domain = 'INT', 'FACE'
+        mark.inputs["Name"].default_value = SLAB
+        next(x for x in mark.inputs if x.name == "Value" and x.enabled).default_value = 1
+        turn = n.new('GeometryNodeFlipFaces')
+        both = n.new('GeometryNodeJoinGeometry')
+        weld = n.new('GeometryNodeMergeByDistance')
+        weld.inputs["Distance"].default_value = max(float(open_) * 1e-3, 2e-7)      # smaller ones weld nothing in Blender 4.5
+        L(gi, ex.inputs["Mesh"])
+        L(ex.outputs["Mesh"], mark.inputs["Geometry"])
+        L(mark.outputs[0], turn.inputs[0])
+        L(turn.outputs[0], both.inputs[0])
+        L(gi, both.inputs[0])
+        L(both.outputs[0], weld.inputs["Geometry"])
+        L(weld.outputs[0], to)
     if cuts + adds > 1:
         sock = first.inputs[1]
         for ln in [ln for ln in sock.links if ln.from_node.bl_idname == 'GeometryNodeFlipFaces']:
@@ -379,20 +431,21 @@ def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=False):
             L(operand(k), u.inputs[1])
         out = crisp(u)
     if open_:
-        deep = n.new('GeometryNodeInputNamedAttribute')
-        deep.data_type = 'INT'
-        deep.inputs["Name"].default_value = DEEP
-        gt = n.new('FunctionNodeCompare')
-        gt.data_type, gt.operation = 'INT', 'GREATER_THAN'
-        L(next(x for x in deep.outputs if x.enabled), _ab(gt)[0])
-        dl = n.new('GeometryNodeDeleteGeometry')
-        dl.domain = 'FACE'
-        L(out, dl.inputs["Geometry"])
-        L(gt.outputs[0], dl.inputs["Selection"])
-        out = dl.outputs[0]
+        for key in (DEEP, SLAB):
+            deep = n.new('GeometryNodeInputNamedAttribute')
+            deep.data_type = 'INT'
+            deep.inputs["Name"].default_value = key
+            gt = n.new('FunctionNodeCompare')
+            gt.data_type, gt.operation = 'INT', 'GREATER_THAN'
+            L(next(x for x in deep.outputs if x.enabled), _ab(gt)[0])
+            dl = n.new('GeometryNodeDeleteGeometry')
+            dl.domain = 'FACE'
+            L(out, dl.inputs["Geometry"])
+            L(gt.outputs[0], dl.inputs["Selection"])
+            out = dl.outputs[0]
     L(out, store.inputs["Geometry"])
     last = store.outputs[0]
-    for key in (PART, DEEP):
+    for key in (PART, DEEP, SLAB):
         rm = n.new('GeometryNodeRemoveAttribute')
         rm.inputs["Name"].default_value = key
         L(last, rm.inputs["Geometry"])
@@ -441,7 +494,7 @@ def set_modifier(target, cutter, operation, cuts, adds, solver='MANIFOLD'):
     """Make or remake the stencil's modifier on the part (same place, name and switches)."""
     from . import hs_tools as HS
     closed = HS._is_closed(target)
-    g = node_group(cutter, operation, cuts, adds, solver if closed else 'EXACT', not closed)
+    g = node_group(cutter, operation, cuts, adds, solver, 0.0 if closed else cutter.data.get("mk_low", 0.1) * 1.5)
     m = next((m for m, c, _o in HS.cut_mods(target) if c is cutter), None)
     if m is not None and m.type == 'BOOLEAN':
         target.modifiers.remove(m)

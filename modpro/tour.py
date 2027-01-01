@@ -124,12 +124,12 @@ TAB_CARDS = {
                 ("cortes", "Emboss")),
          keys=(("M", "cut mode"), ("T", "through all"), ("Alt+Shift+R", "Repeat Cut"))),
     "acabamento": dict(title="Hard S: details, bevels, SubD and export",
-         body="Detail Stamp places a vent, screw or panel where you point; Pattern Fill covers faces; "
+         body="Stencils places a vent, screw or panel where you point; Pattern Fill covers faces; "
               "Surface Grip adds relief with no geometry; Panel Line draws grooves. Sharpen marks hard edges and "
               "adds a live bevel in one step. Bevel & fillet: Variable Bevel, Vertex Bevel, To Fillet, To Chamfer. SubD: "
               "Support Loops and crease sets. Then UV & bake (Auto Seams, Bake to Low) and Export: GLB, FBX, OBJ, "
               "STL Print, USD Cage.",
-         names=(("acabamento", "Detail Stamp"), ("acabamento", "Pattern Fill"), ("acabamento", "Surface Grip"),
+         names=(("acabamento", "Stencils"), ("acabamento", "Pattern Fill"), ("acabamento", "Surface Grip"),
                 ("acabamento", "Panel Line"), ("acabamento", "Sharpen"), ("acabamento", "Variable Bevel"), ("acabamento", "Vertex Bevel"),
                 ("acabamento", "To Fillet"), ("acabamento", "To Chamfer"), ("acabamento", "Support Loops"),
                 ("acabamento", "Auto Seams"), ("acabamento", "Bake to Low"), ("acabamento", "GLB"),
@@ -314,6 +314,13 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.91.0": ("Stencils: one window, sunk, raised or a hole", [
+        "Stencils: click a picture, then click on the part. Detail Stamp and the library are one tool.",
+        "Sunk, Raised or Hole for every shape, and a Round, Flat or Sharp edge. Press I to invert while placing.",
+        "Clean floors and rims on sheets without thickness; Depth sets how thick the rim of a hole is.",
+        "Pattern Fill shows every pattern by picture. Sliders in the History answer while you drag.",
+        "Panel Line, Rivet Line and Hatch rebuilt: light, clean and evenly spaced.",
+    ]),
     "0.90.0": ("Stencils that follow the mouse", [
         "Detail Stamp moves a light version of the stencil; it turns into the final one when the mouse rests or you click.",
         "The speed no longer depends on how many stencils the part already has.",

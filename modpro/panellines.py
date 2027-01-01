@@ -13,6 +13,7 @@ its smooth normals, so lines stay on curved surfaces.
 """
 import math
 import bpy
+import numpy as np
 import bmesh
 import gpu
 from gpu_extras.batch import batch_for_shader
@@ -66,8 +67,9 @@ class ModProPanelLine(bpy.types.PropertyGroup):
     depth: FloatProperty(name="Depth", default=0.004, min=0.0001, soft_max=0.1, subtype='DISTANCE', update=_upd,
                          precision=4)
     profile: EnumProperty(name="Profile", items=PROFILES, default='U', update=_upd)
+    groove_on: BoolProperty(name="Groove", default=True, update=_upd, description="Cut the line into the part. Off: only its rivets")
     hatch: BoolProperty(name="Hatch", default=False, update=_upd,
-                        description="Closed line: a separate panel with a gap instead of a groove")
+                        description="Closed line: a deep, straight gap that sets a panel apart")
     hatch_depth: FloatProperty(name="Hatch Thickness", default=0.02, min=0.0005, soft_max=0.5, subtype='DISTANCE',
                                update=_upd, precision=4)
     rivets: BoolProperty(name="Rivets", default=False, update=_upd)
@@ -157,17 +159,31 @@ class Surface:
 
 
 def densify(surf, pts, closed, step):
-    """Points every `step` along the clicked points, each pressed onto the surface: [(pos, normal)]."""
+    """The clicked points pressed onto the surface: [(pos, normal)], with more in between only where the surface bends
+    away from the straight line (never closer than `step`). A straight line on a flat face stays two points."""
     if len(pts) < 2:
         return [surf.nearest(p) for p in pts]
-    segs = list(zip(pts, pts[1:])) + ([(pts[-1], pts[0])] if closed else [])
+    first = [(Vector(q), Vector(n)) for q, n in (surf.nearest(p) for p in pts)]
+    segs = list(zip(first, first[1:])) + ([(first[-1], first[0])] if closed else [])
+
+    def between(a, b, depth):
+        """The points strictly between a and b."""
+        ln = (b[0] - a[0]).length
+        if ln <= step * 1.5 or depth > 9:
+            return []
+        q, n = surf.nearest(a[0].lerp(b[0], 0.5))
+        m = (Vector(q), Vector(n))
+        bent = (m[0] - a[0].lerp(b[0], 0.5)).length > ln * 0.004 or a[1].angle(b[1], 0.0) > 0.12 or a[1].angle(m[1], 0.0) > 0.06
+        if not bent and depth >= 2:             # looked at the quarters too: nothing bends here
+            return []
+        left, right = between(a, m, depth + 1), between(m, b, depth + 1)
+        return left + [m] + right if bent or left or right else []
     out = []
     for a, b in segs:
-        n = max(1, math.ceil((b - a).length / max(step, 1e-6)))
-        for k in range(n):
-            out.append(surf.nearest(a.lerp(b, k / n)))
+        out.append(a)
+        out += between(a, b, 0)
     if not closed:
-        out.append(surf.nearest(pts[-1]))
+        out.append(first[-1])
     return out
 
 
@@ -181,7 +197,7 @@ def frames(samples, closed):
         else:
             a = samples[max(i - 1, 0)][0]
             b = samples[min(i + 1, n - 1)][0]
-        t = (b - a)
+        t = (b - p).normalized() + (p - a).normalized()         # halfway between both directions, whatever their lengths
         t = t - nm * t.dot(nm)
         t = t.normalized() if t.length > 1e-12 else nm.orthogonal().normalized()
         side = t.cross(nm).normalized()
@@ -190,28 +206,48 @@ def frames(samples, closed):
 
 
 # ------------------------------------------------------------------ geometry
-def profile_points(kind, w, d):
-    up = w * 1.5
+def profile_points(kind, w, d, segments=4):
+    """The groove's section: [(x, height)], from the left lip over the bottom to the right lip, closed above. The lips
+    are rounded a little: it is that edge that catches the light and draws the line."""
+    up = max(d, w) * 0.6
     h = w / 2
+    e = min(w * 0.18, d * 0.4)                          # the lips
+    lip = [(-h - e * 0.02, up), (-h - e * 0.02, e * 0.15), (-h + e * 0.30, -e * 0.30), (-h + e, -e)]
     if kind == 'V':
-        return [(-h, up), (-h, 0.0), (0.0, -d), (h, 0.0), (h, up)]
-    if kind == 'SQUARE':
-        return [(-h, up), (-h, -d), (h, -d), (h, up)]
-    ry = min(h, d)                       # round bottom: a half ellipse, as deep as asked
-    cy = -d + ry
-    pts = [(-h, up)]
-    for k in range(9):
-        a = math.pi + math.pi * k / 8
-        pts.append((h * math.cos(a), cy + ry * math.sin(a)))
-    pts.append((h, up))
-    return pts
+        half = lip + [(-w * 0.03, -d * 0.97)]
+        mid = [(0.0, -d)]
+    elif kind == 'SQUARE':
+        f = min(e, (d - e) * 0.5)
+        half = lip + [(-h + e, -d + f), (-h + e + f * 0.3, -d + f * 0.3), (-h + e + f, -d)]
+        mid = []
+    else:                                               # round bottom: half an ellipse
+        rx, ry = h - e, min(h - e, d - e)
+        half = lip + ([(-h + e, -d + ry)] if d - e - ry > d * 0.02 else [])
+        arc = [math.pi + math.pi * k / (segments * 2) for k in range(1, segments * 2)]
+        pts = [(rx * math.cos(a), -d + ry + ry * math.sin(a)) for a in arc]
+        return half + pts + [(-x, y) for x, y in reversed(half)]
+    return half + mid + [(-x, y) for x, y in reversed(half)]
 
 
 def sweep_mesh(bm, fr, prof, closed):
-    """A closed tube of `prof` (x along side, y along normal) along the frames."""
-    rings = []
-    for p, nm, _t, side in fr:
-        rings.append([bm.verts.new(p + side * x + nm * y) for x, y in prof])
+    """A closed tube of `prof` (x along side, y along normal) along the frames: mitred corners, rounded open ends."""
+    n = len(fr)
+    wide = max(x for x, _y in prof)
+    stations = []
+    for i, (p, nm, t, side) in enumerate(fr):
+        k = 1.0
+        if closed or 0 < i < n - 1:                     # a corner is as wide as the straight parts
+            go = fr[(i + 1) % n][0] - p
+            k = 1.0 / max(abs(go.normalized().dot(t)), 0.4) if go.length > 1e-12 else 1.0
+        stations.append((p, nm, side, k, 1.0))
+    if not closed and n > 1:
+        def end(f, way):
+            p, nm, t, side = f
+            return [(p + t * way * wide * s, nm, side, math.sqrt(max(1 - s * s, 0.0)) or 0.05, 1.0 - 0.9 * s * s * s)
+                    for s in (0.45, 0.8, 0.985)]
+        stations = end(fr[0], -1)[::-1] + stations + end(fr[-1], 1)
+    rings = [[bm.verts.new(p + side * x * k + nm * (y if y > 0 else y * deep)) for x, y in prof]
+             for p, nm, side, k, deep in stations]
     m = len(prof)
     count = len(rings) if closed else len(rings) - 1
     for i in range(count):
@@ -231,134 +267,79 @@ def sweep_mesh(bm, fr, prof, closed):
 
 
 def rivet_positions(surf, fr, closed, spacing, offset, sides):
-    """Rivet (pos, normal, tangent) along the line, `spacing` apart, `offset` to the side(s), on the surface."""
+    """Rivet (pos, normal, tangent): rows beside the line, every row spaced evenly along itself (closest to `spacing`)."""
     if len(fr) < 2:
         return []
-    pts = [f[0] for f in fr]
-    if closed:
-        pts = pts + [pts[0]]
-        fr = fr + [fr[0]]
-    acc = [0.0]
-    for i in range(1, len(pts)):
-        acc.append(acc[-1] + (pts[i] - pts[i - 1]).length)
-    L = acc[-1]
-    if L <= 0:
-        return []
-    count = max(1, int(L / spacing)) if closed else max(1, int(L / spacing) + 1)
-    first = 0.0 if closed else (L - (count - 1) * spacing) / 2
-    side_k = {'BOTH': (1, -1), 'LEFT': (-1,), 'RIGHT': (1,), 'NONE': (0,)}[sides]
-    out = []
-    j = 0
-    for c in range(count):
-        s = first + c * spacing
-        while j < len(acc) - 2 and acc[j + 1] < s:
-            j += 1
-        f = (s - acc[j]) / max(acc[j + 1] - acc[j], 1e-12)
-        p = pts[j].lerp(pts[j + 1], f)
-        nm = fr[j][1].lerp(fr[j + 1][1], f).normalized()
-        t = fr[j][2].lerp(fr[j + 1][2], f).normalized()
-        side = t.cross(nm).normalized()
-        for k in side_k:
-            q, qn = surf.nearest(p + side * offset * k)
-            out.append((q, qn, t))
-    return out
-
-
-def add_rivet(bm, p, nm, t, size, style):
-    r = size / 2
-    t = (t - nm * t.dot(nm)).normalized()
-    s = t.cross(nm)
-    basis = Matrix((s, t, nm)).transposed()
-    segs = 10
-    if style == 'DOME':
-        prof = [(r, -r * 0.15), (r, 0.0)] + [(r * math.cos(a), r * 0.6 * math.sin(a))
-                                             for a in (math.pi / 6, math.pi / 3)] + [(0.0, r * 0.6)]
-    elif style == 'FLAT':
-        prof = [(r, -r * 0.15), (r, r * 0.22), (r * 0.85, r * 0.3), (0.0, r * 0.3)]
-    else:
-        prof = [(r, -r * 0.1), (r, r * 0.05), (0.0, r * 0.05)]
-    rings = []
-    for rad, z in prof:
-        if rad < 1e-9:
-            rings.append([bm.verts.new(p + basis @ Vector((0, 0, z)))])
+    out, n = [], len(fr)
+    for way in {'BOTH': (1, -1), 'LEFT': (-1,), 'RIGHT': (1,), 'NONE': (0,)}[sides]:
+        row = []
+        for i, (p, nm, t, side) in enumerate(fr):
+            k = 1.0
+            if way and (closed or 0 < i < n - 1):       # the row keeps its distance round a corner
+                go = (fr[(i + 1) % n][0] - p)
+                k = 1.0 / max(abs(go.normalized().dot(t)), 0.4) if go.length > 1e-12 else 1.0
+            row.append((p + side * (offset * way * k), nm, t))
+        if way:                                         # inside a tight corner the row would turn back on itself
+            row = [f for i, f in enumerate(row) if (not closed and i in {0, n - 1}) or
+                   (row[(i + 1) % n][0] - row[i - 1][0]).dot(f[2]) > 0] or row
+        pts = row + [row[0]] if closed else row
+        acc = [0.0]
+        for f, g in zip(pts, pts[1:]):
+            acc.append(acc[-1] + (g[0] - f[0]).length)
+        if acc[-1] <= 1e-9:
             continue
-        rings.append([bm.verts.new(p + basis @ Vector((rad * math.cos(2 * math.pi * i / segs),
-                                                         rad * math.sin(2 * math.pi * i / segs), z)))
-                      for i in range(segs)])
-    for A, B in zip(rings, rings[1:]):
-        for i in range(segs):
-            j = (i + 1) % segs
-            try:
-                if len(B) == 1:
-                    bm.faces.new((A[i], A[j], B[0]))
-                else:
-                    bm.faces.new((A[i], A[j], B[j], B[i]))
-            except ValueError:
-                pass
-    try:
-        bm.faces.new(list(reversed(rings[0])))
-    except ValueError:
-        pass
-
-
-def offset_loop(fr, dist, centre):
-    """The closed loop moved by `dist` along the surface, towards the centre (positive) or away."""
-    out = []
-    for p, nm, t, side in fr:
-        inward = side if side.dot(centre - p) > 0 else -side
-        out.append((p + inward * dist, nm, t, side))
+        gaps = max(1, round(acc[-1] / spacing))
+        step, j = acc[-1] / gaps, 0
+        for c in range(gaps if closed else gaps + 1):
+            s = min(c * step, acc[-1])
+            while j < len(acc) - 2 and acc[j + 1] < s:
+                j += 1
+            f = (s - acc[j]) / max(acc[j + 1] - acc[j], 1e-12)
+            q, qn = surf.nearest(pts[j][0].lerp(pts[j + 1][0], f))
+            t = (pts[j + 1][0] - pts[j][0]).normalized()
+            out.append((Vector(q), Vector(qn).normalized(), t if t.length else pts[j][2]))
     return out
 
 
-def prism_mesh(bm, fr, up, down, surf=None, centre=None):
-    """A closed cutter from a loop on the surface: `up` out and `down` in. With `surf`, the top and bottom caps
-    follow the surface (two inner rings and a centre projected onto it) instead of being flat: on a curved part
-    a flat cap sinks below the surface in the middle (a 50° arc on a 33 cm cylinder sags 3 cm), which cut flat
-    patches into hatches (found in the robot-arm stress test)."""
-    n = len(fr)
-    if surf is None or centre is None or n < 3:
-        top = [bm.verts.new(p + nm * up) for p, nm, _t, _s in fr]
-        bot = [bm.verts.new(p - nm * down) for p, nm, _t, _s in fr]
-        for i in range(n):
-            j = (i + 1) % n
-            try:
-                bm.faces.new((top[i], top[j], bot[j], bot[i]))
-            except ValueError:
-                pass
-        for ring in (top, bot):
-            try:
-                bm.faces.new(ring)
-            except ValueError:
-                pass
-        return
-    rings_t, rings_b = [[]], [[]]
-    for p, nm, _t, _s in fr:
-        rings_t[0].append(bm.verts.new(p + nm * up))
-        rings_b[0].append(bm.verts.new(p - nm * down))
-    for t in (0.34, 0.67):
-        rt, rb = [], []
-        for p, _nm, _t, _s in fr:
-            q, qn = surf.nearest(p.lerp(centre, t))
-            rt.append(bm.verts.new(q + qn * up))
-            rb.append(bm.verts.new(q - qn * down))
-        rings_t.append(rt)
-        rings_b.append(rb)
-    c, cn = surf.nearest(centre)
-    ct, cb = bm.verts.new(c + cn * up), bm.verts.new(c - cn * down)
+RIVETS = {          # (radius, height) from the skirt below the surface to the top, for a radius of 1
+    'DOME': [(1.0, -0.15), (1.0, 0.04), (0.94, 0.16), (0.78, 0.34), (0.55, 0.48), (0.28, 0.57), (0.0, 0.60)],
+    'FLAT': [(1.0, -0.15), (1.0, 0.22), (0.95, 0.28), (0.86, 0.30), (0.0, 0.30)],
+    'FLUSH': [(1.0, -0.10), (1.0, 0.02), (0.96, 0.05), (0.0, 0.05)],
+}
 
-    def face(vs):
-        try:
-            bm.faces.new(vs)
-        except ValueError:
-            pass
-    for i in range(n):
-        j = (i + 1) % n
-        face((rings_t[0][i], rings_t[0][j], rings_b[0][j], rings_b[0][i]))
-        for rings in (rings_t, rings_b):
-            for k in range(len(rings) - 1):
-                face((rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]))
-        face((rings_t[-1][i], rings_t[-1][j], ct))
-        face((rings_b[-1][i], rings_b[-1][j], cb))
+
+def rivet_mesh(ob, places, size, style, sides=20):
+    """One rivet, laid out at every (position, normal, tangent)."""
+    prof = RIVETS[style]
+    ring = [(math.cos(math.tau * i / sides), math.sin(math.tau * i / sides)) for i in range(sides)]
+    one = [(x * r, y * r, z) for r, z in prof[:-1] for x, y in ring] + [(0.0, 0.0, prof[-1][1])]
+    faces = [(k * sides + i, k * sides + (i + 1) % sides, (k + 1) * sides + (i + 1) % sides, (k + 1) * sides + i)
+             for k in range(len(prof) - 2) for i in range(sides)]
+    tip = len(one) - 1
+    faces += [(tip - sides + i, tip - sides + (i + 1) % sides, tip) for i in range(sides)] + [tuple(reversed(range(sides)))]
+    one, n = np.array(one) * size / 2, len(places)
+    total = np.tile(np.array([len(f) for f in faces], np.int32), n)
+    flat = np.array([i for f in faces for i in f], np.int32)
+    co = np.empty((n, len(one), 3))
+    for i, (p, nm, t) in enumerate(places):
+        t = (t - nm * t.dot(nm)).normalized()
+        co[i] = one @ np.array((t, nm.cross(t), nm)) + np.array(p)
+    me = ob.data
+    me.clear_geometry()
+    if not n:
+        return
+    me.vertices.add(n * len(one))
+    me.vertices.foreach_set("co", co.astype(np.float32).ravel())
+    me.loops.add(len(flat) * n)
+    me.loops.foreach_set("vertex_index", (np.tile(flat, n) + np.repeat(np.arange(n, dtype=np.int32) * len(one), len(flat))).astype(np.int32))
+    me.polygons.add(len(total))
+    me.polygons.foreach_set("loop_start", np.concatenate(([0], np.cumsum(total)[:-1])).astype(np.int32))
+    me.update(calc_edges=True)
+    me.polygons.foreach_set("use_smooth", np.ones(len(total), bool))
+    if hasattr(me, "set_sharp_from_angle"):
+        me.set_sharp_from_angle(angle=0.7)
+    me.update()
+    ob.update_tag()
 
 
 def _write(obj, bm):
@@ -427,6 +408,34 @@ def control_points(curve):
     return [Vector(p.co[:3]) for p in sp.points] if sp.type == 'POLY' else [b.co.copy() for b in sp.bezier_points]
 
 
+_surfaces = {}      # part -> (what it looked like, its Surface): dragging a value does not read the part again
+_made = {}          # panel line -> the points and settings it was built with
+
+
+def surface_of(context, target):
+    from . import hs_tools as HS
+    me = target.data
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    cut = {m.name for m, _c, _o in HS.cut_mods(target)}
+    key = (len(me.polygons), hash(co.tobytes()), tuple((m.name, m.type, m.show_viewport) for m in target.modifiers if m.name not in cut))
+    got = _surfaces.get(target.name)
+    if got is None or got[0] != key or any(m.name not in cut and m.type not in {'NODES', 'WEIGHTED_NORMAL'} for m in target.modifiers):
+        from .patternfill import _surface
+        if len(_surfaces) > 8:
+            _surfaces.clear()
+        got = _surfaces[target.name] = (key, _surface(target, None, True))
+    return got[1]
+
+
+def state_of(curve):
+    s = curve.modpro_pline
+    return (tuple(tuple(round(x, 7) for x in p) for p in control_points(curve)),
+            tuple(getattr(s, k) for k in ("width", "depth", "profile", "hatch", "hatch_depth", "rivets", "rivet_size", "rivet_spacing",
+                                          "rivet_offset", "rivet_sides", "rivet_style", "step", "closed", "corner", "groove_on")),
+            s.target.name if s.target else "")
+
+
 def rebuild(context, curve):
     from . import hs_tools as HS
     s = curve.modpro_pline
@@ -438,60 +447,40 @@ def rebuild(context, curve):
         return
     if s.corner > 0:
         pts = round_corners(pts, s.corner, s.closed and len(pts) >= 3)
-    surf = Surface(context, target)
+    surf = surface_of(context, target)
     closed = s.closed and len(pts) >= 3
     samples = densify(surf, pts, closed, s.step)
     fr = frames(samples, closed)
     hatch = s.hatch and closed
-    # groove
-    if not hatch:
+    # the groove (a hatch is a panel with a deep, straight gap around it: it stays in the part)
+    from . import stencil as ST
+    if s.groove_on or hatch:
         if s.groove is None:
             s.groove = _helper(curve, "Panel Line Groove", target)
-            HS._add_boolean(target, s.groove, 'DIFFERENCE')
+            s.groove.hide_set(True)                     # the line itself stays to be picked, not its tube
+            if len(target.data.materials) and target.data.materials[0] is not None:
+                s.groove.data.materials.append(target.data.materials[0])
         bm = bmesh.new()
-        sweep_mesh(bm, fr, profile_points(s.profile, s.width, s.depth), closed)
+        deep = s.hatch_depth if hatch else s.depth
+        sweep_mesh(bm, fr, profile_points('SQUARE' if hatch else s.profile, s.width, deep), closed)
+        for f in bm.faces:
+            f.smooth = True
         _write(s.groove, bm)
-        HS.refresh_solver(target, s.groove)
+        if hasattr(s.groove.data, "set_sharp_from_angle"):
+            s.groove.data.set_sharp_from_angle(angle=0.9)
+        s.groove.data["mk_low"] = deep * 1.3
+        ST.set_modifier(target, s.groove, 'DIFFERENCE', 1, 0)
     elif s.groove is not None:
         _remove_cutter(target, s.groove)
         s.groove = None
-    # hatch
-    if hatch:
-        centre = sum((f[0] for f in fr), Vector()) / len(fr)
-        if s.hatch_outer is None:
-            s.hatch_outer = _helper(curve, "Hatch Cutter", target)
-            HS._add_boolean(target, s.hatch_outer, 'DIFFERENCE')
-        if s.hatch_inner is None:
-            s.hatch_inner = _helper(curve, "Hatch Cutter Inner", target)
-            s.hatch_inner.hide_set(True)
-        bm = bmesh.new()
-        prism_mesh(bm, fr, s.width * 2, s.hatch_depth, surf, centre)
-        _write(s.hatch_outer, bm)
-        HS.refresh_solver(target, s.hatch_outer)
-        bm = bmesh.new()
-        prism_mesh(bm, offset_loop(fr, s.width, centre), s.width * 2.5, s.hatch_depth * 1.05, surf, centre)
-        _write(s.hatch_inner, bm)
-        if s.hatch_piece is not None:
-            HS.refresh_solver(s.hatch_piece, s.hatch_inner)
-        if s.hatch_piece is None:
-            piece = HS._duplicate_part(context, target, "Hatch")
-            # the hatch is cut only by its inner cutter: drop the panel line cuts it copied
-            for m in list(piece.modifiers):
-                ob = getattr(m, "object", None)
-                if ob is not None and ob.get("modpro_pline_owner"):
-                    piece.modifiers.remove(m)
-            HS._add_boolean(piece, s.hatch_inner, 'INTERSECT')
-            piece["modpro_pline_owner"] = curve.name
-            s.hatch_piece = piece
-    else:
-        for attr in ("hatch_outer", "hatch_inner"):
-            o = getattr(s, attr)
-            if o is not None:
-                _remove_cutter(target, o)
-                setattr(s, attr, None)
-        if s.hatch_piece is not None:
-            bpy.data.objects.remove(s.hatch_piece)
-            s.hatch_piece = None
+    for attr in ("hatch_outer", "hatch_inner"):         # hatches made before 0.91 had cutters and a piece of their own
+        o = getattr(s, attr)
+        if o is not None:
+            _remove_cutter(target, o)
+            setattr(s, attr, None)
+    if s.hatch_piece is not None:
+        bpy.data.objects.remove(s.hatch_piece)
+        s.hatch_piece = None
     # rivets
     if s.rivets:
         if s.rivets_obj is None:
@@ -499,25 +488,19 @@ def rebuild(context, curve):
             for slot in target.material_slots[:1]:
                 if slot.material is not None:
                     s.rivets_obj.data.materials.append(slot.material)
-        off = s.rivet_offset if s.rivet_sides != 'NONE' else 0.0
-        if hatch:
-            off = s.rivet_offset
-            sides = 'LEFT' if s.rivet_sides == 'BOTH' else s.rivet_sides
-        else:
-            sides = s.rivet_sides
-        bm = bmesh.new()
-        centre = sum((f[0] for f in fr), Vector()) / len(fr)
-        for p, nm, t in rivet_positions(surf, fr, closed, s.rivet_spacing, off, sides if not hatch else 'BOTH'):
-            if hatch and (p - centre).length < (min((f[0] - centre).length for f in fr)) - 1e-9:
-                continue            # hatch: rivets go round the outside of the frame only
-            add_rivet(bm, p, nm, t, s.rivet_size, s.rivet_style)
-        for f in bm.faces:
-            f.smooth = True
-        _write(s.rivets_obj, bm)
+        sides = s.rivet_sides
+        if hatch and sides == 'BOTH':                   # a hatch is screwed down on its own side of the gap
+            centre = sum((f[0] for f in fr), Vector()) / len(fr)
+            p, _n, _t, side = min(fr, key=lambda f: (f[0] - centre).length)
+            sides = 'RIGHT' if side.dot(centre - p) > 0 else 'LEFT'
+        off = s.rivet_offset if sides != 'NONE' else 0.0
+        rivet_mesh(s.rivets_obj, rivet_positions(surf, fr, closed, s.rivet_spacing, off, sides), s.rivet_size, s.rivet_style)
     elif s.rivets_obj is not None:
         bpy.data.objects.remove(s.rivets_obj)
         s.rivets_obj = None
-    curve.data.splines[0].use_cyclic_u = closed
+    if curve.data.splines[0].use_cyclic_u != closed:            # setting it tells Blender the curve changed: only when it did
+        curve.data.splines[0].use_cyclic_u = closed
+    _made[curve.name] = state_of(curve)
 
 
 def _remove_cutter(target, cutter):
@@ -627,7 +610,8 @@ def _on_depsgraph(scene, depsgraph):
         elif isinstance(idb, bpy.types.Curve):
             for ob in bpy.data.objects:
                 if ob.data is idb.original and ob.type == 'CURVE' and ob.modpro_pline.target is not None:
-                    schedule(ob)
+                    if _made.get(ob.name) != state_of(ob):          # not the echo of our own rebuild
+                        schedule(ob)
 
 
 # ------------------------------------------------------------------ drawing tool
@@ -684,6 +668,7 @@ Backspace undoes a point, Enter or right click finishes, Esc cancels"""
         self.inv = self.mw.inverted()
         self.pts = []
         self.closed = self.hatch
+        self.only = self.rivets and not self.hatch          # Rivet Line: a row of rivets, no groove behind it
         self.width_k = 1.0
         _draw.update(pts=[], closed=self.closed, hover=None)
         if _draw["handle"] is None:
@@ -704,7 +689,7 @@ Backspace undoes a point, Enter or right click finishes, Esc cancels"""
 
     def _text(self, context, event):
         from .edgetools import hud, WHITE, GOLD, GREY, _redraw
-        kind = "HATCH" if (self.hatch and self.closed) else "PANEL LINE"
+        kind = "HATCH" if (self.hatch and self.closed) else "RIVET LINE" if self.only and self.rivets else "PANEL LINE"
         hud(event, [(kind, WHITE, 12),
                     (f"{len(self.pts)} points · {'closed' if self.closed else 'open'} · rivets "
                      f"{'on' if self.rivets else 'off'} · width ×{self.width_k:.2f}", GOLD, 11),
@@ -764,9 +749,12 @@ Backspace undoes a point, Enter or right click finishes, Esc cancels"""
             if len(self.pts) < 2:
                 return {'CANCELLED'}
             d = defaults_for(self.target)
+            only = self.only and self.rivets
+            row = dict(groove_on=False, rivet_sides=3, rivet_offset=0.0, rivet_size=d["rivet_size"] * 2 * self.width_k,
+                       rivet_spacing=d["rivet_spacing"] * 1.6) if only else {}
             curve = make_panel_line(context, self.target, self.pts, closed=self.closed and len(self.pts) >= 3,
                                     hatch=self.hatch, rivets=self.rivets,
-                                    width=d["width"] * self.width_k, depth=d["depth"] * self.width_k)
+                                    width=d["width"] * self.width_k, depth=d["depth"] * self.width_k, **row)
             for o in context.selected_objects:
                 o.select_set(False)
             curve.select_set(True)
@@ -854,6 +842,7 @@ def draw_settings(layout, obj):
     col = box.column(align=True)
     if s.closed:
         col.prop(s, "hatch", toggle=True)
+    col.prop(s, "groove_on", toggle=True)
     col.prop(s, "width")
     col.prop(s, "corner")
     if not (s.hatch and s.closed):
