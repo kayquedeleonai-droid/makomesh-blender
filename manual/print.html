@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-theme="light" class="print">
-<head><meta charset="utf-8"><title>Mako Mesh 0.91.1 · User Manual</title>
+<head><meta charset="utf-8"><title>Mako Mesh 0.92.0 · User Manual</title>
 <link rel="stylesheet" href="assets/manual.css">
 <style>
 html.print .cover{background:#0a0d13;color:#e8eef6;-webkit-print-color-adjust:exact;print-color-adjust:exact;
@@ -21,7 +21,7 @@ html.print .cover .cv-sign{color:#4fb3ff;font-size:13pt;font-weight:600;letter-s
   <div class="cv-rule"></div>
   <h1>User Manual</h1>
   <p class="cv-tag">Model faster. Edit anything.</p>
-  <p class="cv-meta">Version 0.91.1 · Blender 4.5.0+ · tested on Blender 5.3.1 · January 2027</p>
+  <p class="cv-meta">Version 0.92.0 · Blender 4.5.0+ · tested on Blender 5.3.1 · January 2027</p>
   <div class="cv-sign">Modeling faster.</div>
 </section>
 <section class="ptoc"><h2>Contents</h2><ol><li><a href="#p-index">Mako Mesh Manual</a></li><li><a href="#p-getting-started">Getting Started</a></li><li><a href="#p-create">Create</a></li><li><a href="#p-curves-deform">Curves &amp; Deform</a></li><li><a href="#p-cuts">Cuts</a></li><li><a href="#p-finish">Hard S: details &amp; bevels</a></li><li><a href="#p-smart-inset">Smart Inset</a></li><li><a href="#p-edit-mode">Edit Mode Tools</a></li><li><a href="#p-history">History</a></li><li><a href="#p-scatter">Scatter</a></li><li><a href="#p-retopo">Retopo</a></li><li><a href="#p-measure-pivot">Measure, Pivot &amp; Align</a></li><li><a href="#p-export-qc">Export &amp; Studio QC</a></li><li><a href="#p-bake-uv">Bake &amp; UV</a></li><li><a href="#p-workflow">Palette, Shortcuts, Profiles &amp; Favorites</a></li><li><a href="#p-preferences">Preferences</a></li><li><a href="#p-keymaps">Keymaps</a></li><li><a href="#p-more-modules">Display, Library &amp; Extra Modules</a></li><li><a href="#p-troubleshooting">Troubleshooting &amp; FAQ</a></li><li><a href="#p-changelog">Changelog</a></li><li><a href="#p-license">License &amp; Credits</a></li></ol></section>
@@ -860,6 +860,89 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 </div></article>
 <article class="pp" id="p-finish"><h1 class="ph">Hard S: details &amp; bevels</h1><p>Hard-surface tools live in the <strong>Hard S</strong> tab: <strong>Stencils</strong>, <strong>Surface</strong>, <strong>Panel lines</strong>, <strong>Sharpen</strong>, <strong>Bevel &amp; fillet</strong>, <strong>Creases</strong>, <strong>SubD</strong>, <strong>Shading</strong>, <strong>Add modifier</strong>, <strong>UV &amp; bake</strong> and <strong>Export</strong>; weld beads, decals and the studio light wait in <strong>Extras</strong>. Bevel itself (<span class="kc"><kbd>Ctrl</kbd><kbd>B</kbd></span>) is a History step in Edit Mode — see <a href="edit-mode.html">Edit Mode tools</a>.</p>
 <figure class="shot narrow"><a href="img/panel/tab_acabamento_all.png" class="zoom"><img alt="The Hard S tab, all tools shown." src="img/panel/tab_acabamento_all.png" loading="lazy"></a><figcaption>Hard S, expanded.</figcaption></figure>
+<h2 id="face-grid"><a class="anchor" href="#face-grid" aria-hidden="true">#</a>Face Grid</h2>
+<section class="tool" id="tool-face_grid" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.face_grid">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h17v17h-17Z M9.170 3.500v17 M3.500 9.170h17 M14.830 14.830v5.670 M14.830 14.830h5.670 M9.170 14.830h-5.670 M14.830 3.500v5.670 M12 12l3.200 -3.200 M9.170 14.830h5.660v-5.660h-5.660Z"/></svg></span><div class="tt"><h3 id="face-grid-x"><a class="anchor" href="#face-grid-x" aria-hidden="true">#</a>Face Grid</h3><p class="where">Hard S tab</p></div></header>
+<p class="what">Draw on a grid that lies on the face under the mouse: cells, lines with round corners, circles. Blue is solid, red is a hole in it. Then push the drawing in or pull it out. Live, and it can be opened again</p>
+<p>Point at a face: a grid lies on it. Draw, then take the drawing itself and push it in or pull it out.</p>
+<h4>Draw</h4>
+<ol>
+<li><span class="kc"><kbd>Tab</kbd></span> picks what you draw with: <strong>cells</strong> (drag over them), <strong>lines</strong> (click the corners, the first one closes the shape) or <strong>circles</strong> (drag from the middle).</li>
+<li>Shapes that touch become one. <strong>Blue</strong> is solid. <span class="kc"><kbd>X</kbd></span> changes to <strong>red</strong>: a red shape is a hole in the blue one.</li>
+<li>To round a corner of a line, keep the button down on it and drag. Or point at any corner and press <span class="kc"><kbd>C</kbd></span>: square, 45°, round. Away from the corners, <span class="kc"><kbd>C</kbd></span> changes all of them.</li>
+<li>Press the mouse on the blue drawing and drag: in cuts, out raises, past the back is a hole. Or type the depth and press <span class="kc"><kbd>Enter</kbd></span>; with a minus it goes out.</li>
+<li>The cut can still be changed: pull it again, type another number, add a red shape. Draw beside it to begin the next one, on the same grid.</li>
+</ol>
+<h4>Keys</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="kc"><kbd>Wheel</kbd></span></td>
+<td>More or fewer cells</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Shift</kbd><kbd>Wheel</kbd></span></td>
+<td>Turn the grid by 15°</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>F</kbd></span></td>
+<td>Along the edge under the mouse; again: back to automatic</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>G</kbd></span></td>
+<td>Whole cells from edge to edge, or a fixed size</td>
+</tr>
+<tr>
+<td>Number, <span class="kc"><kbd>Enter</kbd></span></td>
+<td>Before drawing: cells across, or their size. With a drawing: its depth</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd><kbd>Wheel</kbd></span></td>
+<td>Size of the corners</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>S</kbd></span></td>
+<td>Symmetry: left-right, up-down, both</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>T</kbd></span></td>
+<td>Through the part</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>N</kbd></span></td>
+<td>A part of its own instead of joined to this one</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Shift</kbd></span></td>
+<td>Square block; lines in 45° steps; fine depth</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd></span></td>
+<td>Snap to points of the face; depth in quarters of a cell</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>RMB</kbd></span></td>
+<td>One step back</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Enter</kbd></span> / <span class="kc"><kbd>Esc</kbd></span></td>
+<td>Done</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<figure class="shot"><a href="img/models/face_grid.png" class="zoom"><img alt="Draw in blue, holes in red, pull, done." src="img/models/face_grid.png" loading="lazy"></a><figcaption>A curved outline with two slots and a circle, pulled out of the face.</figcaption></figure>
+<section class="tool" id="tool-face_grid|edit=True" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.face_grid|edit=True">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg></span><div class="tt"><h3 id="modpro-face-grid-edit-true"><a class="anchor" href="#modpro-face-grid-edit-true" aria-hidden="true">#</a>modpro.face_grid|edit=True</h3><p class="where"></p></div></header>
+<p>Pick the <strong>Grid Cut</strong> in the History and run it: the drawing is in your hand again, with its shapes, holes and corners.</p>
+</section>
+<p>On a curved face the grid stays flat. For details that follow a curve, use <a href="#stencils">Stencils</a>.</p>
 <h2 id="stencils"><a class="anchor" href="#stencils" aria-hidden="true">#</a>Stencils</h2>
 <p>A stencil is a finished detail — a vent, a hatch, a triangle, a screw, a pipe in its channel — that you place on the part. It is a <strong>live cut</strong>: the part keeps its own topology, no loops run across it, and it follows flat faces, cylinders and spheres. Each one is a step of the <a href="history.html#cuts-and-stencils">History</a> with its own depth, bevel, size and colour.</p>
 <section class="tool" id="tool-stencil_library" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.stencil_library">
@@ -1140,6 +1223,11 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 </section>
 <h2 id="every-hard-s-tool"><a class="anchor" href="#every-hard-s-tool" aria-hidden="true">#</a>Every Hard S tool</h2>
 <div class="tgrid">
+<h4 class="tg-h">Face grid</h4>
+<ul class="tg">
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.face_grid"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h17v17h-17Z M9.170 3.500v17 M3.500 9.170h17 M14.830 14.830v5.670 M14.830 14.830h5.670 M9.170 14.830h-5.670 M14.830 3.500v5.670 M12 12l3.200 -3.200 M9.170 14.830h5.660v-5.660h-5.660Z"/></svg></span><div><b>Face Grid</b><span>Draw on a grid that lies on the face under the mouse: cells, lines with round corners, circles. Blue is solid, red is a hole in it. Then push the drawing in or pull it out. Live, and it can be opened again</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.face_grid"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.500 11V3.500h-17v17H11 M9.170 3.500v17 M3.500 9.170h17 M13.500 20.500l0.600 -2.900l5.100 -5.100l2.300 2.300l-5.100 5.100Z"/></svg></span><div><b>Edit Grid Drawing</b><span>Draw on a grid that lies on the face under the mouse: cells, lines with round corners, circles. Blue is solid, red is a hole in it. Then push the drawing in or pull it out. Live, and it can be opened again</span></div></li>
+</ul>
 <h4 class="tg-h">Stencils</h4>
 <ul class="tg">
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.stencil_library"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500"/></svg></span><div><b>Stencils</b><span>Place a detail on the part: pick it by its picture, then click where you want it, as many times as you like. Each one can sink in, stand up or be a hole</span></div></li>
@@ -3225,7 +3313,15 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 </section>
 
 <aside class="co co-note"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 11v5.5 M12 7.6v.1"/></svg><b>Where is it?</b></div><p><strong>Contact Us</strong> is in <em>Display › Help</em>, <strong>Send Feedback</strong> in the About card (click the <strong>MAKO Mesh</strong> wordmark), and both in the command palette (“feedback”).</p></aside></article>
-<article class="pp" id="p-changelog"><h1 class="ph">Changelog</h1><section class="rel" id="v0-91-1"><h2 id="0-91-1"><a class="anchor" href="#0-91-1" aria-hidden="true">#</a><span class="ver">0.91.1</span></h2><ul>
+<article class="pp" id="p-changelog"><h1 class="ph">Changelog</h1><section class="rel" id="v0-92-0"><h2 id="0-92-0"><a class="anchor" href="#0-92-0" aria-hidden="true">#</a><span class="ver">0.92.0</span></h2><ul>
+<li><strong>Face Grid</strong> (new, in Hard S): a grid lies on the face under the mouse, turned the way the face runs, with whole cells from edge to edge. Change the number of cells, turn it, line it up with an edge, or use a fixed size.</li>
+<li>Draw on it with <strong>cells, lines and circles</strong>. Touching shapes become one. Drag a corner of a line to round it, or point at any corner and press C.</li>
+<li><strong>Blue is solid, red is a hole.</strong> Put red shapes inside blue ones and they stay open.</li>
+<li><strong>Push and pull:</strong> grab the drawing and push it in to cut or pull it out to raise it. Past the back it goes through. Or type the depth.</li>
+<li>Symmetry, drawings that become a part of their own, and cuts at a border that leave no thin skin.</li>
+<li>Every drawing is one step of the History with its type, depth, corners, edge and tone. <strong>Edit Grid Drawing</strong> opens it again with all its shapes.</li>
+</ul></section>
+<section class="rel" id="v0-91-1"><h2 id="0-91-1"><a class="anchor" href="#0-91-1" aria-hidden="true">#</a><span class="ver">0.91.1</span></h2><ul>
 <li>Every value of stencils, patterns and panel lines checked one by one. <strong>Edge</strong> now works on Markings, and <strong>Hole Size</strong> only shows on patterns that use it.</li>
 <li>Changing the <strong>Tone</strong> no longer rebuilds the cut.</li>
 <li>On heavy patterns the final cut waits a little longer while you pause in the middle of a drag.</li>

@@ -25,6 +25,7 @@ from . import hsteps, drawcut, sharpen, chamfer, boolclean  # hard-surface: Draw
 from . import patternfill  # hard-surface: Pattern Fill (detail patterns as live cuts)
 from . import cutsteps  # cuts and stencils as History steps, a round edge per cut
 from . import detailstamp  # hard-surface: Detail Stamp (place one detail where you point)
+from . import facegrid  # hard-surface: Face Grid (draw on a grid on the face, push and pull)
 from . import stencillib  # hard-surface: Stencil Library (pictures of every stencil)
 from . import autodetail  # hard-surface: Tone, Edge Kit, Auto Panels
 from . import surfacegrip  # hard-surface: Surface Grip (knurling as a material)
@@ -40,7 +41,7 @@ modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods,
            palette, shortcuts_overlay, tour, favsets, profiles, histpreview,
            quadcage, topoguide,
            autoquads, patterns, bake, uvtools, autosave,
-           hsteps, drawcut, sharpen, chamfer, boolclean, patternfill, cutsteps, detailstamp, stencillib, autodetail, surfacegrip, blendunion, scatter,
+           hsteps, drawcut, sharpen, chamfer, boolclean, patternfill, cutsteps, detailstamp, facegrid, stencillib, autodetail, surfacegrip, blendunion, scatter,
            fieldquads, qdfill,
            feedback,
            modalkeys, bevelwidth, smartmenu, alignment,

@@ -633,7 +633,7 @@ def _new_tools(sec, seen=()):
         props = {}
         if isinstance(idn, str) and "|" in idn:             # the same tool with a set value: "modpro.tone|kind=DARK"
             idn, pr = idn.split("|", 1)
-            props = dict(kv.split("=", 1) for kv in pr.split(","))
+            props = {k: {"True": True, "False": False}.get(v, v) for k, v in (kv.split("=", 1) for kv in pr.split(","))}
         if cat2sec.get(sk, sk) != sec or not isinstance(idn, str) or "." not in idn or (idn in have and not props):
             continue
         if not props:

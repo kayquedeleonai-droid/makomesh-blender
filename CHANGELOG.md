@@ -2,6 +2,15 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.92.0
+
+- **Face Grid** (new, in Hard S): a grid lies on the face under the mouse, turned the way the face runs, with whole cells from edge to edge. Change the number of cells, turn it, line it up with an edge, or use a fixed size.
+- Draw on it with **cells, lines and circles**. Touching shapes become one. Drag a corner of a line to round it, or point at any corner and press C.
+- **Blue is solid, red is a hole.** Put red shapes inside blue ones and they stay open.
+- **Push and pull:** grab the drawing and push it in to cut or pull it out to raise it. Past the back it goes through. Or type the depth.
+- Symmetry, drawings that become a part of their own, and cuts at a border that leave no thin skin.
+- Every drawing is one step of the History with its type, depth, corners, edge and tone. **Edit Grid Drawing** opens it again with all its shapes.
+
 ## 0.91.1
 
 - Every value of stencils, patterns and panel lines checked one by one. **Edge** now works on Markings, and **Hole Size** only shows on patterns that use it.

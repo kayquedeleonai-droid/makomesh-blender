@@ -3,7 +3,7 @@
  "manifest": {
   "schema_version": "1.0.0",
   "id": "modpro",
-  "version": "0.91.0",
+  "version": "0.92.0",
   "name": "Mako Mesh",
   "tagline": "Hard-surface modeling with procedural parts and editable history",
   "maintainer": "Kayque Deleon <kayquedeleonai@gmail.com>",
@@ -2611,6 +2611,26 @@
        "icon_name": "auto_panels",
        "icon_path": "M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01",
        "desc": "Divide the selected faces into panels"
+      },
+      {
+       "text": "Face Grid",
+       "idname": "modpro.face_grid",
+       "props": {},
+       "icon": "face_grid",
+       "icon_name": "face_grid",
+       "icon_path": "M3.500 3.500h17v17h-17Z M9.170 3.500v17 M3.500 9.170h17 M14.830 14.830v5.670 M14.830 14.830h5.670 M9.170 14.830h-5.670 M14.830 3.500v5.670 M12 12l3.200 -3.200 M9.170 14.830h5.660v-5.660h-5.660Z",
+       "desc": "Draw on a grid on the face, then push or pull"
+      },
+      {
+       "text": "Edit Grid Drawing",
+       "idname": "modpro.face_grid",
+       "props": {
+        "edit": "True"
+       },
+       "icon": "face_grid_edit",
+       "icon_name": "face_grid_edit",
+       "icon_path": "M20.500 11V3.500h-17v17H11 M9.170 3.500v17 M3.500 9.170h17 M13.500 20.500l0.600 -2.900l5.100 -5.100l2.300 2.300l-5.100 5.100Z",
+       "desc": "Open a Grid Cut again"
       },
       {
        "text": "Stencils",
@@ -7238,6 +7258,26 @@
        "desc": "Divide the selected faces into panels"
       },
       {
+       "text": "Face Grid",
+       "idname": "modpro.face_grid",
+       "props": {},
+       "icon": "face_grid",
+       "icon_name": "face_grid",
+       "icon_path": "M3.500 3.500h17v17h-17Z M9.170 3.500v17 M3.500 9.170h17 M14.830 14.830v5.670 M14.830 14.830h5.670 M9.170 14.830h-5.670 M14.830 3.500v5.670 M12 12l3.200 -3.200 M9.170 14.830h5.660v-5.660h-5.660Z",
+       "desc": "Draw on a grid on the face, then push or pull"
+      },
+      {
+       "text": "Edit Grid Drawing",
+       "idname": "modpro.face_grid",
+       "props": {
+        "edit": "True"
+       },
+       "icon": "face_grid_edit",
+       "icon_name": "face_grid_edit",
+       "icon_path": "M20.500 11V3.500h-17v17H11 M9.170 3.500v17 M3.500 9.170h17 M13.500 20.500l0.600 -2.900l5.100 -5.100l2.300 2.300l-5.100 5.100Z",
+       "desc": "Open a Grid Cut again"
+      },
+      {
        "text": "Stencils",
        "idname": "modpro.stencil_library",
        "props": {},
@@ -10562,6 +10602,33 @@
   "acabamento": {
    "object": [
     [
+     "Face grid",
+     [
+      {
+       "text": "Face Grid",
+       "orig": "Face Grid",
+       "idname": "modpro.face_grid",
+       "props": {},
+       "icon": "face_grid",
+       "icon_name": "face_grid",
+       "icon_path": "M3.500 3.500h17v17h-17Z M9.170 3.500v17 M3.500 9.170h17 M14.830 14.830v5.670 M14.830 14.830h5.670 M9.170 14.830h-5.670 M14.830 3.500v5.670 M12 12l3.200 -3.200 M9.170 14.830h5.660v-5.660h-5.660Z",
+       "desc": "A grid on the face under the mouse. Draw with cells, curves or circles: blue is solid, red is a hole. Then push it in or pull it out"
+      },
+      {
+       "text": "Edit Grid Drawing",
+       "orig": "Edit Grid Drawing",
+       "idname": "modpro.face_grid",
+       "props": {
+        "edit": "True"
+       },
+       "icon": "face_grid_edit",
+       "icon_name": "face_grid_edit",
+       "icon_path": "M20.500 11V3.500h-17v17H11 M9.170 3.500v17 M3.500 9.170h17 M13.500 20.500l0.600 -2.900l5.100 -5.100l2.300 2.300l-5.100 5.100Z",
+       "desc": "Open the picked Grid Cut of the History again: change its shapes, holes, corners and depth"
+      }
+     ]
+    ],
+    [
      "Stencils",
      [
       {
@@ -11297,6 +11364,33 @@
     ]
    ],
    "edit": [
+    [
+     "Face grid",
+     [
+      {
+       "text": "Face Grid",
+       "orig": "Face Grid",
+       "idname": "modpro.face_grid",
+       "props": {},
+       "icon": "face_grid",
+       "icon_name": "face_grid",
+       "icon_path": "M3.500 3.500h17v17h-17Z M9.170 3.500v17 M3.500 9.170h17 M14.830 14.830v5.670 M14.830 14.830h5.670 M9.170 14.830h-5.670 M14.830 3.500v5.670 M12 12l3.200 -3.200 M9.170 14.830h5.660v-5.660h-5.660Z",
+       "desc": "A grid on the face under the mouse. Draw with cells, curves or circles: blue is solid, red is a hole. Then push it in or pull it out"
+      },
+      {
+       "text": "Edit Grid Drawing",
+       "orig": "Edit Grid Drawing",
+       "idname": "modpro.face_grid",
+       "props": {
+        "edit": "True"
+       },
+       "icon": "face_grid_edit",
+       "icon_name": "face_grid_edit",
+       "icon_path": "M20.500 11V3.500h-17v17H11 M9.170 3.500v17 M3.500 9.170h17 M13.500 20.500l0.600 -2.900l5.100 -5.100l2.300 2.300l-5.100 5.100Z",
+       "desc": "Open the picked Grid Cut of the History again: change its shapes, holes, corners and depth"
+      }
+     ]
+    ],
     [
      "Stencils",
      [
@@ -16377,6 +16471,10 @@
    "label": "Extrude",
    "desc": "Extrude what's selected: faces out from the surface, edges and vertices straight up (Z).\nThe select mode decides: in Edge mode the edges are extruded, in Vertex mode the vertices"
   },
+  "modpro.face_grid": {
+   "label": "Face Grid",
+   "desc": "Draw on a grid that lies on the face under the mouse: cells, lines with round corners, circles. Blue is solid, red is a\nhole in it. Then push the drawing in or pull it out. Live, and it can be opened again"
+  },
   "modpro.face_to_face": {
    "label": "Face to Face",
    "desc": "Snap a part onto another, face to face. Object Mode (select both parts): click a face on the part to move,\nthen a face on the target. Edit Mode with both parts: select a face on each (target = active) and run it"
@@ -17931,6 +18029,20 @@
    "modpro.auto_panels",
    "auto_panels",
    "Divide the selected faces into panels"
+  ],
+  [
+   "acabamento",
+   "Face Grid",
+   "modpro.face_grid",
+   "face_grid",
+   "Draw on a grid on the face, then push or pull"
+  ],
+  [
+   "acabamento",
+   "Edit Grid Drawing",
+   "modpro.face_grid|edit=True",
+   "face_grid_edit",
+   "Open a Grid Cut again"
   ],
   [
    "acabamento",

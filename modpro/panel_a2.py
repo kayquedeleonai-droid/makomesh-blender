@@ -3669,14 +3669,14 @@ def _hist_rows(o):
         if not tag and st.op == 'MOVE':
             tag = p._move_kind(st)
         if not tag and st.op in history.CUT_OPS:
-            tag = "in mesh" if st.cut_in else ("stencil" if st.op == 'STENCIL' else "live cut")
+            tag = "in mesh" if st.cut_in else ({"STENCIL": "stencil", "GRID": "grid"}.get(st.op, "live cut"))
         rows.append((i, st.name, GO.ICONS.get(st.op, "proc"), st.enabled, locked, st.broken, tag))
     for m in p._hist_mods(o):
         rows.append((("m", m.name), m.name, p.MOD_ICONS.get(m.type, "proc"), m.show_viewport, False, False, "live"))
     return rows
 
 
-HIST_HUE = {'CUT': "ff6b57", 'STENCIL': "4ade80"}        # a step's kind by its color: cuts red, stencils green, mesh steps blue
+HIST_HUE = {'CUT': "ff6b57", 'STENCIL': "4ade80", 'GRID': "3d7bff"}        # a step's kind by its color: cuts red, stencils green, mesh steps blue
 HROW_A2 = 26            # a History row
 HTOOL = 24              # the History toolbar's buttons (icon buttons 24 x 24)
 CONFIRM_S = 5.0         # seconds "Delete History" waits for its confirming second click

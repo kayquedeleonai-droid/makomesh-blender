@@ -16,6 +16,8 @@ NEW_TOOLS = [
     ("acabamento", "Dark Tone", "modpro.tone|kind=DARK", "tone_dark", "Near-black paint"),
     ("acabamento", "Edge Kit", "modpro.edge_kit", "edge_kit", "Details along the selected edges"),
     ("acabamento", "Auto Panels", "modpro.auto_panels", "auto_panels", "Divide the selected faces into panels"),
+    ("acabamento", "Face Grid", "modpro.face_grid", "face_grid", "Draw on a grid on the face, then push or pull"),
+    ("acabamento", "Edit Grid Drawing", "modpro.face_grid|edit=True", "face_grid_edit", "Open a Grid Cut again"),
     ("acabamento", "Stencils", "modpro.stencil_library", "stencil_lib", "Details to place on the part, by picture"),
     ("acabamento", "Surface Grip", "modpro.surface_grip", "surface_grip",
      "Knurling, weaves, metal finishes or panel lines as a material: fine relief with no geometry"),
@@ -302,6 +304,10 @@ TIPS = {
                                               "is in view. The cuts stay live"),
     "modpro.cuts_in_edit": ("Cuts in Edit", "Live cuts show in Edit Mode too, so you see what they remove while you "
                             "model. Turn it off when a heavy part gets slow to edit"),
+    "modpro.face_grid": ("Face Grid", "A grid on the face under the mouse. Draw with cells, curves or circles: blue is solid, red is "
+                         "a hole. Then push it in or pull it out"),
+    "modpro.face_grid|edit=True": ("Edit Grid Drawing", "Open the picked Grid Cut of the History again: change its shapes, holes, corners "
+                                   "and depth"),
     "modpro.stencil_library": ("Stencils", "212 details by picture: panels, triangles, screws, tubes, vents, wear. Click one, "
                                "then click on the part. Sunk, raised or a hole"),
     "modpro.round_cut": ("Round Cut", "Round the edges a cut leaves, live: drag = radius, wheel = smoothness. The picked cut, or "
@@ -751,6 +757,7 @@ LAYOUT = {
                           "modpro.section|action=REMOVE"]),
     ],
     "acabamento": [
+        ("Face grid", ["modpro.face_grid@face_grid", "modpro.face_grid@face_grid_edit"]),
         ("Stencils", ["modpro.stencil_library", "modpro.pattern_fill", "modpro.edge_kit", "modpro.auto_panels"]),
         ("Surface", ["modpro.surface_grip", "modpro.tone|kind=LIGHT", "modpro.tone|kind=MID", "modpro.tone|kind=DARK"]),
         ("Panel lines", ["modpro.panel_line_draw@panel_line", "modpro.panel_line_draw@panel_rivets",
@@ -847,7 +854,7 @@ PINNED = {
     "cortes": ["modpro.draw_cutter", "modpro.instant_cut", "modpro.add_cutter@cut_box", "modpro.add_cutter@cut_cyl",
                "modpro.boolean_cleanup", "modpro.quad_cage", "modpro.edge_cutter", "modpro.apply_cutters",
                "modpro.round_cut", "modpro.cuts_into_mesh", "modpro.toggle_cutters|everything=False"],
-    "acabamento": ["modpro.stencil_library", "modpro.pattern_fill", "modpro.panel_line_draw@panel_line", "modpro.sharpen",
+    "acabamento": ["modpro.face_grid@face_grid", "modpro.stencil_library", "modpro.pattern_fill", "modpro.panel_line_draw@panel_line", "modpro.sharpen",
                    "modpro.variable_bevel", "modpro.vertex_bevel", "modpro.to_fillet", "modpro.to_chamfer",
                    "modpro.sharpen_step", "modpro.unchamfer", "modpro.clean_bevel",
                    "modpro.support_loops", "modpro.auto_seams_uv", "modpro.sharpen_clear"],
@@ -911,7 +918,7 @@ GLYPHS = {
     "modpro.crease_set_new|source=HARD": "mark_crease", "modpro.draw_cutter_repeat": "repeat_cut",
     "modpro.pattern_fill": "pattern_fill",
     "modpro.toggle_cutters|everything=True": "cutters_all", "modpro.cuts_in_edit": "cuts_edit",
-    "modpro.stencil_library": "stencil_lib", "modpro.surface_grip": "surface_grip", "modpro.detail_stamp": "detail_stamp", "modpro.round_cut": "round_cut",
+    "modpro.face_grid": "face_grid", "modpro.face_grid|edit=True": "face_grid_edit", "modpro.stencil_library": "stencil_lib", "modpro.surface_grip": "surface_grip", "modpro.detail_stamp": "detail_stamp", "modpro.round_cut": "round_cut",
     "modpro.cuts_into_mesh": "cuts_mesh", "modpro.edge_kit": "edge_kit", "modpro.auto_panels": "auto_panels",
     "modpro.tone|kind=LIGHT": "tone_light", "modpro.tone|kind=MID": "tone_mid", "modpro.tone|kind=DARK": "tone_dark",
     "modpro.bevel_width": "bevel_width", "modpro.strip_width": "strip_width", "modpro.smart_menu": "smart_menu",

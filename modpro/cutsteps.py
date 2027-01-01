@@ -30,7 +30,7 @@ CID = "modpro_cid"
 IN = "modpro_in_mesh"
 ROUND_ATTR = "mk_round"
 TMP = "Mako_cut_tmp"
-OPS = ('CUT', 'STENCIL')
+OPS = ('CUT', 'STENCIL', 'GRID')
 BASE_MAX = 400000            # vertices: heavier parts keep their cuts as plain modifiers (no copy of the mesh is made)
 
 
@@ -247,6 +247,18 @@ def _remake(st, draft=False):
                 c[DRAFT] = True
             elif c.get(DRAFT):
                 del c[DRAFT]
+    elif st.op == 'GRID':
+        from . import facegrid as FG
+        from .autodetail import paint_cutter
+        if c.get("modpro_tone", 'PART') != st.cut_tone:
+            paint_cutter(obj, c, st.cut_tone)
+        d = FG.unpack(c)
+        every, corners = [st.grid_corner, st.grid_csize], d["corners"]
+        if every[0] != d["every"][0]:                   # a style for all of them: the single ones follow
+            corners = {}
+        elif d["every"][1] > 0:
+            corners = {k: [v[0], v[1] * every[1] / d["every"][1]] for k, v in corners.items()}
+        FG.remake(obj, c, depth=st.cut_depth, mode=st.cut_mode, edge=st.cut_edge, lip=st.cut_bevel, every=every, corners=corners)
     else:
         set_round(obj, c, st.cut_round, st.cut_segments, st.cut_profile)
     if st.cut_in:
@@ -284,6 +296,10 @@ hsteps.fields({
         ('RECESS', "Sunk", "Pressed into the surface, with a floor"), ('RELIEF', "Raised", "Stands up from the surface")]),
     "cut_edge": EnumProperty(name="Edge", default='ROUND', update=_upd_cut, description="How the rim looks", items=[
         ('ROUND', "Round", "A soft, rounded rim"), ('CHAMFER', "Flat", "A flat bevel: crisp, machined"), ('SHARP', "Sharp", "A hard edge")]),
+    "grid_corner": EnumProperty(name="Corners", default='SHARP', update=_upd_cut, description="The corners of the drawing", items=[
+        ('SHARP', "Square", "Square corners"), ('FLAT', "45°", "Cut at an angle"), ('ROUND', "Round", "Rounded")]),
+    "grid_csize": FloatProperty(name="Corner Size", default=0.01, min=0.0, subtype='DISTANCE', precision=4, step=1, update=_upd_cut,
+                                description="How much of every corner is cut or rounded"),
     "cut_fill": FloatProperty(name="Hole Size", default=0.6, min=0.05, max=0.98, subtype='FACTOR', update=_upd_cut,
                               description="How much of its cell each shape fills"),
     "cut_count": IntProperty(name="Across", default=0, min=0, max=100, soft_max=30, update=_upd_cut,
@@ -422,6 +438,8 @@ def place_mods(obj):
 def _title(c):
     from . import patternfill as PF
     got = PF.stored(c)
+    if c.get("mako_grid"):
+        return "Grid Cut"
     if c.name.startswith(("Edge Kit", "Auto Panels")):
         return c.name.split(".")[0]
     if got:
@@ -464,7 +482,13 @@ def _fill(obj, st, m, c):
     from . import detailshapes as DS
     from . import patternfill as PF
     got = PF.stored(c)
-    if got:
+    if c.get("mako_grid"):
+        from . import facegrid as FG
+        d = FG.unpack(c)
+        st.op = 'GRID'
+        st.cut_mode, st.cut_depth, st.cut_edge, st.cut_bevel = d["mode"], d["depth"], d["edge"], d["lip"]
+        st.grid_corner, st.grid_csize, st.cut_tone = d["every"][0], d["every"][1], c.get("modpro_tone", 'PART')
+    elif got:
         p, r = got
         st.op = 'STENCIL'
         st.cut_size = r.get("stamp", 0.0) or 1.0
@@ -518,7 +542,7 @@ def sync(obj):
             if owned:
                 bm.free()
         for m, c in new:
-            st = H._new_step(h, 'STENCIL' if _is_stencil(c) else 'CUT', _title(c))
+            st = H._new_step(h, 'GRID' if c.get("mako_grid") else 'STENCIL' if _is_stencil(c) else 'CUT', _title(c))
             st.cut_id = cid_of(c)
             _fill(obj, st, m, c)
         H.settle_cuts(h)
@@ -816,6 +840,10 @@ hsteps.kind('STENCIL', _run, "Stencil", "detail_stamp",
             (("cut_mode", "Type"), ("cut_depth", "Depth"), ("cut_edge", "Edge"), ("cut_bevel", "Bevel"), ("cut_size", "Size"),
              ("cut_fill", "Hole Size"), ("cut_count", "Across"), ("cut_tone", "Tone"), ("cut_in", "In Mesh")), mods=_mods)
 G.SHOWN['STENCIL'] = _shown
+hsteps.kind('GRID', _run, "Grid Cut", "face_grid",
+            (("cut_mode", "Type"), ("cut_depth", "Depth"), ("grid_corner", "Corners"), ("grid_csize", "Corner Size"), ("cut_edge", "Edge"),
+             ("cut_bevel", "Bevel"), ("cut_tone", "Tone"), ("cut_in", "In Mesh")), mods=_mods)
+G.SHOWN['GRID'] = lambda st, f: st.grid_corner != 'SHARP' if f == "grid_csize" else _shown(st, f)
 
 _HOOKS = (("save_pre", flush), ("undo_post", _finish_light), ("redo_post", _finish_light), ("load_post", _finish_light))
 _classes = (MODPRO_OT_round_cut, MODPRO_OT_cuts_into_mesh)

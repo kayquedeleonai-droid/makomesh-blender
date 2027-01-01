@@ -32,7 +32,7 @@ from . import history as H
 from . import geomops as G
 
 LOCAL_FIELDS = {"vb_uid"}          # per-part ids: never copied as a value, never shared
-NOT_COPIED = {'MOVE', 'CHECKPOINT', 'CUT', 'STENCIL'}  # hand edits and cuts belong to their part
+NOT_COPIED = {'MOVE', 'CHECKPOINT', 'CUT', 'STENCIL', 'GRID'}  # hand edits and cuts belong to their part
 ROLL_MS = 120.0                    # a rebuild slower than this: drag with the rollback
 
 

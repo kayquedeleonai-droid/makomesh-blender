@@ -314,6 +314,13 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.92.0": ("Face Grid: draw on the face, push it in or pull it out", [
+        "A grid lies on the face under the mouse, turned the way the face runs, with whole cells from edge to edge.",
+        "Draw with cells, lines and circles. Drag a corner to round it; C cuts or rounds the corners you point at.",
+        "Blue is solid, red is a hole in it: X changes the colour.",
+        "Grab the drawing and push it in or pull it out; past the back it is a hole. Type a number for an exact depth.",
+        "Every drawing is a step of the History, and Edit Grid Drawing opens it again.",
+    ]),
     "0.91.1": ("Stencil values checked one by one", [
         "Edge works on Markings too; Hole Size only shows where it does something.",
         "Changing the Tone no longer rebuilds the cut.",

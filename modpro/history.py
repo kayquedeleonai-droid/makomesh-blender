@@ -730,7 +730,7 @@ stats = {"hit": 0, "miss": 0, "steps_run": 0, "resumed_at": -1}
 PURE_OPS = {'MOVE', 'CHECKPOINT', 'EXTRUDE', 'INSET', 'SMART_INSET', 'BEVEL', 'PANEL_LINE', 'CIRCLE', 'HOLE',
             'FLATTEN', 'STRAIGHTEN', 'RELAX', 'SUBDIVIDE', 'MERGE', 'BRIDGE', 'GRID_FILL', 'FILL', 'DISSOLVE',
             'QUADS', 'MARK', 'SYMMETRIZE', 'CLEANUP', 'SUPPORT', 'CIRCULARIZE', 'SPIN', 'BEND', 'SMOOTH_SUB',
-            'EDGE_FLOW', 'MM_WIDTH', 'MM_FILLET', 'MM_CHAMFER', 'MM_UNCHAMFER', 'BLEND_UNION', 'CUT', 'STENCIL'}
+            'EDGE_FLOW', 'MM_WIDTH', 'MM_FILLET', 'MM_CHAMFER', 'MM_UNCHAMFER', 'BLEND_UNION', 'CUT', 'STENCIL', 'GRID'}
 
 
 class _Snap:
@@ -1609,7 +1609,7 @@ def _drop_new_history(obj, started):
     clear_cache(obj)
 
 
-CUT_OPS = {'CUT', 'STENCIL'}          # cutsteps.py
+CUT_OPS = {'CUT', 'STENCIL', 'GRID'}          # cutsteps.py
 
 
 def settle_cuts(h):
@@ -2206,7 +2206,7 @@ class MODPRO_OT_hist(bpy.types.Operator):
             if not others:
                 self.report({'WARNING'}, "Select the other parts too (the one with the step last)")
                 return {'CANCELLED'}
-            if h.steps[i].op in {'CHECKPOINT', 'MOVE', 'CUT', 'STENCIL'}:
+            if h.steps[i].op in {'CHECKPOINT', 'MOVE', 'CUT', 'STENCIL', 'GRID'}:
                 self.report({'WARNING'}, "Manual edits and cuts belong to their part: they can't be copied")
                 return {'CANCELLED'}
             ok, bad = copy_to(obj, i, others)

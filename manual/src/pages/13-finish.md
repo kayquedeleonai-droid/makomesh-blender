@@ -10,6 +10,44 @@ Hard-surface tools live in the **Hard S** tab: **Stencils**, **Surface**, **Pane
 
 ![The Hard S tab, all tools shown.](img/panel/tab_acabamento_all.png "Hard S, expanded."){.narrow}
 
+## Face Grid
+
+:::tool modpro.face_grid
+Point at a face: a grid lies on it. Draw, then take the drawing itself and push it in or pull it out.
+
+#### Draw
+1. [[Tab]] picks what you draw with: **cells** (drag over them), **lines** (click the corners, the first one closes the shape) or **circles** (drag from the middle).
+2. Shapes that touch become one. **Blue** is solid. [[X]] changes to **red**: a red shape is a hole in the blue one.
+3. To round a corner of a line, keep the button down on it and drag. Or point at any corner and press [[C]]: square, 45°, round. Away from the corners, [[C]] changes all of them.
+4. Press the mouse on the blue drawing and drag: in cuts, out raises, past the back is a hole. Or type the depth and press [[Enter]]; with a minus it goes out.
+5. The cut can still be changed: pull it again, type another number, add a red shape. Draw beside it to begin the next one, on the same grid.
+
+#### Keys
+| Key | What it does |
+|---|---|
+| [[Wheel]] | More or fewer cells |
+| [[Shift+Wheel]] | Turn the grid by 15° |
+| [[F]] | Along the edge under the mouse; again: back to automatic |
+| [[G]] | Whole cells from edge to edge, or a fixed size |
+| Number, [[Enter]] | Before drawing: cells across, or their size. With a drawing: its depth |
+| [[Ctrl+Wheel]] | Size of the corners |
+| [[S]] | Symmetry: left-right, up-down, both |
+| [[T]] | Through the part |
+| [[N]] | A part of its own instead of joined to this one |
+| [[Shift]] | Square block; lines in 45° steps; fine depth |
+| [[Ctrl]] | Snap to points of the face; depth in quarters of a cell |
+| [[RMB]] | One step back |
+| [[Enter]] / [[Esc]] | Done |
+:::
+
+![Draw in blue, holes in red, pull, done.](img/models/face_grid.png "A curved outline with two slots and a circle, pulled out of the face.")
+
+:::tool modpro.face_grid|edit=True
+Pick the **Grid Cut** in the History and run it: the drawing is in your hand again, with its shapes, holes and corners.
+:::
+
+On a curved face the grid stays flat. For details that follow a curve, use [Stencils](#stencils).
+
 ## Stencils
 
 A stencil is a finished detail — a vent, a hatch, a triangle, a screw, a pipe in its channel — that you place on the part. It is a **live cut**: the part keeps its own topology, no loops run across it, and it follows flat faces, cylinders and spheres. Each one is a step of the [History](history.html#cuts-and-stencils) with its own depth, bevel, size and colour.
