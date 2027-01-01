@@ -96,6 +96,29 @@ class Wrap:
         return got
 
 
+    def many(self, xy, exact=True):
+        """(points, normals) as arrays for an (n, 2) array. exact: pressed onto the surface, else read off the grid."""
+        import numpy as np
+        if getattr(self, "table", None) is None:
+            t = np.empty((2 * self.nx + 1, 2 * self.ny + 1, 6))
+            for (i, j), (p, n) in self.grid.items():
+                t[i + self.nx, j + self.ny] = (*p, *n)
+            self.table = t
+        fx = np.clip(xy[:, 0] / self.step, -self.nx, self.nx - 1e-9)
+        fy = np.clip(xy[:, 1] / self.step, -self.ny, self.ny - 1e-9)
+        i, j = np.floor(fx).astype(int), np.floor(fy).astype(int)
+        a, b = (fx - i)[:, None], (fy - j)[:, None]
+        i, j, t = i + self.nx, j + self.ny, self.table
+        r = t[i, j] * (1 - a) * (1 - b) + t[i + 1, j] * a * (1 - b) + t[i, j + 1] * (1 - a) * b + t[i + 1, j + 1] * a * b
+        co, no = r[:, :3], r[:, 3:]
+        no = no / np.maximum(np.linalg.norm(no, axis=1), 1e-12)[:, None]
+        if exact:
+            _u, first, back = np.unique(np.round(xy / (self.step * 1e-6)), axis=0, return_index=True, return_inverse=True)
+            near = getattr(self.surf, "point", None) or (lambda p: self.surf.nearest(p)[0])
+            co = np.array([near(Vector(p))[:] for p in co[first].tolist()])[back.reshape(-1)]
+        return co, no
+
+
 class Flat:
     def __init__(self, c, n, u):
         self.c0, self.n0, self.u0 = Vector(c), Vector(n), Vector(u)
@@ -104,6 +127,11 @@ class Flat:
 
     def at(self, x, y):
         return self.c0 + self.u0 * x + self.v0 * y, self.n0
+
+    def many(self, xy, exact=True):
+        import numpy as np
+        co = np.array(self.c0) + xy[:, :1] * np.array(self.u0) + xy[:, 1:] * np.array(self.v0)
+        return co, np.broadcast_to(np.array(self.n0), co.shape)
 
 
 # ---------------------------------------------------------------- profiles: [(height, growth)] from top to bottom
@@ -151,15 +179,15 @@ def solid_profile(lo, hi, prof, w, edge, seg=6):
 
 # ---------------------------------------------------------------- mesher
 class Mesher:
-    def __init__(self):
-        self.co, self.faces, self.part, self.deep = [], [], [], []
+    """Points are kept as (x, y, height) over the ground and laid on it all at once, in mesh()."""
 
-    def _row(self, ground, pts, h):
-        i0 = len(self.co)
-        for p in pts:
-            q, n = ground.at(p.x, p.y)
-            self.co.append(q + n * h)
-        return list(range(i0, len(self.co)))
+    def __init__(self):
+        self.src, self.faces, self.part, self.deep = [], [], [], []
+
+    def _row(self, _ground, pts, h):
+        i0 = len(self.src)
+        self.src += [(p.x, p.y, h) for p in pts]
+        return list(range(i0, len(self.src)))
 
     def _face(self, f, part, deep):
         self.faces.append(f)
@@ -235,10 +263,11 @@ class Mesher:
         self._cap(ground, ring[0], rows[0][1], rows[0][0], True, part, False, inner[0], holes[0][1])
         self._cap(ground, ring[-1], rows[-1][1], rows[-1][0], False, part, False, inner[-1], holes[-1][1])
 
-    def mesh(self, name, sharp=0.56):
+    def mesh(self, name, ground, sharp=0.56, exact=True):
         import numpy as np
         me = bpy.data.meshes.new(name)
-        me.from_pydata(self.co, [], self.faces)
+        src = np.array(self.src, float)
+        me.from_pydata(lay(src, ground, exact).tolist(), [], self.faces)
         for key, vals in ((PART, self.part), (DEEP, self.deep)):
             a = me.attributes.new(key, 'INT', 'FACE')
             a.data.foreach_set("value", np.array(vals, np.int32))
@@ -247,6 +276,38 @@ class Mesher:
         if hasattr(me, "set_sharp_from_angle"):
             me.set_sharp_from_angle(angle=sharp)
         return me
+
+
+def lay(src, ground, exact=True):
+    """Points (x, y, height) on a ground."""
+    co, no = ground.many(src[:, :2], exact)
+    return co + no * src[:, 2:]
+
+
+def thin_out(rings, tol):
+    """The indices worth keeping of rings that share their numbering: what lies within tol of a straight line goes."""
+    n = len(rings[0])
+    ptss = [[(p.x, p.y) for p in r] for r in rings]
+
+    def near(a, b):
+        for r in ptss:
+            (ax, ay), (bx, by) = r[a], r[b % n]
+            dx, dy = bx - ax, by - ay
+            ln = math.hypot(dx, dy)
+            for k in range(a + 1, b):
+                x, y = r[k][0] - ax, r[k][1] - ay
+                t = (x * dx + y * dy) / ln / ln if ln > 1e-12 else 0.0
+                if ln < 1e-12 or not -1e-6 <= t <= 1.000001 or abs(dx * y - dy * x) > tol * ln:
+                    return False
+        return True
+    keep, i = [], 0
+    while i < n:
+        keep.append(i)
+        j = i + 1
+        while j < n and near(i, j + 1):
+            j += 1
+        i = j
+    return keep if len(keep) >= 3 else list(range(n))
 
 
 def _split(ring, cuts):

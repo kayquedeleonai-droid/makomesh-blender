@@ -272,7 +272,7 @@ def live_all_reset():
 
 
 def _live_all_on(scene):
-    return getattr(scene, "modpro_live_all", True) and getattr(scene, "modpro_live", None) is not None
+    return getattr(scene, "modpro_live_all", False) and getattr(scene, "modpro_live", None) is not None
 
 
 def _edit_objects(context, live):

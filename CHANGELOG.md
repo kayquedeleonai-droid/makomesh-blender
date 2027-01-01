@@ -2,6 +2,13 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.90.0
+
+- **Detail Stamp is much faster.** While you move, the stencil is a light version; it becomes the final one when the mouse rests or when you click. Only the area around the mouse is cut, so the speed no longer depends on how many stencils the part already has.
+- **Lighter stencils**: about half the faces on average, with the same smooth look. The whole part recalculates faster too.
+- Moving a stencil and pressing Esc leaves it exactly where it was.
+- Fixed: the message after a pattern said "shapes" for a single one.
+
 ## 0.89.0
 
 - **Stencils**: 212 details you place on the part, 125 of them new: triangles, armor panels, tech symbols, screws and bolts, pipes and hoses, connectors, hinges and pistons, vents, and wear. They are smooth, real geometry, and they sit on flat faces, cylinders and spheres.

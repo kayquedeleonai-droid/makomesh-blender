@@ -37,6 +37,8 @@ Opens the pictures of every stencil, one family at a time: grids, vents, sci-fi,
 | [[Backspace]] | Take the last one back |
 | [[Enter]] / [[Esc]] | Done |
 
+While you move, you see a light version of the stencil; it turns into the final one when the mouse rests or when you click.
+
 To move one later, turn on **Cutters**, select it and run **Detail Stamp** again: it is under your mouse, with its settings.
 :::
 

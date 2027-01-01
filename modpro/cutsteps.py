@@ -326,7 +326,7 @@ def _fill(obj, st, m, c):
 def sync(obj):
     """Every cut of the part has its step, every cut step its cut, in an order that holds. True when something changed."""
     from . import history as H
-    if obj is None or obj.type != 'MESH' or H.not_editable(obj) or obj.data.users > 1:
+    if obj is None or obj.type != 'MESH' or obj.get("modpro_preview") or H.not_editable(obj) or obj.data.users > 1:
         return False
     h = obj.modpro_hist
     mine = cuts(obj)
@@ -484,7 +484,7 @@ def _on_depsgraph(scene, depsgraph=None):
     dg = depsgraph or bpy.context.evaluated_depsgraph_get()
     for u in dg.updates:
         o = getattr(u.id, "original", None)
-        if not isinstance(o, bpy.types.Object) or o.type != 'MESH' or o.name == TMP:
+        if not isinstance(o, bpy.types.Object) or o.type != 'MESH' or o.name == TMP or o.get("modpro_preview"):
             continue
         if o.get(HS.CUTTER_TAG) is not None:
             if o.parent is not None and o.get(IN):

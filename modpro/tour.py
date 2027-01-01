@@ -314,6 +314,11 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.90.0": ("Stencils that follow the mouse", [
+        "Detail Stamp moves a light version of the stencil; it turns into the final one when the mouse rests or you click.",
+        "The speed no longer depends on how many stencils the part already has.",
+        "Stencils have about half the faces, with the same smooth look.",
+    ]),
     "0.89.0": ("Stencils: 212 details for hard surface", [
         "Stencil Library: triangles, panels, symbols, screws, pipes, connectors, pistons, vents and wear, with pictures.",
         "Detail Stamp cuts live under the mouse: hold S for the depth, hold B for the bevel. Flat, cylinder or sphere.",

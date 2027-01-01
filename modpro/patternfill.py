@@ -184,8 +184,9 @@ def _region_wrap(reg, surf, u, v, n, c, us, vs):
     return wr, lambda q: on(wr.at(q.x, q.y)[0]), reach
 
 
-def build_mesh(reg, params, surface=None, wrap=None):
-    """(mesh, number of shapes) or (None, why). surface: lay the shapes on it; wrap: a ready ST.Wrap (Detail Stamp)."""
+def build_mesh(reg, params, surface=None, wrap=None, draft=False):
+    """(mesh, number of shapes) or (None, why). surface: lay the shapes on it; wrap: a ready ST.Wrap (Detail Stamp);
+    draft: a light version to drag around."""
     p = resolve(params)
     c, n, u = Vector(reg["c"]), Vector(reg["n"]), Vector(reg["u"])
     u = Matrix.Rotation(p["rotation"], 3, n) @ u
@@ -227,20 +228,46 @@ def build_mesh(reg, params, surface=None, wrap=None):
         margin = 0.0
         depth = p["depth"] if p["depth"] > 0 else pitch * (0.08 if p["mode"] == 'RELIEF' else DS.DEPTH.get(cat[2], 0.06))
         spots = [(Vector(q[:2]), q[2], i) for i, q in enumerate(reg["spots"])]
-    DS.DETAIL = 2 if len(spots) <= 12 and "panels" not in reg else 1           # few shapes are looked at from close by
+    DS.DETAIL = 2 if len(spots) <= 12 and "panels" not in reg and not draft else 1           # few shapes are looked at from close by
     try:
-        return _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay)
+        return _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay, draft)
     finally:
         DS.DETAIL = 1
 
 
-def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay):
+_thin = {}
+LAST = {}           # the points of the mesh made last, as (x, y, height): the stamp slides them over a curve
+
+
+def _light(key, variants, tol):
+    """The same pieces without the points that nobody can see (tol in cells)."""
+    if key not in _thin:
+        if len(_thin) > 400:
+            _thin.clear()
+        _thin[key] = [[ST.thin_out([w[0](0.0)] + ([w[2](0.0)] if len(w) > 2 and w[2] is not None else []), tol) for w in v]
+                      for v in variants]
+
+    def pick(ring, ids):
+        def get(g):
+            r = ring(g)
+            return [r[i] for i in ids]
+        return get
+    out = []
+    for v, idv in zip(variants, _thin[key]):
+        out.append([(pick(w[0], ids), w[1], *((pick(w[2], ids) if w[2] is not None else None,) if len(w) > 2 else ()), *w[3:])
+                    for w, ids in zip(v, idv)])
+    return out
+
+
+def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay, draft=False):
     if "panels" in reg:
         from .autodetail import panel_pieces
         one, thin, wall = panel_pieces(reg["panels"])
         variants = [one]
     else:
-        variants, thin, wall = build_shape(p["pattern"], p["gap"], p["width"], p["corner"])
+        how = (p["pattern"], p["gap"], p["width"], p["corner"])
+        variants, thin, wall = build_shape(*how)
+        variants = _light((*how, DS.DETAIL, draft), variants, 1.2e-3 if draft else 2e-4)
     if len(spots) * max(map(len, variants)) > MAX_CELLS:
         return None, f"{len(spots) * max(map(len, variants))} shapes is too many: lower Across"
     boxes = [(t, min(a.x for a in t), max(a.x for a in t), min(a.y for a in t), max(a.y for a in t)) for t in flat]
@@ -254,7 +281,8 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
     eps = pitch * 0.05
     hi, lo = (ground.sag(), 0.0) if curved else (reg["hi"], reg["lo"])
     relief, through = p["mode"] == 'RELIEF', p["mode"] == 'THROUGH'
-    seg = 6 if DS.DETAIL > 1 else 4
+    seg = 2 if draft else 4
+    tall = 3 if draft else 6 if DS.DETAIL > 1 else 4          # pipes and domes: their rounding is the shape itself
     lip = 0.0 if p["edge"] == 'SHARP' else min(p["edge_size"] * min(0.05, wall * 0.45), wall * 0.48)        # in cells
     d_ = depth / pitch
 
@@ -276,7 +304,7 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
         k, isl, o = piece[1], len(piece) > 2 and piece[2] is not None, piece[3] if len(piece) > 3 else {}
         if o.get("add"):
             return ST.solid_profile(o["from"] * d_, o["to"] * d_ + o.get("h", 0.0), o.get("prof", 'FLAT'), o.get("w", thin),
-                                    max(lip, 0.006), seg), False
+                                    max(lip, 0.006), seg if o.get("prof", 'FLAT') == 'FLAT' else tall), False
         if relief:
             return ST.solid_profile(-0.05 + (lo - hi) / pitch * (not curved), hi / pitch * (not curved) + k * d_, 'FLAT', thin,
                                     lip, seg) if lip else [(hi / pitch * (not curved) + k * d_, 0.0), (-0.05 + (lo - hi) / pitch * (not curved), 0.0)], False
@@ -322,7 +350,8 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
             made += 1
     if not made:
         return None, "No whole shape fits in the selected faces: raise Across or lower Margin"
-    out = me.mesh("Pattern")
+    out = me.mesh("Pattern", ground, exact=not draft)
+    LAST.update(src=me.src, top=hi + eps if curved and not relief else None)
     out["mk_ops"] = (cuts, adds)
     out["mk_depth"] = depth
     return out, made
@@ -344,12 +373,12 @@ def _surface(obj, reg, conform):
             m.show_viewport = True
 
 
-def apply_pattern(target, reg, params, cutter=None, matrix=None, wrap=None, check=True):
+def apply_pattern(target, reg, params, cutter=None, matrix=None, wrap=None, check=True, draft=False):
     """Make (or remake) the live cutter. (cutter, message); cutter None when nothing could be made. matrix: the cutter's
     own place on the part (Detail Stamp: the region is given around its origin)."""
     p = resolve(params)
     try:
-        me, info = build_mesh(reg, p, _surface(target, reg, p["conform"]) if wrap is None and matrix is None else None, wrap)
+        me, info = build_mesh(reg, p, _surface(target, reg, p["conform"]) if wrap is None and matrix is None else None, wrap, draft)
     except (ZeroDivisionError, ValueError):       # a shape closed up at extreme settings
         return None, "these settings close the shape: lower Spacing"
     if me is None:
@@ -380,7 +409,7 @@ def apply_pattern(target, reg, params, cutter=None, matrix=None, wrap=None, chec
         if fresh:
             _discard(target, cutter)
             return None, "these settings break the part: lower Spacing, or pick another Edge"
-        info = f"{info}, but the cut left open edges"
+        return cutter, f"{label}: {info} shape{'s' if info != 1 else ''}, but the cut left open edges"
     return cutter, f"{label}: {info} shape{'s' if info != 1 else ''}"
 
 

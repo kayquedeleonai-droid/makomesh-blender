@@ -3159,7 +3159,7 @@
        "icon": "quads",
        "icon_name": "quads",
        "icon_path": "M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5",
-       "desc": "One click from a dense sculpt / scan / AI mesh (millions of triangles) to clean quads: face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"
+       "desc": "One click from a dense sculpt or scan (millions of triangles) to clean quads: face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"
       },
       {
        "text": "Patch Patterns",
@@ -7793,7 +7793,7 @@
        "icon": "quads",
        "icon_name": "quads",
        "icon_path": "M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5",
-       "desc": "One click from a dense sculpt / scan / AI mesh (millions of triangles) to clean quads: face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"
+       "desc": "One click from a dense sculpt or scan (millions of triangles) to clean quads: face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"
       },
       {
        "text": "Patch Patterns",
@@ -13491,7 +13491,7 @@
        "icon": "quads",
        "icon_name": "auto_quads",
        "icon_path": "M3 8.5h11.5V20H3Z M3 14.25h11.5 M8.75 8.5V20 M18.5 2.5v6 M15.5 5.5h6",
-       "desc": "One click from a dense sculpt, scan or AI mesh to clean quads: face count, hard edges, symmetry"
+       "desc": "One click from a dense sculpt or scan to clean quads: face count, hard edges, symmetry"
       },
       {
        "text": "Smart Retopo",
@@ -13673,7 +13673,7 @@
        "icon": "quads",
        "icon_name": "auto_quads",
        "icon_path": "M3 8.5h11.5V20H3Z M3 14.25h11.5 M8.75 8.5V20 M18.5 2.5v6 M15.5 5.5h6",
-       "desc": "One click from a dense sculpt, scan or AI mesh to clean quads: face count, hard edges, symmetry"
+       "desc": "One click from a dense sculpt or scan to clean quads: face count, hard edges, symmetry"
       },
       {
        "text": "Smart Retopo",
@@ -18234,7 +18234,7 @@
    "Auto Quads",
    "modpro.auto_quads",
    "quads",
-   "One click from a dense sculpt / scan / AI mesh (millions of triangles) to clean quads: face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"
+   "One click from a dense sculpt or scan (millions of triangles) to clean quads: face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends"
   ],
   [
    "retopo",
