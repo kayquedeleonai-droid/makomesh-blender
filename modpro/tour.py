@@ -314,6 +314,11 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.94.0": ("Parts with many cuts are much lighter", [
+        "Moving or turning a part no longer makes its cuts again: it is instant, however many there are.",
+        "Stencils that do not touch each other are cut in one go: editing a full part takes about a third of the time.",
+        "Nothing to switch on. It settles by itself when you stop for a moment, and every cut stays editable.",
+    ]),
     "0.93.1": ("Cuts that touch no longer erase the part", [
         "A cut that fails is made again with a safer method by itself: parts and sheets stay whole.",
         "Flat caps with a rounded rim get the full grid and the round one.",

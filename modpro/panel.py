@@ -3333,7 +3333,7 @@ MOD_ICONS = {'BEVEL': "mod_bevel", 'ARRAY': "mod_array", 'BOOLEAN': "mod_boolean
              'MULTIRES': "mod_subsurf"}
 
 
-_INTERNAL = {"MP Stencil Normals", "MP Shade Capture", "MP Shade Restore"}        # shading helpers, not work of the user
+_INTERNAL = {"MP Stencil Normals", "MP Cuts", "MP Shade Capture", "MP Shade Restore"}        # shading helpers, not work of the user
 
 
 def _hist_mods(o):
@@ -3853,6 +3853,8 @@ def _hist_mod_action(context, key, what):
         if context.mode != 'OBJECT':
             toast("Bake a modifier in Object Mode")
             return
+        from . import cutpass
+        cutpass.loosen(o)
         with context.temp_override(object=o, active_object=o):
             bpy.ops.object.modifier_apply(modifier=name)
         hud.selected_mod.pop(o.name, None)

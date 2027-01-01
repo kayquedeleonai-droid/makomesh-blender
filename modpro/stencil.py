@@ -355,7 +355,7 @@ def inside(ring, q):
 
 
 # ---------------------------------------------------------------- the live modifier
-def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=0.0):
+def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=0.0, key=PART, add_from=None):
     """cuts / adds: how many operands cut and how many are added (face attribute mk_part: 0.. cuts, then adds)."""
     from . import hs_tools as HS
     g = HS._seam_group(cutter, operation)          # part, cutter, mirrored parts and the seam mark: as every cut
@@ -368,7 +368,7 @@ def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=0.0):
     src = next(x for x in n if x.bl_idname == 'GeometryNodeFlipFaces').outputs[0]
     attr = n.new('GeometryNodeInputNamedAttribute')
     attr.data_type = 'INT'
-    attr.inputs["Name"].default_value = PART
+    attr.inputs["Name"].default_value = key
 
     def operand(k):
         eq = n.new('FunctionNodeCompare')
@@ -407,7 +407,7 @@ def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=0.0):
         L(gi, both.inputs[0])
         L(both.outputs[0], weld.inputs["Geometry"])
         L(weld.outputs[0], to)
-    if cuts + adds > 1:
+    if cuts + adds > 1 or add_from is not None:
         sock = first.inputs[1]
         for ln in [ln for ln in sock.links if ln.from_node.bl_idname == 'GeometryNodeFlipFaces']:
             g.links.remove(ln)
@@ -465,7 +465,7 @@ def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=0.0):
         u.operation, u.solver = 'UNION', solver
         L(out, u.inputs[1])
         for k in range(cuts, cuts + adds):
-            L(operand(k), u.inputs[1])
+            L(operand(k if add_from is None else add_from + k - cuts), u.inputs[1])
         out = safe(u)
     if open_:
         for key in (DEEP, SLAB):
@@ -482,12 +482,14 @@ def node_group(cutter, operation, cuts, adds, solver='MANIFOLD', open_=0.0):
             out = dl.outputs[0]
     L(out, store.inputs["Geometry"])
     last = store.outputs[0]
-    for key in (PART, DEEP, SLAB):
+    for key in (PART, DEEP, SLAB, "mk_slot"):
         rm = n.new('GeometryNodeRemoveAttribute')
         rm.inputs["Name"].default_value = key
         L(last, rm.inputs["Geometry"])
         last = rm.outputs[0]
+    last.node.name = "Cut Out"
     L(last, next(x for x in n if x.bl_idname == 'NodeGroupOutput').inputs[0])
+    g["mk_ops"] = (cuts, adds)
     return g
 
 
@@ -543,7 +545,10 @@ def set_modifier(target, cutter, operation, cuts, adds, solver='MANIFOLD'):
         HS.ensure_clean_shading(target)
         tidy_normals(target)
     else:
-        old, m.node_group = m.node_group, g
+        from . import cutpass
+        old = m.node_group
+        cutpass.keep_mode(target, m, old, g)
+        m.node_group = g
         if old is not None and old.users == 0:
             bpy.data.node_groups.remove(old)
     HS.set_boolean_flags(m, target, None)

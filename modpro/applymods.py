@@ -74,6 +74,8 @@ def apply_upto(context, obj, name=None, apply_hidden_target=True):
     notes = []
     if not prepare(context, obj, notes):
         return [], [], notes
+    from . import cutpass
+    cutpass.loosen(obj)
     mods = list(obj.modifiers)
     if name is not None:
         idx = next((i for i, m in enumerate(mods) if m.name == name), None)

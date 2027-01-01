@@ -290,7 +290,10 @@ def seam_info(m):
     boo = m.node_group.nodes.get("Boolean")
     if info is None or boo is None:
         return None
-    return info.inputs["Object"].default_value, boo.operation
+    c = info.inputs["Object"].default_value
+    if c is not None and c.get("mk_twin"):              # a settled cut reads a stand-in (cutpass.py): the cutter itself is noted
+        c = m.node_group.get("mk_cutter")
+    return c, boo.operation
 
 
 def cut_mods(target):
@@ -307,7 +310,7 @@ def cut_mods(target):
 
 
 def _seam_group(cutter, operation):
-    g = bpy.data.node_groups.new(f"Mako Seam {cutter.name}", 'GeometryNodeTree')
+    g = bpy.data.node_groups.new(f"Mako Seam {cutter.name if cutter else ''}", 'GeometryNodeTree')
     g["modpro_seam"] = True
     g.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
     g.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
@@ -339,6 +342,8 @@ def _seam_group(cutter, operation):
     flip = n.new('GeometryNodeFlipFaces')
     L(info.outputs["Transform"], det.inputs[0])
     L(det.outputs[0], neg.inputs[0])
+    flip.name = "Placed"
+    neg.name = "Mirrored"
     L(info.outputs["Geometry"], flip.inputs["Mesh"])
     L(neg.outputs[0], flip.inputs["Selection"])
     if operation == 'DIFFERENCE':
@@ -400,7 +405,8 @@ def to_node_cut(target, m, cutter):
 def _place_cut(target, m):
     """Cuts go first in the stack, in the order they were made (before the Seam Bevel and the rest)."""
     idx = list(target.modifiers).index(m)
-    cuts = {x for x, _c, _o in cut_mods(target)} | {x for x in target.modifiers if is_round(x)}
+    cuts = {x for x, _c, _o in cut_mods(target)} | {x for x in target.modifiers if is_round(x) or
+                                                    x.type == 'NODES' and x.node_group is not None and x.node_group.get("mk_pass")}
     first = next((k for k, mm in enumerate(target.modifiers) if mm not in cuts and mm.name != SHADE_CAP), idx)
     if first < idx:
         target.modifiers.move(idx, first)
@@ -1358,6 +1364,8 @@ class MODPRO_OT_apply_cutters(bpy.types.Operator):
         if seam is not None:
             names.append(seam.name)
         groups = [m.node_group for m, _c in cuts if m.type == 'NODES']
+        from . import cutpass
+        cutpass.loosen(target)
         applied = 0
         if apply_block(context, target, names):
             names, applied = [], len(names)

@@ -2,6 +2,14 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.94.0
+
+- **Parts with many cuts are much lighter.** Moving, turning or scaling a part no longer makes its cuts again, so it is instant however many there are.
+- Stencils that do not touch each other are now cut in one go. On a part with twelve detailed stencils an edit takes about a third of the time.
+- There is nothing to switch on: it settles by itself when you stop for a moment. Every cut keeps its own step, cutter and values.
+- Turning a part no longer changes the result of a cut by a rounding error (a large hole could get a wall inside).
+- A raised stencil on a sheet no longer gets a small hole when another cut comes after it.
+
 ## 0.93.1
 
 - Copies around a middle that touch or overlap are cut cleanly. Before, some counts erased the part.

@@ -71,6 +71,8 @@ def round_of(obj, m):
 # ---------------------------------------------------------------- a round rim for one cut
 def set_round(obj, cutter, width, segments=6, profile=0.5):
     """Round the edge one cut leaves on the part (0: back to a hard edge). Only that cut's rim: every cut has its own."""
+    from . import cutpass
+    cutpass.loosen(obj)
     m = next((m for m, c in cuts(obj) if c is cutter), None)
     if m is None:
         return False
@@ -349,6 +351,8 @@ def cut_bm(bm, obj, m, bev=None):
         ob.matrix_world = obj.matrix_world
         n = ob.modifiers.new("Cut", m.type)
         if m.type == 'NODES':
+            from . import cutpass
+            cutpass.alone(m)
             n.node_group = m.node_group
         else:
             for k in ("object", "operation", "solver", "use_self", "use_hole_tolerant", "double_threshold", "material_mode"):
