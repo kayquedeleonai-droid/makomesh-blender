@@ -42,6 +42,17 @@ def build_shape(key, *settings):
     return make(key, *settings)
 
 
+_gapped = {}
+
+
+def uses_gap(key):
+    """Does the Spacing / Hole Size change this shape at all? (Fixed parts, like a screw head, ignore it.)"""
+    if key not in _gapped:
+        a, b = ([[tuple(round(x, 5) for q in w[0](0.0) for x in q) for w in v] for v in build_shape(key, g)[0]] for g in (0.3, 0.6))
+        _gapped[key] = a != b
+    return _gapped[key]
+
+
 def pattern_items(self, context):
     """The catalog with a small picture of each shape."""
     from .icons import icon

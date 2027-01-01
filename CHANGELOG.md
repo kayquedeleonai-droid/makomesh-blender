@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.91.1
+
+- Every value of stencils, patterns and panel lines checked one by one. **Edge** now works on Markings, and **Hole Size** only shows on patterns that use it.
+- Changing the **Tone** no longer rebuilds the cut.
+- On heavy patterns the final cut waits a little longer while you pause in the middle of a drag.
+
 ## 0.91.0
 
 - **Stencils is one tool now.** Detail Stamp and the Stencil Library are together: a window with every picture by family, click one and place it.

@@ -110,11 +110,11 @@ def _quiet(fn):
 
 # A dragged slider sends a change for every pixel. The value is kept at once and the cut follows from a timer: a light
 # one with the newest values while they change, the final one when they rest (or when the drag ends: flush).
-REST = 0.3                  # seconds without a change before the final cut
+REST = 0.3                  # seconds without a change before the final cut (longer for cuts that take long)
 DRAFT = "mk_draft"          # on a cutter: it is a light one, the final one is still to be made
 LIVE = None                 # tests: True / False instead of "not in background"
 _due = {}                   # (part, cut id) -> [when it changed last, light cut made for this change?]
-_cost = [0.0]
+_cost = [0.0, 0.0]          # seconds the last light and the last final cut took
 
 
 def _upd_cut(self, context):
@@ -147,7 +147,7 @@ def _follow():
     wait = None
     for key, st in _pending():
         t, drawn = _due[key]
-        rest = time.perf_counter() - t > REST
+        rest = time.perf_counter() - t > REST + min(_cost[1] * 1.5, 2.0)
         if drawn and not rest:
             wait = 0.03
             continue
@@ -160,6 +160,7 @@ def _follow():
             rest = True
         _cost[0] = time.perf_counter() - t0
         if rest:
+            _cost[1] = _cost[0]
             _due.pop(key, None)
         elif key in _due:
             _due[key][1] = True
@@ -226,6 +227,16 @@ def _remake(st, draft=False):
         if c.get("modpro_tone", 'PART') != st.cut_tone:
             paint_cutter(obj, c, st.cut_tone)
         s = stencil_params(st)
+        have = PF.resolve(p)
+        same = all((abs(have[k] - v) < 1e-7 if isinstance(v, float) else have[k] == v) for k, v in s.items()) and \
+            abs(r.get("stamp", st.cut_size) - st.cut_size) < 1e-9
+        if same and not draft and not c.get(DRAFT):      # only the tone changed, or nothing did
+            obj.update_tag()
+            from . import hud
+            hud.tag_redraw()
+            return
+        if same and draft:
+            return
         if "stamp" in r:
             s.pop("across", None)
             got = DT.rebuild(obj, c, st.cut_size, check=not draft, draft=draft, **s)
@@ -442,6 +453,8 @@ def _shown(st, field):
         from . import patternfill as PF
         got = PF.stored(step_cut(st)[1]) if step_cut(st)[1] is not None else None
         single = bool(got and "stamp" in got[1])
+        if field == "cut_fill" and got and not PF.uses_gap(got[0]["pattern"]):
+            return False
         return single if field == "cut_size" else not single and (st.cut_count > 0 or field == "cut_fill" and "panels" not in (got[1] if got else {}))
     return True
 
@@ -458,7 +471,7 @@ def _fill(obj, st, m, c):
         pitch = r.get("stamp")
         auto = PF.auto_depth(p["pattern"], PF.resolve(p)["mode"], pitch, True) if pitch else float(c.data.get("mk_depth", 0.01))
         st.cut_depth = p["depth"] if p["depth"] > 0 else auto
-        st.cut_bevel = 0.0 if p["edge"] == 'SHARP' else p["edge_size"]
+        st.cut_bevel = max(p["edge_size"], 0.05)         # also for a sharp edge: picking Round later shows something
         _fill_more(st, p, r)
         st.cut_tone = c.get("modpro_tone", 'PART')
     else:

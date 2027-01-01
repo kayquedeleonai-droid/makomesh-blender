@@ -314,6 +314,10 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.91.1": ("Stencil values checked one by one", [
+        "Edge works on Markings too; Hole Size only shows where it does something.",
+        "Changing the Tone no longer rebuilds the cut.",
+    ]),
     "0.91.0": ("Stencils: one window, sunk, raised or a hole", [
         "Stencils: click a picture, then click on the part. Detail Stamp and the library are one tool.",
         "Sunk, Raised or Hole for every shape, and a Round, Flat or Sharp edge. Press I to invert while placing.",
