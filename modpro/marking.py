@@ -1296,7 +1296,7 @@ class ModProPreferences(bpy.types.AddonPreferences):
         ('MAYA', "1 / 2 / 3", "Replaces Blender's 1/2/3 (vertex/edge/face mode and collections). "
                                           "The right-click ring still switches modes"),
         ('ALT', "Alt+1 / 2 / 3", "Keeps Blender's 1/2/3"),
-        ('OFF', "Off", "Only the buttons in the Finish section"),
+        ('OFF', "Off", "Only the buttons in the Hard S section"),
     ])
 
     prefs_tab: EnumProperty(name="Tab", default='GENERAL', items=[

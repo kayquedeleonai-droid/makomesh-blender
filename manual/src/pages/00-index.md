@@ -21,14 +21,14 @@ Mako Mesh puts a compact panel inside the 3D view and turns your Edit Mode actio
 
 ## Tools by tab
 
-The panel has two rows of tabs: **Create · Edit · Curves · Cuts · Finish · Retopo**, then **Measure · Scatter · Deform · Display · Library · Align**. Every tab is one click away. Each page below covers one area, with every tool's keys, options and tips.
+The panel has two rows of tabs: **Create · Edit · Hard S · Cuts · Curves · Retopo**, then **Measure · Scatter · Deform · Display · Library · Align**. Every tab is one click away. Each page below covers one area, with every tool's keys, options and tips.
 
 | Area | What you do there |
 |---|---|
 | [Create](create.html) | Primitives that stay editable, parts (bolts, nuts, rivets, vents, slots, springs), drawn shapes, splines, SDF blends |
 | [Curves & Deform](curves-deform.html) | Lathe, loft, sweeps, cables, pipes; bend, taper, twist, conform, radial array |
 | [Cuts](cuts.html) | Draw Cutter, Repeat Cut, Instant Cut, live cutters, Boolean Cleanup, Blend Union, Quad Cage, panel lines, section view |
-| [Bevels & Finish](finish.html) | Sharpen, Variable Bevel, Bevel Width, Strip Width, To Fillet / To Chamfer / Remove Chamfer, support loops, creases, shading |
+| [Hard S: details & bevels](finish.html) | Detail Stamp, Pattern Fill, Surface Grip, Panel Line, Sharpen, Variable Bevel, Bevel Width, Strip Width, To Fillet / To Chamfer / Remove Chamfer, support loops, creases, shading |
 | [Smart Inset](smart-inset.html) | The inset that never folds over itself |
 | [Edit Mode tools](edit-mode.html) | Extrude, Bridge, Multi-Cut, Quick Loops, Target Weld, Soft Select, Auto Symmetry and more |
 | [Retopo](retopo.html) | Make Live, Quad Draw, Auto Quads, Patch Fill, Topo Guide, Check Mesh, Mirror by ID |

@@ -6,7 +6,7 @@ cat: cuts
 summary: Draw a cutter right on the surface, cut a hole in one stroke, keep every cutter live — then clean the result and turn it into quads.
 ---
 
-![The Cuts tab.](img/panel/tab_cortes.png "Cuts: Draw a cut, Cutters, Clean up, Panel lines, Text & logo and Section view."){.narrow}
+![The Cuts tab.](img/panel/tab_cortes.png "Cuts: Draw a cut, Cutters, Clean up, Text & logo and Section view."){.narrow}
 
 ## Which cut tool?
 
@@ -76,7 +76,8 @@ modpro.apply_cutters
 modpro.curve_cutter
 :::
 
-- **Cutters (N)** shows or hides the cutters (N is how many the part has). **Apply Cuts** bakes all cuts into the mesh and deletes the cutters; it refuses a cut that would leave nothing of the part.
+- **Cutters (N)** shows or hides the cutters (N is how many the part has). **All Cutters** does it for the whole scene, so only the design is in view.
+- **Cuts in Edit** shows the live cuts in Edit Mode too (on by default), so you see what they remove while you model. **Apply Cuts** bakes all cuts into the mesh and deletes the cutters; it refuses a cut that would leave nothing of the part.
 - Overlapping cutters get slightly different depths automatically, so their faces don't fight.
 - A cutter that overlaps itself (mirrored about its origin, tight arrays, joined cutters) or only touches a face or an edge no longer erases the part or leaves open edges.
 

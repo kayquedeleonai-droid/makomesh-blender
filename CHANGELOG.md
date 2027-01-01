@@ -2,6 +2,19 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.88.0
+
+- **Hard S replaces Finish**, right after Edit: every tool of Finish, plus everything for hard-surface detail. Panel Line, Rivet Line, Hatch and Curve to Panel moved here from Cuts.
+- **Detail Stamp** (new): point at the part and click to place a detail exactly there: triangles, vents, screws, hatches, connectors. Wheel = size, Shift+wheel = turn, A / D = other shape, M = hole / recess / relief, C = edge, Ctrl = middle of the face. Every stamp is a live cut.
+- **Pattern Fill** has a tile now (in 0.86 and 0.87 it was missing from the panel) and was rebuilt: 87 shapes with pictures, cells sized to the face instead of fixed sizes, sharp / chamfered / round edges, fill / single / radial / mirror, and grooves that leave their middle standing (screw heads, hatches). Select its cutter and run it again to change it.
+- **Surface Grip** (new): 20 fine surfaces as a material, with no geometry: knurling, carbon fibre, meshes, tread plate, brushed and cast metal, panel lines, micro vents. Real scale, no stretch on cylinders.
+- **Live cuts show in Edit Mode**: Blender hides Boolean cuts there, so what you modeled in the area of a cut seemed to vanish when you left Edit Mode. Light parts show them by themselves; Cuts in Edit (Cuts tab) turns it on or off.
+- **Hand edits on a live primitive are kept**: changing a size after extruding by hand rebuilt the primitive and lost the extrude.
+- **Smart Inset**: straight or round corners (R), and Keep Shape (K) stops before a narrow part of the selection closes.
+- **All Cutters** shows or hides every cutter in the scene.
+- **Seam Bevel on mirrored parts** no longer loses the cut. Removing one panel line no longer removes others with a similar name.
+- Icons of tools that can't run now keep their tab's color, dimmed, instead of grey. Section X / Y / Z and the two FBX presets have their own icons.
+
 ## 0.87.0
 
 - **Hard-surface edits no longer stick to a live surface by default**: "Live for All Tools" (the retopology aid that keeps edited vertices on a Make Live surface) was on by default. With a Make Live surface set, that pulled newly extruded or cut geometry down onto the surface — a hard-surface extrude could collapse onto it. It is now **off by default**; turn it on when you actually want retopology sticking. Hard-surface extrudes and cuts now stay where you put them.

@@ -19,7 +19,7 @@ Mako Mesh puts a fast, compact panel inside the 3D view and turns every Edit Mod
 - **Instant Cut & live cutters** — draw a cut and it's done; or keep the cutter live and move it later. Clean + Bevel fixes boolean leftovers.
 - **Check Mesh & Export Ready** — rig-ready checks with Select buttons; one-click GLB / FBX (Unity, Unreal) / STL / OBJ / USD and Alembic cages.
 - **Find anything** — **Alt+Space** command palette, **?** shortcut sheet, favorites on **1–8** with favorite sets, workspace profiles you can share with a team.
-- **One panel, every tool one click away** — two rows of tabs (Create · Curves · Cuts · Finish · Retopo · Measure / Origin · Edit · Deform · Display · Library), a Pivot card with a Snap button.
+- **One panel, every tool one click away** — two rows of tabs (Create · Edit · Hard S · Cuts · Curves · Retopo / Origin · Edit · Deform · Display · Library), a Pivot card with a Snap button.
 
 ## Install
 

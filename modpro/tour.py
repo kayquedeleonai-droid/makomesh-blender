@@ -83,7 +83,7 @@ _AFTER = (
     dict(key="help", kicker="Help", title="Help is always one click away",
          body="Hold ? (or F1) for every Mako key of the mode you are in; a quick tap pins the sheet. Display › Help "
               "has Take the Tour, Shortcut Sheet, Edit Keys, Report a Bug, Contact Us and Updates. Click MAKO Mesh "
-              "in the header for What's New. That's it: start with Create, then Cuts and Finish.",
+              "in the header for What's New. That's it: start with Create, then Edit and Hard S.",
          names=(("visual", "Take the Tour"), ("visual", "Shortcut Sheet"), ("visual", "Edit Keys"),
                 ("visual", "Report a Bug"), ("visual", "Contact Us"), ("visual", "Updates")),
          keys=(("?", "hold: shortcut sheet"), ("F1", "the same"))),
@@ -114,21 +114,23 @@ TAB_CARDS = {
                 ("curvas", "I-Beam"), ("curvas", "L Angle"), ("curvas", "U Channel"), ("curvas", "Rail"),
                 ("curvas", "Curve Array"), ("curvas", "Draw Pipe"), ("curvas", "Draw Cable")),
          keys=()),
-    "cortes": dict(title="Cuts: holes, slots and panels",
+    "cortes": dict(title="Cuts: holes and slots",
          body="Draw Cutter: draw a box, circle, polygon or lasso on a face and pull its depth; the cut stays live "
               "(Adjust Cutter changes it later). Instant Cut cuts through at once. Cutters adds Cube, Cylinder, "
-              "Slot or Sphere cutters; Apply Cuts bakes them. Clean up: Boolean Cleanup, Quad Cage. Also Panel Line, "
-              "Emboss and section views.",
+              "Slot or Sphere cutters; Apply Cuts bakes them. Clean up: Boolean Cleanup, Quad Cage. Also Emboss "
+              "and section views.",
          names=(("cortes", "Draw Cutter"), ("cortes", "Adjust Cutter"), ("cortes", "Instant Cut"),
                 ("cortes", "Apply Cuts"), ("cortes", "Boolean Cleanup"), ("cortes", "Quad Cage"),
-                ("cortes", "Panel Line"), ("cortes", "Emboss")),
+                ("cortes", "Emboss")),
          keys=(("M", "cut mode"), ("T", "through all"), ("Alt+Shift+R", "Repeat Cut"))),
-    "acabamento": dict(title="Finish: bevel, SubD, UVs and export",
-         body="Sharpen marks hard edges by angle and adds a live bevel, smooth shading and weighted normals in one "
-              "step you can edit later. Bevel & fillet: Variable Bevel, Vertex Bevel, To Fillet, To Chamfer. SubD: "
+    "acabamento": dict(title="Hard S: details, bevels, SubD and export",
+         body="Detail Stamp places a vent, screw or panel where you point; Pattern Fill covers faces; "
+              "Surface Grip adds relief with no geometry; Panel Line draws grooves. Sharpen marks hard edges and "
+              "adds a live bevel in one step. Bevel & fillet: Variable Bevel, Vertex Bevel, To Fillet, To Chamfer. SubD: "
               "Support Loops and crease sets. Then UV & bake (Auto Seams, Bake to Low) and Export: GLB, FBX, OBJ, "
               "STL Print, USD Cage.",
-         names=(("acabamento", "Sharpen"), ("acabamento", "Variable Bevel"), ("acabamento", "Vertex Bevel"),
+         names=(("acabamento", "Detail Stamp"), ("acabamento", "Pattern Fill"), ("acabamento", "Surface Grip"),
+                ("acabamento", "Panel Line"), ("acabamento", "Sharpen"), ("acabamento", "Variable Bevel"), ("acabamento", "Vertex Bevel"),
                 ("acabamento", "To Fillet"), ("acabamento", "To Chamfer"), ("acabamento", "Support Loops"),
                 ("acabamento", "Auto Seams"), ("acabamento", "Bake to Low"), ("acabamento", "GLB"),
                 ("acabamento", "OBJ"), ("acabamento", "STL Print"), ("acabamento", "USD Cage")),
@@ -312,6 +314,14 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.88.0": ("Hard S: a home for hard-surface detail", [
+        "Hard S replaces Finish, right after Edit: the same tools, plus everything for detail.",
+        "Detail Stamp: point at the part and click to place a vent, screw, hatch or triangle exactly there, live.",
+        "Pattern Fill: 87 shapes with pictures, sized to the face, with sharp, chamfered or round edges.",
+        "Surface Grip: 20 fine surfaces (knurling, weaves, brushed metal, panel lines) as a material, with no geometry.",
+        "Live cuts now show in Edit Mode, so what you model no longer disappears under a cut when you leave it.",
+        "Smart Inset: straight or round corners (R), and Keep Shape stops before a narrow part closes.",
+    ]),
     "0.87.0": ("Hard-surface edits stay put", [
         "'Live for All Tools' is now off by default: a Make Live surface no longer pulls your extrudes and cuts onto it, so hard-surface geometry stays where you put it. Turn it on in Edit when you want the retopo sticking.",
     ]),
@@ -1172,7 +1182,7 @@ def _pic_help(context, x, y, w, h, s):
               "Shortcut Sheet: every Mako key of your mode",
               "Report a Bug sends your system details with it",
               "MAKO Mesh in the header: What's New",
-              "Start: Create › Cuts › Finish"],
+              "Start: Create › Edit › Hard S"],
              lx, y + h / 2 + U.S(84, s), x + w - lx - U.S(4, s), s)
 
 

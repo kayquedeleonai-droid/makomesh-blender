@@ -1,14 +1,47 @@
 ---
-title: Bevels & Finish
+title: Hard S: details & bevels
 slug: finish
 group: Modeling
 cat: finish
-summary: From a raw boolean to a finished hard-surface part — Sharpen in one click, bevels per edge, chamfers turned into fillets and back, support loops and creases for Subdivision.
+summary: Everything that makes a part read as hard surface — details placed where you point, patterns, grips and panel lines, Sharpen in one click, bevels per edge, chamfers turned into fillets and back, support loops and creases for Subdivision.
 ---
 
-The finishing tools live in the **Finish** tab, in the order of the job: **Sharpen**, **Bevel & fillet**, **SubD**, **Shading**, **Add modifier**, **UV & bake** and **Export**; weld beads, decals and the studio light wait in **Extras**. Bevel itself ([[Ctrl+B]]) is a History step in Edit Mode — see [Edit Mode tools](edit-mode.html).
+Hard-surface tools live in the **Hard S** tab: **Detail**, **Sharpen**, **Bevel & fillet**, **SubD**, **Shading**, **Add modifier**, **UV & bake** and **Export**; weld beads, decals and the studio light wait in **Extras**. Bevel itself ([[Ctrl+B]]) is a History step in Edit Mode — see [Edit Mode tools](edit-mode.html).
 
-![The Finish tab, all tools shown.](img/panel/tab_acabamento_all.png "Finish, expanded."){.narrow}
+![The Hard S tab, all tools shown.](img/panel/tab_acabamento_all.png "Hard S, expanded."){.narrow}
+
+## Details
+
+Details are live cuts: the part keeps its own topology, and no loops run across it.
+
+:::tool modpro.detail_stamp
+#### Keys
+| Key | What it does |
+|---|---|
+| [[LMB]] | Place one, as many as you want |
+| [[Wheel]] | Size |
+| [[Shift+Wheel]], [[Q]] / [[E]] | Turn |
+| [[A]] / [[D]] | Other shape |
+| [[M]] | Hole, recess or relief |
+| [[C]] | Sharp, chamfered or round edge |
+| [[Ctrl]] | Snap to the middle of the face |
+| [[Backspace]] | Take the last one back |
+| [[Enter]] / [[Esc]] | Done |
+
+To move one later, turn on **Cutters**, select it and move it like any part.
+:::
+
+:::tool modpro.pattern_fill
+Select faces in Edit Mode, then click **Pattern Fill**. The part goes back to Object Mode so you see the result. **Across** is how many cells fit the short side, so a pattern always fits whole, whatever the size of the part. **Placement** fills the faces, places one shape, turns copies around the middle, or mirrors two. **Follow Surface** turns every shape to a curved face.
+
+To change it later, turn on **Cutters**, select the pattern's cutter and run **Pattern Fill** again.
+:::
+
+:::tool modpro.surface_grip
+Fine relief as a material on the selected faces: no geometry. See it in Material Preview or Rendered.
+:::
+
+**Panel Line**, **Rivet Line**, **Hatch** and **Curve to Panel** are in this family too: see [Panel lines](cuts.html#panel-lines-text-and-logos).
 
 ## The one-click finish
 
@@ -111,6 +144,6 @@ Named sets of creased edges, saved in the part: **Crease Set** from the selected
 Presets: **Panel Line**, **Vent Grille**, **Warning Stripe** (no image files needed), or your own image.
 :::
 
-## Every Finish tool
+## Every Hard S tool
 
 :::tools section=acabamento

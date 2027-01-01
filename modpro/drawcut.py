@@ -537,10 +537,13 @@ def set_operation(target, cutter, op):
             from . import hs_tools as HS
             idx = list(target.modifiers).index(m)
             g = m.node_group
+            was = (m.name, m.show_viewport, m.show_render, m.show_in_editmode, boo.solver)
             target.modifiers.remove(m)
             if g is not None and g.users == 0:
                 bpy.data.node_groups.remove(g)
             m = HS._seam_mod(target, cutter, op)
+            m.name, m.show_viewport, m.show_render, m.show_in_editmode, m.node_group.nodes["Boolean"].solver = was
+            HS.set_boolean_flags(m, target, cutter)
             target.modifiers.move(len(target.modifiers) - 1, idx)
 
 

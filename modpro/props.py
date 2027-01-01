@@ -141,6 +141,13 @@ def mesh_data(obj):
     return (_shifted(verts, origin_shift(s, verts)), faces, sharp) + tuple(data[3:])
 
 
+def still_generated(obj):
+    """False when the mesh of a live part was changed by hand since Mako made it (other vertex or face counts)."""
+    me = obj.data
+    was = me.get("_mk_made") if obj.type == 'MESH' else None
+    return was is None or was == f"{len(me.vertices)},{len(me.polygons)}"
+
+
 def rebuild(obj):
     s = obj.modpro
     if not s.live or s.kind == 'NONE' or obj.mode != 'OBJECT':
@@ -152,7 +159,18 @@ def rebuild(obj):
             from . import history
             history.replay(obj)  # new base + every step on top
             return
-        _apply_mesh(obj, mesh_data(obj), s.smooth)
+        data = mesh_data(obj)
+        me = obj.data
+        if not still_generated(obj):
+            s.live = False                   # keep the work: the part is a plain mesh from here on
+            try:
+                from . import panel
+                panel.toast("This part was edited by hand: it keeps your edit, its base sizes are now fixed")
+            except Exception:
+                pass
+            return
+        _apply_mesh(obj, data, s.smooth)
+        me["_mk_made"] = f"{len(me.vertices)},{len(me.polygons)}"
     elif k in CURVE_KINDS and obj.type == 'CURVE':
         if k == 'C_RECT':
             pts, closed = geo.rectangle(s.size_x, s.size_y, s.corner_radius, s.corner_segments, s.side_divisions,

@@ -3,7 +3,7 @@
  "manifest": {
   "schema_version": "1.0.0",
   "id": "modpro",
-  "version": "0.87.0",
+  "version": "0.88.0",
   "name": "Mako Mesh",
   "tagline": "Hard-surface modeling with procedural parts and editable history",
   "maintainer": "Kayque Deleon <kayquedeleonai@gmail.com>",
@@ -59,9 +59,9 @@
    "name": "Edit"
   },
   {
-   "key": "curves",
-   "section": "curvas",
-   "name": "Curves"
+   "key": "finish",
+   "section": "acabamento",
+   "name": "Hard S"
   },
   {
    "key": "cuts",
@@ -69,9 +69,9 @@
    "name": "Cuts"
   },
   {
-   "key": "finish",
-   "section": "acabamento",
-   "name": "Finish"
+   "key": "curves",
+   "section": "curvas",
+   "name": "Curves"
   },
   {
    "key": "retopo",
@@ -93,9 +93,9 @@
    "row": 1
   },
   {
-   "key": "curves",
-   "section": "curvas",
-   "name": "Curves",
+   "key": "finish",
+   "section": "acabamento",
+   "name": "Hard S",
    "row": 1
   },
   {
@@ -105,9 +105,9 @@
    "row": 1
   },
   {
-   "key": "finish",
-   "section": "acabamento",
-   "name": "Finish",
+   "key": "curves",
+   "section": "curvas",
+   "name": "Curves",
    "row": 1
   },
   {
@@ -1865,7 +1865,20 @@
       {
        "text": "Cutters (0)",
        "idname": "modpro.toggle_cutters",
-       "props": {},
+       "props": {
+        "everything": "False"
+       },
+       "icon": "eye",
+       "icon_name": "X-Ray",
+       "icon_path": "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+       "desc": ""
+      },
+      {
+       "text": "All Cutters",
+       "idname": "modpro.toggle_cutters",
+       "props": {
+        "everything": "True"
+       },
        "icon": "eye",
        "icon_name": "X-Ray",
        "icon_path": "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
@@ -1944,6 +1957,15 @@
     {
      "title": "New tools",
      "tiles": [
+      {
+       "text": "Cuts in Edit",
+       "idname": "modpro.cuts_in_edit",
+       "props": {},
+       "icon": "cuts_edit",
+       "icon_name": "cuts_edit",
+       "icon_path": "M3.5 8.5h5v5h7v-5h5v12h-17Z M8.500 3.500h7v6h-7Z",
+       "desc": "Live cuts show in Edit Mode too"
+      },
       {
        "text": "Instant Cut",
        "idname": "modpro.instant_cut",
@@ -2108,7 +2130,7 @@
    ]
   },
   "acabamento": {
-   "title": "Finish",
+   "title": "Hard S",
    "color": "#34f47a",
    "ready": true,
    "notes": [],
@@ -2521,6 +2543,33 @@
     {
      "title": "New tools",
      "tiles": [
+      {
+       "text": "Detail Stamp",
+       "idname": "modpro.detail_stamp",
+       "props": {},
+       "icon": "detail_stamp",
+       "icon_name": "detail_stamp",
+       "icon_path": "M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3",
+       "desc": "Place a detail exactly where you point"
+      },
+      {
+       "text": "Surface Grip",
+       "idname": "modpro.surface_grip",
+       "props": {},
+       "icon": "surface_grip",
+       "icon_name": "surface_grip",
+       "icon_path": "M3.500 3.500h17v17h-17Z M3.500 12L12 3.500 M3.500 20.500l17-17 M12 20.500L20.500 12 M12 3.500l8.500 8.500 M3.500 3.500l17 17 M3.500 12l8.500 8.500",
+       "desc": "Knurling, weaves, metal finishes or panel lines as a material: fine relief with no geometry"
+      },
+      {
+       "text": "Pattern Fill",
+       "idname": "modpro.pattern_fill",
+       "props": {},
+       "icon": "pattern_fill",
+       "icon_name": "pattern_fill",
+       "icon_path": "M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0",
+       "desc": "Fill the selected faces with a pattern of holes, recesses or relief, as a live cut"
+      },
       {
        "text": "Variable Bevel",
        "idname": "modpro.variable_bevel",
@@ -6373,7 +6422,20 @@
       {
        "text": "Cutters (0)",
        "idname": "modpro.toggle_cutters",
-       "props": {},
+       "props": {
+        "everything": "False"
+       },
+       "icon": "eye",
+       "icon_name": "X-Ray",
+       "icon_path": "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+       "desc": ""
+      },
+      {
+       "text": "All Cutters",
+       "idname": "modpro.toggle_cutters",
+       "props": {
+        "everything": "True"
+       },
        "icon": "eye",
        "icon_name": "X-Ray",
        "icon_path": "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
@@ -6452,6 +6514,15 @@
     {
      "title": "New tools",
      "tiles": [
+      {
+       "text": "Cuts in Edit",
+       "idname": "modpro.cuts_in_edit",
+       "props": {},
+       "icon": "cuts_edit",
+       "icon_name": "cuts_edit",
+       "icon_path": "M3.5 8.5h5v5h7v-5h5v12h-17Z M8.500 3.500h7v6h-7Z",
+       "desc": "Live cuts show in Edit Mode too"
+      },
       {
        "text": "Instant Cut",
        "idname": "modpro.instant_cut",
@@ -6616,7 +6687,7 @@
    ]
   },
   "acabamento": {
-   "title": "Finish",
+   "title": "Hard S",
    "color": "#34f47a",
    "ready": true,
    "notes": [
@@ -7028,6 +7099,33 @@
     {
      "title": "New tools",
      "tiles": [
+      {
+       "text": "Detail Stamp",
+       "idname": "modpro.detail_stamp",
+       "props": {},
+       "icon": "detail_stamp",
+       "icon_name": "detail_stamp",
+       "icon_path": "M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3",
+       "desc": "Place a detail exactly where you point"
+      },
+      {
+       "text": "Surface Grip",
+       "idname": "modpro.surface_grip",
+       "props": {},
+       "icon": "surface_grip",
+       "icon_name": "surface_grip",
+       "icon_path": "M3.500 3.500h17v17h-17Z M3.500 12L12 3.500 M3.500 20.500l17-17 M12 20.500L20.500 12 M12 3.500l8.500 8.500 M3.500 3.500l17 17 M3.500 12l8.500 8.500",
+       "desc": "Knurling, weaves, metal finishes or panel lines as a material: fine relief with no geometry"
+      },
+      {
+       "text": "Pattern Fill",
+       "idname": "modpro.pattern_fill",
+       "props": {},
+       "icon": "pattern_fill",
+       "icon_name": "pattern_fill",
+       "icon_path": "M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0",
+       "desc": "Fill the selected faces with a pattern of holes, recesses or relief, as a live cut"
+      },
       {
        "text": "Variable Bevel",
        "idname": "modpro.variable_bevel",
@@ -10323,6 +10421,2078 @@
     ]
    ]
   },
+  "acabamento": {
+   "object": [
+    [
+     "Detail",
+     [
+      {
+       "text": "Detail Stamp",
+       "orig": "Detail Stamp",
+       "idname": "modpro.detail_stamp",
+       "props": {},
+       "icon": "detail_stamp",
+       "icon_name": "detail_stamp",
+       "icon_path": "M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3",
+       "desc": "Place a detail exactly where you point: 87 shapes, one click each, live. Wheel = size, Shift+wheel = turn, A / D = other shape"
+      },
+      {
+       "text": "Pattern Fill",
+       "orig": "Pattern Fill",
+       "idname": "modpro.pattern_fill",
+       "props": {},
+       "icon": "pattern_fill",
+       "icon_name": "pattern_fill",
+       "icon_path": "M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0",
+       "desc": "Fill the selected faces with one of 87 shapes: grids, vents, screws, sci-fi panels. Holes, recesses or relief, with sharp, chamfered or round edges. A live cut: no loops run across the part"
+      },
+      {
+       "text": "Surface Grip",
+       "orig": "Surface Grip",
+       "idname": "modpro.surface_grip",
+       "props": {},
+       "icon": "surface_grip",
+       "icon_name": "surface_grip",
+       "icon_path": "M3.500 3.500h17v17h-17Z M3.500 12L12 3.500 M3.500 20.500l17-17 M12 20.500L20.500 12 M12 3.500l8.500 8.500 M3.500 3.500l17 17 M3.500 12l8.500 8.500",
+       "desc": "20 fine surfaces as a material: knurling, weaves, metal finishes, panel lines. Relief with no geometry, at real scale"
+      },
+      {
+       "text": "Panel Line",
+       "orig": "Panel Line",
+       "idname": "modpro.panel_line_draw",
+       "props": {},
+       "icon": "panel_line",
+       "icon_name": "Panel Line",
+       "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21",
+       "desc": "Click points on the part: the line becomes a recessed panel groove"
+      },
+      {
+       "text": "Rivet Line",
+       "orig": "Line + Rivets",
+       "idname": "modpro.panel_line_draw",
+       "props": {
+        "rivets": "True"
+       },
+       "icon": "panel_rivets",
+       "icon_name": "panel_rivets",
+       "icon_path": "M2.5 9h19 M3.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M8.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M13.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M18.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0",
+       "desc": "A panel groove with rivets along it: click points on the part"
+      },
+      {
+       "text": "Hatch",
+       "orig": "Hatch",
+       "idname": "modpro.panel_line_draw",
+       "props": {
+        "hatch": "True"
+       },
+       "icon": "panel_hatch",
+       "icon_name": "panel_hatch",
+       "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M8.5 8H15.5A1.5 1.5 0 0 1 17 9.5V14.5A1.5 1.5 0 0 1 15.5 16H8.5A1.5 1.5 0 0 1 7 14.5V9.5A1.5 1.5 0 0 1 8.5 8Z M10.5 12h3",
+       "desc": "A hatch (closed panel outline): click points on the part"
+      },
+      {
+       "text": "Curve to Panel",
+       "orig": "From Curve",
+       "idname": "modpro.panel_line_from_curve",
+       "props": {},
+       "icon": "panel_from_curve",
+       "icon_name": "panel_from_curve",
+       "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 15c5 0 5-6 9-6s5 3 9 3",
+       "desc": "Turn the selected curve into a panel line on the active part"
+      }
+     ]
+    ],
+    [
+     "Sharpen",
+     [
+      {
+       "text": "Sharpen",
+       "orig": "Sharpen",
+       "idname": "modpro.sharpen",
+       "props": {},
+       "icon": "sharpen",
+       "icon_name": "sharpen",
+       "icon_path": "M3.5 20.5V9.5L9.5 3.5h11 M16 9l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1Z",
+       "desc": "Mark hard edges by angle and add a live bevel, smooth shading and weighted normals in one editable step"
+      },
+      {
+       "text": "Sharpen Step",
+       "orig": "Sharpen Step",
+       "idname": "modpro.sharpen_step",
+       "props": {},
+       "icon": "sharpen_step",
+       "icon_name": "sharpen_step",
+       "icon_path": "M3 20.5V11l6-6h6 M17.5 4l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z M12 16h9.5 M12 20.5h9.5",
+       "desc": "Apply the current Sharpen bevel and sharpen again with a smaller one (a second bevel pass)"
+      },
+      {
+       "text": "Clear Sharp",
+       "orig": "Clear Sharp",
+       "idname": "modpro.sharpen_clear",
+       "props": {},
+       "icon": "clear_sharp",
+       "icon_name": "clear_sharp",
+       "icon_path": "M3.5 20.5V9.5L9.5 3.5h11 M14 13.5l6 6 M20 13.5l-6 6",
+       "desc": "Clear sharp edges and bevel weights and take the Sharpen modifiers off. Start the finish over"
+      },
+      {
+       "text": "Quick Finish",
+       "orig": "Hard-Surface Finish",
+       "idname": "modpro.finish",
+       "props": {},
+       "icon": "finish",
+       "icon_name": "finish",
+       "icon_path": "M9.4 6.66L15.52 10.08L15.52 16.92L9.4 20.34L3.28 16.92L3.28 10.08Z M3.28 10.08L9.4 13.5L15.52 10.08 M9.4 13.5L9.4 20.34 M18.5 1.8C18.77 4.1 19.4 4.73 21.7 5C19.4 5.27 18.77 5.9 18.5 8.2C18.23 5.9 17.6 5.27 15.3 5C17.6 4.73 18.23 4.1 18.5 1.8Z",
+       "desc": "One click: angle bevel + Weighted Normal + smooth shading. For simple parts; Sharpen gives more control"
+      }
+     ]
+    ],
+    [
+     "Bevel & fillet",
+     [
+      {
+       "text": "Variable Bevel",
+       "orig": "Variable Bevel",
+       "idname": "modpro.variable_bevel",
+       "props": {},
+       "icon": "bevel",
+       "icon_name": "var_bevel",
+       "icon_path": "M3.5 20.5V10L10 3.5h10.5 M13.5 12.5h7 M13.5 16.5h5 M13.5 20.5h3",
+       "desc": "Bevel the selected edges, each with its own width (drag = width, E over an edge = its width). Editable"
+      },
+      {
+       "text": "Bevel Width",
+       "orig": "Bevel Width",
+       "idname": "modpro.bevel_width",
+       "props": {},
+       "icon": "bevel",
+       "icon_name": "bevel_width",
+       "icon_path": "M3.5 20.5V11L11 3.5h9.5 M13 14.5l5.5 5.5 M13 14.5h3 M13 14.5v3 M18.5 20h-3 M18.5 20v-3",
+       "desc": "Drag to change the bevel width of all selected parts at once, each relative to its size"
+      },
+      {
+       "text": "Vertex Bevel",
+       "orig": "Vertex Bevel",
+       "idname": "modpro.vertex_bevel",
+       "props": {},
+       "icon": "bevel",
+       "icon_name": "vertex_bevel",
+       "icon_path": "M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M12 3v6.5 M3.5 18l6.3-4.6 M20.5 18l-6.3-4.6",
+       "desc": "Round the selected corners: drag = size, wheel = segments"
+      },
+      {
+       "text": "Clean + Bevel",
+       "orig": "Clean + Bevel",
+       "idname": "modpro.clean_bevel",
+       "props": {},
+       "icon": "cleanup",
+       "icon_name": "cleanup",
+       "icon_path": "M15.5 2.5l-4 8.5 M6 11h10.5l2 10H3.5Z M8 15v6 M12 15v6",
+       "desc": "After booleans: apply cuts, weld, dissolve flat faces, then bevel by angle with Weighted Normal. One step"
+      },
+      {
+       "text": "To Fillet",
+       "orig": "To Fillet",
+       "idname": "modpro.to_fillet",
+       "props": {},
+       "icon": "fillet",
+       "icon_name": "fillet",
+       "icon_path": "M3.5 20.5V12A8.5 8.5 0 0 1 12 3.5h8.5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+       "desc": "Select a chamfer strip: it becomes a round fillet. Wheel = segments, mouse = profile"
+      },
+      {
+       "text": "To Chamfer",
+       "orig": "To Chamfer",
+       "idname": "modpro.to_chamfer",
+       "props": {},
+       "icon": "chamfer",
+       "icon_name": "chamfer",
+       "icon_path": "M3.5 20.5V11L11 3.5h9.5 M8 12.5l4.5-4.5 M3.5 11h2 M11 3.5v2",
+       "desc": "Select a fillet / round bevel strip: it becomes one flat chamfer face"
+      },
+      {
+       "text": "Remove Chamfer",
+       "orig": "Unchamfer",
+       "idname": "modpro.unchamfer",
+       "props": {},
+       "icon": "unchamfer",
+       "icon_name": "unchamfer",
+       "icon_path": "M3.5 20.5V3.5h17 M3.5 12.5l2.6-2.6 M8.4 7.6l2.6-2.6 M13.5 13.5l4-4 M14.5 9.5h3v3",
+       "desc": "Unchamfer: remove the selected chamfer or fillet strip: the sides meet again in a sharp corner"
+      },
+      {
+       "text": "Strip Width",
+       "orig": "Strip Width",
+       "idname": "modpro.strip_width",
+       "props": {},
+       "icon": "chamfer",
+       "icon_name": "strip_width",
+       "icon_path": "M3.5 20.5V13.5L13.5 3.5h7 M3.5 9L9 3.5 M14 16.5h7 M14 16.5l2-2 M14 16.5l2 2 M21 16.5l-2-2 M21 16.5l-2 2",
+       "desc": "Make a chamfer or fillet strip wider or narrower afterwards, keeping its shape and UVs"
+      },
+      {
+       "text": "Variable Fillet",
+       "orig": "Variable Fillet",
+       "idname": "modpro.variable_fillet",
+       "props": {},
+       "icon": "vfillet",
+       "icon_name": "vfillet",
+       "icon_path": "M3.5 21V14A10.5 10.5 0 0 1 14 3.5h7 M7 21v-6.5a7.5 7.5 0 0 1 3.5-6.3 M18.8 20a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M18.8 18.8l-4.8-4.8",
+       "desc": "Round an edge chain with a radius that changes from one end to the other (Edit Mode)"
+      }
+     ]
+    ],
+    [
+     "SubD",
+     [
+      {
+       "text": "Support Loops",
+       "orig": "Support Loops",
+       "idname": "modpro.support_loops",
+       "props": {},
+       "icon": "support_loops",
+       "icon_name": "support_loops",
+       "icon_path": "M3 3h18v18h-18Z M6.5 3v18 M3 17.5h18",
+       "desc": "Add holding loops beside the hard edges so Subdivision keeps the corners crisp. Editable"
+      },
+      {
+       "text": "Crease Set",
+       "orig": "New Crease Set",
+       "idname": "modpro.crease_set_new",
+       "props": {
+        "source": "SELECTED"
+       },
+       "icon": "None",
+       "icon_name": "New Crease Set",
+       "icon_path": "M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M18.5 15v6.5 M15.25 18.25h6.5",
+       "desc": "Save the selected edges as a named crease set (kept in the part)"
+      },
+      {
+       "text": "Crease Hard",
+       "orig": "New Crease Set",
+       "idname": "modpro.crease_set_new",
+       "props": {
+        "source": "HARD"
+       },
+       "icon": "sharp_angle",
+       "icon_name": "mark_crease",
+       "icon_path": "M2.5 18c4.5 0 7-2.5 9.5-11 2.5 8.5 5 11 9.5 11 M9.5 21h5",
+       "desc": "New crease set from every hard edge of the part"
+      },
+      {
+       "text": "Delete Set",
+       "orig": "Crease Set",
+       "idname": "modpro.crease_set_edit",
+       "props": {
+        "action": "DELETE"
+       },
+       "icon": "None",
+       "icon_name": "Crease Set",
+       "icon_path": "M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M14 15.5h7.5 M14 20h7.5",
+       "desc": "Delete the active crease set"
+      },
+      {
+       "text": "SubD Cage",
+       "orig": "1 Cage",
+       "idname": "modpro.smooth_preview",
+       "props": {
+        "mode": "1"
+       },
+       "icon": "sm_cage",
+       "icon_name": "sm_cage",
+       "icon_path": "M4 4h16v16h-16Z M2.6 4a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M18.6 4a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M18.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M2.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0",
+       "desc": "Smooth Preview off: see the cage only (like key 1)"
+      },
+      {
+       "text": "Cage + Smooth",
+       "orig": "2 Both",
+       "idname": "modpro.smooth_preview",
+       "props": {
+        "mode": "2"
+       },
+       "icon": "sm_both",
+       "icon_name": "sm_both",
+       "icon_path": "M3.5 3.5 L5.93 3.5 M8.36 3.5 L10.79 3.5 M13.21 3.5 L15.64 3.5 M18.07 3.5 L20.5 3.5 M20.5 3.5 L20.5 5.93 M20.5 8.36 L20.5 10.79 M20.5 13.21 L20.5 15.64 M20.5 18.07 L20.5 20.5 M20.5 20.5 L18.07 20.5 M15.64 20.5 L13.21 20.5 M10.79 20.5 L8.36 20.5 M5.93 20.5 L3.5 20.5 M3.5 20.5 L3.5 18.07 M3.5 15.64 L3.5 13.21 M3.5 10.79 L3.5 8.36 M3.5 5.93 L3.5 3.5 M6 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0",
+       "desc": "Smooth Preview with the cage wire on top (like key 2)"
+      },
+      {
+       "text": "SubD Smooth",
+       "orig": "3 Smooth",
+       "idname": "modpro.smooth_preview",
+       "props": {
+        "mode": "3"
+       },
+       "icon": "sm_smooth",
+       "icon_name": "sm_smooth",
+       "icon_path": "M10.5 3.5H13.5A7 7 0 0 1 20.5 10.5V13.5A7 7 0 0 1 13.5 20.5H10.5A7 7 0 0 1 3.5 13.5V10.5A7 7 0 0 1 10.5 3.5Z M7.5 10a5 5 0 0 1 3.5-3.5",
+       "desc": "Smooth Preview: see the subdivided surface (like key 3)"
+      }
+     ]
+    ],
+    [
+     "Shading",
+     [
+      {
+       "text": "Smooth by Angle",
+       "orig": "Auto",
+       "idname": "modpro.shade",
+       "props": {
+        "mode": "AUTO"
+       },
+       "icon": "auto",
+       "icon_name": "limit_angle",
+       "icon_path": "M3 19.5h18 M3 19.5L15.5 5 M9.14 12.92A9 9 0 0 1 12 19.5",
+       "desc": "Smooth shading split at hard angles (Blender's Smooth by Angle)"
+      },
+      {
+       "text": "Shade Smooth",
+       "orig": "Smooth",
+       "idname": "modpro.shade",
+       "props": {
+        "mode": "SMOOTH"
+       },
+       "icon": "smooth",
+       "icon_name": "smooth",
+       "icon_path": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M7 10a5.5 5.5 0 0 1 4.5-4.2",
+       "desc": "Smooth shading on the selected parts, no hard edges. For round or subdivided parts"
+      },
+      {
+       "text": "Shade Flat",
+       "orig": "Flat",
+       "idname": "modpro.shade",
+       "props": {
+        "mode": "FLAT"
+       },
+       "icon": "flat",
+       "icon_name": "flat",
+       "icon_path": "M15.44 3.69 L20.31 8.56 L20.31 15.44 L15.44 20.31 L8.56 20.31 L3.69 15.44 L3.69 8.56 L8.56 3.69Z M3.7 8.6 L20.3 8.6 M3.7 15.4 L20.3 15.4",
+       "desc": "Flat shading on the selected parts (every face shows)"
+      }
+     ]
+    ],
+    [
+     "Add modifier",
+     [
+      {
+       "text": "Bevel Mod",
+       "orig": "Bevel",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "BEVEL"
+       },
+       "icon": "mod_bevel",
+       "icon_name": "Bevel",
+       "icon_path": "M3.5 20.5V11.5L11.5 3.5h9v17Z M3.5 7V3.5H7",
+       "desc": "Add a Bevel modifier tuned for hard-surface (angle limit, 3 segments)"
+      },
+      {
+       "text": "Normals",
+       "orig": "Normals",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "WEIGHTED_NORMAL"
+       },
+       "icon": "mod_normals",
+       "icon_name": "mod_normals",
+       "icon_path": "M2.5 20c5-3.5 14-3.5 19 0 M12 17.4 L12 6 M14.09 8.2 L12 6 L9.91 8.2 M5.5 18.3 L3.8 9.5 M6.04 11.1 L3.8 9.5 L2.31 11.82 M18.5 18.3 L20.2 9.5 M21.69 11.82 L20.2 9.5 L17.96 11.1",
+       "desc": "Add a Weighted Normal modifier: flat faces stay flat next to bevels"
+      },
+      {
+       "text": "SubD Mod",
+       "orig": "Subdivision",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "SUBSURF"
+       },
+       "icon": "mod_subsurf",
+       "icon_name": "mod_subsurf",
+       "icon_path": "M3 3h18v18h-18Z M11 7H13A4 4 0 0 1 17 11V13A4 4 0 0 1 13 17H11A4 4 0 0 1 7 13V11A4 4 0 0 1 11 7Z",
+       "desc": "Add a Subdivision Surface modifier: the part turns smooth and round. Use with support loops or creases"
+      },
+      {
+       "text": "Mirror Mod",
+       "orig": "Mirror",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "MIRROR"
+       },
+       "icon": "mod_mirror",
+       "icon_name": "Mirror X",
+       "icon_path": "M12 2.5 L12 5 M12 8.5 L12 10.75 M12 13.25 L12 15.5 M12 19 L12 21.5 M9.5 6.5 L3 12 L9.5 17.5 Z M14.5 6.5 L21 12 L14.5 17.5 Z",
+       "desc": "Add a Mirror modifier (X, clipping on): model one half, see both"
+      },
+      {
+       "text": "Solidify",
+       "orig": "Thickness",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "SOLIDIFY"
+       },
+       "icon": "mod_solidify",
+       "icon_name": "mod_solidify",
+       "icon_path": "M3 8c5-3.5 13-3.5 18 0v6c-5-3.5-13-3.5-18 0Z M12 13 L12 20.5 M10.29 18.7 L12 20.5 L13.71 18.7",
+       "desc": "Add a Solidify modifier: give a surface thickness"
+      },
+      {
+       "text": "Array",
+       "orig": "Array",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "ARRAY"
+       },
+       "icon": "mod_array",
+       "icon_name": "Grid",
+       "icon_path": "M2.5 2.5h4.4v4.4h-4.4Z M9.8 2.5h4.4v4.4h-4.4Z M17.1 2.5h4.4v4.4h-4.4Z M2.5 9.8h4.4v4.4h-4.4Z M9.8 9.8h4.4v4.4h-4.4Z M17.1 9.8h4.4v4.4h-4.4Z M2.5 17.1h4.4v4.4h-4.4Z M9.8 17.1h4.4v4.4h-4.4Z M17.1 17.1h4.4v4.4h-4.4Z",
+       "desc": "Add an Array modifier: repeat the part in a line"
+      },
+      {
+       "text": "Boolean",
+       "orig": "Boolean",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "BOOLEAN"
+       },
+       "icon": "mod_boolean",
+       "icon_name": "Boolean",
+       "icon_path": "M3 8H10A6 6 0 0 0 16 14V21H3Z M10 8A6 6 0 1 1 16 14",
+       "desc": "Add a Boolean modifier to cut with another part"
+      }
+     ]
+    ],
+    [
+     "UV & bake",
+     [
+      {
+       "text": "Auto Seams",
+       "orig": "Auto Seams + UV",
+       "idname": "modpro.auto_seams_uv",
+       "props": {},
+       "icon": "mark_seam",
+       "icon_name": "mark_seam",
+       "icon_path": "M3 21L21 3 M6.02 15.02 L8.98 17.98 M10.52 10.52 L13.48 13.48 M15.02 6.02 L17.98 8.98",
+       "desc": "Seams on patch borders and hard edges, unwrap, even texel density, pack (0\u20131 or UDIM). One click UVs"
+      },
+      {
+       "text": "Auto UV",
+       "orig": "Auto UV",
+       "idname": "modpro.auto_uv",
+       "props": {
+        "method": "AUTO"
+       },
+       "icon": "auto_uv",
+       "icon_name": "auto_uv",
+       "icon_path": "M3 3h12l6 6v12H3Z M15 3v6h6 M3 12h18 M12 3v18",
+       "desc": "Unwrap the selected parts in one click: seams, unwrap, real-size texel density, pack"
+      },
+      {
+       "text": "Smart UV",
+       "orig": "Smart UV",
+       "idname": "modpro.auto_uv",
+       "props": {
+        "method": "SMART"
+       },
+       "icon": "auto_uv",
+       "icon_name": "auto",
+       "icon_path": "M2.98 12.5A7.02 7.02 0 1 0 17.02 12.5A7.02 7.02 0 1 0 2.98 12.5 M6.1 10.94A4.29 4.29 0 0 1 9.61 7.66 M19 2C19.25 4.16 19.84 4.75 22 5C19.84 5.25 19.25 5.84 19 8C18.75 5.84 18.16 5.25 16 5C18.16 4.75 18.75 4.16 19 2Z",
+       "desc": "Blender's Smart UV Project with even texel density. Quick UVs for props"
+      },
+      {
+       "text": "Box UV",
+       "orig": "Box UV",
+       "idname": "modpro.auto_uv",
+       "props": {
+        "method": "BOX"
+       },
+       "icon": "auto_uv",
+       "icon_name": "Cube",
+       "icon_path": "M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5Z M3.5 7.25L12 12l8.5-4.75 M12 12v9.5",
+       "desc": "Box-project UVs (cube mapping). Good for tiling materials"
+      },
+      {
+       "text": "UV Checker",
+       "orig": "UV Checker",
+       "idname": "modpro.uv_checker",
+       "props": {},
+       "icon": "uv_checker",
+       "icon_name": "uv_checker",
+       "icon_path": "M3 3h18v18h-18Z M12 3v18 M3 12h18 M3 7.5l4.5-4.5 M7.5 12L12 7.5 M12 16.5l4.5-4.5 M16.5 21l4.5-4.5",
+       "desc": "Show a checker on the selected parts to see stretching and texel density. Click again to remove"
+      },
+      {
+       "text": "Bake to Low",
+       "orig": "Bake to Low",
+       "idname": "modpro.bake",
+       "props": {},
+       "icon": "bake",
+       "icon_name": "bake",
+       "icon_path": "M12 3.5v10 M7.5 9.5L12 14l4.5-4.5 M4.5 17.5v3h15v-3",
+       "desc": "Bake the selected high parts onto the active low part: normal map, AO, color"
+      },
+      {
+       "text": "Bake Live",
+       "orig": "Bake from Live",
+       "idname": "modpro.bake_from_live",
+       "props": {},
+       "icon": "bake",
+       "icon_name": "bake_live",
+       "icon_path": "M7 3v6a5 5 0 0 0 10 0V3 M7 3h3 M14 3h3 M12 14.5v5 M9.5 17L12 19.5 14.5 17 M5 21.5h14",
+       "desc": "Bake a normal map + AO from the Live / sculpt mesh onto this retopo. UVs added if missing"
+      }
+     ]
+    ],
+    [
+     "Export",
+     [
+      {
+       "text": "GLB",
+       "orig": "GLB Web/Godot",
+       "idname": "modpro.export",
+       "props": {
+        "preset": "GLB"
+       },
+       "icon": "export_glb",
+       "icon_name": "export_glb",
+       "icon_path": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8 12a4 9 0 1 0 8 0a4 9 0 1 0 -8 0 M3 12h18",
+       "desc": "Export GLB for the web, Godot and viewers (selected parts, or all visible)"
+      },
+      {
+       "text": "FBX Unity",
+       "orig": "FBX Unity",
+       "idname": "modpro.export",
+       "props": {
+        "preset": "FBX_UNITY"
+       },
+       "icon": "export_fbx",
+       "icon_name": "export_unity",
+       "icon_path": "M3.5 6.5v11h7 M10.5 6.5h-7 M13.5 8.5v5a3 3 0 0 0 6 0v-5 M16.5 21v-3 M15 19.5l1.5 1.5 1.5-1.5",
+       "desc": "Export FBX set up for Unity (scale, axes, smoothing)"
+      },
+      {
+       "text": "FBX Unreal",
+       "orig": "FBX Unreal",
+       "idname": "modpro.export",
+       "props": {
+        "preset": "FBX_UNREAL"
+       },
+       "icon": "export_fbx",
+       "icon_name": "export_unreal",
+       "icon_path": "M2.5 12a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0 M7.5 9v3.5a2.5 2.5 0 0 0 5 0V9 M20.5 9v10 M18.5 17l2 2 2-2",
+       "desc": "Export FBX set up for Unreal (scale, axes, smoothing)"
+      },
+      {
+       "text": "OBJ",
+       "orig": "OBJ",
+       "idname": "modpro.export",
+       "props": {
+        "preset": "OBJ"
+       },
+       "icon": "export_obj",
+       "icon_name": "export_obj",
+       "icon_path": "M11 4H5.5a2.5 2.5 0 0 0-2.5 2.5v12a2.5 2.5 0 0 0 2.5 2.5h12a2.5 2.5 0 0 0 2.5-2.5V13 M14 3.5h6.5V10 M20.5 3.5l-9 9",
+       "desc": "Export OBJ, the universal mesh format"
+      },
+      {
+       "text": "STL Print",
+       "orig": "STL 3D Print",
+       "idname": "modpro.export",
+       "props": {
+        "preset": "STL"
+       },
+       "icon": "export_stl",
+       "icon_name": "export_stl",
+       "icon_path": "M8 3h8v5.5L14 11h-4L8 8.5Z M12 11v2.5 M4.5 17h15 M4.5 20.5h15",
+       "desc": "Export STL for 3D printing (in millimeters)"
+      },
+      {
+       "text": "USD Cage",
+       "orig": "USD Cage (film)",
+       "idname": "modpro.export_usd_cage",
+       "props": {},
+       "icon": "export_obj",
+       "icon_name": "export_cage",
+       "icon_path": "M3.5 7.5h11v11h-11Z M3.5 13h11 M9 7.5v11 M14.5 3h6.5v6.5 M21 3l-6 6",
+       "desc": "Export the SubD cage as USD with creases (film pipelines)"
+      },
+      {
+       "text": "Alembic Cage",
+       "orig": "Alembic Cage",
+       "idname": "modpro.export_abc_cage",
+       "props": {},
+       "icon": "export_obj",
+       "icon_name": "export_cage_abc",
+       "icon_path": "M3.5 7.5h11v11h-11Z M3.5 13h11 M9 7.5v11 M18 2.5v8 M15 7.5l3 3 3-3",
+       "desc": "Export the SubD cage as Alembic with creases"
+      }
+     ]
+    ],
+    [
+     "Extras",
+     [
+      {
+       "text": "Weld Beads",
+       "orig": "Weld Beads",
+       "idname": "modpro.weld",
+       "props": {
+        "style": "BEADS"
+       },
+       "icon": "weld",
+       "icon_name": "weld",
+       "icon_path": "M2.5 17.5h19 M2.5 13a2.4 2.4 0 0 1 4.8 0 2.4 2.4 0 0 1 4.7 0 2.4 2.4 0 0 1 4.7 0 2.4 2.4 0 0 1 4.8 0 M2.5 21.5h19",
+       "desc": "Weld the selected parts (2\u20134): a bead along every seam where they meet"
+      },
+      {
+       "text": "Smooth Weld",
+       "orig": "Smooth",
+       "idname": "modpro.weld",
+       "props": {
+        "style": "SMOOTH"
+       },
+       "icon": "weld_smooth",
+       "icon_name": "weld_smooth",
+       "icon_path": "M2.5 17h19 M6.5 17a5.5 5.5 0 0 1 11 0 M2.5 21h19",
+       "desc": "A smooth weld seam between the selected parts"
+      },
+      {
+       "text": "Square Weld",
+       "orig": "Square",
+       "idname": "modpro.weld",
+       "props": {
+        "style": "SQUARE"
+       },
+       "icon": "weld_square",
+       "icon_name": "weld_square",
+       "icon_path": "M2.5 17h19 M8 17v-6.5h8V17 M2.5 21h19",
+       "desc": "A square weld seam between the selected parts"
+      },
+      {
+       "text": "Decal",
+       "orig": "Decal",
+       "idname": "modpro.decal_place",
+       "props": {},
+       "icon": "decal",
+       "icon_name": "decal",
+       "icon_path": "M4 4h12l4 4v12H4Z M16 4v4h4 M8 12h8 M8 16h5",
+       "desc": "Click a face: a decal that hugs it (panel line, vent, warning stripe or your image). Wheel = size"
+      },
+      {
+       "text": "Studio Light",
+       "orig": "Studio Light",
+       "idname": "modpro.studio",
+       "props": {},
+       "icon": "studio",
+       "icon_name": "studio",
+       "icon_path": "M6.2 2.83L12.55 5.78A1.5 1.5 25 0 1 13.27 7.78L11.79 10.95A1.5 1.5 25 0 1 9.8 11.67L3.45 8.72A1.5 1.5 25 0 1 2.73 6.72L4.21 3.55A1.5 1.5 25 0 1 6.2 2.83Z M8 11.5v10 M4.5 21.5h7 M14 16.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M14.5 8.5l2.5 1.5",
+       "desc": "Light the selected parts like a product photo: 3 soft lights, a backdrop and a camera"
+      }
+     ]
+    ]
+   ],
+   "edit": [
+    [
+     "Detail",
+     [
+      {
+       "text": "Detail Stamp",
+       "orig": "Detail Stamp",
+       "idname": "modpro.detail_stamp",
+       "props": {},
+       "icon": "detail_stamp",
+       "icon_name": "detail_stamp",
+       "icon_path": "M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3",
+       "desc": "Place a detail exactly where you point: 87 shapes, one click each, live. Wheel = size, Shift+wheel = turn, A / D = other shape"
+      },
+      {
+       "text": "Pattern Fill",
+       "orig": "Pattern Fill",
+       "idname": "modpro.pattern_fill",
+       "props": {},
+       "icon": "pattern_fill",
+       "icon_name": "pattern_fill",
+       "icon_path": "M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0",
+       "desc": "Fill the selected faces with one of 87 shapes: grids, vents, screws, sci-fi panels. Holes, recesses or relief, with sharp, chamfered or round edges. A live cut: no loops run across the part"
+      },
+      {
+       "text": "Surface Grip",
+       "orig": "Surface Grip",
+       "idname": "modpro.surface_grip",
+       "props": {},
+       "icon": "surface_grip",
+       "icon_name": "surface_grip",
+       "icon_path": "M3.500 3.500h17v17h-17Z M3.500 12L12 3.500 M3.500 20.500l17-17 M12 20.500L20.500 12 M12 3.500l8.500 8.500 M3.500 3.500l17 17 M3.500 12l8.500 8.500",
+       "desc": "20 fine surfaces as a material: knurling, weaves, metal finishes, panel lines. Relief with no geometry, at real scale"
+      },
+      {
+       "text": "Panel Line",
+       "orig": "Panel Line",
+       "idname": "modpro.panel_line_draw",
+       "props": {},
+       "icon": "panel_line",
+       "icon_name": "Panel Line",
+       "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21",
+       "desc": "Click points on the part: the line becomes a recessed panel groove"
+      },
+      {
+       "text": "Rivet Line",
+       "orig": "Line + Rivets",
+       "idname": "modpro.panel_line_draw",
+       "props": {
+        "rivets": "True"
+       },
+       "icon": "panel_rivets",
+       "icon_name": "panel_rivets",
+       "icon_path": "M2.5 9h19 M3.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M8.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M13.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M18.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0",
+       "desc": "A panel groove with rivets along it: click points on the part"
+      },
+      {
+       "text": "Hatch",
+       "orig": "Hatch",
+       "idname": "modpro.panel_line_draw",
+       "props": {
+        "hatch": "True"
+       },
+       "icon": "panel_hatch",
+       "icon_name": "panel_hatch",
+       "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M8.5 8H15.5A1.5 1.5 0 0 1 17 9.5V14.5A1.5 1.5 0 0 1 15.5 16H8.5A1.5 1.5 0 0 1 7 14.5V9.5A1.5 1.5 0 0 1 8.5 8Z M10.5 12h3",
+       "desc": "A hatch (closed panel outline): click points on the part"
+      },
+      {
+       "text": "Curve to Panel",
+       "orig": "From Curve",
+       "idname": "modpro.panel_line_from_curve",
+       "props": {},
+       "icon": "panel_from_curve",
+       "icon_name": "panel_from_curve",
+       "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 15c5 0 5-6 9-6s5 3 9 3",
+       "desc": "Turn the selected curve into a panel line on the active part"
+      }
+     ]
+    ],
+    [
+     "Sharpen",
+     [
+      {
+       "text": "Sharpen",
+       "orig": "Sharpen",
+       "idname": "modpro.sharpen",
+       "props": {},
+       "icon": "sharpen",
+       "icon_name": "sharpen",
+       "icon_path": "M3.5 20.5V9.5L9.5 3.5h11 M16 9l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1Z",
+       "desc": "Mark hard edges by angle and add a live bevel, smooth shading and weighted normals in one editable step"
+      },
+      {
+       "text": "Sharpen Step",
+       "orig": "Sharpen Step",
+       "idname": "modpro.sharpen_step",
+       "props": {},
+       "icon": "sharpen_step",
+       "icon_name": "sharpen_step",
+       "icon_path": "M3 20.5V11l6-6h6 M17.5 4l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z M12 16h9.5 M12 20.5h9.5",
+       "desc": "Apply the current Sharpen bevel and sharpen again with a smaller one (a second bevel pass)"
+      },
+      {
+       "text": "Clear Sharp",
+       "orig": "Clear Sharp",
+       "idname": "modpro.sharpen_clear",
+       "props": {},
+       "icon": "clear_sharp",
+       "icon_name": "clear_sharp",
+       "icon_path": "M3.5 20.5V9.5L9.5 3.5h11 M14 13.5l6 6 M20 13.5l-6 6",
+       "desc": "Clear sharp edges and bevel weights and take the Sharpen modifiers off. Start the finish over"
+      },
+      {
+       "text": "Quick Finish",
+       "orig": "Hard-Surface Finish",
+       "idname": "modpro.finish",
+       "props": {},
+       "icon": "finish",
+       "icon_name": "finish",
+       "icon_path": "M9.4 6.66L15.52 10.08L15.52 16.92L9.4 20.34L3.28 16.92L3.28 10.08Z M3.28 10.08L9.4 13.5L15.52 10.08 M9.4 13.5L9.4 20.34 M18.5 1.8C18.77 4.1 19.4 4.73 21.7 5C19.4 5.27 18.77 5.9 18.5 8.2C18.23 5.9 17.6 5.27 15.3 5C17.6 4.73 18.23 4.1 18.5 1.8Z",
+       "desc": "One click: angle bevel + Weighted Normal + smooth shading. For simple parts; Sharpen gives more control"
+      }
+     ]
+    ],
+    [
+     "Bevel & fillet",
+     [
+      {
+       "text": "Variable Bevel",
+       "orig": "Variable Bevel",
+       "idname": "modpro.variable_bevel",
+       "props": {},
+       "icon": "bevel",
+       "icon_name": "var_bevel",
+       "icon_path": "M3.5 20.5V10L10 3.5h10.5 M13.5 12.5h7 M13.5 16.5h5 M13.5 20.5h3",
+       "desc": "Bevel the selected edges, each with its own width (drag = width, E over an edge = its width). Editable"
+      },
+      {
+       "text": "Bevel Width",
+       "orig": "Bevel Width",
+       "idname": "modpro.bevel_width",
+       "props": {},
+       "icon": "bevel",
+       "icon_name": "bevel_width",
+       "icon_path": "M3.5 20.5V11L11 3.5h9.5 M13 14.5l5.5 5.5 M13 14.5h3 M13 14.5v3 M18.5 20h-3 M18.5 20v-3",
+       "desc": "Drag to change the bevel width of all selected parts at once, each relative to its size"
+      },
+      {
+       "text": "Vertex Bevel",
+       "orig": "Vertex Bevel",
+       "idname": "modpro.vertex_bevel",
+       "props": {},
+       "icon": "bevel",
+       "icon_name": "vertex_bevel",
+       "icon_path": "M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M12 3v6.5 M3.5 18l6.3-4.6 M20.5 18l-6.3-4.6",
+       "desc": "Round the selected corners: drag = size, wheel = segments"
+      },
+      {
+       "text": "Clean + Bevel",
+       "orig": "Clean + Bevel",
+       "idname": "modpro.clean_bevel",
+       "props": {},
+       "icon": "cleanup",
+       "icon_name": "cleanup",
+       "icon_path": "M15.5 2.5l-4 8.5 M6 11h10.5l2 10H3.5Z M8 15v6 M12 15v6",
+       "desc": "After booleans: apply cuts, weld, dissolve flat faces, then bevel by angle with Weighted Normal. One step"
+      },
+      {
+       "text": "To Fillet",
+       "orig": "To Fillet",
+       "idname": "modpro.to_fillet",
+       "props": {},
+       "icon": "fillet",
+       "icon_name": "fillet",
+       "icon_path": "M3.5 20.5V12A8.5 8.5 0 0 1 12 3.5h8.5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+       "desc": "Select a chamfer strip: it becomes a round fillet. Wheel = segments, mouse = profile"
+      },
+      {
+       "text": "To Chamfer",
+       "orig": "To Chamfer",
+       "idname": "modpro.to_chamfer",
+       "props": {},
+       "icon": "chamfer",
+       "icon_name": "chamfer",
+       "icon_path": "M3.5 20.5V11L11 3.5h9.5 M8 12.5l4.5-4.5 M3.5 11h2 M11 3.5v2",
+       "desc": "Select a fillet / round bevel strip: it becomes one flat chamfer face"
+      },
+      {
+       "text": "Remove Chamfer",
+       "orig": "Unchamfer",
+       "idname": "modpro.unchamfer",
+       "props": {},
+       "icon": "unchamfer",
+       "icon_name": "unchamfer",
+       "icon_path": "M3.5 20.5V3.5h17 M3.5 12.5l2.6-2.6 M8.4 7.6l2.6-2.6 M13.5 13.5l4-4 M14.5 9.5h3v3",
+       "desc": "Unchamfer: remove the selected chamfer or fillet strip: the sides meet again in a sharp corner"
+      },
+      {
+       "text": "Strip Width",
+       "orig": "Strip Width",
+       "idname": "modpro.strip_width",
+       "props": {},
+       "icon": "chamfer",
+       "icon_name": "strip_width",
+       "icon_path": "M3.5 20.5V13.5L13.5 3.5h7 M3.5 9L9 3.5 M14 16.5h7 M14 16.5l2-2 M14 16.5l2 2 M21 16.5l-2-2 M21 16.5l-2 2",
+       "desc": "Make a chamfer or fillet strip wider or narrower afterwards, keeping its shape and UVs"
+      },
+      {
+       "text": "Variable Fillet",
+       "orig": "Variable Fillet",
+       "idname": "modpro.variable_fillet",
+       "props": {},
+       "icon": "vfillet",
+       "icon_name": "vfillet",
+       "icon_path": "M3.5 21V14A10.5 10.5 0 0 1 14 3.5h7 M7 21v-6.5a7.5 7.5 0 0 1 3.5-6.3 M18.8 20a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M18.8 18.8l-4.8-4.8",
+       "desc": "Round an edge chain with a radius that changes from one end to the other (Edit Mode)"
+      },
+      {
+       "text": "Clear Fillet",
+       "orig": "Clear",
+       "idname": "modpro.variable_fillet",
+       "props": {
+        "clear": "True"
+       },
+       "icon": "vfillet",
+       "icon_name": "unmark_vfillet",
+       "icon_path": "M3.5 21V14A10.5 10.5 0 0 1 14 3.5h7 M7 21v-6.5a7.5 7.5 0 0 1 3.5-6.3 M18.8 20a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M18.8 18.8l-4.8-4.8 M4.5 20.5L20.5 4.5",
+       "desc": "Remove the variable fillet from the selected edges"
+      }
+     ]
+    ],
+    [
+     "SubD",
+     [
+      {
+       "text": "Support Loops",
+       "orig": "Support Loops",
+       "idname": "modpro.support_loops",
+       "props": {},
+       "icon": "support_loops",
+       "icon_name": "support_loops",
+       "icon_path": "M3 3h18v18h-18Z M6.5 3v18 M3 17.5h18",
+       "desc": "Add holding loops beside the hard edges so Subdivision keeps the corners crisp. Editable"
+      },
+      {
+       "text": "Crease Set",
+       "orig": "New Crease Set",
+       "idname": "modpro.crease_set_new",
+       "props": {
+        "source": "SELECTED"
+       },
+       "icon": "None",
+       "icon_name": "New Crease Set",
+       "icon_path": "M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M18.5 15v6.5 M15.25 18.25h6.5",
+       "desc": "Save the selected edges as a named crease set (kept in the part)"
+      },
+      {
+       "text": "Crease Hard",
+       "orig": "New Crease Set",
+       "idname": "modpro.crease_set_new",
+       "props": {
+        "source": "HARD"
+       },
+       "icon": "sharp_angle",
+       "icon_name": "mark_crease",
+       "icon_path": "M2.5 18c4.5 0 7-2.5 9.5-11 2.5 8.5 5 11 9.5 11 M9.5 21h5",
+       "desc": "New crease set from every hard edge of the part"
+      },
+      {
+       "text": "Delete Set",
+       "orig": "Crease Set",
+       "idname": "modpro.crease_set_edit",
+       "props": {
+        "action": "DELETE"
+       },
+       "icon": "None",
+       "icon_name": "Crease Set",
+       "icon_path": "M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M14 15.5h7.5 M14 20h7.5",
+       "desc": "Delete the active crease set"
+      },
+      {
+       "text": "SubD Cage",
+       "orig": "1 Cage",
+       "idname": "modpro.smooth_preview",
+       "props": {
+        "mode": "1"
+       },
+       "icon": "sm_cage",
+       "icon_name": "sm_cage",
+       "icon_path": "M4 4h16v16h-16Z M2.6 4a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M18.6 4a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M18.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M2.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0",
+       "desc": "Smooth Preview off: see the cage only (like key 1)"
+      },
+      {
+       "text": "Cage + Smooth",
+       "orig": "2 Both",
+       "idname": "modpro.smooth_preview",
+       "props": {
+        "mode": "2"
+       },
+       "icon": "sm_both",
+       "icon_name": "sm_both",
+       "icon_path": "M3.5 3.5 L5.93 3.5 M8.36 3.5 L10.79 3.5 M13.21 3.5 L15.64 3.5 M18.07 3.5 L20.5 3.5 M20.5 3.5 L20.5 5.93 M20.5 8.36 L20.5 10.79 M20.5 13.21 L20.5 15.64 M20.5 18.07 L20.5 20.5 M20.5 20.5 L18.07 20.5 M15.64 20.5 L13.21 20.5 M10.79 20.5 L8.36 20.5 M5.93 20.5 L3.5 20.5 M3.5 20.5 L3.5 18.07 M3.5 15.64 L3.5 13.21 M3.5 10.79 L3.5 8.36 M3.5 5.93 L3.5 3.5 M6 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0",
+       "desc": "Smooth Preview with the cage wire on top (like key 2)"
+      },
+      {
+       "text": "SubD Smooth",
+       "orig": "3 Smooth",
+       "idname": "modpro.smooth_preview",
+       "props": {
+        "mode": "3"
+       },
+       "icon": "sm_smooth",
+       "icon_name": "sm_smooth",
+       "icon_path": "M10.5 3.5H13.5A7 7 0 0 1 20.5 10.5V13.5A7 7 0 0 1 13.5 20.5H10.5A7 7 0 0 1 3.5 13.5V10.5A7 7 0 0 1 10.5 3.5Z M7.5 10a5 5 0 0 1 3.5-3.5",
+       "desc": "Smooth Preview: see the subdivided surface (like key 3)"
+      }
+     ]
+    ],
+    [
+     "Shading",
+     [
+      {
+       "text": "Smooth by Angle",
+       "orig": "Auto",
+       "idname": "modpro.shade",
+       "props": {
+        "mode": "AUTO"
+       },
+       "icon": "auto",
+       "icon_name": "limit_angle",
+       "icon_path": "M3 19.5h18 M3 19.5L15.5 5 M9.14 12.92A9 9 0 0 1 12 19.5",
+       "desc": "Smooth shading split at hard angles (Blender's Smooth by Angle)"
+      },
+      {
+       "text": "Shade Smooth",
+       "orig": "Smooth",
+       "idname": "modpro.shade",
+       "props": {
+        "mode": "SMOOTH"
+       },
+       "icon": "smooth",
+       "icon_name": "smooth",
+       "icon_path": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M7 10a5.5 5.5 0 0 1 4.5-4.2",
+       "desc": "Smooth shading on the selected parts, no hard edges. For round or subdivided parts"
+      },
+      {
+       "text": "Shade Flat",
+       "orig": "Flat",
+       "idname": "modpro.shade",
+       "props": {
+        "mode": "FLAT"
+       },
+       "icon": "flat",
+       "icon_name": "flat",
+       "icon_path": "M15.44 3.69 L20.31 8.56 L20.31 15.44 L15.44 20.31 L8.56 20.31 L3.69 15.44 L3.69 8.56 L8.56 3.69Z M3.7 8.6 L20.3 8.6 M3.7 15.4 L20.3 15.4",
+       "desc": "Flat shading on the selected parts (every face shows)"
+      }
+     ]
+    ],
+    [
+     "Add modifier",
+     [
+      {
+       "text": "Bevel Mod",
+       "orig": "Bevel",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "BEVEL"
+       },
+       "icon": "mod_bevel",
+       "icon_name": "Bevel",
+       "icon_path": "M3.5 20.5V11.5L11.5 3.5h9v17Z M3.5 7V3.5H7",
+       "desc": "Add a Bevel modifier tuned for hard-surface (angle limit, 3 segments)"
+      },
+      {
+       "text": "Normals",
+       "orig": "Normals",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "WEIGHTED_NORMAL"
+       },
+       "icon": "mod_normals",
+       "icon_name": "mod_normals",
+       "icon_path": "M2.5 20c5-3.5 14-3.5 19 0 M12 17.4 L12 6 M14.09 8.2 L12 6 L9.91 8.2 M5.5 18.3 L3.8 9.5 M6.04 11.1 L3.8 9.5 L2.31 11.82 M18.5 18.3 L20.2 9.5 M21.69 11.82 L20.2 9.5 L17.96 11.1",
+       "desc": "Add a Weighted Normal modifier: flat faces stay flat next to bevels"
+      },
+      {
+       "text": "SubD Mod",
+       "orig": "Subdivision",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "SUBSURF"
+       },
+       "icon": "mod_subsurf",
+       "icon_name": "mod_subsurf",
+       "icon_path": "M3 3h18v18h-18Z M11 7H13A4 4 0 0 1 17 11V13A4 4 0 0 1 13 17H11A4 4 0 0 1 7 13V11A4 4 0 0 1 11 7Z",
+       "desc": "Add a Subdivision Surface modifier: the part turns smooth and round. Use with support loops or creases"
+      },
+      {
+       "text": "Mirror Mod",
+       "orig": "Mirror",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "MIRROR"
+       },
+       "icon": "mod_mirror",
+       "icon_name": "Mirror X",
+       "icon_path": "M12 2.5 L12 5 M12 8.5 L12 10.75 M12 13.25 L12 15.5 M12 19 L12 21.5 M9.5 6.5 L3 12 L9.5 17.5 Z M14.5 6.5 L21 12 L14.5 17.5 Z",
+       "desc": "Add a Mirror modifier (X, clipping on): model one half, see both"
+      },
+      {
+       "text": "Solidify",
+       "orig": "Thickness",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "SOLIDIFY"
+       },
+       "icon": "mod_solidify",
+       "icon_name": "mod_solidify",
+       "icon_path": "M3 8c5-3.5 13-3.5 18 0v6c-5-3.5-13-3.5-18 0Z M12 13 L12 20.5 M10.29 18.7 L12 20.5 L13.71 18.7",
+       "desc": "Add a Solidify modifier: give a surface thickness"
+      },
+      {
+       "text": "Array",
+       "orig": "Array",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "ARRAY"
+       },
+       "icon": "mod_array",
+       "icon_name": "Grid",
+       "icon_path": "M2.5 2.5h4.4v4.4h-4.4Z M9.8 2.5h4.4v4.4h-4.4Z M17.1 2.5h4.4v4.4h-4.4Z M2.5 9.8h4.4v4.4h-4.4Z M9.8 9.8h4.4v4.4h-4.4Z M17.1 9.8h4.4v4.4h-4.4Z M2.5 17.1h4.4v4.4h-4.4Z M9.8 17.1h4.4v4.4h-4.4Z M17.1 17.1h4.4v4.4h-4.4Z",
+       "desc": "Add an Array modifier: repeat the part in a line"
+      },
+      {
+       "text": "Boolean",
+       "orig": "Boolean",
+       "idname": "modpro.add_modifier",
+       "props": {
+        "type": "BOOLEAN"
+       },
+       "icon": "mod_boolean",
+       "icon_name": "Boolean",
+       "icon_path": "M3 8H10A6 6 0 0 0 16 14V21H3Z M10 8A6 6 0 1 1 16 14",
+       "desc": "Add a Boolean modifier to cut with another part"
+      }
+     ]
+    ],
+    [
+     "UV & bake",
+     [
+      {
+       "text": "Auto Seams",
+       "orig": "Auto Seams + UV",
+       "idname": "modpro.auto_seams_uv",
+       "props": {},
+       "icon": "mark_seam",
+       "icon_name": "mark_seam",
+       "icon_path": "M3 21L21 3 M6.02 15.02 L8.98 17.98 M10.52 10.52 L13.48 13.48 M15.02 6.02 L17.98 8.98",
+       "desc": "Seams on patch borders and hard edges, unwrap, even texel density, pack (0\u20131 or UDIM). One click UVs"
+      },
+      {
+       "text": "Auto UV",
+       "orig": "Auto UV",
+       "idname": "modpro.auto_uv",
+       "props": {
+        "method": "AUTO"
+       },
+       "icon": "auto_uv",
+       "icon_name": "auto_uv",
+       "icon_path": "M3 3h12l6 6v12H3Z M15 3v6h6 M3 12h18 M12 3v18",
+       "desc": "Unwrap the selected parts in one click: seams, unwrap, real-size texel density, pack"
+      },
+      {
+       "text": "Smart UV",
+       "orig": "Smart UV",
+       "idname": "modpro.auto_uv",
+       "props": {
+        "method": "SMART"
+       },
+       "icon": "auto_uv",
+       "icon_name": "auto",
+       "icon_path": "M2.98 12.5A7.02 7.02 0 1 0 17.02 12.5A7.02 7.02 0 1 0 2.98 12.5 M6.1 10.94A4.29 4.29 0 0 1 9.61 7.66 M19 2C19.25 4.16 19.84 4.75 22 5C19.84 5.25 19.25 5.84 19 8C18.75 5.84 18.16 5.25 16 5C18.16 4.75 18.75 4.16 19 2Z",
+       "desc": "Blender's Smart UV Project with even texel density. Quick UVs for props"
+      },
+      {
+       "text": "Box UV",
+       "orig": "Box UV",
+       "idname": "modpro.auto_uv",
+       "props": {
+        "method": "BOX"
+       },
+       "icon": "auto_uv",
+       "icon_name": "Cube",
+       "icon_path": "M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5Z M3.5 7.25L12 12l8.5-4.75 M12 12v9.5",
+       "desc": "Box-project UVs (cube mapping). Good for tiling materials"
+      },
+      {
+       "text": "UV Checker",
+       "orig": "UV Checker",
+       "idname": "modpro.uv_checker",
+       "props": {},
+       "icon": "uv_checker",
+       "icon_name": "uv_checker",
+       "icon_path": "M3 3h18v18h-18Z M12 3v18 M3 12h18 M3 7.5l4.5-4.5 M7.5 12L12 7.5 M12 16.5l4.5-4.5 M16.5 21l4.5-4.5",
+       "desc": "Show a checker on the selected parts to see stretching and texel density. Click again to remove"
+      },
+      {
+       "text": "Bake to Low",
+       "orig": "Bake to Low",
+       "idname": "modpro.bake",
+       "props": {},
+       "icon": "bake",
+       "icon_name": "bake",
+       "icon_path": "M12 3.5v10 M7.5 9.5L12 14l4.5-4.5 M4.5 17.5v3h15v-3",
+       "desc": "Bake the selected high parts onto the active low part: normal map, AO, color"
+      },
+      {
+       "text": "Bake Live",
+       "orig": "Bake from Live",
+       "idname": "modpro.bake_from_live",
+       "props": {},
+       "icon": "bake",
+       "icon_name": "bake_live",
+       "icon_path": "M7 3v6a5 5 0 0 0 10 0V3 M7 3h3 M14 3h3 M12 14.5v5 M9.5 17L12 19.5 14.5 17 M5 21.5h14",
+       "desc": "Bake a normal map + AO from the Live / sculpt mesh onto this retopo. UVs added if missing"
+      }
+     ]
+    ],
+    [
+     "Export",
+     [
+      {
+       "text": "GLB",
+       "orig": "GLB Web/Godot",
+       "idname": "modpro.export",
+       "props": {
+        "preset": "GLB"
+       },
+       "icon": "export_glb",
+       "icon_name": "export_glb",
+       "icon_path": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8 12a4 9 0 1 0 8 0a4 9 0 1 0 -8 0 M3 12h18",
+       "desc": "Export GLB for the web, Godot and viewers (selected parts, or all visible)"
+      },
+      {
+       "text": "FBX Unity",
+       "orig": "FBX Unity",
+       "idname": "modpro.export",
+       "props": {
+        "preset": "FBX_UNITY"
+       },
+       "icon": "export_fbx",
+       "icon_name": "export_unity",
+       "icon_path": "M3.5 6.5v11h7 M10.5 6.5h-7 M13.5 8.5v5a3 3 0 0 0 6 0v-5 M16.5 21v-3 M15 19.5l1.5 1.5 1.5-1.5",
+       "desc": "Export FBX set up for Unity (scale, axes, smoothing)"
+      },
+      {
+       "text": "FBX Unreal",
+       "orig": "FBX Unreal",
+       "idname": "modpro.export",
+       "props": {
+        "preset": "FBX_UNREAL"
+       },
+       "icon": "export_fbx",
+       "icon_name": "export_unreal",
+       "icon_path": "M2.5 12a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0 M7.5 9v3.5a2.5 2.5 0 0 0 5 0V9 M20.5 9v10 M18.5 17l2 2 2-2",
+       "desc": "Export FBX set up for Unreal (scale, axes, smoothing)"
+      },
+      {
+       "text": "OBJ",
+       "orig": "OBJ",
+       "idname": "modpro.export",
+       "props": {
+        "preset": "OBJ"
+       },
+       "icon": "export_obj",
+       "icon_name": "export_obj",
+       "icon_path": "M11 4H5.5a2.5 2.5 0 0 0-2.5 2.5v12a2.5 2.5 0 0 0 2.5 2.5h12a2.5 2.5 0 0 0 2.5-2.5V13 M14 3.5h6.5V10 M20.5 3.5l-9 9",
+       "desc": "Export OBJ, the universal mesh format"
+      },
+      {
+       "text": "STL Print",
+       "orig": "STL 3D Print",
+       "idname": "modpro.export",
+       "props": {
+        "preset": "STL"
+       },
+       "icon": "export_stl",
+       "icon_name": "export_stl",
+       "icon_path": "M8 3h8v5.5L14 11h-4L8 8.5Z M12 11v2.5 M4.5 17h15 M4.5 20.5h15",
+       "desc": "Export STL for 3D printing (in millimeters)"
+      },
+      {
+       "text": "USD Cage",
+       "orig": "USD Cage (film)",
+       "idname": "modpro.export_usd_cage",
+       "props": {},
+       "icon": "export_obj",
+       "icon_name": "export_cage",
+       "icon_path": "M3.5 7.5h11v11h-11Z M3.5 13h11 M9 7.5v11 M14.5 3h6.5v6.5 M21 3l-6 6",
+       "desc": "Export the SubD cage as USD with creases (film pipelines)"
+      },
+      {
+       "text": "Alembic Cage",
+       "orig": "Alembic Cage",
+       "idname": "modpro.export_abc_cage",
+       "props": {},
+       "icon": "export_obj",
+       "icon_name": "export_cage_abc",
+       "icon_path": "M3.5 7.5h11v11h-11Z M3.5 13h11 M9 7.5v11 M18 2.5v8 M15 7.5l3 3 3-3",
+       "desc": "Export the SubD cage as Alembic with creases"
+      }
+     ]
+    ],
+    [
+     "Extras",
+     [
+      {
+       "text": "Weld Beads",
+       "orig": "Weld Beads",
+       "idname": "modpro.weld",
+       "props": {
+        "style": "BEADS"
+       },
+       "icon": "weld",
+       "icon_name": "weld",
+       "icon_path": "M2.5 17.5h19 M2.5 13a2.4 2.4 0 0 1 4.8 0 2.4 2.4 0 0 1 4.7 0 2.4 2.4 0 0 1 4.7 0 2.4 2.4 0 0 1 4.8 0 M2.5 21.5h19",
+       "desc": "Weld the selected parts (2\u20134): a bead along every seam where they meet"
+      },
+      {
+       "text": "Smooth Weld",
+       "orig": "Smooth",
+       "idname": "modpro.weld",
+       "props": {
+        "style": "SMOOTH"
+       },
+       "icon": "weld_smooth",
+       "icon_name": "weld_smooth",
+       "icon_path": "M2.5 17h19 M6.5 17a5.5 5.5 0 0 1 11 0 M2.5 21h19",
+       "desc": "A smooth weld seam between the selected parts"
+      },
+      {
+       "text": "Square Weld",
+       "orig": "Square",
+       "idname": "modpro.weld",
+       "props": {
+        "style": "SQUARE"
+       },
+       "icon": "weld_square",
+       "icon_name": "weld_square",
+       "icon_path": "M2.5 17h19 M8 17v-6.5h8V17 M2.5 21h19",
+       "desc": "A square weld seam between the selected parts"
+      },
+      {
+       "text": "Decal",
+       "orig": "Decal",
+       "idname": "modpro.decal_place",
+       "props": {},
+       "icon": "decal",
+       "icon_name": "decal",
+       "icon_path": "M4 4h12l4 4v12H4Z M16 4v4h4 M8 12h8 M8 16h5",
+       "desc": "Click a face: a decal that hugs it (panel line, vent, warning stripe or your image). Wheel = size"
+      },
+      {
+       "text": "Studio Light",
+       "orig": "Studio Light",
+       "idname": "modpro.studio",
+       "props": {},
+       "icon": "studio",
+       "icon_name": "studio",
+       "icon_path": "M6.2 2.83L12.55 5.78A1.5 1.5 25 0 1 13.27 7.78L11.79 10.95A1.5 1.5 25 0 1 9.8 11.67L3.45 8.72A1.5 1.5 25 0 1 2.73 6.72L4.21 3.55A1.5 1.5 25 0 1 6.2 2.83Z M8 11.5v10 M4.5 21.5h7 M14 16.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M14.5 8.5l2.5 1.5",
+       "desc": "Light the selected parts like a product photo: 3 soft lights, a backdrop and a camera"
+      }
+     ]
+    ]
+   ]
+  },
+  "cortes": {
+   "object": [
+    [
+     "Draw a cut",
+     [
+      {
+       "text": "Draw Cutter",
+       "orig": "Draw Cutter",
+       "idname": "modpro.draw_cutter",
+       "props": {},
+       "icon": "draw_cut",
+       "icon_name": "draw_cut",
+       "icon_path": "M2.5 20.5h19 M4.5 20.5V12.5h8.5v8 M14 15l6.5-6.5a1.5 1.5 0 0 0-2.1-2.1L11.9 12.9l-.6 2.7Z",
+       "desc": "Draw a box, circle, polygon or lasso on the part and pull its depth: a live cut you can edit later"
+      },
+      {
+       "text": "Repeat Cut",
+       "orig": "Repeat Cut",
+       "idname": "modpro.draw_cutter_repeat",
+       "props": {},
+       "icon": "draw_cut",
+       "icon_name": "repeat_cut",
+       "icon_path": "M2.5 20.5h12 M4 20.5V14h7v6.5 M15.5 6.5a4 4 0 1 1 1.2 2.9 M14 3.5v3h3",
+       "desc": "Stamp the last drawn cut again under the mouse, same shape and options (Alt+Shift+R)"
+      },
+      {
+       "text": "Instant Cut",
+       "orig": "Instant Cut",
+       "idname": "modpro.instant_cut",
+       "props": {},
+       "icon": "Rect",
+       "icon_name": "instant_cut",
+       "icon_path": "M3.5 6.5h10v10h-10Z M19 2.5l-3 7h4.5l-3.5 8",
+       "desc": "Draw a rectangle, circle or freehand shape over the part: it is cut through at once. Fast holes and slots"
+      },
+      {
+       "text": "Edge Cutter",
+       "orig": "Edge Cutter",
+       "idname": "modpro.edge_cutter",
+       "props": {},
+       "icon": "edge_cutter",
+       "icon_name": "Knife",
+       "icon_path": "M10.5 13.5L19 5c1.8 3.5.5 8-4.5 9.5Z M10.5 13.5l-7 7",
+       "desc": "A clean bevel made by a boolean along an edge: point at an edge, press and drag. Works in Edit and Object Mode"
+      },
+      {
+       "text": "Curve to Cutter",
+       "orig": "Curve to Cutter",
+       "idname": "modpro.curve_cutter",
+       "props": {},
+       "icon": "curve_cut",
+       "icon_name": "curve_cut",
+       "icon_path": "M3 13C6 3 10 15 14 4 M3 17 L4.6 17 M6.2 17 L7.8 17 M9.4 17 L11 17 M14 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M18.8 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M16.3 18.3L20.6 13 M20.5 18.3L16.2 13",
+       "desc": "Turn the selected closed curve into a cutter for the other selected part"
+      }
+     ]
+    ],
+    [
+     "Cutters",
+     [
+      {
+       "text": "Cube Cutter",
+       "orig": "Box",
+       "idname": "modpro.add_cutter",
+       "props": {
+        "kind": "CUBE"
+       },
+       "icon": "cut_box",
+       "icon_name": "Boolean",
+       "icon_path": "M3 8H10A6 6 0 0 0 16 14V21H3Z M10 8A6 6 0 1 1 16 14",
+       "desc": "Add a cube cutter that cuts the active part (live boolean). Move or scale it to shape the hole"
+      },
+      {
+       "text": "Cylinder Cutter",
+       "orig": "Cylinder",
+       "idname": "modpro.add_cutter",
+       "props": {
+        "kind": "CYLINDER"
+       },
+       "icon": "cut_cyl",
+       "icon_name": "Cylinder",
+       "icon_path": "M5 6a7 2.75 0 1 0 14 0a7 2.75 0 1 0 -14 0 M5 6v12a7 2.75 0 0 0 14 0V6",
+       "desc": "Add a cylinder cutter: round holes and bores (live boolean)"
+      },
+      {
+       "text": "Slot Cutter",
+       "orig": "Slot",
+       "idname": "modpro.add_cutter",
+       "props": {
+        "kind": "SLOT"
+       },
+       "icon": "cut_slot",
+       "icon_name": "cut_slot",
+       "icon_path": "M6 5H18A3 3 0 0 1 21 8V16A3 3 0 0 1 18 19H6A3 3 0 0 1 3 16V8A3 3 0 0 1 6 5Z M9 10h6a2 2 0 0 1 0 4H9a2 2 0 0 1 0-4Z",
+       "desc": "Add a slot cutter: rounded slots (live boolean)"
+      },
+      {
+       "text": "Sphere Cutter",
+       "orig": "Sphere",
+       "idname": "modpro.add_cutter",
+       "props": {
+        "kind": "SPHERE"
+       },
+       "icon": "cut_sphere",
+       "icon_name": "Sphere",
+       "icon_path": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M3 12a9 3.5 0 0 0 18 0",
+       "desc": "Add a sphere cutter: dimples and round pockets"
+      },
+      {
+       "text": "To Cutters",
+       "orig": "Make Cutters",
+       "idname": "modpro.selected_to_cutters",
+       "props": {},
+       "icon": "sel_to_cut",
+       "icon_name": "sel_to_cut",
+       "icon_path": "M3 3 L5 3 M7 3 L9 3 M11 3 L13 3 M13 3 L13 5 M13 7 L13 9 M13 11 L13 13 M13 13 L11 13 M9 13 L7 13 M5 13 L3 13 M3 13 L3 11 M3 9 L3 7 M3 5 L3 3 M6 6h4v4h-4Z M14 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M18.8 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M16.3 18.3L20.6 13 M20.5 18.3L16.2 13",
+       "desc": "The selected parts become cutters of the active part (select the target last)"
+      },
+      {
+       "text": "Adjust Cutter",
+       "orig": "Adjust Draw Cutter",
+       "idname": "modpro.draw_cutter_adjust",
+       "props": {},
+       "icon": "cutter_adjust",
+       "icon_name": "cutter_adjust",
+       "icon_path": "M5.5 8.5h9v9h-9Z M3.5 6.5h3v3h-3Z M13.5 16.5h3v3h-3Z M16.5 7.5l4-4 M17 3.5h3.5V7",
+       "desc": "Select a Draw Cutter: change its depth, through, bevel, inset, mirror and array afterwards"
+      },
+      {
+       "text": "Cutters (0)",
+       "orig": "Cutters (0)",
+       "idname": "modpro.toggle_cutters",
+       "props": {
+        "everything": "False"
+       },
+       "icon": "eye",
+       "icon_name": "X-Ray",
+       "icon_path": "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+       "desc": "Show or hide the active part's cutters (the number is how many it has)"
+      },
+      {
+       "text": "All Cutters",
+       "orig": "All Cutters",
+       "idname": "modpro.toggle_cutters",
+       "props": {
+        "everything": "True"
+       },
+       "icon": "eye",
+       "icon_name": "cutters_all",
+       "icon_path": "M2.5 10.5C5 6.5 8 5 11 5s6 1.5 8.5 5.5c-2.500 4-5.500 5.500-8.500 5.500s-6-1.500-8.500-5.500Z M8.500 10.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0 -5 0 M7 20.500h14.500V14.500",
+       "desc": "Show or hide every cutter in the scene, so only the design is in view. The cuts stay live"
+      },
+      {
+       "text": "Cuts in Edit",
+       "orig": "Cuts in Edit",
+       "idname": "modpro.cuts_in_edit",
+       "props": {},
+       "icon": "cuts_edit",
+       "icon_name": "cuts_edit",
+       "icon_path": "M3.5 8.5h5v5h7v-5h5v12h-17Z M8.500 3.500h7v6h-7Z",
+       "desc": "Live cuts show in Edit Mode too, so you see what they remove while you model. Turn it off when a heavy part gets slow to edit"
+      },
+      {
+       "text": "Apply Cuts",
+       "orig": "Apply",
+       "idname": "modpro.apply_cutters",
+       "props": {},
+       "icon": "apply",
+       "icon_name": "apply",
+       "icon_path": "M3 8 L11 4 L19 8 L11 12Z M3 12.5 L11 16.5 L19 12.5 M14 18.2l2.6 2.6L21.5 15.5",
+       "desc": "Apply every cut to the mesh and delete the cutters. Do it before Boolean Cleanup or Quad Cage"
+      }
+     ]
+    ],
+    [
+     "Clean up",
+     [
+      {
+       "text": "Boolean Cleanup",
+       "orig": "Boolean Cleanup",
+       "idname": "modpro.boolean_cleanup",
+       "props": {},
+       "icon": "bool_clean",
+       "icon_name": "bool_clean",
+       "icon_path": "M3.5 9.5h11v11h-11Z M18 2.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z M17.5 14l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5Z",
+       "desc": "After the cuts: weld seams, collapse tiny edges, fix slivers and normals, dissolve flat splits. The cuts stay live"
+      },
+      {
+       "text": "Seam Bevel",
+       "orig": "Seam Bevel",
+       "idname": "modpro.seam_bevel",
+       "props": {},
+       "icon": "seam_bevel",
+       "icon_name": "seam_bevel",
+       "icon_path": "M2.5 9H9l3 4 3-4h6.5 M2.5 19h19 M12 13v6",
+       "desc": "Round the seams where the cuts meet the part. Live: move a cutter and the rounding follows"
+      },
+      {
+       "text": "Blend Union",
+       "orig": "Blend Union",
+       "idname": "modpro.blend_union",
+       "props": {},
+       "icon": "union",
+       "icon_name": "sdf_blend",
+       "icon_path": "M7.5 3.5a5 5 0 0 1 4.6 3.1c.6 1.4 1.7 2.3 3.3 2.7a5.3 5.3 0 1 1-6.1 6.5c-.4-1.6-1.4-2.6-3-3.1A5 5 0 0 1 7.5 3.5Z",
+       "desc": "Join parts that go into each other with a round fillet where they meet; the rest stays as it was. Select the parts, the main one last"
+      },
+      {
+       "text": "Quad Cage",
+       "orig": "Quad Cage",
+       "idname": "modpro.quad_cage",
+       "props": {},
+       "icon": "quads",
+       "icon_name": "quads",
+       "icon_path": "M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5",
+       "desc": "Rebuild a cut part as an all-quad SubD cage that keeps its hard edges (support loops or creases)"
+      },
+      {
+       "text": "Back to Design",
+       "orig": "Cage \u2192 Design",
+       "idname": "modpro.quad_cage_back",
+       "props": {},
+       "icon": "eye",
+       "icon_name": "reset_geo",
+       "icon_path": "M4.5 12a7.5 7.5 0 1 0 2.2-5.3 M3.5 3.5v4h4 M9.5 9.5h5v5h-5Z",
+       "desc": "Delete the Quad Cage and show the design it was built from"
+      }
+     ]
+    ],
+    [
+     "Text & logo",
+     [
+      {
+       "text": "Emboss",
+       "orig": "Emboss",
+       "idname": "modpro.emboss",
+       "props": {
+        "mode": "RAISE",
+        "source": "TEXT"
+       },
+       "icon": "emboss",
+       "icon_name": "emboss",
+       "icon_path": "M2.5 18h4v-6.5h11V18h4 M8.5 6.5L12 3l3.5 3.5",
+       "desc": "Click on the part: raised text (or the selected logo curve) that hugs the surface"
+      },
+      {
+       "text": "Engrave",
+       "orig": "Engrave",
+       "idname": "modpro.emboss",
+       "props": {
+        "mode": "ENGRAVE",
+        "source": "TEXT"
+       },
+       "icon": "engrave",
+       "icon_name": "engrave",
+       "icon_path": "M2.5 11h4v6.5h11V11h4 M8.5 3.5L12 7l3.5-3.5",
+       "desc": "Click on the part: text cut into the surface"
+      },
+      {
+       "text": "Emboss Logo",
+       "orig": "Logo",
+       "idname": "modpro.emboss",
+       "props": {
+        "mode": "RAISE",
+        "source": "LOGO"
+       },
+       "icon": "emboss_logo",
+       "icon_name": "emboss_logo",
+       "icon_path": "M2.5 20h19 M12 3.31L13.68 7.8L18.47 8.01L14.71 11L16 15.61L12 12.97L8 15.61L9.29 11L5.53 8.01L10.32 7.8Z",
+       "desc": "Raise the selected logo curve on the part's surface"
+      }
+     ]
+    ],
+    [
+     "Section view",
+     [
+      {
+       "text": "Section X",
+       "orig": "Cut X",
+       "idname": "modpro.section",
+       "props": {
+        "axis": "X",
+        "action": "ADD"
+       },
+       "icon": "section",
+       "icon_name": "section_x",
+       "icon_path": "M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7Z M9.5 9l5 6 M14.5 9l-5 6",
+       "desc": "Live section view across X: see inside the parts (nothing is cut)"
+      },
+      {
+       "text": "Section Y",
+       "orig": "Cut Y",
+       "idname": "modpro.section",
+       "props": {
+        "axis": "Y",
+        "action": "ADD"
+       },
+       "icon": "section",
+       "icon_name": "section_y",
+       "icon_path": "M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7Z M9.5 9l2.5 3 2.5-3 M12 12v3.5",
+       "desc": "Live section view across Y: see inside the parts (nothing is cut)"
+      },
+      {
+       "text": "Section Z",
+       "orig": "Cut Z",
+       "idname": "modpro.section",
+       "props": {
+        "axis": "Z",
+        "action": "ADD"
+       },
+       "icon": "section",
+       "icon_name": "section_z",
+       "icon_path": "M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7Z M9.5 9h5l-5 6h5",
+       "desc": "Live section view across Z: see inside the parts (nothing is cut)"
+      },
+      {
+       "text": "Flip Section",
+       "orig": "Flip Side",
+       "idname": "modpro.section",
+       "props": {
+        "action": "FLIP"
+       },
+       "icon": "section_flip",
+       "icon_name": "section_flip",
+       "icon_path": "M3 18 L7 12 L21 12 L17 18Z M7 9A5 5 0 0 1 17 9 M15.1 7 L17 9 L18.9 7",
+       "desc": "Show the other side of the section view"
+      },
+      {
+       "text": "Show Section",
+       "orig": "Show / Hide",
+       "idname": "modpro.section",
+       "props": {
+        "action": "TOGGLE"
+       },
+       "icon": "eye",
+       "icon_name": "Solid",
+       "icon_path": "M3.5 3.5h17v17h-17Z M3.5 15.5L15.5 3.5 M8 20.5L20.5 8 M12.5 20.5l8-8 M16.5 20.5l4-4",
+       "desc": "Show or hide the section view"
+      },
+      {
+       "text": "Section Outline",
+       "orig": "Cut Outline",
+       "idname": "modpro.section_outline",
+       "props": {},
+       "icon": "section_outline",
+       "icon_name": "section_outline",
+       "icon_path": "M3.5 14a8.5 3.5 0 1 0 17 0a8.5 3.5 0 1 0 -17 0 M3.5 14a8.5 8.5 0 0 1 17 0",
+       "desc": "Turn the section's outline into curves (drawings, profiles, a new Sweep)"
+      },
+      {
+       "text": "End Section",
+       "orig": "Remove Cut",
+       "idname": "modpro.section",
+       "props": {
+        "action": "REMOVE"
+       },
+       "icon": "None",
+       "icon_name": "Remove Section",
+       "icon_path": "M3 12.5 L6.5 7 L17 7 L13.5 12.5Z M15.5 15.5l5.5 5.5 M21 15.5l-5.5 5.5",
+       "desc": "Remove the section view (the parts were never cut)"
+      }
+     ]
+    ]
+   ],
+   "edit": [
+    [
+     "Draw a cut",
+     [
+      {
+       "text": "Draw Cutter",
+       "orig": "Draw Cutter",
+       "idname": "modpro.draw_cutter",
+       "props": {},
+       "icon": "draw_cut",
+       "icon_name": "draw_cut",
+       "icon_path": "M2.5 20.5h19 M4.5 20.5V12.5h8.5v8 M14 15l6.5-6.5a1.5 1.5 0 0 0-2.1-2.1L11.9 12.9l-.6 2.7Z",
+       "desc": "Draw a box, circle, polygon or lasso on the part and pull its depth: a live cut you can edit later"
+      },
+      {
+       "text": "Repeat Cut",
+       "orig": "Repeat Cut",
+       "idname": "modpro.draw_cutter_repeat",
+       "props": {},
+       "icon": "draw_cut",
+       "icon_name": "repeat_cut",
+       "icon_path": "M2.5 20.5h12 M4 20.5V14h7v6.5 M15.5 6.5a4 4 0 1 1 1.2 2.9 M14 3.5v3h3",
+       "desc": "Stamp the last drawn cut again under the mouse, same shape and options (Alt+Shift+R)"
+      },
+      {
+       "text": "Instant Cut",
+       "orig": "Instant Cut",
+       "idname": "modpro.instant_cut",
+       "props": {},
+       "icon": "Rect",
+       "icon_name": "instant_cut",
+       "icon_path": "M3.5 6.5h10v10h-10Z M19 2.5l-3 7h4.5l-3.5 8",
+       "desc": "Draw a rectangle, circle or freehand shape over the part: it is cut through at once. Fast holes and slots"
+      },
+      {
+       "text": "Edge Cutter",
+       "orig": "Edge Cutter",
+       "idname": "modpro.edge_cutter",
+       "props": {},
+       "icon": "edge_cutter",
+       "icon_name": "Knife",
+       "icon_path": "M10.5 13.5L19 5c1.8 3.5.5 8-4.5 9.5Z M10.5 13.5l-7 7",
+       "desc": "A clean bevel made by a boolean along an edge: point at an edge, press and drag. Works in Edit and Object Mode"
+      },
+      {
+       "text": "Curve to Cutter",
+       "orig": "Curve to Cutter",
+       "idname": "modpro.curve_cutter",
+       "props": {},
+       "icon": "curve_cut",
+       "icon_name": "curve_cut",
+       "icon_path": "M3 13C6 3 10 15 14 4 M3 17 L4.6 17 M6.2 17 L7.8 17 M9.4 17 L11 17 M14 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M18.8 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M16.3 18.3L20.6 13 M20.5 18.3L16.2 13",
+       "desc": "Turn the selected closed curve into a cutter for the other selected part"
+      }
+     ]
+    ],
+    [
+     "Cutters",
+     [
+      {
+       "text": "Cube Cutter",
+       "orig": "Box",
+       "idname": "modpro.add_cutter",
+       "props": {
+        "kind": "CUBE"
+       },
+       "icon": "cut_box",
+       "icon_name": "Boolean",
+       "icon_path": "M3 8H10A6 6 0 0 0 16 14V21H3Z M10 8A6 6 0 1 1 16 14",
+       "desc": "Add a cube cutter that cuts the active part (live boolean). Move or scale it to shape the hole"
+      },
+      {
+       "text": "Cylinder Cutter",
+       "orig": "Cylinder",
+       "idname": "modpro.add_cutter",
+       "props": {
+        "kind": "CYLINDER"
+       },
+       "icon": "cut_cyl",
+       "icon_name": "Cylinder",
+       "icon_path": "M5 6a7 2.75 0 1 0 14 0a7 2.75 0 1 0 -14 0 M5 6v12a7 2.75 0 0 0 14 0V6",
+       "desc": "Add a cylinder cutter: round holes and bores (live boolean)"
+      },
+      {
+       "text": "Slot Cutter",
+       "orig": "Slot",
+       "idname": "modpro.add_cutter",
+       "props": {
+        "kind": "SLOT"
+       },
+       "icon": "cut_slot",
+       "icon_name": "cut_slot",
+       "icon_path": "M6 5H18A3 3 0 0 1 21 8V16A3 3 0 0 1 18 19H6A3 3 0 0 1 3 16V8A3 3 0 0 1 6 5Z M9 10h6a2 2 0 0 1 0 4H9a2 2 0 0 1 0-4Z",
+       "desc": "Add a slot cutter: rounded slots (live boolean)"
+      },
+      {
+       "text": "Sphere Cutter",
+       "orig": "Sphere",
+       "idname": "modpro.add_cutter",
+       "props": {
+        "kind": "SPHERE"
+       },
+       "icon": "cut_sphere",
+       "icon_name": "Sphere",
+       "icon_path": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M3 12a9 3.5 0 0 0 18 0",
+       "desc": "Add a sphere cutter: dimples and round pockets"
+      },
+      {
+       "text": "To Cutters",
+       "orig": "Make Cutters",
+       "idname": "modpro.selected_to_cutters",
+       "props": {},
+       "icon": "sel_to_cut",
+       "icon_name": "sel_to_cut",
+       "icon_path": "M3 3 L5 3 M7 3 L9 3 M11 3 L13 3 M13 3 L13 5 M13 7 L13 9 M13 11 L13 13 M13 13 L11 13 M9 13 L7 13 M5 13 L3 13 M3 13 L3 11 M3 9 L3 7 M3 5 L3 3 M6 6h4v4h-4Z M14 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M18.8 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M16.3 18.3L20.6 13 M20.5 18.3L16.2 13",
+       "desc": "The selected parts become cutters of the active part (select the target last)"
+      },
+      {
+       "text": "Adjust Cutter",
+       "orig": "Adjust Draw Cutter",
+       "idname": "modpro.draw_cutter_adjust",
+       "props": {},
+       "icon": "cutter_adjust",
+       "icon_name": "cutter_adjust",
+       "icon_path": "M5.5 8.5h9v9h-9Z M3.5 6.5h3v3h-3Z M13.5 16.5h3v3h-3Z M16.5 7.5l4-4 M17 3.5h3.5V7",
+       "desc": "Select a Draw Cutter: change its depth, through, bevel, inset, mirror and array afterwards"
+      },
+      {
+       "text": "Cutters (0)",
+       "orig": "Cutters (0)",
+       "idname": "modpro.toggle_cutters",
+       "props": {
+        "everything": "False"
+       },
+       "icon": "eye",
+       "icon_name": "X-Ray",
+       "icon_path": "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+       "desc": "Show or hide the active part's cutters (the number is how many it has)"
+      },
+      {
+       "text": "All Cutters",
+       "orig": "All Cutters",
+       "idname": "modpro.toggle_cutters",
+       "props": {
+        "everything": "True"
+       },
+       "icon": "eye",
+       "icon_name": "cutters_all",
+       "icon_path": "M2.5 10.5C5 6.5 8 5 11 5s6 1.5 8.5 5.5c-2.500 4-5.500 5.500-8.500 5.500s-6-1.500-8.500-5.500Z M8.500 10.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0 -5 0 M7 20.500h14.500V14.500",
+       "desc": "Show or hide every cutter in the scene, so only the design is in view. The cuts stay live"
+      },
+      {
+       "text": "Cuts in Edit",
+       "orig": "Cuts in Edit",
+       "idname": "modpro.cuts_in_edit",
+       "props": {},
+       "icon": "cuts_edit",
+       "icon_name": "cuts_edit",
+       "icon_path": "M3.5 8.5h5v5h7v-5h5v12h-17Z M8.500 3.500h7v6h-7Z",
+       "desc": "Live cuts show in Edit Mode too, so you see what they remove while you model. Turn it off when a heavy part gets slow to edit"
+      },
+      {
+       "text": "Apply Cuts",
+       "orig": "Apply",
+       "idname": "modpro.apply_cutters",
+       "props": {},
+       "icon": "apply",
+       "icon_name": "apply",
+       "icon_path": "M3 8 L11 4 L19 8 L11 12Z M3 12.5 L11 16.5 L19 12.5 M14 18.2l2.6 2.6L21.5 15.5",
+       "desc": "Apply every cut to the mesh and delete the cutters. Do it before Boolean Cleanup or Quad Cage"
+      }
+     ]
+    ],
+    [
+     "Clean up",
+     [
+      {
+       "text": "Boolean Cleanup",
+       "orig": "Boolean Cleanup",
+       "idname": "modpro.boolean_cleanup",
+       "props": {},
+       "icon": "bool_clean",
+       "icon_name": "bool_clean",
+       "icon_path": "M3.5 9.5h11v11h-11Z M18 2.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z M17.5 14l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5Z",
+       "desc": "After the cuts: weld seams, collapse tiny edges, fix slivers and normals, dissolve flat splits. The cuts stay live"
+      },
+      {
+       "text": "Seam Bevel",
+       "orig": "Seam Bevel",
+       "idname": "modpro.seam_bevel",
+       "props": {},
+       "icon": "seam_bevel",
+       "icon_name": "seam_bevel",
+       "icon_path": "M2.5 9H9l3 4 3-4h6.5 M2.5 19h19 M12 13v6",
+       "desc": "Round the seams where the cuts meet the part. Live: move a cutter and the rounding follows"
+      },
+      {
+       "text": "Blend Union",
+       "orig": "Blend Union",
+       "idname": "modpro.blend_union",
+       "props": {},
+       "icon": "union",
+       "icon_name": "sdf_blend",
+       "icon_path": "M7.5 3.5a5 5 0 0 1 4.6 3.1c.6 1.4 1.7 2.3 3.3 2.7a5.3 5.3 0 1 1-6.1 6.5c-.4-1.6-1.4-2.6-3-3.1A5 5 0 0 1 7.5 3.5Z",
+       "desc": "Join parts that go into each other with a round fillet where they meet; the rest stays as it was. Select the parts, the main one last"
+      },
+      {
+       "text": "Quad Cage",
+       "orig": "Quad Cage",
+       "idname": "modpro.quad_cage",
+       "props": {},
+       "icon": "quads",
+       "icon_name": "quads",
+       "icon_path": "M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5",
+       "desc": "Rebuild a cut part as an all-quad SubD cage that keeps its hard edges (support loops or creases)"
+      },
+      {
+       "text": "Back to Design",
+       "orig": "Cage \u2192 Design",
+       "idname": "modpro.quad_cage_back",
+       "props": {},
+       "icon": "eye",
+       "icon_name": "reset_geo",
+       "icon_path": "M4.5 12a7.5 7.5 0 1 0 2.2-5.3 M3.5 3.5v4h4 M9.5 9.5h5v5h-5Z",
+       "desc": "Delete the Quad Cage and show the design it was built from"
+      }
+     ]
+    ],
+    [
+     "Text & logo",
+     [
+      {
+       "text": "Emboss",
+       "orig": "Emboss",
+       "idname": "modpro.emboss",
+       "props": {
+        "mode": "RAISE",
+        "source": "TEXT"
+       },
+       "icon": "emboss",
+       "icon_name": "emboss",
+       "icon_path": "M2.5 18h4v-6.5h11V18h4 M8.5 6.5L12 3l3.5 3.5",
+       "desc": "Click on the part: raised text (or the selected logo curve) that hugs the surface"
+      },
+      {
+       "text": "Engrave",
+       "orig": "Engrave",
+       "idname": "modpro.emboss",
+       "props": {
+        "mode": "ENGRAVE",
+        "source": "TEXT"
+       },
+       "icon": "engrave",
+       "icon_name": "engrave",
+       "icon_path": "M2.5 11h4v6.5h11V11h4 M8.5 3.5L12 7l3.5-3.5",
+       "desc": "Click on the part: text cut into the surface"
+      },
+      {
+       "text": "Emboss Logo",
+       "orig": "Logo",
+       "idname": "modpro.emboss",
+       "props": {
+        "mode": "RAISE",
+        "source": "LOGO"
+       },
+       "icon": "emboss_logo",
+       "icon_name": "emboss_logo",
+       "icon_path": "M2.5 20h19 M12 3.31L13.68 7.8L18.47 8.01L14.71 11L16 15.61L12 12.97L8 15.61L9.29 11L5.53 8.01L10.32 7.8Z",
+       "desc": "Raise the selected logo curve on the part's surface"
+      }
+     ]
+    ],
+    [
+     "Section view",
+     [
+      {
+       "text": "Section X",
+       "orig": "Cut X",
+       "idname": "modpro.section",
+       "props": {
+        "axis": "X",
+        "action": "ADD"
+       },
+       "icon": "section",
+       "icon_name": "section_x",
+       "icon_path": "M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7Z M9.5 9l5 6 M14.5 9l-5 6",
+       "desc": "Live section view across X: see inside the parts (nothing is cut)"
+      },
+      {
+       "text": "Section Y",
+       "orig": "Cut Y",
+       "idname": "modpro.section",
+       "props": {
+        "axis": "Y",
+        "action": "ADD"
+       },
+       "icon": "section",
+       "icon_name": "section_y",
+       "icon_path": "M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7Z M9.5 9l2.5 3 2.5-3 M12 12v3.5",
+       "desc": "Live section view across Y: see inside the parts (nothing is cut)"
+      },
+      {
+       "text": "Section Z",
+       "orig": "Cut Z",
+       "idname": "modpro.section",
+       "props": {
+        "axis": "Z",
+        "action": "ADD"
+       },
+       "icon": "section",
+       "icon_name": "section_z",
+       "icon_path": "M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7Z M9.5 9h5l-5 6h5",
+       "desc": "Live section view across Z: see inside the parts (nothing is cut)"
+      },
+      {
+       "text": "Flip Section",
+       "orig": "Flip Side",
+       "idname": "modpro.section",
+       "props": {
+        "action": "FLIP"
+       },
+       "icon": "section_flip",
+       "icon_name": "section_flip",
+       "icon_path": "M3 18 L7 12 L21 12 L17 18Z M7 9A5 5 0 0 1 17 9 M15.1 7 L17 9 L18.9 7",
+       "desc": "Show the other side of the section view"
+      },
+      {
+       "text": "Show Section",
+       "orig": "Show / Hide",
+       "idname": "modpro.section",
+       "props": {
+        "action": "TOGGLE"
+       },
+       "icon": "eye",
+       "icon_name": "Solid",
+       "icon_path": "M3.5 3.5h17v17h-17Z M3.5 15.5L15.5 3.5 M8 20.5L20.5 8 M12.5 20.5l8-8 M16.5 20.5l4-4",
+       "desc": "Show or hide the section view"
+      },
+      {
+       "text": "Section Outline",
+       "orig": "Cut Outline",
+       "idname": "modpro.section_outline",
+       "props": {},
+       "icon": "section_outline",
+       "icon_name": "section_outline",
+       "icon_path": "M3.5 14a8.5 3.5 0 1 0 17 0a8.5 3.5 0 1 0 -17 0 M3.5 14a8.5 8.5 0 0 1 17 0",
+       "desc": "Turn the section's outline into curves (drawings, profiles, a new Sweep)"
+      },
+      {
+       "text": "End Section",
+       "orig": "Remove Cut",
+       "idname": "modpro.section",
+       "props": {
+        "action": "REMOVE"
+       },
+       "icon": "None",
+       "icon_name": "Remove Section",
+       "icon_path": "M3 12.5 L6.5 7 L17 7 L13.5 12.5Z M15.5 15.5l5.5 5.5 M21 15.5l-5.5 5.5",
+       "desc": "Remove the section view (the parts were never cut)"
+      }
+     ]
+    ]
+   ]
+  },
   "curvas": {
    "object": [
     [
@@ -10870,1970 +13040,6 @@
        "icon_name": "sweep_seal",
        "icon_path": "M7 15V10a5 5 0 0 1 10 0v5 M10 10a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M5 15H19A1.5 1.5 0 0 1 20.5 16.5V18A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18V16.5A1.5 1.5 0 0 1 5 15Z",
        "desc": "Sweep a rubber seal profile along the active curve (door and window seals)"
-      }
-     ]
-    ]
-   ]
-  },
-  "cortes": {
-   "object": [
-    [
-     "Draw a cut",
-     [
-      {
-       "text": "Draw Cutter",
-       "orig": "Draw Cutter",
-       "idname": "modpro.draw_cutter",
-       "props": {},
-       "icon": "draw_cut",
-       "icon_name": "draw_cut",
-       "icon_path": "M2.5 20.5h19 M4.5 20.5V12.5h8.5v8 M14 15l6.5-6.5a1.5 1.5 0 0 0-2.1-2.1L11.9 12.9l-.6 2.7Z",
-       "desc": "Draw a box, circle, polygon or lasso on the part and pull its depth: a live cut you can edit later"
-      },
-      {
-       "text": "Repeat Cut",
-       "orig": "Repeat Cut",
-       "idname": "modpro.draw_cutter_repeat",
-       "props": {},
-       "icon": "draw_cut",
-       "icon_name": "repeat_cut",
-       "icon_path": "M2.5 20.5h12 M4 20.5V14h7v6.5 M15.5 6.5a4 4 0 1 1 1.2 2.9 M14 3.5v3h3",
-       "desc": "Stamp the last drawn cut again under the mouse, same shape and options (Alt+Shift+R)"
-      },
-      {
-       "text": "Instant Cut",
-       "orig": "Instant Cut",
-       "idname": "modpro.instant_cut",
-       "props": {},
-       "icon": "Rect",
-       "icon_name": "instant_cut",
-       "icon_path": "M3.5 6.5h10v10h-10Z M19 2.5l-3 7h4.5l-3.5 8",
-       "desc": "Draw a rectangle, circle or freehand shape over the part: it is cut through at once. Fast holes and slots"
-      },
-      {
-       "text": "Edge Cutter",
-       "orig": "Edge Cutter",
-       "idname": "modpro.edge_cutter",
-       "props": {},
-       "icon": "edge_cutter",
-       "icon_name": "Knife",
-       "icon_path": "M10.5 13.5L19 5c1.8 3.5.5 8-4.5 9.5Z M10.5 13.5l-7 7",
-       "desc": "A clean bevel made by a boolean along an edge: point at an edge, press and drag. Works in Edit and Object Mode"
-      },
-      {
-       "text": "Curve to Cutter",
-       "orig": "Curve to Cutter",
-       "idname": "modpro.curve_cutter",
-       "props": {},
-       "icon": "curve_cut",
-       "icon_name": "curve_cut",
-       "icon_path": "M3 13C6 3 10 15 14 4 M3 17 L4.6 17 M6.2 17 L7.8 17 M9.4 17 L11 17 M14 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M18.8 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M16.3 18.3L20.6 13 M20.5 18.3L16.2 13",
-       "desc": "Turn the selected closed curve into a cutter for the other selected part"
-      }
-     ]
-    ],
-    [
-     "Cutters",
-     [
-      {
-       "text": "Cube Cutter",
-       "orig": "Box",
-       "idname": "modpro.add_cutter",
-       "props": {
-        "kind": "CUBE"
-       },
-       "icon": "cut_box",
-       "icon_name": "Boolean",
-       "icon_path": "M3 8H10A6 6 0 0 0 16 14V21H3Z M10 8A6 6 0 1 1 16 14",
-       "desc": "Add a cube cutter that cuts the active part (live boolean). Move or scale it to shape the hole"
-      },
-      {
-       "text": "Cylinder Cutter",
-       "orig": "Cylinder",
-       "idname": "modpro.add_cutter",
-       "props": {
-        "kind": "CYLINDER"
-       },
-       "icon": "cut_cyl",
-       "icon_name": "Cylinder",
-       "icon_path": "M5 6a7 2.75 0 1 0 14 0a7 2.75 0 1 0 -14 0 M5 6v12a7 2.75 0 0 0 14 0V6",
-       "desc": "Add a cylinder cutter: round holes and bores (live boolean)"
-      },
-      {
-       "text": "Slot Cutter",
-       "orig": "Slot",
-       "idname": "modpro.add_cutter",
-       "props": {
-        "kind": "SLOT"
-       },
-       "icon": "cut_slot",
-       "icon_name": "cut_slot",
-       "icon_path": "M6 5H18A3 3 0 0 1 21 8V16A3 3 0 0 1 18 19H6A3 3 0 0 1 3 16V8A3 3 0 0 1 6 5Z M9 10h6a2 2 0 0 1 0 4H9a2 2 0 0 1 0-4Z",
-       "desc": "Add a slot cutter: rounded slots (live boolean)"
-      },
-      {
-       "text": "Sphere Cutter",
-       "orig": "Sphere",
-       "idname": "modpro.add_cutter",
-       "props": {
-        "kind": "SPHERE"
-       },
-       "icon": "cut_sphere",
-       "icon_name": "Sphere",
-       "icon_path": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M3 12a9 3.5 0 0 0 18 0",
-       "desc": "Add a sphere cutter: dimples and round pockets"
-      },
-      {
-       "text": "To Cutters",
-       "orig": "Make Cutters",
-       "idname": "modpro.selected_to_cutters",
-       "props": {},
-       "icon": "sel_to_cut",
-       "icon_name": "sel_to_cut",
-       "icon_path": "M3 3 L5 3 M7 3 L9 3 M11 3 L13 3 M13 3 L13 5 M13 7 L13 9 M13 11 L13 13 M13 13 L11 13 M9 13 L7 13 M5 13 L3 13 M3 13 L3 11 M3 9 L3 7 M3 5 L3 3 M6 6h4v4h-4Z M14 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M18.8 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M16.3 18.3L20.6 13 M20.5 18.3L16.2 13",
-       "desc": "The selected parts become cutters of the active part (select the target last)"
-      },
-      {
-       "text": "Adjust Cutter",
-       "orig": "Adjust Draw Cutter",
-       "idname": "modpro.draw_cutter_adjust",
-       "props": {},
-       "icon": "cutter_adjust",
-       "icon_name": "cutter_adjust",
-       "icon_path": "M5.5 8.5h9v9h-9Z M3.5 6.5h3v3h-3Z M13.5 16.5h3v3h-3Z M16.5 7.5l4-4 M17 3.5h3.5V7",
-       "desc": "Select a Draw Cutter: change its depth, through, bevel, inset, mirror and array afterwards"
-      },
-      {
-       "text": "Cutters (0)",
-       "orig": "Cutters (0)",
-       "idname": "modpro.toggle_cutters",
-       "props": {},
-       "icon": "eye",
-       "icon_name": "X-Ray",
-       "icon_path": "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
-       "desc": "Show or hide the active part's cutters (the number is how many it has)"
-      },
-      {
-       "text": "Apply Cuts",
-       "orig": "Apply",
-       "idname": "modpro.apply_cutters",
-       "props": {},
-       "icon": "apply",
-       "icon_name": "apply",
-       "icon_path": "M3 8 L11 4 L19 8 L11 12Z M3 12.5 L11 16.5 L19 12.5 M14 18.2l2.6 2.6L21.5 15.5",
-       "desc": "Apply every cut to the mesh and delete the cutters. Do it before Boolean Cleanup or Quad Cage"
-      }
-     ]
-    ],
-    [
-     "Clean up",
-     [
-      {
-       "text": "Boolean Cleanup",
-       "orig": "Boolean Cleanup",
-       "idname": "modpro.boolean_cleanup",
-       "props": {},
-       "icon": "bool_clean",
-       "icon_name": "bool_clean",
-       "icon_path": "M3.5 9.5h11v11h-11Z M18 2.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z M17.5 14l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5Z",
-       "desc": "After the cuts: weld seams, collapse tiny edges, fix slivers and normals, dissolve flat splits. The cuts stay live"
-      },
-      {
-       "text": "Seam Bevel",
-       "orig": "Seam Bevel",
-       "idname": "modpro.seam_bevel",
-       "props": {},
-       "icon": "seam_bevel",
-       "icon_name": "seam_bevel",
-       "icon_path": "M2.5 9H9l3 4 3-4h6.5 M2.5 19h19 M12 13v6",
-       "desc": "Round the seams where the cuts meet the part. Live: move a cutter and the rounding follows"
-      },
-      {
-       "text": "Blend Union",
-       "orig": "Blend Union",
-       "idname": "modpro.blend_union",
-       "props": {},
-       "icon": "union",
-       "icon_name": "sdf_blend",
-       "icon_path": "M7.5 3.5a5 5 0 0 1 4.6 3.1c.6 1.4 1.7 2.3 3.3 2.7a5.3 5.3 0 1 1-6.1 6.5c-.4-1.6-1.4-2.6-3-3.1A5 5 0 0 1 7.5 3.5Z",
-       "desc": "Join parts that go into each other with a round fillet where they meet; the rest stays as it was. Select the parts, the main one last"
-      },
-      {
-       "text": "Quad Cage",
-       "orig": "Quad Cage",
-       "idname": "modpro.quad_cage",
-       "props": {},
-       "icon": "quads",
-       "icon_name": "quads",
-       "icon_path": "M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5",
-       "desc": "Rebuild a cut part as an all-quad SubD cage that keeps its hard edges (support loops or creases)"
-      },
-      {
-       "text": "Back to Design",
-       "orig": "Cage \u2192 Design",
-       "idname": "modpro.quad_cage_back",
-       "props": {},
-       "icon": "eye",
-       "icon_name": "reset_geo",
-       "icon_path": "M4.5 12a7.5 7.5 0 1 0 2.2-5.3 M3.5 3.5v4h4 M9.5 9.5h5v5h-5Z",
-       "desc": "Delete the Quad Cage and show the design it was built from"
-      }
-     ]
-    ],
-    [
-     "Panel lines",
-     [
-      {
-       "text": "Panel Line",
-       "orig": "Panel Line",
-       "idname": "modpro.panel_line_draw",
-       "props": {},
-       "icon": "panel_line",
-       "icon_name": "Panel Line",
-       "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21",
-       "desc": "Click points on the part: the line becomes a recessed panel groove"
-      },
-      {
-       "text": "Rivet Line",
-       "orig": "Line + Rivets",
-       "idname": "modpro.panel_line_draw",
-       "props": {
-        "rivets": "True"
-       },
-       "icon": "panel_rivets",
-       "icon_name": "panel_rivets",
-       "icon_path": "M2.5 9h19 M3.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M8.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M13.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M18.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0",
-       "desc": "A panel groove with rivets along it: click points on the part"
-      },
-      {
-       "text": "Hatch",
-       "orig": "Hatch",
-       "idname": "modpro.panel_line_draw",
-       "props": {
-        "hatch": "True"
-       },
-       "icon": "panel_hatch",
-       "icon_name": "panel_hatch",
-       "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M8.5 8H15.5A1.5 1.5 0 0 1 17 9.5V14.5A1.5 1.5 0 0 1 15.5 16H8.5A1.5 1.5 0 0 1 7 14.5V9.5A1.5 1.5 0 0 1 8.5 8Z M10.5 12h3",
-       "desc": "A hatch (closed panel outline): click points on the part"
-      },
-      {
-       "text": "Curve to Panel",
-       "orig": "From Curve",
-       "idname": "modpro.panel_line_from_curve",
-       "props": {},
-       "icon": "panel_from_curve",
-       "icon_name": "panel_from_curve",
-       "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 15c5 0 5-6 9-6s5 3 9 3",
-       "desc": "Turn the selected curve into a panel line on the active part"
-      }
-     ]
-    ],
-    [
-     "Text & logo",
-     [
-      {
-       "text": "Emboss",
-       "orig": "Emboss",
-       "idname": "modpro.emboss",
-       "props": {
-        "mode": "RAISE",
-        "source": "TEXT"
-       },
-       "icon": "emboss",
-       "icon_name": "emboss",
-       "icon_path": "M2.5 18h4v-6.5h11V18h4 M8.5 6.5L12 3l3.5 3.5",
-       "desc": "Click on the part: raised text (or the selected logo curve) that hugs the surface"
-      },
-      {
-       "text": "Engrave",
-       "orig": "Engrave",
-       "idname": "modpro.emboss",
-       "props": {
-        "mode": "ENGRAVE",
-        "source": "TEXT"
-       },
-       "icon": "engrave",
-       "icon_name": "engrave",
-       "icon_path": "M2.5 11h4v6.5h11V11h4 M8.5 3.5L12 7l3.5-3.5",
-       "desc": "Click on the part: text cut into the surface"
-      },
-      {
-       "text": "Emboss Logo",
-       "orig": "Logo",
-       "idname": "modpro.emboss",
-       "props": {
-        "mode": "RAISE",
-        "source": "LOGO"
-       },
-       "icon": "emboss_logo",
-       "icon_name": "emboss_logo",
-       "icon_path": "M2.5 20h19 M12 3.31L13.68 7.8L18.47 8.01L14.71 11L16 15.61L12 12.97L8 15.61L9.29 11L5.53 8.01L10.32 7.8Z",
-       "desc": "Raise the selected logo curve on the part's surface"
-      }
-     ]
-    ],
-    [
-     "Section view",
-     [
-      {
-       "text": "Section X",
-       "orig": "Cut X",
-       "idname": "modpro.section",
-       "props": {
-        "axis": "X",
-        "action": "ADD"
-       },
-       "icon": "section",
-       "icon_name": "Slice",
-       "icon_path": "M15.45 5.55A7 7 0 0 0 5.55 15.45Z M18.45 8.55A7 7 0 0 1 8.55 18.45Z M2.5 21.5l2.5-2.5 M19 5l2.5-2.5",
-       "desc": "Live section view across X: see inside the parts (nothing is cut)"
-      },
-      {
-       "text": "Section Y",
-       "orig": "Cut Y",
-       "idname": "modpro.section",
-       "props": {
-        "axis": "Y",
-        "action": "ADD"
-       },
-       "icon": "section",
-       "icon_name": "Slice",
-       "icon_path": "M15.45 5.55A7 7 0 0 0 5.55 15.45Z M18.45 8.55A7 7 0 0 1 8.55 18.45Z M2.5 21.5l2.5-2.5 M19 5l2.5-2.5",
-       "desc": "Live section view across Y: see inside the parts (nothing is cut)"
-      },
-      {
-       "text": "Section Z",
-       "orig": "Cut Z",
-       "idname": "modpro.section",
-       "props": {
-        "axis": "Z",
-        "action": "ADD"
-       },
-       "icon": "section",
-       "icon_name": "Slice",
-       "icon_path": "M15.45 5.55A7 7 0 0 0 5.55 15.45Z M18.45 8.55A7 7 0 0 1 8.55 18.45Z M2.5 21.5l2.5-2.5 M19 5l2.5-2.5",
-       "desc": "Live section view across Z: see inside the parts (nothing is cut)"
-      },
-      {
-       "text": "Flip Section",
-       "orig": "Flip Side",
-       "idname": "modpro.section",
-       "props": {
-        "action": "FLIP"
-       },
-       "icon": "section_flip",
-       "icon_name": "section_flip",
-       "icon_path": "M3 18 L7 12 L21 12 L17 18Z M7 9A5 5 0 0 1 17 9 M15.1 7 L17 9 L18.9 7",
-       "desc": "Show the other side of the section view"
-      },
-      {
-       "text": "Show Section",
-       "orig": "Show / Hide",
-       "idname": "modpro.section",
-       "props": {
-        "action": "TOGGLE"
-       },
-       "icon": "eye",
-       "icon_name": "Solid",
-       "icon_path": "M3.5 3.5h17v17h-17Z M3.5 15.5L15.5 3.5 M8 20.5L20.5 8 M12.5 20.5l8-8 M16.5 20.5l4-4",
-       "desc": "Show or hide the section view"
-      },
-      {
-       "text": "Section Outline",
-       "orig": "Cut Outline",
-       "idname": "modpro.section_outline",
-       "props": {},
-       "icon": "section_outline",
-       "icon_name": "section_outline",
-       "icon_path": "M3.5 14a8.5 3.5 0 1 0 17 0a8.5 3.5 0 1 0 -17 0 M3.5 14a8.5 8.5 0 0 1 17 0",
-       "desc": "Turn the section's outline into curves (drawings, profiles, a new Sweep)"
-      },
-      {
-       "text": "End Section",
-       "orig": "Remove Cut",
-       "idname": "modpro.section",
-       "props": {
-        "action": "REMOVE"
-       },
-       "icon": "None",
-       "icon_name": "Remove Section",
-       "icon_path": "M3 12.5 L6.5 7 L17 7 L13.5 12.5Z M15.5 15.5l5.5 5.5 M21 15.5l-5.5 5.5",
-       "desc": "Remove the section view (the parts were never cut)"
-      }
-     ]
-    ]
-   ],
-   "edit": [
-    [
-     "Draw a cut",
-     [
-      {
-       "text": "Draw Cutter",
-       "orig": "Draw Cutter",
-       "idname": "modpro.draw_cutter",
-       "props": {},
-       "icon": "draw_cut",
-       "icon_name": "draw_cut",
-       "icon_path": "M2.5 20.5h19 M4.5 20.5V12.5h8.5v8 M14 15l6.5-6.5a1.5 1.5 0 0 0-2.1-2.1L11.9 12.9l-.6 2.7Z",
-       "desc": "Draw a box, circle, polygon or lasso on the part and pull its depth: a live cut you can edit later"
-      },
-      {
-       "text": "Repeat Cut",
-       "orig": "Repeat Cut",
-       "idname": "modpro.draw_cutter_repeat",
-       "props": {},
-       "icon": "draw_cut",
-       "icon_name": "repeat_cut",
-       "icon_path": "M2.5 20.5h12 M4 20.5V14h7v6.5 M15.5 6.5a4 4 0 1 1 1.2 2.9 M14 3.5v3h3",
-       "desc": "Stamp the last drawn cut again under the mouse, same shape and options (Alt+Shift+R)"
-      },
-      {
-       "text": "Instant Cut",
-       "orig": "Instant Cut",
-       "idname": "modpro.instant_cut",
-       "props": {},
-       "icon": "Rect",
-       "icon_name": "instant_cut",
-       "icon_path": "M3.5 6.5h10v10h-10Z M19 2.5l-3 7h4.5l-3.5 8",
-       "desc": "Draw a rectangle, circle or freehand shape over the part: it is cut through at once. Fast holes and slots"
-      },
-      {
-       "text": "Edge Cutter",
-       "orig": "Edge Cutter",
-       "idname": "modpro.edge_cutter",
-       "props": {},
-       "icon": "edge_cutter",
-       "icon_name": "Knife",
-       "icon_path": "M10.5 13.5L19 5c1.8 3.5.5 8-4.5 9.5Z M10.5 13.5l-7 7",
-       "desc": "A clean bevel made by a boolean along an edge: point at an edge, press and drag. Works in Edit and Object Mode"
-      },
-      {
-       "text": "Curve to Cutter",
-       "orig": "Curve to Cutter",
-       "idname": "modpro.curve_cutter",
-       "props": {},
-       "icon": "curve_cut",
-       "icon_name": "curve_cut",
-       "icon_path": "M3 13C6 3 10 15 14 4 M3 17 L4.6 17 M6.2 17 L7.8 17 M9.4 17 L11 17 M14 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M18.8 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M16.3 18.3L20.6 13 M20.5 18.3L16.2 13",
-       "desc": "Turn the selected closed curve into a cutter for the other selected part"
-      }
-     ]
-    ],
-    [
-     "Cutters",
-     [
-      {
-       "text": "Cube Cutter",
-       "orig": "Box",
-       "idname": "modpro.add_cutter",
-       "props": {
-        "kind": "CUBE"
-       },
-       "icon": "cut_box",
-       "icon_name": "Boolean",
-       "icon_path": "M3 8H10A6 6 0 0 0 16 14V21H3Z M10 8A6 6 0 1 1 16 14",
-       "desc": "Add a cube cutter that cuts the active part (live boolean). Move or scale it to shape the hole"
-      },
-      {
-       "text": "Cylinder Cutter",
-       "orig": "Cylinder",
-       "idname": "modpro.add_cutter",
-       "props": {
-        "kind": "CYLINDER"
-       },
-       "icon": "cut_cyl",
-       "icon_name": "Cylinder",
-       "icon_path": "M5 6a7 2.75 0 1 0 14 0a7 2.75 0 1 0 -14 0 M5 6v12a7 2.75 0 0 0 14 0V6",
-       "desc": "Add a cylinder cutter: round holes and bores (live boolean)"
-      },
-      {
-       "text": "Slot Cutter",
-       "orig": "Slot",
-       "idname": "modpro.add_cutter",
-       "props": {
-        "kind": "SLOT"
-       },
-       "icon": "cut_slot",
-       "icon_name": "cut_slot",
-       "icon_path": "M6 5H18A3 3 0 0 1 21 8V16A3 3 0 0 1 18 19H6A3 3 0 0 1 3 16V8A3 3 0 0 1 6 5Z M9 10h6a2 2 0 0 1 0 4H9a2 2 0 0 1 0-4Z",
-       "desc": "Add a slot cutter: rounded slots (live boolean)"
-      },
-      {
-       "text": "Sphere Cutter",
-       "orig": "Sphere",
-       "idname": "modpro.add_cutter",
-       "props": {
-        "kind": "SPHERE"
-       },
-       "icon": "cut_sphere",
-       "icon_name": "Sphere",
-       "icon_path": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M3 12a9 3.5 0 0 0 18 0",
-       "desc": "Add a sphere cutter: dimples and round pockets"
-      },
-      {
-       "text": "To Cutters",
-       "orig": "Make Cutters",
-       "idname": "modpro.selected_to_cutters",
-       "props": {},
-       "icon": "sel_to_cut",
-       "icon_name": "sel_to_cut",
-       "icon_path": "M3 3 L5 3 M7 3 L9 3 M11 3 L13 3 M13 3 L13 5 M13 7 L13 9 M13 11 L13 13 M13 13 L11 13 M9 13 L7 13 M5 13 L3 13 M3 13 L3 11 M3 9 L3 7 M3 5 L3 3 M6 6h4v4h-4Z M14 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M18.8 19.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0 M16.3 18.3L20.6 13 M20.5 18.3L16.2 13",
-       "desc": "The selected parts become cutters of the active part (select the target last)"
-      },
-      {
-       "text": "Adjust Cutter",
-       "orig": "Adjust Draw Cutter",
-       "idname": "modpro.draw_cutter_adjust",
-       "props": {},
-       "icon": "cutter_adjust",
-       "icon_name": "cutter_adjust",
-       "icon_path": "M5.5 8.5h9v9h-9Z M3.5 6.5h3v3h-3Z M13.5 16.5h3v3h-3Z M16.5 7.5l4-4 M17 3.5h3.5V7",
-       "desc": "Select a Draw Cutter: change its depth, through, bevel, inset, mirror and array afterwards"
-      },
-      {
-       "text": "Cutters (0)",
-       "orig": "Cutters (0)",
-       "idname": "modpro.toggle_cutters",
-       "props": {},
-       "icon": "eye",
-       "icon_name": "X-Ray",
-       "icon_path": "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
-       "desc": "Show or hide the active part's cutters (the number is how many it has)"
-      },
-      {
-       "text": "Apply Cuts",
-       "orig": "Apply",
-       "idname": "modpro.apply_cutters",
-       "props": {},
-       "icon": "apply",
-       "icon_name": "apply",
-       "icon_path": "M3 8 L11 4 L19 8 L11 12Z M3 12.5 L11 16.5 L19 12.5 M14 18.2l2.6 2.6L21.5 15.5",
-       "desc": "Apply every cut to the mesh and delete the cutters. Do it before Boolean Cleanup or Quad Cage"
-      }
-     ]
-    ],
-    [
-     "Clean up",
-     [
-      {
-       "text": "Boolean Cleanup",
-       "orig": "Boolean Cleanup",
-       "idname": "modpro.boolean_cleanup",
-       "props": {},
-       "icon": "bool_clean",
-       "icon_name": "bool_clean",
-       "icon_path": "M3.5 9.5h11v11h-11Z M18 2.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z M17.5 14l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5Z",
-       "desc": "After the cuts: weld seams, collapse tiny edges, fix slivers and normals, dissolve flat splits. The cuts stay live"
-      },
-      {
-       "text": "Seam Bevel",
-       "orig": "Seam Bevel",
-       "idname": "modpro.seam_bevel",
-       "props": {},
-       "icon": "seam_bevel",
-       "icon_name": "seam_bevel",
-       "icon_path": "M2.5 9H9l3 4 3-4h6.5 M2.5 19h19 M12 13v6",
-       "desc": "Round the seams where the cuts meet the part. Live: move a cutter and the rounding follows"
-      },
-      {
-       "text": "Blend Union",
-       "orig": "Blend Union",
-       "idname": "modpro.blend_union",
-       "props": {},
-       "icon": "union",
-       "icon_name": "sdf_blend",
-       "icon_path": "M7.5 3.5a5 5 0 0 1 4.6 3.1c.6 1.4 1.7 2.3 3.3 2.7a5.3 5.3 0 1 1-6.1 6.5c-.4-1.6-1.4-2.6-3-3.1A5 5 0 0 1 7.5 3.5Z",
-       "desc": "Join parts that go into each other with a round fillet where they meet; the rest stays as it was. Select the parts, the main one last"
-      },
-      {
-       "text": "Quad Cage",
-       "orig": "Quad Cage",
-       "idname": "modpro.quad_cage",
-       "props": {},
-       "icon": "quads",
-       "icon_name": "quads",
-       "icon_path": "M3 3h18v18h-18Z M5.5 18.5 L8.1 15.9 M10.7 13.3 L13.3 10.7 M15.9 8.1 L18.5 5.5",
-       "desc": "Rebuild a cut part as an all-quad SubD cage that keeps its hard edges (support loops or creases)"
-      },
-      {
-       "text": "Back to Design",
-       "orig": "Cage \u2192 Design",
-       "idname": "modpro.quad_cage_back",
-       "props": {},
-       "icon": "eye",
-       "icon_name": "reset_geo",
-       "icon_path": "M4.5 12a7.5 7.5 0 1 0 2.2-5.3 M3.5 3.5v4h4 M9.5 9.5h5v5h-5Z",
-       "desc": "Delete the Quad Cage and show the design it was built from"
-      }
-     ]
-    ],
-    [
-     "Panel lines",
-     [
-      {
-       "text": "Panel Line",
-       "orig": "Panel Line",
-       "idname": "modpro.panel_line_draw",
-       "props": {},
-       "icon": "panel_line",
-       "icon_name": "Panel Line",
-       "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21",
-       "desc": "Click points on the part: the line becomes a recessed panel groove"
-      },
-      {
-       "text": "Rivet Line",
-       "orig": "Line + Rivets",
-       "idname": "modpro.panel_line_draw",
-       "props": {
-        "rivets": "True"
-       },
-       "icon": "panel_rivets",
-       "icon_name": "panel_rivets",
-       "icon_path": "M2.5 9h19 M3.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M8.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M13.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M18.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0",
-       "desc": "A panel groove with rivets along it: click points on the part"
-      },
-      {
-       "text": "Hatch",
-       "orig": "Hatch",
-       "idname": "modpro.panel_line_draw",
-       "props": {
-        "hatch": "True"
-       },
-       "icon": "panel_hatch",
-       "icon_name": "panel_hatch",
-       "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M8.5 8H15.5A1.5 1.5 0 0 1 17 9.5V14.5A1.5 1.5 0 0 1 15.5 16H8.5A1.5 1.5 0 0 1 7 14.5V9.5A1.5 1.5 0 0 1 8.5 8Z M10.5 12h3",
-       "desc": "A hatch (closed panel outline): click points on the part"
-      },
-      {
-       "text": "Curve to Panel",
-       "orig": "From Curve",
-       "idname": "modpro.panel_line_from_curve",
-       "props": {},
-       "icon": "panel_from_curve",
-       "icon_name": "panel_from_curve",
-       "icon_path": "M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 15c5 0 5-6 9-6s5 3 9 3",
-       "desc": "Turn the selected curve into a panel line on the active part"
-      }
-     ]
-    ],
-    [
-     "Text & logo",
-     [
-      {
-       "text": "Emboss",
-       "orig": "Emboss",
-       "idname": "modpro.emboss",
-       "props": {
-        "mode": "RAISE",
-        "source": "TEXT"
-       },
-       "icon": "emboss",
-       "icon_name": "emboss",
-       "icon_path": "M2.5 18h4v-6.5h11V18h4 M8.5 6.5L12 3l3.5 3.5",
-       "desc": "Click on the part: raised text (or the selected logo curve) that hugs the surface"
-      },
-      {
-       "text": "Engrave",
-       "orig": "Engrave",
-       "idname": "modpro.emboss",
-       "props": {
-        "mode": "ENGRAVE",
-        "source": "TEXT"
-       },
-       "icon": "engrave",
-       "icon_name": "engrave",
-       "icon_path": "M2.5 11h4v6.5h11V11h4 M8.5 3.5L12 7l3.5-3.5",
-       "desc": "Click on the part: text cut into the surface"
-      },
-      {
-       "text": "Emboss Logo",
-       "orig": "Logo",
-       "idname": "modpro.emboss",
-       "props": {
-        "mode": "RAISE",
-        "source": "LOGO"
-       },
-       "icon": "emboss_logo",
-       "icon_name": "emboss_logo",
-       "icon_path": "M2.5 20h19 M12 3.31L13.68 7.8L18.47 8.01L14.71 11L16 15.61L12 12.97L8 15.61L9.29 11L5.53 8.01L10.32 7.8Z",
-       "desc": "Raise the selected logo curve on the part's surface"
-      }
-     ]
-    ],
-    [
-     "Section view",
-     [
-      {
-       "text": "Section X",
-       "orig": "Cut X",
-       "idname": "modpro.section",
-       "props": {
-        "axis": "X",
-        "action": "ADD"
-       },
-       "icon": "section",
-       "icon_name": "Slice",
-       "icon_path": "M15.45 5.55A7 7 0 0 0 5.55 15.45Z M18.45 8.55A7 7 0 0 1 8.55 18.45Z M2.5 21.5l2.5-2.5 M19 5l2.5-2.5",
-       "desc": "Live section view across X: see inside the parts (nothing is cut)"
-      },
-      {
-       "text": "Section Y",
-       "orig": "Cut Y",
-       "idname": "modpro.section",
-       "props": {
-        "axis": "Y",
-        "action": "ADD"
-       },
-       "icon": "section",
-       "icon_name": "Slice",
-       "icon_path": "M15.45 5.55A7 7 0 0 0 5.55 15.45Z M18.45 8.55A7 7 0 0 1 8.55 18.45Z M2.5 21.5l2.5-2.5 M19 5l2.5-2.5",
-       "desc": "Live section view across Y: see inside the parts (nothing is cut)"
-      },
-      {
-       "text": "Section Z",
-       "orig": "Cut Z",
-       "idname": "modpro.section",
-       "props": {
-        "axis": "Z",
-        "action": "ADD"
-       },
-       "icon": "section",
-       "icon_name": "Slice",
-       "icon_path": "M15.45 5.55A7 7 0 0 0 5.55 15.45Z M18.45 8.55A7 7 0 0 1 8.55 18.45Z M2.5 21.5l2.5-2.5 M19 5l2.5-2.5",
-       "desc": "Live section view across Z: see inside the parts (nothing is cut)"
-      },
-      {
-       "text": "Flip Section",
-       "orig": "Flip Side",
-       "idname": "modpro.section",
-       "props": {
-        "action": "FLIP"
-       },
-       "icon": "section_flip",
-       "icon_name": "section_flip",
-       "icon_path": "M3 18 L7 12 L21 12 L17 18Z M7 9A5 5 0 0 1 17 9 M15.1 7 L17 9 L18.9 7",
-       "desc": "Show the other side of the section view"
-      },
-      {
-       "text": "Show Section",
-       "orig": "Show / Hide",
-       "idname": "modpro.section",
-       "props": {
-        "action": "TOGGLE"
-       },
-       "icon": "eye",
-       "icon_name": "Solid",
-       "icon_path": "M3.5 3.5h17v17h-17Z M3.5 15.5L15.5 3.5 M8 20.5L20.5 8 M12.5 20.5l8-8 M16.5 20.5l4-4",
-       "desc": "Show or hide the section view"
-      },
-      {
-       "text": "Section Outline",
-       "orig": "Cut Outline",
-       "idname": "modpro.section_outline",
-       "props": {},
-       "icon": "section_outline",
-       "icon_name": "section_outline",
-       "icon_path": "M3.5 14a8.5 3.5 0 1 0 17 0a8.5 3.5 0 1 0 -17 0 M3.5 14a8.5 8.5 0 0 1 17 0",
-       "desc": "Turn the section's outline into curves (drawings, profiles, a new Sweep)"
-      },
-      {
-       "text": "End Section",
-       "orig": "Remove Cut",
-       "idname": "modpro.section",
-       "props": {
-        "action": "REMOVE"
-       },
-       "icon": "None",
-       "icon_name": "Remove Section",
-       "icon_path": "M3 12.5 L6.5 7 L17 7 L13.5 12.5Z M15.5 15.5l5.5 5.5 M21 15.5l-5.5 5.5",
-       "desc": "Remove the section view (the parts were never cut)"
-      }
-     ]
-    ]
-   ]
-  },
-  "acabamento": {
-   "object": [
-    [
-     "Sharpen",
-     [
-      {
-       "text": "Sharpen",
-       "orig": "Sharpen",
-       "idname": "modpro.sharpen",
-       "props": {},
-       "icon": "sharpen",
-       "icon_name": "sharpen",
-       "icon_path": "M3.5 20.5V9.5L9.5 3.5h11 M16 9l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1Z",
-       "desc": "Mark hard edges by angle and add a live bevel, smooth shading and weighted normals in one editable step"
-      },
-      {
-       "text": "Sharpen Step",
-       "orig": "Sharpen Step",
-       "idname": "modpro.sharpen_step",
-       "props": {},
-       "icon": "sharpen_step",
-       "icon_name": "sharpen_step",
-       "icon_path": "M3 20.5V11l6-6h6 M17.5 4l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z M12 16h9.5 M12 20.5h9.5",
-       "desc": "Apply the current Sharpen bevel and sharpen again with a smaller one (a second bevel pass)"
-      },
-      {
-       "text": "Clear Sharp",
-       "orig": "Clear Sharp",
-       "idname": "modpro.sharpen_clear",
-       "props": {},
-       "icon": "clear_sharp",
-       "icon_name": "clear_sharp",
-       "icon_path": "M3.5 20.5V9.5L9.5 3.5h11 M14 13.5l6 6 M20 13.5l-6 6",
-       "desc": "Clear sharp edges and bevel weights and take the Sharpen modifiers off. Start the finish over"
-      },
-      {
-       "text": "Quick Finish",
-       "orig": "Hard-Surface Finish",
-       "idname": "modpro.finish",
-       "props": {},
-       "icon": "finish",
-       "icon_name": "finish",
-       "icon_path": "M9.4 6.66L15.52 10.08L15.52 16.92L9.4 20.34L3.28 16.92L3.28 10.08Z M3.28 10.08L9.4 13.5L15.52 10.08 M9.4 13.5L9.4 20.34 M18.5 1.8C18.77 4.1 19.4 4.73 21.7 5C19.4 5.27 18.77 5.9 18.5 8.2C18.23 5.9 17.6 5.27 15.3 5C17.6 4.73 18.23 4.1 18.5 1.8Z",
-       "desc": "One click: angle bevel + Weighted Normal + smooth shading. For simple parts; Sharpen gives more control"
-      }
-     ]
-    ],
-    [
-     "Bevel & fillet",
-     [
-      {
-       "text": "Variable Bevel",
-       "orig": "Variable Bevel",
-       "idname": "modpro.variable_bevel",
-       "props": {},
-       "icon": "bevel",
-       "icon_name": "var_bevel",
-       "icon_path": "M3.5 20.5V10L10 3.5h10.5 M13.5 12.5h7 M13.5 16.5h5 M13.5 20.5h3",
-       "desc": "Bevel the selected edges, each with its own width (drag = width, E over an edge = its width). Editable"
-      },
-      {
-       "text": "Bevel Width",
-       "orig": "Bevel Width",
-       "idname": "modpro.bevel_width",
-       "props": {},
-       "icon": "bevel",
-       "icon_name": "bevel_width",
-       "icon_path": "M3.5 20.5V11L11 3.5h9.5 M13 14.5l5.5 5.5 M13 14.5h3 M13 14.5v3 M18.5 20h-3 M18.5 20v-3",
-       "desc": "Drag to change the bevel width of all selected parts at once, each relative to its size"
-      },
-      {
-       "text": "Vertex Bevel",
-       "orig": "Vertex Bevel",
-       "idname": "modpro.vertex_bevel",
-       "props": {},
-       "icon": "bevel",
-       "icon_name": "vertex_bevel",
-       "icon_path": "M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M12 3v6.5 M3.5 18l6.3-4.6 M20.5 18l-6.3-4.6",
-       "desc": "Round the selected corners: drag = size, wheel = segments"
-      },
-      {
-       "text": "Clean + Bevel",
-       "orig": "Clean + Bevel",
-       "idname": "modpro.clean_bevel",
-       "props": {},
-       "icon": "cleanup",
-       "icon_name": "cleanup",
-       "icon_path": "M15.5 2.5l-4 8.5 M6 11h10.5l2 10H3.5Z M8 15v6 M12 15v6",
-       "desc": "After booleans: apply cuts, weld, dissolve flat faces, then bevel by angle with Weighted Normal. One step"
-      },
-      {
-       "text": "To Fillet",
-       "orig": "To Fillet",
-       "idname": "modpro.to_fillet",
-       "props": {},
-       "icon": "fillet",
-       "icon_name": "fillet",
-       "icon_path": "M3.5 20.5V12A8.5 8.5 0 0 1 12 3.5h8.5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
-       "desc": "Select a chamfer strip: it becomes a round fillet. Wheel = segments, mouse = profile"
-      },
-      {
-       "text": "To Chamfer",
-       "orig": "To Chamfer",
-       "idname": "modpro.to_chamfer",
-       "props": {},
-       "icon": "chamfer",
-       "icon_name": "chamfer",
-       "icon_path": "M3.5 20.5V11L11 3.5h9.5 M8 12.5l4.5-4.5 M3.5 11h2 M11 3.5v2",
-       "desc": "Select a fillet / round bevel strip: it becomes one flat chamfer face"
-      },
-      {
-       "text": "Remove Chamfer",
-       "orig": "Unchamfer",
-       "idname": "modpro.unchamfer",
-       "props": {},
-       "icon": "unchamfer",
-       "icon_name": "unchamfer",
-       "icon_path": "M3.5 20.5V3.5h17 M3.5 12.5l2.6-2.6 M8.4 7.6l2.6-2.6 M13.5 13.5l4-4 M14.5 9.5h3v3",
-       "desc": "Unchamfer: remove the selected chamfer or fillet strip: the sides meet again in a sharp corner"
-      },
-      {
-       "text": "Strip Width",
-       "orig": "Strip Width",
-       "idname": "modpro.strip_width",
-       "props": {},
-       "icon": "chamfer",
-       "icon_name": "strip_width",
-       "icon_path": "M3.5 20.5V13.5L13.5 3.5h7 M3.5 9L9 3.5 M14 16.5h7 M14 16.5l2-2 M14 16.5l2 2 M21 16.5l-2-2 M21 16.5l-2 2",
-       "desc": "Make a chamfer or fillet strip wider or narrower afterwards, keeping its shape and UVs"
-      },
-      {
-       "text": "Variable Fillet",
-       "orig": "Variable Fillet",
-       "idname": "modpro.variable_fillet",
-       "props": {},
-       "icon": "vfillet",
-       "icon_name": "vfillet",
-       "icon_path": "M3.5 21V14A10.5 10.5 0 0 1 14 3.5h7 M7 21v-6.5a7.5 7.5 0 0 1 3.5-6.3 M18.8 20a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M18.8 18.8l-4.8-4.8",
-       "desc": "Round an edge chain with a radius that changes from one end to the other (Edit Mode)"
-      }
-     ]
-    ],
-    [
-     "SubD",
-     [
-      {
-       "text": "Support Loops",
-       "orig": "Support Loops",
-       "idname": "modpro.support_loops",
-       "props": {},
-       "icon": "support_loops",
-       "icon_name": "support_loops",
-       "icon_path": "M3 3h18v18h-18Z M6.5 3v18 M3 17.5h18",
-       "desc": "Add holding loops beside the hard edges so Subdivision keeps the corners crisp. Editable"
-      },
-      {
-       "text": "Crease Set",
-       "orig": "New Crease Set",
-       "idname": "modpro.crease_set_new",
-       "props": {
-        "source": "SELECTED"
-       },
-       "icon": "None",
-       "icon_name": "New Crease Set",
-       "icon_path": "M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M18.5 15v6.5 M15.25 18.25h6.5",
-       "desc": "Save the selected edges as a named crease set (kept in the part)"
-      },
-      {
-       "text": "Crease Hard",
-       "orig": "New Crease Set",
-       "idname": "modpro.crease_set_new",
-       "props": {
-        "source": "HARD"
-       },
-       "icon": "sharp_angle",
-       "icon_name": "mark_crease",
-       "icon_path": "M2.5 18c4.5 0 7-2.5 9.5-11 2.5 8.5 5 11 9.5 11 M9.5 21h5",
-       "desc": "New crease set from every hard edge of the part"
-      },
-      {
-       "text": "Delete Set",
-       "orig": "Crease Set",
-       "idname": "modpro.crease_set_edit",
-       "props": {
-        "action": "DELETE"
-       },
-       "icon": "None",
-       "icon_name": "Crease Set",
-       "icon_path": "M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M14 15.5h7.5 M14 20h7.5",
-       "desc": "Delete the active crease set"
-      },
-      {
-       "text": "SubD Cage",
-       "orig": "1 Cage",
-       "idname": "modpro.smooth_preview",
-       "props": {
-        "mode": "1"
-       },
-       "icon": "sm_cage",
-       "icon_name": "sm_cage",
-       "icon_path": "M4 4h16v16h-16Z M2.6 4a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M18.6 4a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M18.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M2.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0",
-       "desc": "Smooth Preview off: see the cage only (like key 1)"
-      },
-      {
-       "text": "Cage + Smooth",
-       "orig": "2 Both",
-       "idname": "modpro.smooth_preview",
-       "props": {
-        "mode": "2"
-       },
-       "icon": "sm_both",
-       "icon_name": "sm_both",
-       "icon_path": "M3.5 3.5 L5.93 3.5 M8.36 3.5 L10.79 3.5 M13.21 3.5 L15.64 3.5 M18.07 3.5 L20.5 3.5 M20.5 3.5 L20.5 5.93 M20.5 8.36 L20.5 10.79 M20.5 13.21 L20.5 15.64 M20.5 18.07 L20.5 20.5 M20.5 20.5 L18.07 20.5 M15.64 20.5 L13.21 20.5 M10.79 20.5 L8.36 20.5 M5.93 20.5 L3.5 20.5 M3.5 20.5 L3.5 18.07 M3.5 15.64 L3.5 13.21 M3.5 10.79 L3.5 8.36 M3.5 5.93 L3.5 3.5 M6 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0",
-       "desc": "Smooth Preview with the cage wire on top (like key 2)"
-      },
-      {
-       "text": "SubD Smooth",
-       "orig": "3 Smooth",
-       "idname": "modpro.smooth_preview",
-       "props": {
-        "mode": "3"
-       },
-       "icon": "sm_smooth",
-       "icon_name": "sm_smooth",
-       "icon_path": "M10.5 3.5H13.5A7 7 0 0 1 20.5 10.5V13.5A7 7 0 0 1 13.5 20.5H10.5A7 7 0 0 1 3.5 13.5V10.5A7 7 0 0 1 10.5 3.5Z M7.5 10a5 5 0 0 1 3.5-3.5",
-       "desc": "Smooth Preview: see the subdivided surface (like key 3)"
-      }
-     ]
-    ],
-    [
-     "Shading",
-     [
-      {
-       "text": "Smooth by Angle",
-       "orig": "Auto",
-       "idname": "modpro.shade",
-       "props": {
-        "mode": "AUTO"
-       },
-       "icon": "auto",
-       "icon_name": "limit_angle",
-       "icon_path": "M3 19.5h18 M3 19.5L15.5 5 M9.14 12.92A9 9 0 0 1 12 19.5",
-       "desc": "Smooth shading split at hard angles (Blender's Smooth by Angle)"
-      },
-      {
-       "text": "Shade Smooth",
-       "orig": "Smooth",
-       "idname": "modpro.shade",
-       "props": {
-        "mode": "SMOOTH"
-       },
-       "icon": "smooth",
-       "icon_name": "smooth",
-       "icon_path": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M7 10a5.5 5.5 0 0 1 4.5-4.2",
-       "desc": "Smooth shading on the selected parts, no hard edges. For round or subdivided parts"
-      },
-      {
-       "text": "Shade Flat",
-       "orig": "Flat",
-       "idname": "modpro.shade",
-       "props": {
-        "mode": "FLAT"
-       },
-       "icon": "flat",
-       "icon_name": "flat",
-       "icon_path": "M15.44 3.69 L20.31 8.56 L20.31 15.44 L15.44 20.31 L8.56 20.31 L3.69 15.44 L3.69 8.56 L8.56 3.69Z M3.7 8.6 L20.3 8.6 M3.7 15.4 L20.3 15.4",
-       "desc": "Flat shading on the selected parts (every face shows)"
-      }
-     ]
-    ],
-    [
-     "Add modifier",
-     [
-      {
-       "text": "Bevel Mod",
-       "orig": "Bevel",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "BEVEL"
-       },
-       "icon": "mod_bevel",
-       "icon_name": "Bevel",
-       "icon_path": "M3.5 20.5V11.5L11.5 3.5h9v17Z M3.5 7V3.5H7",
-       "desc": "Add a Bevel modifier tuned for hard-surface (angle limit, 3 segments)"
-      },
-      {
-       "text": "Normals",
-       "orig": "Normals",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "WEIGHTED_NORMAL"
-       },
-       "icon": "mod_normals",
-       "icon_name": "mod_normals",
-       "icon_path": "M2.5 20c5-3.5 14-3.5 19 0 M12 17.4 L12 6 M14.09 8.2 L12 6 L9.91 8.2 M5.5 18.3 L3.8 9.5 M6.04 11.1 L3.8 9.5 L2.31 11.82 M18.5 18.3 L20.2 9.5 M21.69 11.82 L20.2 9.5 L17.96 11.1",
-       "desc": "Add a Weighted Normal modifier: flat faces stay flat next to bevels"
-      },
-      {
-       "text": "SubD Mod",
-       "orig": "Subdivision",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "SUBSURF"
-       },
-       "icon": "mod_subsurf",
-       "icon_name": "mod_subsurf",
-       "icon_path": "M3 3h18v18h-18Z M11 7H13A4 4 0 0 1 17 11V13A4 4 0 0 1 13 17H11A4 4 0 0 1 7 13V11A4 4 0 0 1 11 7Z",
-       "desc": "Add a Subdivision Surface modifier: the part turns smooth and round. Use with support loops or creases"
-      },
-      {
-       "text": "Mirror Mod",
-       "orig": "Mirror",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "MIRROR"
-       },
-       "icon": "mod_mirror",
-       "icon_name": "Mirror X",
-       "icon_path": "M12 2.5 L12 5 M12 8.5 L12 10.75 M12 13.25 L12 15.5 M12 19 L12 21.5 M9.5 6.5 L3 12 L9.5 17.5 Z M14.5 6.5 L21 12 L14.5 17.5 Z",
-       "desc": "Add a Mirror modifier (X, clipping on): model one half, see both"
-      },
-      {
-       "text": "Solidify",
-       "orig": "Thickness",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "SOLIDIFY"
-       },
-       "icon": "mod_solidify",
-       "icon_name": "mod_solidify",
-       "icon_path": "M3 8c5-3.5 13-3.5 18 0v6c-5-3.5-13-3.5-18 0Z M12 13 L12 20.5 M10.29 18.7 L12 20.5 L13.71 18.7",
-       "desc": "Add a Solidify modifier: give a surface thickness"
-      },
-      {
-       "text": "Array",
-       "orig": "Array",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "ARRAY"
-       },
-       "icon": "mod_array",
-       "icon_name": "Grid",
-       "icon_path": "M2.5 2.5h4.4v4.4h-4.4Z M9.8 2.5h4.4v4.4h-4.4Z M17.1 2.5h4.4v4.4h-4.4Z M2.5 9.8h4.4v4.4h-4.4Z M9.8 9.8h4.4v4.4h-4.4Z M17.1 9.8h4.4v4.4h-4.4Z M2.5 17.1h4.4v4.4h-4.4Z M9.8 17.1h4.4v4.4h-4.4Z M17.1 17.1h4.4v4.4h-4.4Z",
-       "desc": "Add an Array modifier: repeat the part in a line"
-      },
-      {
-       "text": "Boolean",
-       "orig": "Boolean",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "BOOLEAN"
-       },
-       "icon": "mod_boolean",
-       "icon_name": "Boolean",
-       "icon_path": "M3 8H10A6 6 0 0 0 16 14V21H3Z M10 8A6 6 0 1 1 16 14",
-       "desc": "Add a Boolean modifier to cut with another part"
-      }
-     ]
-    ],
-    [
-     "UV & bake",
-     [
-      {
-       "text": "Auto Seams",
-       "orig": "Auto Seams + UV",
-       "idname": "modpro.auto_seams_uv",
-       "props": {},
-       "icon": "mark_seam",
-       "icon_name": "mark_seam",
-       "icon_path": "M3 21L21 3 M6.02 15.02 L8.98 17.98 M10.52 10.52 L13.48 13.48 M15.02 6.02 L17.98 8.98",
-       "desc": "Seams on patch borders and hard edges, unwrap, even texel density, pack (0\u20131 or UDIM). One click UVs"
-      },
-      {
-       "text": "Auto UV",
-       "orig": "Auto UV",
-       "idname": "modpro.auto_uv",
-       "props": {
-        "method": "AUTO"
-       },
-       "icon": "auto_uv",
-       "icon_name": "auto_uv",
-       "icon_path": "M3 3h12l6 6v12H3Z M15 3v6h6 M3 12h18 M12 3v18",
-       "desc": "Unwrap the selected parts in one click: seams, unwrap, real-size texel density, pack"
-      },
-      {
-       "text": "Smart UV",
-       "orig": "Smart UV",
-       "idname": "modpro.auto_uv",
-       "props": {
-        "method": "SMART"
-       },
-       "icon": "auto_uv",
-       "icon_name": "auto",
-       "icon_path": "M2.98 12.5A7.02 7.02 0 1 0 17.02 12.5A7.02 7.02 0 1 0 2.98 12.5 M6.1 10.94A4.29 4.29 0 0 1 9.61 7.66 M19 2C19.25 4.16 19.84 4.75 22 5C19.84 5.25 19.25 5.84 19 8C18.75 5.84 18.16 5.25 16 5C18.16 4.75 18.75 4.16 19 2Z",
-       "desc": "Blender's Smart UV Project with even texel density. Quick UVs for props"
-      },
-      {
-       "text": "Box UV",
-       "orig": "Box UV",
-       "idname": "modpro.auto_uv",
-       "props": {
-        "method": "BOX"
-       },
-       "icon": "auto_uv",
-       "icon_name": "Cube",
-       "icon_path": "M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5Z M3.5 7.25L12 12l8.5-4.75 M12 12v9.5",
-       "desc": "Box-project UVs (cube mapping). Good for tiling materials"
-      },
-      {
-       "text": "UV Checker",
-       "orig": "UV Checker",
-       "idname": "modpro.uv_checker",
-       "props": {},
-       "icon": "uv_checker",
-       "icon_name": "uv_checker",
-       "icon_path": "M3 3h18v18h-18Z M12 3v18 M3 12h18 M3 7.5l4.5-4.5 M7.5 12L12 7.5 M12 16.5l4.5-4.5 M16.5 21l4.5-4.5",
-       "desc": "Show a checker on the selected parts to see stretching and texel density. Click again to remove"
-      },
-      {
-       "text": "Bake to Low",
-       "orig": "Bake to Low",
-       "idname": "modpro.bake",
-       "props": {},
-       "icon": "bake",
-       "icon_name": "bake",
-       "icon_path": "M12 3.5v10 M7.5 9.5L12 14l4.5-4.5 M4.5 17.5v3h15v-3",
-       "desc": "Bake the selected high parts onto the active low part: normal map, AO, color"
-      },
-      {
-       "text": "Bake Live",
-       "orig": "Bake from Live",
-       "idname": "modpro.bake_from_live",
-       "props": {},
-       "icon": "bake",
-       "icon_name": "bake_live",
-       "icon_path": "M7 3v6a5 5 0 0 0 10 0V3 M7 3h3 M14 3h3 M12 14.5v5 M9.5 17L12 19.5 14.5 17 M5 21.5h14",
-       "desc": "Bake a normal map + AO from the Live / sculpt mesh onto this retopo. UVs added if missing"
-      }
-     ]
-    ],
-    [
-     "Export",
-     [
-      {
-       "text": "GLB",
-       "orig": "GLB Web/Godot",
-       "idname": "modpro.export",
-       "props": {
-        "preset": "GLB"
-       },
-       "icon": "export_glb",
-       "icon_name": "export_glb",
-       "icon_path": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8 12a4 9 0 1 0 8 0a4 9 0 1 0 -8 0 M3 12h18",
-       "desc": "Export GLB for the web, Godot and viewers (selected parts, or all visible)"
-      },
-      {
-       "text": "FBX Unity",
-       "orig": "FBX Unity",
-       "idname": "modpro.export",
-       "props": {
-        "preset": "FBX_UNITY"
-       },
-       "icon": "export_fbx",
-       "icon_name": "export_fbx",
-       "icon_path": "M7.3 7.5h9.4a4.6 4.6 0 0 1 4.4 5.9l-1 3.5a2.5 2.5 0 0 1-4.2 1.1L14 16h-4l-1.9 2a2.5 2.5 0 0 1-4.2-1.1l-1-3.5A4.6 4.6 0 0 1 7.3 7.5Z M7.5 10.5v3.5 M5.75 12.25h3.5 M15.9 11.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0 M14.4 13.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0",
-       "desc": "Export FBX set up for Unity (scale, axes, smoothing)"
-      },
-      {
-       "text": "FBX Unreal",
-       "orig": "FBX Unreal",
-       "idname": "modpro.export",
-       "props": {
-        "preset": "FBX_UNREAL"
-       },
-       "icon": "export_fbx",
-       "icon_name": "export_fbx",
-       "icon_path": "M7.3 7.5h9.4a4.6 4.6 0 0 1 4.4 5.9l-1 3.5a2.5 2.5 0 0 1-4.2 1.1L14 16h-4l-1.9 2a2.5 2.5 0 0 1-4.2-1.1l-1-3.5A4.6 4.6 0 0 1 7.3 7.5Z M7.5 10.5v3.5 M5.75 12.25h3.5 M15.9 11.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0 M14.4 13.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0",
-       "desc": "Export FBX set up for Unreal (scale, axes, smoothing)"
-      },
-      {
-       "text": "OBJ",
-       "orig": "OBJ",
-       "idname": "modpro.export",
-       "props": {
-        "preset": "OBJ"
-       },
-       "icon": "export_obj",
-       "icon_name": "export_obj",
-       "icon_path": "M11 4H5.5a2.5 2.5 0 0 0-2.5 2.5v12a2.5 2.5 0 0 0 2.5 2.5h12a2.5 2.5 0 0 0 2.5-2.5V13 M14 3.5h6.5V10 M20.5 3.5l-9 9",
-       "desc": "Export OBJ, the universal mesh format"
-      },
-      {
-       "text": "STL Print",
-       "orig": "STL 3D Print",
-       "idname": "modpro.export",
-       "props": {
-        "preset": "STL"
-       },
-       "icon": "export_stl",
-       "icon_name": "export_stl",
-       "icon_path": "M8 3h8v5.5L14 11h-4L8 8.5Z M12 11v2.5 M4.5 17h15 M4.5 20.5h15",
-       "desc": "Export STL for 3D printing (in millimeters)"
-      },
-      {
-       "text": "USD Cage",
-       "orig": "USD Cage (film)",
-       "idname": "modpro.export_usd_cage",
-       "props": {},
-       "icon": "export_obj",
-       "icon_name": "export_cage",
-       "icon_path": "M3.5 7.5h11v11h-11Z M3.5 13h11 M9 7.5v11 M14.5 3h6.5v6.5 M21 3l-6 6",
-       "desc": "Export the SubD cage as USD with creases (film pipelines)"
-      },
-      {
-       "text": "Alembic Cage",
-       "orig": "Alembic Cage",
-       "idname": "modpro.export_abc_cage",
-       "props": {},
-       "icon": "export_obj",
-       "icon_name": "export_cage_abc",
-       "icon_path": "M3.5 7.5h11v11h-11Z M3.5 13h11 M9 7.5v11 M18 2.5v8 M15 7.5l3 3 3-3",
-       "desc": "Export the SubD cage as Alembic with creases"
-      }
-     ]
-    ],
-    [
-     "Extras",
-     [
-      {
-       "text": "Weld Beads",
-       "orig": "Weld Beads",
-       "idname": "modpro.weld",
-       "props": {
-        "style": "BEADS"
-       },
-       "icon": "weld",
-       "icon_name": "weld",
-       "icon_path": "M2.5 17.5h19 M2.5 13a2.4 2.4 0 0 1 4.8 0 2.4 2.4 0 0 1 4.7 0 2.4 2.4 0 0 1 4.7 0 2.4 2.4 0 0 1 4.8 0 M2.5 21.5h19",
-       "desc": "Weld the selected parts (2\u20134): a bead along every seam where they meet"
-      },
-      {
-       "text": "Smooth Weld",
-       "orig": "Smooth",
-       "idname": "modpro.weld",
-       "props": {
-        "style": "SMOOTH"
-       },
-       "icon": "weld_smooth",
-       "icon_name": "weld_smooth",
-       "icon_path": "M2.5 17h19 M6.5 17a5.5 5.5 0 0 1 11 0 M2.5 21h19",
-       "desc": "A smooth weld seam between the selected parts"
-      },
-      {
-       "text": "Square Weld",
-       "orig": "Square",
-       "idname": "modpro.weld",
-       "props": {
-        "style": "SQUARE"
-       },
-       "icon": "weld_square",
-       "icon_name": "weld_square",
-       "icon_path": "M2.5 17h19 M8 17v-6.5h8V17 M2.5 21h19",
-       "desc": "A square weld seam between the selected parts"
-      },
-      {
-       "text": "Decal",
-       "orig": "Decal",
-       "idname": "modpro.decal_place",
-       "props": {},
-       "icon": "decal",
-       "icon_name": "decal",
-       "icon_path": "M4 4h12l4 4v12H4Z M16 4v4h4 M8 12h8 M8 16h5",
-       "desc": "Click a face: a decal that hugs it (panel line, vent, warning stripe or your image). Wheel = size"
-      },
-      {
-       "text": "Studio Light",
-       "orig": "Studio Light",
-       "idname": "modpro.studio",
-       "props": {},
-       "icon": "studio",
-       "icon_name": "studio",
-       "icon_path": "M6.2 2.83L12.55 5.78A1.5 1.5 25 0 1 13.27 7.78L11.79 10.95A1.5 1.5 25 0 1 9.8 11.67L3.45 8.72A1.5 1.5 25 0 1 2.73 6.72L4.21 3.55A1.5 1.5 25 0 1 6.2 2.83Z M8 11.5v10 M4.5 21.5h7 M14 16.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M14.5 8.5l2.5 1.5",
-       "desc": "Light the selected parts like a product photo: 3 soft lights, a backdrop and a camera"
-      }
-     ]
-    ]
-   ],
-   "edit": [
-    [
-     "Sharpen",
-     [
-      {
-       "text": "Sharpen",
-       "orig": "Sharpen",
-       "idname": "modpro.sharpen",
-       "props": {},
-       "icon": "sharpen",
-       "icon_name": "sharpen",
-       "icon_path": "M3.5 20.5V9.5L9.5 3.5h11 M16 9l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1Z",
-       "desc": "Mark hard edges by angle and add a live bevel, smooth shading and weighted normals in one editable step"
-      },
-      {
-       "text": "Sharpen Step",
-       "orig": "Sharpen Step",
-       "idname": "modpro.sharpen_step",
-       "props": {},
-       "icon": "sharpen_step",
-       "icon_name": "sharpen_step",
-       "icon_path": "M3 20.5V11l6-6h6 M17.5 4l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z M12 16h9.5 M12 20.5h9.5",
-       "desc": "Apply the current Sharpen bevel and sharpen again with a smaller one (a second bevel pass)"
-      },
-      {
-       "text": "Clear Sharp",
-       "orig": "Clear Sharp",
-       "idname": "modpro.sharpen_clear",
-       "props": {},
-       "icon": "clear_sharp",
-       "icon_name": "clear_sharp",
-       "icon_path": "M3.5 20.5V9.5L9.5 3.5h11 M14 13.5l6 6 M20 13.5l-6 6",
-       "desc": "Clear sharp edges and bevel weights and take the Sharpen modifiers off. Start the finish over"
-      },
-      {
-       "text": "Quick Finish",
-       "orig": "Hard-Surface Finish",
-       "idname": "modpro.finish",
-       "props": {},
-       "icon": "finish",
-       "icon_name": "finish",
-       "icon_path": "M9.4 6.66L15.52 10.08L15.52 16.92L9.4 20.34L3.28 16.92L3.28 10.08Z M3.28 10.08L9.4 13.5L15.52 10.08 M9.4 13.5L9.4 20.34 M18.5 1.8C18.77 4.1 19.4 4.73 21.7 5C19.4 5.27 18.77 5.9 18.5 8.2C18.23 5.9 17.6 5.27 15.3 5C17.6 4.73 18.23 4.1 18.5 1.8Z",
-       "desc": "One click: angle bevel + Weighted Normal + smooth shading. For simple parts; Sharpen gives more control"
-      }
-     ]
-    ],
-    [
-     "Bevel & fillet",
-     [
-      {
-       "text": "Variable Bevel",
-       "orig": "Variable Bevel",
-       "idname": "modpro.variable_bevel",
-       "props": {},
-       "icon": "bevel",
-       "icon_name": "var_bevel",
-       "icon_path": "M3.5 20.5V10L10 3.5h10.5 M13.5 12.5h7 M13.5 16.5h5 M13.5 20.5h3",
-       "desc": "Bevel the selected edges, each with its own width (drag = width, E over an edge = its width). Editable"
-      },
-      {
-       "text": "Bevel Width",
-       "orig": "Bevel Width",
-       "idname": "modpro.bevel_width",
-       "props": {},
-       "icon": "bevel",
-       "icon_name": "bevel_width",
-       "icon_path": "M3.5 20.5V11L11 3.5h9.5 M13 14.5l5.5 5.5 M13 14.5h3 M13 14.5v3 M18.5 20h-3 M18.5 20v-3",
-       "desc": "Drag to change the bevel width of all selected parts at once, each relative to its size"
-      },
-      {
-       "text": "Vertex Bevel",
-       "orig": "Vertex Bevel",
-       "idname": "modpro.vertex_bevel",
-       "props": {},
-       "icon": "bevel",
-       "icon_name": "vertex_bevel",
-       "icon_path": "M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M12 3v6.5 M3.5 18l6.3-4.6 M20.5 18l-6.3-4.6",
-       "desc": "Round the selected corners: drag = size, wheel = segments"
-      },
-      {
-       "text": "Clean + Bevel",
-       "orig": "Clean + Bevel",
-       "idname": "modpro.clean_bevel",
-       "props": {},
-       "icon": "cleanup",
-       "icon_name": "cleanup",
-       "icon_path": "M15.5 2.5l-4 8.5 M6 11h10.5l2 10H3.5Z M8 15v6 M12 15v6",
-       "desc": "After booleans: apply cuts, weld, dissolve flat faces, then bevel by angle with Weighted Normal. One step"
-      },
-      {
-       "text": "To Fillet",
-       "orig": "To Fillet",
-       "idname": "modpro.to_fillet",
-       "props": {},
-       "icon": "fillet",
-       "icon_name": "fillet",
-       "icon_path": "M3.5 20.5V12A8.5 8.5 0 0 1 12 3.5h8.5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
-       "desc": "Select a chamfer strip: it becomes a round fillet. Wheel = segments, mouse = profile"
-      },
-      {
-       "text": "To Chamfer",
-       "orig": "To Chamfer",
-       "idname": "modpro.to_chamfer",
-       "props": {},
-       "icon": "chamfer",
-       "icon_name": "chamfer",
-       "icon_path": "M3.5 20.5V11L11 3.5h9.5 M8 12.5l4.5-4.5 M3.5 11h2 M11 3.5v2",
-       "desc": "Select a fillet / round bevel strip: it becomes one flat chamfer face"
-      },
-      {
-       "text": "Remove Chamfer",
-       "orig": "Unchamfer",
-       "idname": "modpro.unchamfer",
-       "props": {},
-       "icon": "unchamfer",
-       "icon_name": "unchamfer",
-       "icon_path": "M3.5 20.5V3.5h17 M3.5 12.5l2.6-2.6 M8.4 7.6l2.6-2.6 M13.5 13.5l4-4 M14.5 9.5h3v3",
-       "desc": "Unchamfer: remove the selected chamfer or fillet strip: the sides meet again in a sharp corner"
-      },
-      {
-       "text": "Strip Width",
-       "orig": "Strip Width",
-       "idname": "modpro.strip_width",
-       "props": {},
-       "icon": "chamfer",
-       "icon_name": "strip_width",
-       "icon_path": "M3.5 20.5V13.5L13.5 3.5h7 M3.5 9L9 3.5 M14 16.5h7 M14 16.5l2-2 M14 16.5l2 2 M21 16.5l-2-2 M21 16.5l-2 2",
-       "desc": "Make a chamfer or fillet strip wider or narrower afterwards, keeping its shape and UVs"
-      },
-      {
-       "text": "Variable Fillet",
-       "orig": "Variable Fillet",
-       "idname": "modpro.variable_fillet",
-       "props": {},
-       "icon": "vfillet",
-       "icon_name": "vfillet",
-       "icon_path": "M3.5 21V14A10.5 10.5 0 0 1 14 3.5h7 M7 21v-6.5a7.5 7.5 0 0 1 3.5-6.3 M18.8 20a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M18.8 18.8l-4.8-4.8",
-       "desc": "Round an edge chain with a radius that changes from one end to the other (Edit Mode)"
-      },
-      {
-       "text": "Clear Fillet",
-       "orig": "Clear",
-       "idname": "modpro.variable_fillet",
-       "props": {
-        "clear": "True"
-       },
-       "icon": "vfillet",
-       "icon_name": "unmark_vfillet",
-       "icon_path": "M3.5 21V14A10.5 10.5 0 0 1 14 3.5h7 M7 21v-6.5a7.5 7.5 0 0 1 3.5-6.3 M18.8 20a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M18.8 18.8l-4.8-4.8 M4.5 20.5L20.5 4.5",
-       "desc": "Remove the variable fillet from the selected edges"
-      }
-     ]
-    ],
-    [
-     "SubD",
-     [
-      {
-       "text": "Support Loops",
-       "orig": "Support Loops",
-       "idname": "modpro.support_loops",
-       "props": {},
-       "icon": "support_loops",
-       "icon_name": "support_loops",
-       "icon_path": "M3 3h18v18h-18Z M6.5 3v18 M3 17.5h18",
-       "desc": "Add holding loops beside the hard edges so Subdivision keeps the corners crisp. Editable"
-      },
-      {
-       "text": "Crease Set",
-       "orig": "New Crease Set",
-       "idname": "modpro.crease_set_new",
-       "props": {
-        "source": "SELECTED"
-       },
-       "icon": "None",
-       "icon_name": "New Crease Set",
-       "icon_path": "M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M18.5 15v6.5 M15.25 18.25h6.5",
-       "desc": "Save the selected edges as a named crease set (kept in the part)"
-      },
-      {
-       "text": "Crease Hard",
-       "orig": "New Crease Set",
-       "idname": "modpro.crease_set_new",
-       "props": {
-        "source": "HARD"
-       },
-       "icon": "sharp_angle",
-       "icon_name": "mark_crease",
-       "icon_path": "M2.5 18c4.5 0 7-2.5 9.5-11 2.5 8.5 5 11 9.5 11 M9.5 21h5",
-       "desc": "New crease set from every hard edge of the part"
-      },
-      {
-       "text": "Delete Set",
-       "orig": "Crease Set",
-       "idname": "modpro.crease_set_edit",
-       "props": {
-        "action": "DELETE"
-       },
-       "icon": "None",
-       "icon_name": "Crease Set",
-       "icon_path": "M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M14 15.5h7.5 M14 20h7.5",
-       "desc": "Delete the active crease set"
-      },
-      {
-       "text": "SubD Cage",
-       "orig": "1 Cage",
-       "idname": "modpro.smooth_preview",
-       "props": {
-        "mode": "1"
-       },
-       "icon": "sm_cage",
-       "icon_name": "sm_cage",
-       "icon_path": "M4 4h16v16h-16Z M2.6 4a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M18.6 4a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M18.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M2.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0",
-       "desc": "Smooth Preview off: see the cage only (like key 1)"
-      },
-      {
-       "text": "Cage + Smooth",
-       "orig": "2 Both",
-       "idname": "modpro.smooth_preview",
-       "props": {
-        "mode": "2"
-       },
-       "icon": "sm_both",
-       "icon_name": "sm_both",
-       "icon_path": "M3.5 3.5 L5.93 3.5 M8.36 3.5 L10.79 3.5 M13.21 3.5 L15.64 3.5 M18.07 3.5 L20.5 3.5 M20.5 3.5 L20.5 5.93 M20.5 8.36 L20.5 10.79 M20.5 13.21 L20.5 15.64 M20.5 18.07 L20.5 20.5 M20.5 20.5 L18.07 20.5 M15.64 20.5 L13.21 20.5 M10.79 20.5 L8.36 20.5 M5.93 20.5 L3.5 20.5 M3.5 20.5 L3.5 18.07 M3.5 15.64 L3.5 13.21 M3.5 10.79 L3.5 8.36 M3.5 5.93 L3.5 3.5 M6 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0",
-       "desc": "Smooth Preview with the cage wire on top (like key 2)"
-      },
-      {
-       "text": "SubD Smooth",
-       "orig": "3 Smooth",
-       "idname": "modpro.smooth_preview",
-       "props": {
-        "mode": "3"
-       },
-       "icon": "sm_smooth",
-       "icon_name": "sm_smooth",
-       "icon_path": "M10.5 3.5H13.5A7 7 0 0 1 20.5 10.5V13.5A7 7 0 0 1 13.5 20.5H10.5A7 7 0 0 1 3.5 13.5V10.5A7 7 0 0 1 10.5 3.5Z M7.5 10a5 5 0 0 1 3.5-3.5",
-       "desc": "Smooth Preview: see the subdivided surface (like key 3)"
-      }
-     ]
-    ],
-    [
-     "Shading",
-     [
-      {
-       "text": "Smooth by Angle",
-       "orig": "Auto",
-       "idname": "modpro.shade",
-       "props": {
-        "mode": "AUTO"
-       },
-       "icon": "auto",
-       "icon_name": "limit_angle",
-       "icon_path": "M3 19.5h18 M3 19.5L15.5 5 M9.14 12.92A9 9 0 0 1 12 19.5",
-       "desc": "Smooth shading split at hard angles (Blender's Smooth by Angle)"
-      },
-      {
-       "text": "Shade Smooth",
-       "orig": "Smooth",
-       "idname": "modpro.shade",
-       "props": {
-        "mode": "SMOOTH"
-       },
-       "icon": "smooth",
-       "icon_name": "smooth",
-       "icon_path": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M7 10a5.5 5.5 0 0 1 4.5-4.2",
-       "desc": "Smooth shading on the selected parts, no hard edges. For round or subdivided parts"
-      },
-      {
-       "text": "Shade Flat",
-       "orig": "Flat",
-       "idname": "modpro.shade",
-       "props": {
-        "mode": "FLAT"
-       },
-       "icon": "flat",
-       "icon_name": "flat",
-       "icon_path": "M15.44 3.69 L20.31 8.56 L20.31 15.44 L15.44 20.31 L8.56 20.31 L3.69 15.44 L3.69 8.56 L8.56 3.69Z M3.7 8.6 L20.3 8.6 M3.7 15.4 L20.3 15.4",
-       "desc": "Flat shading on the selected parts (every face shows)"
-      }
-     ]
-    ],
-    [
-     "Add modifier",
-     [
-      {
-       "text": "Bevel Mod",
-       "orig": "Bevel",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "BEVEL"
-       },
-       "icon": "mod_bevel",
-       "icon_name": "Bevel",
-       "icon_path": "M3.5 20.5V11.5L11.5 3.5h9v17Z M3.5 7V3.5H7",
-       "desc": "Add a Bevel modifier tuned for hard-surface (angle limit, 3 segments)"
-      },
-      {
-       "text": "Normals",
-       "orig": "Normals",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "WEIGHTED_NORMAL"
-       },
-       "icon": "mod_normals",
-       "icon_name": "mod_normals",
-       "icon_path": "M2.5 20c5-3.5 14-3.5 19 0 M12 17.4 L12 6 M14.09 8.2 L12 6 L9.91 8.2 M5.5 18.3 L3.8 9.5 M6.04 11.1 L3.8 9.5 L2.31 11.82 M18.5 18.3 L20.2 9.5 M21.69 11.82 L20.2 9.5 L17.96 11.1",
-       "desc": "Add a Weighted Normal modifier: flat faces stay flat next to bevels"
-      },
-      {
-       "text": "SubD Mod",
-       "orig": "Subdivision",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "SUBSURF"
-       },
-       "icon": "mod_subsurf",
-       "icon_name": "mod_subsurf",
-       "icon_path": "M3 3h18v18h-18Z M11 7H13A4 4 0 0 1 17 11V13A4 4 0 0 1 13 17H11A4 4 0 0 1 7 13V11A4 4 0 0 1 11 7Z",
-       "desc": "Add a Subdivision Surface modifier: the part turns smooth and round. Use with support loops or creases"
-      },
-      {
-       "text": "Mirror Mod",
-       "orig": "Mirror",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "MIRROR"
-       },
-       "icon": "mod_mirror",
-       "icon_name": "Mirror X",
-       "icon_path": "M12 2.5 L12 5 M12 8.5 L12 10.75 M12 13.25 L12 15.5 M12 19 L12 21.5 M9.5 6.5 L3 12 L9.5 17.5 Z M14.5 6.5 L21 12 L14.5 17.5 Z",
-       "desc": "Add a Mirror modifier (X, clipping on): model one half, see both"
-      },
-      {
-       "text": "Solidify",
-       "orig": "Thickness",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "SOLIDIFY"
-       },
-       "icon": "mod_solidify",
-       "icon_name": "mod_solidify",
-       "icon_path": "M3 8c5-3.5 13-3.5 18 0v6c-5-3.5-13-3.5-18 0Z M12 13 L12 20.5 M10.29 18.7 L12 20.5 L13.71 18.7",
-       "desc": "Add a Solidify modifier: give a surface thickness"
-      },
-      {
-       "text": "Array",
-       "orig": "Array",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "ARRAY"
-       },
-       "icon": "mod_array",
-       "icon_name": "Grid",
-       "icon_path": "M2.5 2.5h4.4v4.4h-4.4Z M9.8 2.5h4.4v4.4h-4.4Z M17.1 2.5h4.4v4.4h-4.4Z M2.5 9.8h4.4v4.4h-4.4Z M9.8 9.8h4.4v4.4h-4.4Z M17.1 9.8h4.4v4.4h-4.4Z M2.5 17.1h4.4v4.4h-4.4Z M9.8 17.1h4.4v4.4h-4.4Z M17.1 17.1h4.4v4.4h-4.4Z",
-       "desc": "Add an Array modifier: repeat the part in a line"
-      },
-      {
-       "text": "Boolean",
-       "orig": "Boolean",
-       "idname": "modpro.add_modifier",
-       "props": {
-        "type": "BOOLEAN"
-       },
-       "icon": "mod_boolean",
-       "icon_name": "Boolean",
-       "icon_path": "M3 8H10A6 6 0 0 0 16 14V21H3Z M10 8A6 6 0 1 1 16 14",
-       "desc": "Add a Boolean modifier to cut with another part"
-      }
-     ]
-    ],
-    [
-     "UV & bake",
-     [
-      {
-       "text": "Auto Seams",
-       "orig": "Auto Seams + UV",
-       "idname": "modpro.auto_seams_uv",
-       "props": {},
-       "icon": "mark_seam",
-       "icon_name": "mark_seam",
-       "icon_path": "M3 21L21 3 M6.02 15.02 L8.98 17.98 M10.52 10.52 L13.48 13.48 M15.02 6.02 L17.98 8.98",
-       "desc": "Seams on patch borders and hard edges, unwrap, even texel density, pack (0\u20131 or UDIM). One click UVs"
-      },
-      {
-       "text": "Auto UV",
-       "orig": "Auto UV",
-       "idname": "modpro.auto_uv",
-       "props": {
-        "method": "AUTO"
-       },
-       "icon": "auto_uv",
-       "icon_name": "auto_uv",
-       "icon_path": "M3 3h12l6 6v12H3Z M15 3v6h6 M3 12h18 M12 3v18",
-       "desc": "Unwrap the selected parts in one click: seams, unwrap, real-size texel density, pack"
-      },
-      {
-       "text": "Smart UV",
-       "orig": "Smart UV",
-       "idname": "modpro.auto_uv",
-       "props": {
-        "method": "SMART"
-       },
-       "icon": "auto_uv",
-       "icon_name": "auto",
-       "icon_path": "M2.98 12.5A7.02 7.02 0 1 0 17.02 12.5A7.02 7.02 0 1 0 2.98 12.5 M6.1 10.94A4.29 4.29 0 0 1 9.61 7.66 M19 2C19.25 4.16 19.84 4.75 22 5C19.84 5.25 19.25 5.84 19 8C18.75 5.84 18.16 5.25 16 5C18.16 4.75 18.75 4.16 19 2Z",
-       "desc": "Blender's Smart UV Project with even texel density. Quick UVs for props"
-      },
-      {
-       "text": "Box UV",
-       "orig": "Box UV",
-       "idname": "modpro.auto_uv",
-       "props": {
-        "method": "BOX"
-       },
-       "icon": "auto_uv",
-       "icon_name": "Cube",
-       "icon_path": "M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5Z M3.5 7.25L12 12l8.5-4.75 M12 12v9.5",
-       "desc": "Box-project UVs (cube mapping). Good for tiling materials"
-      },
-      {
-       "text": "UV Checker",
-       "orig": "UV Checker",
-       "idname": "modpro.uv_checker",
-       "props": {},
-       "icon": "uv_checker",
-       "icon_name": "uv_checker",
-       "icon_path": "M3 3h18v18h-18Z M12 3v18 M3 12h18 M3 7.5l4.5-4.5 M7.5 12L12 7.5 M12 16.5l4.5-4.5 M16.5 21l4.5-4.5",
-       "desc": "Show a checker on the selected parts to see stretching and texel density. Click again to remove"
-      },
-      {
-       "text": "Bake to Low",
-       "orig": "Bake to Low",
-       "idname": "modpro.bake",
-       "props": {},
-       "icon": "bake",
-       "icon_name": "bake",
-       "icon_path": "M12 3.5v10 M7.5 9.5L12 14l4.5-4.5 M4.5 17.5v3h15v-3",
-       "desc": "Bake the selected high parts onto the active low part: normal map, AO, color"
-      },
-      {
-       "text": "Bake Live",
-       "orig": "Bake from Live",
-       "idname": "modpro.bake_from_live",
-       "props": {},
-       "icon": "bake",
-       "icon_name": "bake_live",
-       "icon_path": "M7 3v6a5 5 0 0 0 10 0V3 M7 3h3 M14 3h3 M12 14.5v5 M9.5 17L12 19.5 14.5 17 M5 21.5h14",
-       "desc": "Bake a normal map + AO from the Live / sculpt mesh onto this retopo. UVs added if missing"
-      }
-     ]
-    ],
-    [
-     "Export",
-     [
-      {
-       "text": "GLB",
-       "orig": "GLB Web/Godot",
-       "idname": "modpro.export",
-       "props": {
-        "preset": "GLB"
-       },
-       "icon": "export_glb",
-       "icon_name": "export_glb",
-       "icon_path": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8 12a4 9 0 1 0 8 0a4 9 0 1 0 -8 0 M3 12h18",
-       "desc": "Export GLB for the web, Godot and viewers (selected parts, or all visible)"
-      },
-      {
-       "text": "FBX Unity",
-       "orig": "FBX Unity",
-       "idname": "modpro.export",
-       "props": {
-        "preset": "FBX_UNITY"
-       },
-       "icon": "export_fbx",
-       "icon_name": "export_fbx",
-       "icon_path": "M7.3 7.5h9.4a4.6 4.6 0 0 1 4.4 5.9l-1 3.5a2.5 2.5 0 0 1-4.2 1.1L14 16h-4l-1.9 2a2.5 2.5 0 0 1-4.2-1.1l-1-3.5A4.6 4.6 0 0 1 7.3 7.5Z M7.5 10.5v3.5 M5.75 12.25h3.5 M15.9 11.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0 M14.4 13.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0",
-       "desc": "Export FBX set up for Unity (scale, axes, smoothing)"
-      },
-      {
-       "text": "FBX Unreal",
-       "orig": "FBX Unreal",
-       "idname": "modpro.export",
-       "props": {
-        "preset": "FBX_UNREAL"
-       },
-       "icon": "export_fbx",
-       "icon_name": "export_fbx",
-       "icon_path": "M7.3 7.5h9.4a4.6 4.6 0 0 1 4.4 5.9l-1 3.5a2.5 2.5 0 0 1-4.2 1.1L14 16h-4l-1.9 2a2.5 2.5 0 0 1-4.2-1.1l-1-3.5A4.6 4.6 0 0 1 7.3 7.5Z M7.5 10.5v3.5 M5.75 12.25h3.5 M15.9 11.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0 M14.4 13.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0",
-       "desc": "Export FBX set up for Unreal (scale, axes, smoothing)"
-      },
-      {
-       "text": "OBJ",
-       "orig": "OBJ",
-       "idname": "modpro.export",
-       "props": {
-        "preset": "OBJ"
-       },
-       "icon": "export_obj",
-       "icon_name": "export_obj",
-       "icon_path": "M11 4H5.5a2.5 2.5 0 0 0-2.5 2.5v12a2.5 2.5 0 0 0 2.5 2.5h12a2.5 2.5 0 0 0 2.5-2.5V13 M14 3.5h6.5V10 M20.5 3.5l-9 9",
-       "desc": "Export OBJ, the universal mesh format"
-      },
-      {
-       "text": "STL Print",
-       "orig": "STL 3D Print",
-       "idname": "modpro.export",
-       "props": {
-        "preset": "STL"
-       },
-       "icon": "export_stl",
-       "icon_name": "export_stl",
-       "icon_path": "M8 3h8v5.5L14 11h-4L8 8.5Z M12 11v2.5 M4.5 17h15 M4.5 20.5h15",
-       "desc": "Export STL for 3D printing (in millimeters)"
-      },
-      {
-       "text": "USD Cage",
-       "orig": "USD Cage (film)",
-       "idname": "modpro.export_usd_cage",
-       "props": {},
-       "icon": "export_obj",
-       "icon_name": "export_cage",
-       "icon_path": "M3.5 7.5h11v11h-11Z M3.5 13h11 M9 7.5v11 M14.5 3h6.5v6.5 M21 3l-6 6",
-       "desc": "Export the SubD cage as USD with creases (film pipelines)"
-      },
-      {
-       "text": "Alembic Cage",
-       "orig": "Alembic Cage",
-       "idname": "modpro.export_abc_cage",
-       "props": {},
-       "icon": "export_obj",
-       "icon_name": "export_cage_abc",
-       "icon_path": "M3.5 7.5h11v11h-11Z M3.5 13h11 M9 7.5v11 M18 2.5v8 M15 7.5l3 3 3-3",
-       "desc": "Export the SubD cage as Alembic with creases"
-      }
-     ]
-    ],
-    [
-     "Extras",
-     [
-      {
-       "text": "Weld Beads",
-       "orig": "Weld Beads",
-       "idname": "modpro.weld",
-       "props": {
-        "style": "BEADS"
-       },
-       "icon": "weld",
-       "icon_name": "weld",
-       "icon_path": "M2.5 17.5h19 M2.5 13a2.4 2.4 0 0 1 4.8 0 2.4 2.4 0 0 1 4.7 0 2.4 2.4 0 0 1 4.7 0 2.4 2.4 0 0 1 4.8 0 M2.5 21.5h19",
-       "desc": "Weld the selected parts (2\u20134): a bead along every seam where they meet"
-      },
-      {
-       "text": "Smooth Weld",
-       "orig": "Smooth",
-       "idname": "modpro.weld",
-       "props": {
-        "style": "SMOOTH"
-       },
-       "icon": "weld_smooth",
-       "icon_name": "weld_smooth",
-       "icon_path": "M2.5 17h19 M6.5 17a5.5 5.5 0 0 1 11 0 M2.5 21h19",
-       "desc": "A smooth weld seam between the selected parts"
-      },
-      {
-       "text": "Square Weld",
-       "orig": "Square",
-       "idname": "modpro.weld",
-       "props": {
-        "style": "SQUARE"
-       },
-       "icon": "weld_square",
-       "icon_name": "weld_square",
-       "icon_path": "M2.5 17h19 M8 17v-6.5h8V17 M2.5 21h19",
-       "desc": "A square weld seam between the selected parts"
-      },
-      {
-       "text": "Decal",
-       "orig": "Decal",
-       "idname": "modpro.decal_place",
-       "props": {},
-       "icon": "decal",
-       "icon_name": "decal",
-       "icon_path": "M4 4h12l4 4v12H4Z M16 4v4h4 M8 12h8 M8 16h5",
-       "desc": "Click a face: a decal that hugs it (panel line, vent, warning stripe or your image). Wheel = size"
-      },
-      {
-       "text": "Studio Light",
-       "orig": "Studio Light",
-       "idname": "modpro.studio",
-       "props": {},
-       "icon": "studio",
-       "icon_name": "studio",
-       "icon_path": "M6.2 2.83L12.55 5.78A1.5 1.5 25 0 1 13.27 7.78L11.79 10.95A1.5 1.5 25 0 1 9.8 11.67L3.45 8.72A1.5 1.5 25 0 1 2.73 6.72L4.21 3.55A1.5 1.5 25 0 1 6.2 2.83Z M8 11.5v10 M4.5 21.5h7 M14 16.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M14.5 8.5l2.5 1.5",
-       "desc": "Light the selected parts like a product photo: 3 soft lights, a backdrop and a camera"
       }
      ]
     ]
@@ -15729,6 +15935,10 @@
    "label": "Convert to Mesh",
    "desc": "Convert the curve (or tube) into an editable mesh"
   },
+  "modpro.cuts_in_edit": {
+   "label": "Cuts in Edit",
+   "desc": "Show the live cuts of this part in Edit Mode too, so you see what they remove while you model. On by itself for\nlight parts; turn it off when editing gets slow, or on for a heavy part"
+  },
   "modpro.cutter_array": {
    "label": "Array Cuts",
    "desc": "Repeat the active cutter: a row of cuts (linear) or a ring of cuts (radial, around the 3D cursor)"
@@ -15740,6 +15950,10 @@
   "modpro.deform": {
    "label": "Deform",
    "desc": "Add a simple deformer"
+  },
+  "modpro.detail_stamp": {
+   "label": "Detail Stamp",
+   "desc": "Place a detail exactly where you point: click leaves it on the part as a live cut, as many as you want.\nWheel = size, Shift + wheel or Q / E = turn, A / D = other shape, M = hole / recess / relief,\nC = sharp / chamfer / round, Ctrl = snap to the middle of the face, Backspace = undo one, Enter = done"
   },
   "modpro.distribute": {
    "label": "Distribute",
@@ -16159,7 +16373,7 @@
   },
   "modpro.pattern_fill": {
    "label": "Pattern Fill",
-   "desc": "Fill the selected face(s) with a pattern of holes, recesses or relief \u2014 a live cut, editable like any Mako cut"
+   "desc": "Fill the selected faces with a pattern of holes, recesses or relief: a live cut that adds no loops to the part.\nSelect its cutter and run it again to change the settings"
   },
   "modpro.pipe": {
    "label": "Pipe from Selection",
@@ -16643,7 +16857,7 @@
   },
   "modpro.smart_inset": {
    "label": "Smart Inset",
-   "desc": "Inset that never folds: every vertex keeps its own inner vertex, rounded corners stay rounded in proportion\n(Spread by default). Mouse = thickness, Ctrl = depth, B or I = individual or region, O = outset,\nE = even thickness, C = spread / collapse / clamp, Shift = precise, Alt + mouse or wheel = navigate,\nclick/Enter = done, Esc = cancel"
+   "desc": "Inset that never folds: every vertex keeps its own inner vertex, rounded corners stay rounded in proportion\n(Spread by default). Mouse = thickness, Ctrl = depth, B or I = individual or region, O = outset,\nE = even thickness, R = straight / round corners, K = keep shape, C = spread / collapse / clamp, Shift = precise, Alt + mouse or wheel = navigate,\nclick/Enter = done, Esc = cancel"
   },
   "modpro.smart_menu": {
    "label": "Smart Menu",
@@ -16720,6 +16934,10 @@
   "modpro.surface_edges": {
    "label": "Surface from Edges",
    "desc": "Make a surface from the selected edges: two open edge chains are bridged into a sheet,\none closed border is filled with a clean quad grid"
+  },
+  "modpro.surface_grip": {
+   "label": "Surface Grip",
+   "desc": "Knurling, weaves, metal finishes or panel lines as a material on the selected faces: relief with no geometry"
   },
   "modpro.sweep": {
    "label": "Sweep",
@@ -17301,6 +17519,34 @@
  ],
  "new_tools": [
   [
+   "cortes",
+   "Cuts in Edit",
+   "modpro.cuts_in_edit",
+   "cuts_edit",
+   "Live cuts show in Edit Mode too"
+  ],
+  [
+   "acabamento",
+   "Detail Stamp",
+   "modpro.detail_stamp",
+   "detail_stamp",
+   "Place a detail exactly where you point"
+  ],
+  [
+   "acabamento",
+   "Surface Grip",
+   "modpro.surface_grip",
+   "surface_grip",
+   "Knurling, weaves, metal finishes or panel lines as a material: fine relief with no geometry"
+  ],
+  [
+   "acabamento",
+   "Pattern Fill",
+   "modpro.pattern_fill",
+   "pattern_fill",
+   "Fill the selected faces with a pattern of holes, recesses or relief, as a live cut"
+  ],
+  [
    "acabamento",
    "Variable Bevel",
    "modpro.variable_bevel",
@@ -17859,7 +18105,7 @@
     [
      "OFF",
      "Off",
-     "Only the buttons in the Finish section"
+     "Only the buttons in the Hard S section"
     ]
    ],
    "default": "ALT"

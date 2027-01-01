@@ -1441,7 +1441,7 @@ def _fixed_height(s):
     return (PAD + 30 + 12) * s + 1 + (10 * s + 2 * t + 5 * s) + 10 * s
 
 
-TAB_NAMES = {"sim": "Sim", "medida": "Measure", "acabamento": "Finish", "biblioteca": "Library"}
+TAB_NAMES = {"sim": "Sim", "medida": "Measure", "acabamento": "Hard S", "biblioteca": "Library"}
 
 
 def _tab_size(s):
@@ -3330,7 +3330,8 @@ MOD_ICONS = {'BEVEL': "mod_bevel", 'ARRAY': "mod_array", 'BOOLEAN': "mod_boolean
 
 def _hist_mods(o):
     """The object's modifiers as History rows (they act after every step, live)."""
-    return list(o.modifiers) if o is not None else []
+    from .hs_tools import _twin
+    return [m for m in o.modifiers if not _twin(m)] if o is not None else []
 
 
 def _hist_window(h, extra=0):

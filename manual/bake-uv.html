@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.87.0</span>
+  <span class="ver">v0.88.0</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -37,7 +37,7 @@
 <li><a href="create.html"><i style="--c:#ffac2e;--cl:#a86600"></i>Create</a></li>
 <li><a href="curves-deform.html"><i style="--c:#30e3ff;--cl:#008296"></i>Curves &amp; Deform</a></li>
 <li><a href="cuts.html"><i style="--c:#ff5c47;--cl:#ea1b00"></i>Cuts</a></li>
-<li><a href="finish.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Bevels &amp; Finish</a></li>
+<li><a href="finish.html"><i style="--c:#34f47a;--cl:#0ab849"></i>Hard S: details &amp; bevels</a></li>
 <li><a href="smart-inset.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Smart Inset</a></li>
 <li><a href="edit-mode.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Edit Mode Tools</a></li>
 <li><a href="history.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>History</a></li>
@@ -65,33 +65,33 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg><span>Mako Mesh 0.87.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg><span>Mako Mesh 0.88.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Bake &amp; UV</h1>
     <p class="lede">Seams where a texture artist would put them, even texel density, and normal / AO maps baked from your sculpt onto the retopo — each in one click.</p>
   </div>
   <div class="content">
-<p>The UV and bake tools are the <strong>UV &amp; bake</strong> family of the <strong>Finish</strong> tab: <strong>Auto Seams</strong>, <strong>Auto UV</strong>, <strong>Smart UV</strong>, <strong>Box UV</strong>, <strong>UV Checker</strong>, <strong>Bake to Low</strong> and <strong>Bake Live</strong>.</p>
+<p>The UV and bake tools are the <strong>UV &amp; bake</strong> family of the <strong>Hard S</strong> tab: <strong>Auto Seams</strong>, <strong>Auto UV</strong>, <strong>Smart UV</strong>, <strong>Box UV</strong>, <strong>UV Checker</strong>, <strong>Bake to Low</strong> and <strong>Bake Live</strong>.</p>
 <h2 id="uvs"><a class="anchor" href="#uvs" aria-hidden="true">#</a>UVs</h2>
 <section class="tool" id="tool-auto_seams_uv" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.auto_seams_uv">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21L21 3 M6.02 15.02 L8.98 17.98 M10.52 10.52 L13.48 13.48 M15.02 6.02 L17.98 8.98"/></svg></span><div class="tt"><h3 id="auto-seams"><a class="anchor" href="#auto-seams" aria-hidden="true">#</a>Auto Seams</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21L21 3 M6.02 15.02 L8.98 17.98 M10.52 10.52 L13.48 13.48 M15.02 6.02 L17.98 8.98"/></svg></span><div class="tt"><h3 id="auto-seams"><a class="anchor" href="#auto-seams" aria-hidden="true">#</a>Auto Seams</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Seams where a texture artist would put them (patch borders, hard edges, angle), then unwrap, the same texel density everywhere and pack (0-1 or UDIM tiles). Closed parts and tubes are opened automatically</p>
 
 </section>
 
 <section class="tool" id="tool-auto_uv-auto" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.auto_uv">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h12l6 6v12H3Z M15 3v6h6 M3 12h18 M12 3v18"/></svg></span><div class="tt"><h3 id="auto-uv"><a class="anchor" href="#auto-uv" aria-hidden="true">#</a>Auto UV</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h12l6 6v12H3Z M15 3v6h6 M3 12h18 M12 3v18"/></svg></span><div class="tt"><h3 id="auto-uv"><a class="anchor" href="#auto-uv" aria-hidden="true">#</a>Auto UV</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Unwrap the selected parts in one click: seams, unwrap, equal texel density in real size, pack. All selected parts share one layout, so a 1 m wall and a 10 cm bolt get the same texture detail</p>
 <p><strong>Smart UV</strong> and <strong>Box UV</strong> use Blender's Smart UV Project and box mapping with the same density and packing. All selected parts share one layout, so a 1 m wall and a 10 cm bolt get the same texture detail.</p>
 </section>
 
 <section class="tool" id="tool-uv_checker" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.uv_checker">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18h-18Z M12 3v18 M3 12h18 M3 7.5l4.5-4.5 M7.5 12L12 7.5 M12 16.5l4.5-4.5 M16.5 21l4.5-4.5"/></svg></span><div class="tt"><h3 id="uv-checker"><a class="anchor" href="#uv-checker" aria-hidden="true">#</a>UV Checker</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18h-18Z M12 3v18 M3 12h18 M3 7.5l4.5-4.5 M7.5 12L12 7.5 M12 16.5l4.5-4.5 M16.5 21l4.5-4.5"/></svg></span><div class="tt"><h3 id="uv-checker"><a class="anchor" href="#uv-checker" aria-hidden="true">#</a>UV Checker</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Show a checker grid on the selected parts to see stretching and texel density. Click again to restore their materials</p>
 
 </section>
 <h2 id="baking"><a class="anchor" href="#baking" aria-hidden="true">#</a>Baking</h2>
 <section class="tool" id="tool-bake_from_live" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.bake_from_live">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v6a5 5 0 0 0 10 0V3 M7 3h3 M14 3h3 M12 14.5v5 M9.5 17L12 19.5 14.5 17 M5 21.5h14"/></svg></span><div class="tt"><h3 id="bake-live"><a class="anchor" href="#bake-live" aria-hidden="true">#</a>Bake Live</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v6a5 5 0 0 0 10 0V3 M7 3h3 M14 3h3 M12 14.5v5 M9.5 17L12 19.5 14.5 17 M5 21.5h14"/></svg></span><div class="tt"><h3 id="bake-live"><a class="anchor" href="#bake-live" aria-hidden="true">#</a>Bake Live</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">One click: bake a tangent normal map and AO from the Live / sculpt mesh onto this retopo. UVs are made if it has none, the cage is measured, the images are saved next to the .blend and shown on the part</p>
 <h4>Steps</h4>
 <ol>
@@ -101,7 +101,7 @@
 </section>
 
 <section class="tool" id="tool-bake" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.bake">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v10 M7.5 9.5L12 14l4.5-4.5 M4.5 17.5v3h15v-3"/></svg></span><div class="tt"><h3 id="bake-to-low"><a class="anchor" href="#bake-to-low" aria-hidden="true">#</a>Bake to Low</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v10 M7.5 9.5L12 14l4.5-4.5 M4.5 17.5v3h15v-3"/></svg></span><div class="tt"><h3 id="bake-to-low"><a class="anchor" href="#bake-to-low" aria-hidden="true">#</a>Bake to Low</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Bake the detail of the selected high parts onto the active low part: normal map, AO, color, roughness. Select the high-detail parts, then the low part (active). The low part needs UVs (Auto UV is run if it has none). The cage distance is worked out from the size of the parts</p>
 
 </section>
@@ -127,7 +127,7 @@
   </div>
   <nav class="pn"><a class="prev" href="export-qc.html"><span>Previous</span>Export &amp; Studio QC</a><a class="next" href="workflow.html"><span>Next</span>Palette, Shortcuts, Profiles &amp; Favorites</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.87.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.88.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
     <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>

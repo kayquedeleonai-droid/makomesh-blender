@@ -524,8 +524,14 @@ def _remove_cutter(target, cutter):
     for m in list(target.modifiers):
         if getattr(m, "object", None) is cutter:
             target.modifiers.remove(m)
-        elif m.type == 'NODES' and cutter.name in m.name:
-            target.modifiers.remove(m)
+        else:
+            from .hs_tools import seam_info
+            si = seam_info(m)
+            if si is not None and si[0] is cutter:      # by the cutter itself: names of two lines can contain each other
+                g = m.node_group
+                target.modifiers.remove(m)
+                if g.users == 0:
+                    bpy.data.node_groups.remove(g)
     for ch in list(cutter.children):
         bpy.data.objects.remove(ch)
     bpy.data.objects.remove(cutter)

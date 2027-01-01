@@ -25,6 +25,8 @@ Blender's Inset moves every new vertex by the full thickness along a fixed direc
 | [[B]] or [[I]] | Region ↔ individual faces |
 | [[O]] | Outset — grow the region outward (region mode only) |
 | [[E]] | Even thickness at corners |
+| [[R]] | Corners straight or round |
+| [[K]] | Keep Shape: stop before a narrow part of the selection closes (on by default) |
 | [[C]] | Overlap mode: Spread → Collapse → Clamp |
 | Numbers, [[-]], [[Backspace]] | Type an exact value · [[Tab]] switches between thickness and depth |
 | [[Alt]] + mouse, [[MMB]], [[Wheel]] | Navigate the view without leaving the tool |

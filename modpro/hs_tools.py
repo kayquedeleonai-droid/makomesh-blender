@@ -332,12 +332,21 @@ def _seam_group(cutter, operation):
     store.domain = 'EDGE'
     store.inputs["Name"].default_value = SEAM_ATTR
     L = g.links.new
+    # part and cutter mirrored one against the other: the cutter arrives inside out, and the cut would do nothing
+    det = n.new('FunctionNodeMatrixDeterminant')
+    neg = n.new('FunctionNodeCompare')
+    neg.data_type, neg.operation = 'FLOAT', 'LESS_THAN'
+    flip = n.new('GeometryNodeFlipFaces')
+    L(info.outputs["Transform"], det.inputs[0])
+    L(det.outputs[0], neg.inputs[0])
+    L(info.outputs["Geometry"], flip.inputs["Mesh"])
+    L(neg.outputs[0], flip.inputs["Selection"])
     if operation == 'DIFFERENCE':
         L(gi.outputs[0], boo.inputs[0])                 # Mesh 1
-        L(info.outputs["Geometry"], boo.inputs[1])      # Mesh 2
+        L(flip.outputs[0], boo.inputs[1])               # Mesh 2
     else:                                               # union / intersect: one multi-input socket
         L(gi.outputs[0], boo.inputs[1])
-        L(info.outputs["Geometry"], boo.inputs[1])
+        L(flip.outputs[0], boo.inputs[1])
     L(boo.outputs["Mesh"], store.inputs["Geometry"])
     L(old.outputs["Attribute"], mx.inputs[0])
     L(boo.outputs["Intersecting Edges"], mx.inputs[1])
@@ -722,6 +731,132 @@ def set_seam(target, on):
         target.modifiers.remove(bev)
 
 
+# ---------------------------------------------------------------------------- cuts in Edit Mode
+# Blender does not run a Boolean modifier in Edit Mode: the part looks whole there, and what you model in the area a
+# cut removes vanishes when you leave Edit Mode. Geometry nodes do run there, so while a part is being edited each live
+# cut gets a temporary node twin right after it. The cuts themselves are never touched, and the twins go away when Edit
+# Mode ends, before a save, and after undo or load.
+EDIT_KEY = "modpro_cuts_edit"     # on the part: 1 always, 0 never, missing = when it is light enough
+EDIT_TWIN = "Mako Edit Cut"
+EDIT_COST = 6000                  # faces x cuts: past this every move of a vertex starts to lag
+
+
+def _twin(m):
+    return m.type == 'NODES' and m.node_group is not None and bool(m.node_group.get("modpro_edit_twin"))
+
+
+def drop_edit_cuts(obj):
+    """Remove the temporary twins of a part (and their node groups)."""
+    for m in [m for m in obj.modifiers if _twin(m)]:
+        g = m.node_group
+        obj.modifiers.remove(m)
+        if g.users == 0:
+            bpy.data.node_groups.remove(g)
+
+
+def _hidden_cuts(obj):
+    return [m for m in obj.modifiers if m.type == 'BOOLEAN' and m.operand_type == 'OBJECT' and m.object is not None
+            and m.object.type == 'MESH' and m.show_viewport]
+
+
+def add_edit_cuts(obj):
+    """Give every live Boolean cut of the part its twin. Returns how many were made."""
+    drop_edit_cuts(obj)
+    cuts = _hidden_cuts(obj)
+    active = obj.modifiers.active
+    for m in cuts:
+        t = obj.modifiers.new(EDIT_TWIN, 'NODES')
+        g = t.node_group = _seam_group(m.object, m.operation)
+        del g["modpro_seam"]                     # not one of the part's cuts: every tool must pass it by
+        g["modpro_edit_twin"] = True
+        boo = g.nodes["Boolean"]
+        if m.solver in {i.identifier for i in boo.bl_rna.properties["solver"].enum_items}:
+            boo.solver = m.solver
+        for name, val in (("Self Intersection", m.use_self), ("Hole Tolerant", m.use_hole_tolerant)):
+            if boo.inputs.get(name) is not None:
+                boo.inputs[name].default_value = val
+        t.show_render = False
+        t.show_in_editmode = True
+        t.show_on_cage = False
+        t.show_expanded = False
+        obj.modifiers.move(len(obj.modifiers) - 1, list(obj.modifiers).index(m) + 1)
+    if active is not None:
+        obj.modifiers.active = active
+    return len(cuts)
+
+
+def _wants_edit_cuts(obj):
+    cuts = _hidden_cuts(obj)
+    how = obj.get(EDIT_KEY)
+    return bool(cuts) and obj.library is None and (how == 1 or (how is None and len(obj.data.polygons) * len(cuts) <= EDIT_COST))
+
+
+_twinned = set()          # names of the parts that have twins now
+
+
+def _edit_cuts_sync():
+    editing = {o.name for o in getattr(bpy.context, "objects_in_mode", None) or () if o.type == 'MESH' and o.mode == 'EDIT'}
+    for n in list(_twinned - editing):
+        o = bpy.data.objects.get(n)
+        if o is not None:
+            drop_edit_cuts(o)
+        _twinned.discard(n)
+    for n in editing:
+        o = bpy.data.objects[n]
+        have = sum(_twin(m) for m in o.modifiers)
+        want = len(_hidden_cuts(o)) if _wants_edit_cuts(o) else 0
+        if have != want:
+            add_edit_cuts(o) if want else drop_edit_cuts(o)
+        if want:
+            _twinned.add(n)
+    return None
+
+
+@bpy.app.handlers.persistent
+def _on_depsgraph_cuts(scene, depsgraph=None):
+    if bpy.app.timers.is_registered(_edit_cuts_sync):
+        return
+    o = getattr(bpy.context, "edit_object", None)
+    if _twinned and (o is None or o.name not in _twinned) or o is not None and o.type == 'MESH' and \
+            o.name not in _twinned and any(_wants_edit_cuts(x) for x in bpy.context.objects_in_mode if x.type == 'MESH'):
+        bpy.app.timers.register(_edit_cuts_sync, first_interval=0.0)
+
+
+@bpy.app.handlers.persistent
+def _drop_all_edit_cuts(*_args):
+    """Before a save, and after undo / redo / load (those states can hold twins)."""
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and any(_twin(m) for m in o.modifiers):
+            drop_edit_cuts(o)
+    _twinned.clear()
+
+
+class MODPRO_OT_cuts_in_edit(bpy.types.Operator):
+    """Show the live cuts of this part in Edit Mode too, so you see what they remove while you model. On by itself for
+    light parts; turn it off when editing gets slow, or on for a heavy part"""
+    bl_idname = "modpro.cuts_in_edit"
+    bl_label = "Cuts in Edit"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        o = context.active_object
+        return o is not None and o.type == 'MESH' and o.library is None
+
+    def execute(self, context):
+        t = context.active_object
+        if t.get(CUTTER_TAG) is not None and t.parent:
+            t = t.parent
+        if not _hidden_cuts(t):
+            self.report({'INFO'}, "This part has no live cuts that Edit Mode hides")
+            return {'CANCELLED'}
+        on = not _wants_edit_cuts(t)
+        t[EDIT_KEY] = int(on)
+        _edit_cuts_sync()
+        self.report({'INFO'}, "Cuts show in Edit Mode" if on else "Cuts are hidden in Edit Mode")
+        return {'FINISHED'}
+
+
 def _style_cutter(cutter, target):
     cutter.display_type = 'WIRE'
     cutter.hide_render = True
@@ -1033,20 +1168,29 @@ class MODPRO_OT_toggle_cutters(bpy.types.Operator):
     bl_label = "Show/Hide Cuts"
     bl_options = {'REGISTER', 'UNDO'}
 
+    everything: BoolProperty(name="Every Part", default=False, description="Every cutter in the scene, not only the "
+                             "active part's")
+
     @classmethod
     def poll(cls, context):
-        return _need_mesh(context)
+        return context.mode in {'OBJECT', 'EDIT_MESH'}
 
     def execute(self, context):
         target = context.active_object
-        if target.get(CUTTER_TAG) is not None and target.parent:
-            target = target.parent
-        cs = cutters_of(target)
-        if not cs:
-            self.report({'INFO'}, "This part has no cutters")
+        if not self.everything and (target is None or target.type != 'MESH'):
+            self.report({'INFO'}, "Select a part")
             return {'CANCELLED'}
-        hide = not cs[0].hide_get()
+        if target is not None and target.get(CUTTER_TAG) is not None and target.parent:
+            target = target.parent
+        cs = [c for c in context.view_layer.objects if c.get(CUTTER_TAG) is not None] if self.everything \
+            else cutters_of(target)
+        if not cs:
+            self.report({'INFO'}, "No cutters in the scene" if self.everything else "This part has no cutters")
+            return {'CANCELLED'}
+        hide = any(not c.hide_get() for c in cs)
         for c in cs:
+            if hide and c is context.view_layer.objects.active and target is not None and target is not c:
+                context.view_layer.objects.active = target
             c.hide_set(hide)
         return {'FINISHED'}
 
@@ -1189,6 +1333,9 @@ class MODPRO_OT_apply_cutters(bpy.types.Operator):
                 bpy.data.node_groups.remove(g)
         if "modpro_seam" in target:
             del target["modpro_seam"]
+        at = target.data.attributes.get(SEAM_ATTR)
+        if at is not None:                       # node cuts leave their seam marks: nothing uses them once applied
+            target.data.attributes.remove(at)
         if self.clean:
             # full design-first cleanup: also dissolves the coplanar splits the boolean leaves
             from .boolclean import boolean_cleanup
@@ -1438,7 +1585,7 @@ class MODPRO_OT_finish(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (MODPRO_OT_seam_bevel, 
+classes = (MODPRO_OT_seam_bevel, MODPRO_OT_cuts_in_edit, 
     MODPRO_OT_mirror, MODPRO_OT_symmetrize,
     MODPRO_OT_deform, MODPRO_OT_lattice,
     MODPRO_OT_add_cutter, MODPRO_OT_cutter_array, MODPRO_OT_curve_cutter, MODPRO_OT_selected_to_cutters, MODPRO_OT_toggle_cutters, MODPRO_OT_apply_cutters,
@@ -1447,11 +1594,26 @@ classes = (MODPRO_OT_seam_bevel,
 )
 
 
+def _cut_handlers():
+    h = bpy.app.handlers
+    return ((h.depsgraph_update_post, _on_depsgraph_cuts), (h.save_pre, _drop_all_edit_cuts),
+            (h.undo_post, _drop_all_edit_cuts), (h.redo_post, _drop_all_edit_cuts), (h.load_post, _drop_all_edit_cuts))
+
+
 def register():
     for c in classes:
         bpy.utils.register_class(c)
+    for where, fn in _cut_handlers():
+        if fn not in where:
+            where.append(fn)
 
 
 def unregister():
+    for where, fn in _cut_handlers():
+        if fn in where:
+            where.remove(fn)
+    _drop_all_edit_cuts()
+    if bpy.app.timers.is_registered(_edit_cuts_sync):
+        bpy.app.timers.unregister(_edit_cuts_sync)
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

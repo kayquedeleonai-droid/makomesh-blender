@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bevels &amp; Finish · Mako Mesh Manual</title>
-<meta name="description" content="From a raw boolean to a finished hard-surface part — Sharpen in one click, bevels per edge, chamfers turned into fillets and back, support loops and creases for Subdivision.">
+<title>Hard S: details &amp; bevels · Mako Mesh Manual</title>
+<meta name="description" content="Everything that makes a part read as hard surface — details placed where you point, patterns, grips and panel lines, Sharpen in one click, bevels per edge, chamfers turned into fillets and back, support loops and creases for Subdivision.">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="assets/favicon-32.png">
 <link rel="stylesheet" href="assets/manual.css">
@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.87.0</span>
+  <span class="ver">v0.88.0</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -37,7 +37,7 @@
 <li><a href="create.html"><i style="--c:#ffac2e;--cl:#a86600"></i>Create</a></li>
 <li><a href="curves-deform.html"><i style="--c:#30e3ff;--cl:#008296"></i>Curves &amp; Deform</a></li>
 <li><a href="cuts.html"><i style="--c:#ff5c47;--cl:#ea1b00"></i>Cuts</a></li>
-<li><a href="finish.html" aria-current="page" class="on"><i style="--c:#34f47a;--cl:#0ab849"></i>Bevels &amp; Finish</a></li>
+<li><a href="finish.html" aria-current="page" class="on"><i style="--c:#34f47a;--cl:#0ab849"></i>Hard S: details &amp; bevels</a></li>
 <li><a href="smart-inset.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Smart Inset</a></li>
 <li><a href="edit-mode.html"><i style="--c:#ffc120;--cl:#c28c00"></i>Edit Mode Tools</a></li>
 <li><a href="history.html"><i style="--c:#3d7bff;--cl:#2563eb"></i>History</a></li>
@@ -65,16 +65,84 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg><span>Mako Mesh 0.87.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
-    <h1>Bevels &amp; Finish</h1>
-    <p class="lede">From a raw boolean to a finished hard-surface part — Sharpen in one click, bevels per edge, chamfers turned into fillets and back, support loops and creases for Subdivision.</p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg><span>Mako Mesh 0.88.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
+    <h1>Hard S: details &amp; bevels</h1>
+    <p class="lede">Everything that makes a part read as hard surface — details placed where you point, patterns, grips and panel lines, Sharpen in one click, bevels per edge, chamfers turned into fillets and back, support loops and creases for Subdivision.</p>
   </div>
   <div class="content">
-<p>The finishing tools live in the <strong>Finish</strong> tab, in the order of the job: <strong>Sharpen</strong>, <strong>Bevel &amp; fillet</strong>, <strong>SubD</strong>, <strong>Shading</strong>, <strong>Add modifier</strong>, <strong>UV &amp; bake</strong> and <strong>Export</strong>; weld beads, decals and the studio light wait in <strong>Extras</strong>. Bevel itself (<span class="kc"><kbd>Ctrl</kbd><kbd>B</kbd></span>) is a History step in Edit Mode — see <a href="edit-mode.html">Edit Mode tools</a>.</p>
-<figure class="shot narrow"><a href="img/panel/tab_acabamento_all.png" class="zoom"><img alt="The Finish tab, all tools shown." src="img/panel/tab_acabamento_all.png" loading="lazy"></a><figcaption>Finish, expanded.</figcaption></figure>
+<p>Hard-surface tools live in the <strong>Hard S</strong> tab: <strong>Detail</strong>, <strong>Sharpen</strong>, <strong>Bevel &amp; fillet</strong>, <strong>SubD</strong>, <strong>Shading</strong>, <strong>Add modifier</strong>, <strong>UV &amp; bake</strong> and <strong>Export</strong>; weld beads, decals and the studio light wait in <strong>Extras</strong>. Bevel itself (<span class="kc"><kbd>Ctrl</kbd><kbd>B</kbd></span>) is a History step in Edit Mode — see <a href="edit-mode.html">Edit Mode tools</a>.</p>
+<figure class="shot narrow"><a href="img/panel/tab_acabamento_all.png" class="zoom"><img alt="The Hard S tab, all tools shown." src="img/panel/tab_acabamento_all.png" loading="lazy"></a><figcaption>Hard S, expanded.</figcaption></figure>
+<h2 id="details"><a class="anchor" href="#details" aria-hidden="true">#</a>Details</h2>
+<p>Details are live cuts: the part keeps its own topology, and no loops run across it.</p>
+<section class="tool" id="tool-detail_stamp" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.detail_stamp">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3"/></svg></span><div class="tt"><h3 id="detail-stamp"><a class="anchor" href="#detail-stamp" aria-hidden="true">#</a>Detail Stamp</h3><p class="where">Hard S tab</p></div></header>
+<p class="what">Place a detail exactly where you point: click leaves it on the part as a live cut, as many as you want. Wheel = size, Shift + wheel or Q / E = turn, A / D = other shape, M = hole / recess / relief, C = sharp / chamfer / round, Ctrl = snap to the middle of the face, Backspace = undo one, Enter = done</p>
+<h4>Keys</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="kc"><kbd>LMB</kbd></span></td>
+<td>Place one, as many as you want</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Wheel</kbd></span></td>
+<td>Size</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Shift</kbd><kbd>Wheel</kbd></span>, <span class="kc"><kbd>Q</kbd></span> / <span class="kc"><kbd>E</kbd></span></td>
+<td>Turn</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>A</kbd></span> / <span class="kc"><kbd>D</kbd></span></td>
+<td>Other shape</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>M</kbd></span></td>
+<td>Hole, recess or relief</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>C</kbd></span></td>
+<td>Sharp, chamfered or round edge</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Ctrl</kbd></span></td>
+<td>Snap to the middle of the face</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Backspace</kbd></span></td>
+<td>Take the last one back</td>
+</tr>
+<tr>
+<td><span class="kc"><kbd>Enter</kbd></span> / <span class="kc"><kbd>Esc</kbd></span></td>
+<td>Done</td>
+</tr>
+</tbody>
+</table></div>
+<p>To move one later, turn on <strong>Cutters</strong>, select it and move it like any part.</p>
+</section>
+
+<section class="tool" id="tool-pattern_fill" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.pattern_fill">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0"/></svg></span><div class="tt"><h3 id="pattern-fill"><a class="anchor" href="#pattern-fill" aria-hidden="true">#</a>Pattern Fill</h3><p class="where">Hard S tab</p></div></header>
+<p class="what">Fill the selected faces with one of 87 shapes: grids, vents, screws, sci-fi panels. Holes, recesses or relief, with sharp, chamfered or round edges. A live cut: no loops run across the part</p>
+<p>Select faces in Edit Mode, then click <strong>Pattern Fill</strong>. The part goes back to Object Mode so you see the result. <strong>Across</strong> is how many cells fit the short side, so a pattern always fits whole, whatever the size of the part. <strong>Placement</strong> fills the faces, places one shape, turns copies around the middle, or mirrors two. <strong>Follow Surface</strong> turns every shape to a curved face.</p>
+<p>To change it later, turn on <strong>Cutters</strong>, select the pattern's cutter and run <strong>Pattern Fill</strong> again.</p>
+</section>
+
+<section class="tool" id="tool-surface_grip" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.surface_grip">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h17v17h-17Z M3.500 12L12 3.500 M3.500 20.500l17-17 M12 20.500L20.500 12 M12 3.500l8.500 8.500 M3.500 3.500l17 17 M3.500 12l8.500 8.500"/></svg></span><div class="tt"><h3 id="surface-grip"><a class="anchor" href="#surface-grip" aria-hidden="true">#</a>Surface Grip</h3><p class="where">Hard S tab</p></div></header>
+<p class="what">20 fine surfaces as a material: knurling, weaves, metal finishes, panel lines. Relief with no geometry, at real scale</p>
+<p>Fine relief as a material on the selected faces: no geometry. See it in Material Preview or Rendered.</p>
+</section>
+<p><strong>Panel Line</strong>, <strong>Rivet Line</strong>, <strong>Hatch</strong> and <strong>Curve to Panel</strong> are in this family too: see <a href="cuts.html#panel-lines-text-and-logos">Panel lines</a>.</p>
 <h2 id="the-one-click-finish"><a class="anchor" href="#the-one-click-finish" aria-hidden="true">#</a>The one-click finish</h2>
 <section class="tool" id="tool-sharpen" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.sharpen">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V9.5L9.5 3.5h11 M16 9l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1Z"/></svg></span><div class="tt"><h3 id="sharpen"><a class="anchor" href="#sharpen" aria-hidden="true">#</a>Sharpen</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V9.5L9.5 3.5h11 M16 9l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1Z"/></svg></span><div class="tt"><h3 id="sharpen"><a class="anchor" href="#sharpen" aria-hidden="true">#</a>Sharpen</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Mark hard edges by angle and add a live bevel, smooth shading and weighted normals in one editable step</p>
 <h4>Options</h4>
 <div class="tw"><table>
@@ -111,31 +179,31 @@
 </section>
 <figure class="shot"><a href="img/models/sharpen_before_after.png" class="zoom"><img alt="Sharpen, before and after." src="img/models/sharpen_before_after.png" loading="lazy"></a><figcaption>Sharpen (Medium) on a cut part: sharp edges and bevel weights by angle, Bevel + Auto Smooth + Weighted Normal.</figcaption></figure>
 <section class="tool" id="tool-sharpen_step" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.sharpen_step">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20.5V11l6-6h6 M17.5 4l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z M12 16h9.5 M12 20.5h9.5"/></svg></span><div class="tt"><h3 id="sharpen-step"><a class="anchor" href="#sharpen-step" aria-hidden="true">#</a>Sharpen Step</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20.5V11l6-6h6 M17.5 4l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z M12 16h9.5 M12 20.5h9.5"/></svg></span><div class="tt"><h3 id="sharpen-step"><a class="anchor" href="#sharpen-step" aria-hidden="true">#</a>Sharpen Step</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Apply the bevel and everything before it, then Sharpen again with a finer bevel (bevel on bevel)</p>
 <p><strong>Next Width</strong> sets the size of the second bevel as a share of the first.</p>
 </section>
 
 <section class="tool" id="tool-sharpen_clear" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.sharpen_clear">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V9.5L9.5 3.5h11 M14 13.5l6 6 M20 13.5l-6 6"/></svg></span><div class="tt"><h3 id="clear-sharp"><a class="anchor" href="#clear-sharp" aria-hidden="true">#</a>Clear Sharp</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V9.5L9.5 3.5h11 M14 13.5l6 6 M20 13.5l-6 6"/></svg></span><div class="tt"><h3 id="clear-sharp"><a class="anchor" href="#clear-sharp" aria-hidden="true">#</a>Clear Sharp</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Clear sharp edges and bevel weights and take the Sharpen modifiers off. Start the finish over</p>
 <p>Choose what to clear: <strong>Sharp</strong>, <strong>Bevel Weight</strong>, <strong>Crease</strong>, <strong>Seam</strong>, and <strong>Remove Modifiers</strong>.</p>
 </section>
 
 <section class="tool" id="tool-clean_bevel" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.clean_bevel">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 2.5l-4 8.5 M6 11h10.5l2 10H3.5Z M8 15v6 M12 15v6"/></svg></span><div class="tt"><h3 id="clean-bevel"><a class="anchor" href="#clean-bevel" aria-hidden="true">#</a>Clean + Bevel</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 2.5l-4 8.5 M6 11h10.5l2 10H3.5Z M8 15v6 M12 15v6"/></svg></span><div class="tt"><h3 id="clean-bevel"><a class="anchor" href="#clean-bevel" aria-hidden="true">#</a>Clean + Bevel</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Clean the mesh after booleans and bevel it in one editable step: apply the cuts, weld by distance, dissolve flat faces, mark sharp + bevel weight by angle, add a Bevel modifier and hardened / weighted normals</p>
 
 </section>
 
 <section class="tool" id="tool-finish" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.finish">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 6.66L15.52 10.08L15.52 16.92L9.4 20.34L3.28 16.92L3.28 10.08Z M3.28 10.08L9.4 13.5L15.52 10.08 M9.4 13.5L9.4 20.34 M18.5 1.8C18.77 4.1 19.4 4.73 21.7 5C19.4 5.27 18.77 5.9 18.5 8.2C18.23 5.9 17.6 5.27 15.3 5C17.6 4.73 18.23 4.1 18.5 1.8Z"/></svg></span><div class="tt"><h3 id="quick-finish"><a class="anchor" href="#quick-finish" aria-hidden="true">#</a>Quick Finish</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 6.66L15.52 10.08L15.52 16.92L9.4 20.34L3.28 16.92L3.28 10.08Z M3.28 10.08L9.4 13.5L15.52 10.08 M9.4 13.5L9.4 20.34 M18.5 1.8C18.77 4.1 19.4 4.73 21.7 5C19.4 5.27 18.77 5.9 18.5 8.2C18.23 5.9 17.6 5.27 15.3 5C17.6 4.73 18.23 4.1 18.5 1.8Z"/></svg></span><div class="tt"><h3 id="quick-finish"><a class="anchor" href="#quick-finish" aria-hidden="true">#</a>Quick Finish</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">One click: angle bevel + Weighted Normal + smooth shading. For simple parts; Sharpen gives more control</p>
 
 </section>
 <h2 id="bevels-per-edge-and-per-corner"><a class="anchor" href="#bevels-per-edge-and-per-corner" aria-hidden="true">#</a>Bevels per edge and per corner</h2>
 <section class="tool" id="tool-variable_bevel" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.variable_bevel">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V10L10 3.5h10.5 M13.5 12.5h7 M13.5 16.5h5 M13.5 20.5h3"/></svg></span><div class="tt"><h3 id="variable-bevel"><a class="anchor" href="#variable-bevel" aria-hidden="true">#</a>Variable Bevel</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V10L10 3.5h10.5 M13.5 12.5h7 M13.5 16.5h5 M13.5 20.5h3"/></svg></span><div class="tt"><h3 id="variable-bevel"><a class="anchor" href="#variable-bevel" aria-hidden="true">#</a>Variable Bevel</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Bevel the selected edges, each with its own width (drag = width, E over an edge = its width). Editable</p>
 <h4>Steps</h4>
 <ol>
@@ -147,25 +215,25 @@
 </section>
 
 <section class="tool" id="tool-vertex_bevel" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.vertex_bevel">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M12 3v6.5 M3.5 18l6.3-4.6 M20.5 18l-6.3-4.6"/></svg></span><div class="tt"><h3 id="vertex-bevel"><a class="anchor" href="#vertex-bevel" aria-hidden="true">#</a>Vertex Bevel</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M12 3v6.5 M3.5 18l6.3-4.6 M20.5 18l-6.3-4.6"/></svg></span><div class="tt"><h3 id="vertex-bevel"><a class="anchor" href="#vertex-bevel" aria-hidden="true">#</a>Vertex Bevel</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Round the selected corners (vertex bevel). Drag = size, wheel = segments. One editable History step</p>
 
 </section>
 
 <section class="tool" id="tool-variable_fillet" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.variable_fillet">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14A10.5 10.5 0 0 1 14 3.5h7 M7 21v-6.5a7.5 7.5 0 0 1 3.5-6.3 M18.8 20a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M18.8 18.8l-4.8-4.8"/></svg></span><div class="tt"><h3 id="variable-fillet"><a class="anchor" href="#variable-fillet" aria-hidden="true">#</a>Variable Fillet</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14A10.5 10.5 0 0 1 14 3.5h7 M7 21v-6.5a7.5 7.5 0 0 1 3.5-6.3 M18.8 20a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M18.8 18.8l-4.8-4.8"/></svg></span><div class="tt"><h3 id="variable-fillet"><a class="anchor" href="#variable-fillet" aria-hidden="true">#</a>Variable Fillet</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Round the selected edge chain with a radius that changes from one end to the other. Select a chain of edges in Edit Mode (e.g. one edge of a box, or a loop). The radius, the way it changes and the direction stay editable</p>
 <p>In Edit Mode, <strong>Clear Fillet</strong> removes the variable fillet from the selected edges.</p>
 </section>
 
 <section class="tool" id="tool-bevel_width" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.bevel_width">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V11L11 3.5h9.5 M13 14.5l5.5 5.5 M13 14.5h3 M13 14.5v3 M18.5 20h-3 M18.5 20v-3"/></svg></span><div class="tt"><h3 id="bevel-width"><a class="anchor" href="#bevel-width" aria-hidden="true">#</a>Bevel Width</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V11L11 3.5h9.5 M13 14.5l5.5 5.5 M13 14.5h3 M13 14.5v3 M18.5 20h-3 M18.5 20v-3"/></svg></span><div class="tt"><h3 id="bevel-width"><a class="anchor" href="#bevel-width" aria-hidden="true">#</a>Bevel Width</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Drag to change the bevel width of all selected parts at once, each relative to its size</p>
 <p>Select one or more beveled parts, click <strong>Bevel Width</strong> and drag: every part's bevel grows or shrinks together, each relative to its own size.</p>
 </section>
 
 <section class="tool" id="tool-strip_width" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.strip_width">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V13.5L13.5 3.5h7 M3.5 9L9 3.5 M14 16.5h7 M14 16.5l2-2 M14 16.5l2 2 M21 16.5l-2-2 M21 16.5l-2 2"/></svg></span><div class="tt"><h3 id="strip-width"><a class="anchor" href="#strip-width" aria-hidden="true">#</a>Strip Width</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V13.5L13.5 3.5h7 M3.5 9L9 3.5 M14 16.5h7 M14 16.5l2-2 M14 16.5l2 2 M21 16.5l-2-2 M21 16.5l-2 2"/></svg></span><div class="tt"><h3 id="strip-width"><a class="anchor" href="#strip-width" aria-hidden="true">#</a>Strip Width</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Make a chamfer or fillet strip wider or narrower after the fact, keeping its shape and UVs</p>
 <p>Select a chamfer or fillet strip in Edit Mode and drag: the strip gets wider or narrower, keeping its profile and its UVs.</p>
 </section>
@@ -174,7 +242,7 @@
 <h2 id="chamfer-fillet"><a class="anchor" href="#chamfer-fillet" aria-hidden="true">#</a>Chamfer ↔ fillet</h2>
 <figure class="shot"><a href="img/models/chamfer_fillet_unchamfer.png" class="zoom"><img alt="Chamfer to fillet, fillet to chamfer, and Remove Chamfer." src="img/models/chamfer_fillet_unchamfer.png" loading="lazy"></a><figcaption>Left: a chamfered rim. Middle: the same chamfer after To Fillet. Right: a beveled cube with one strip removed by Remove Chamfer — that edge is a sharp corner again.</figcaption></figure>
 <section class="tool" id="tool-to_fillet" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.to_fillet">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V12A8.5 8.5 0 0 1 12 3.5h8.5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></span><div class="tt"><h3 id="to-fillet"><a class="anchor" href="#to-fillet" aria-hidden="true">#</a>To Fillet</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V12A8.5 8.5 0 0 1 12 3.5h8.5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></span><div class="tt"><h3 id="to-fillet"><a class="anchor" href="#to-fillet" aria-hidden="true">#</a>To Fillet</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Turn the selected chamfer strip into a round fillet tangent to both sides (closed loops and corners too)</p>
 <h4>Keys</h4>
 <p><span class="kc"><kbd>Wheel</kbd></span> segments · move the mouse left / right for the profile · click or <span class="kc"><kbd>Enter</kbd></span> done · <span class="kc"><kbd>Esc</kbd></span> cancel.</p>
@@ -182,31 +250,31 @@
 </section>
 
 <section class="tool" id="tool-to_chamfer" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.to_chamfer">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V11L11 3.5h9.5 M8 12.5l4.5-4.5 M3.5 11h2 M11 3.5v2"/></svg></span><div class="tt"><h3 id="to-chamfer"><a class="anchor" href="#to-chamfer" aria-hidden="true">#</a>To Chamfer</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V11L11 3.5h9.5 M8 12.5l4.5-4.5 M3.5 11h2 M11 3.5v2"/></svg></span><div class="tt"><h3 id="to-chamfer"><a class="anchor" href="#to-chamfer" aria-hidden="true">#</a>To Chamfer</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Turn the selected fillet or round bevel strip into one flat chamfer face across</p>
 
 </section>
 
 <section class="tool" id="tool-unchamfer" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.unchamfer">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V3.5h17 M3.5 12.5l2.6-2.6 M8.4 7.6l2.6-2.6 M13.5 13.5l4-4 M14.5 9.5h3v3"/></svg></span><div class="tt"><h3 id="remove-chamfer"><a class="anchor" href="#remove-chamfer" aria-hidden="true">#</a>Remove Chamfer</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V3.5h17 M3.5 12.5l2.6-2.6 M8.4 7.6l2.6-2.6 M13.5 13.5l4-4 M14.5 9.5h3v3"/></svg></span><div class="tt"><h3 id="remove-chamfer"><a class="anchor" href="#remove-chamfer" aria-hidden="true">#</a>Remove Chamfer</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Unchamfer: remove the selected chamfer or fillet strip: the sides meet again in a sharp corner</p>
 
 </section>
 <h2 id="subdivision-support-loops-creases-preview"><a class="anchor" href="#subdivision-support-loops-creases-preview" aria-hidden="true">#</a>Subdivision: support loops, creases, preview</h2>
 <section class="tool" id="tool-support_loops" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.support_loops">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18h-18Z M6.5 3v18 M3 17.5h18"/></svg></span><div class="tt"><h3 id="support-loops"><a class="anchor" href="#support-loops" aria-hidden="true">#</a>Support Loops</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18h-18Z M6.5 3v18 M3 17.5h18"/></svg></span><div class="tt"><h3 id="support-loops"><a class="anchor" href="#support-loops" aria-hidden="true">#</a>Support Loops</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Add holding edges next to the hard edges so a subdivision keeps the corners crisp (editable in the history)</p>
 
 </section>
 
 <section class="tool" id="tool-smooth_preview-3" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.smooth_preview">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5H13.5A7 7 0 0 1 20.5 10.5V13.5A7 7 0 0 1 13.5 20.5H10.5A7 7 0 0 1 3.5 13.5V10.5A7 7 0 0 1 10.5 3.5Z M7.5 10a5 5 0 0 1 3.5-3.5"/></svg></span><div class="tt"><h3 id="smooth-preview"><a class="anchor" href="#smooth-preview" aria-hidden="true">#</a>Smooth Preview</h3><p class="where">Finish tab</p></div><span class=tkeys><span class="kc"><kbd>Alt</kbd><kbd>3</kbd></span></span></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5H13.5A7 7 0 0 1 20.5 10.5V13.5A7 7 0 0 1 13.5 20.5H10.5A7 7 0 0 1 3.5 13.5V10.5A7 7 0 0 1 10.5 3.5Z M7.5 10a5 5 0 0 1 3.5-3.5"/></svg></span><div class="tt"><h3 id="smooth-preview"><a class="anchor" href="#smooth-preview" aria-hidden="true">#</a>Smooth Preview</h3><p class="where">Hard S tab</p></div><span class=tkeys><span class="kc"><kbd>Alt</kbd><kbd>3</kbd></span></span></header>
 <p class="what">Smooth subdivision preview: Cage, Cage + Smooth or Smooth</p>
 <p><strong>SubD Cage</strong>, <strong>Cage + Smooth</strong> and <strong>SubD Smooth</strong> in the SubD family switch the preview of the selected parts: the real (low) mesh, the smooth surface with the cage on top, or only the smooth surface. The keys are <span class="kc"><kbd>Alt</kbd><kbd>1</kbd></span> <span class="kc"><kbd>Alt</kbd><kbd>2</kbd></span> <span class="kc"><kbd>Alt</kbd><kbd>3</kbd></span> (or <span class="kc"><kbd>1</kbd></span> <span class="kc"><kbd>2</kbd></span> <span class="kc"><kbd>3</kbd></span> with <strong>Smooth Preview keys</strong> set to <em>1 / 2 / 3</em>), and <span class="kc"><kbd>Page Up</kbd></span> / <span class="kc"><kbd>Page Down</kbd></span> change the level. The preview is a <em>Smooth Preview</em> Subdivision modifier shown in the viewport only — apply it to keep it in renders and exports.</p>
 </section>
 
 <section class="tool" id="tool-crease_set_new-selected" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.crease_set_new">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M18.5 15v6.5 M15.25 18.25h6.5"/></svg></span><div class="tt"><h3 id="crease-sets"><a class="anchor" href="#crease-sets" aria-hidden="true">#</a>Crease Sets</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M18.5 15v6.5 M15.25 18.25h6.5"/></svg></span><div class="tt"><h3 id="crease-sets"><a class="anchor" href="#crease-sets" aria-hidden="true">#</a>Crease Sets</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">New crease set from the selected edges (or from every hard edge of the part)</p>
 <p>Named sets of creased edges, saved in the part: <strong>Crease Set</strong> from the selected edges, <strong>Crease Hard</strong> from every hard edge of the part; <strong>Delete Set</strong> removes the active one. In Edit Mode more buttons add to, take from, select and refind a set. A lighter alternative to support loops when your renderer reads creases.</p>
 </section>
@@ -231,12 +299,22 @@
 </div>
 <p><strong>Weld Beads</strong>, <strong>Smooth Weld</strong> and <strong>Square Weld</strong> (Extras) draw weld seams along the selected edges.</p>
 <section class="tool" id="tool-decal_place" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.decal_place">
-<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12l4 4v12H4Z M16 4v4h4 M8 12h8 M8 16h5"/></svg></span><div class="tt"><h3 id="decal"><a class="anchor" href="#decal" aria-hidden="true">#</a>Decal</h3><p class="where">Finish tab</p></div></header>
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12l4 4v12H4Z M16 4v4h4 M8 12h8 M8 16h5"/></svg></span><div class="tt"><h3 id="decal"><a class="anchor" href="#decal" aria-hidden="true">#</a>Decal</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Click a face to put a decal on it · wheel = size · Ctrl+wheel = spin · right-click / Esc = done</p>
 <p>Presets: <strong>Panel Line</strong>, <strong>Vent Grille</strong>, <strong>Warning Stripe</strong> (no image files needed), or your own image.</p>
 </section>
-<h2 id="every-finish-tool"><a class="anchor" href="#every-finish-tool" aria-hidden="true">#</a>Every Finish tool</h2>
+<h2 id="every-hard-s-tool"><a class="anchor" href="#every-hard-s-tool" aria-hidden="true">#</a>Every Hard S tool</h2>
 <div class="tgrid">
+<h4 class="tg-h">Detail</h4>
+<ul class="tg">
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.detail_stamp"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5L17.5 11.5H6.500Z M12 15v6.500 M8.750 18.250h6.500 M3 15.500v5h3 M21 15.500v5h-3"/></svg></span><div><b>Detail Stamp</b><span>Place a detail exactly where you point: click leaves it on the part as a live cut, as many as you want. Wheel = size, Shift + wheel or Q / E = turn, A / D = other shape, M = hole / recess / relief, C = sharp / chamfer / round, Ctrl = snap to the middle of the face, Backspace = undo one, Enter = done</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.pattern_fill"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0"/></svg></span><div><b>Pattern Fill</b><span>Fill the selected faces with one of 87 shapes: grids, vents, screws, sci-fi panels. Holes, recesses or relief, with sharp, chamfered or round edges. A live cut: no loops run across the part</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.surface_grip"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h17v17h-17Z M3.500 12L12 3.500 M3.500 20.500l17-17 M12 20.500L20.500 12 M12 3.500l8.500 8.500 M3.500 3.500l17 17 M3.500 12l8.500 8.500"/></svg></span><div><b>Surface Grip</b><span>20 fine surfaces as a material: knurling, weaves, metal finishes, panel lines. Relief with no geometry, at real scale</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 13.5h6.5l3-4.5H21"/></svg></span><div><b>Panel Line</b><span>Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows the curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / − width, Backspace undoes a point, Enter or right click finishes, Esc cancels</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9h19 M3.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M8.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M13.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0 M18.4 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0"/></svg></span><div><b>Rivet Line</b><span>Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows the curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / − width, Backspace undoes a point, Enter or right click finishes, Esc cancels</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_draw"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M8.5 8H15.5A1.5 1.5 0 0 1 17 9.5V14.5A1.5 1.5 0 0 1 15.5 16H8.5A1.5 1.5 0 0 1 7 14.5V9.5A1.5 1.5 0 0 1 8.5 8Z M10.5 12h3"/></svg></span><div><b>Hatch</b><span>Draw a panel line on the active part: click points on its surface; the line becomes a groove that follows the curve of the part. C closes it, H turns a closed line into a hatch, R adds rivets, + / − width, Backspace undoes a point, Enter or right click finishes, Esc cancels</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.panel_line_from_curve"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M3 15c5 0 5-6 9-6s5 3 9 3"/></svg></span><div><b>Curve to Panel</b><span>Turn the selected curve into a panel line on the active part (its points are pressed onto the surface)</span></div></li>
+</ul>
 <h4 class="tg-h">Sharpen</h4>
 <ul class="tg">
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.sharpen"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V9.5L9.5 3.5h11 M16 9l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1Z"/></svg></span><div><b>Sharpen</b><span>Mark hard edges by angle and add a live bevel, smooth shading and weighted normals in one editable step</span></div></li>
@@ -295,8 +373,8 @@
 <h4 class="tg-h">Export</h4>
 <ul class="tg">
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8 12a4 9 0 1 0 8 0a4 9 0 1 0 -8 0 M3 12h18"/></svg></span><div><b>GLB</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
-<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.3 7.5h9.4a4.6 4.6 0 0 1 4.4 5.9l-1 3.5a2.5 2.5 0 0 1-4.2 1.1L14 16h-4l-1.9 2a2.5 2.5 0 0 1-4.2-1.1l-1-3.5A4.6 4.6 0 0 1 7.3 7.5Z M7.5 10.5v3.5 M5.75 12.25h3.5 M15.9 11.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0 M14.4 13.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0"/></svg></span><div><b>FBX Unity</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
-<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.3 7.5h9.4a4.6 4.6 0 0 1 4.4 5.9l-1 3.5a2.5 2.5 0 0 1-4.2 1.1L14 16h-4l-1.9 2a2.5 2.5 0 0 1-4.2-1.1l-1-3.5A4.6 4.6 0 0 1 7.3 7.5Z M7.5 10.5v3.5 M5.75 12.25h3.5 M15.9 11.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0 M14.4 13.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0"/></svg></span><div><b>FBX Unreal</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5v11h7 M10.5 6.5h-7 M13.5 8.5v5a3 3 0 0 0 6 0v-5 M16.5 21v-3 M15 19.5l1.5 1.5 1.5-1.5"/></svg></span><div><b>FBX Unity</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0 M7.5 9v3.5a2.5 2.5 0 0 0 5 0V9 M20.5 9v10 M18.5 17l2 2 2-2"/></svg></span><div><b>FBX Unreal</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H5.5a2.5 2.5 0 0 0-2.5 2.5v12a2.5 2.5 0 0 0 2.5 2.5h12a2.5 2.5 0 0 0 2.5-2.5V13 M14 3.5h6.5V10 M20.5 3.5l-9 9"/></svg></span><div><b>OBJ</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8v5.5L14 11h-4L8 8.5Z M12 11v2.5 M4.5 17h15 M4.5 20.5h15"/></svg></span><div><b>STL Print</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export_usd_cage"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5h11v11h-11Z M3.5 13h11 M9 7.5v11 M14.5 3h6.5v6.5 M21 3l-6 6"/></svg></span><div><b>USD Cage</b><span>The subdivision cage with Catmull-Clark scheme and edge / vertex creases, no modifiers applied except the ones you keep, centimeters by default</span></div></li>
@@ -314,12 +392,12 @@
   </div>
   <nav class="pn"><a class="prev" href="cuts.html"><span>Previous</span>Cuts</a><a class="next" href="smart-inset.html"><span>Next</span>Smart Inset</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.87.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.88.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
     <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>
 </main>
-<aside class="toc"><p>On this page</p><ul><li><a href="#the-one-click-finish">The one-click finish</a></li><li><a href="#bevels-per-edge-and-per-corner">Bevels per edge and per corner</a></li><li><a href="#chamfer-fillet">Chamfer ↔ fillet</a></li><li><a href="#subdivision-support-loops-creases-preview">Subdivision: support loops, creases, preview</a></li><li><a href="#shading-modifiers-and-weld">Shading, modifiers and weld</a></li><li><a href="#every-finish-tool">Every Finish tool</a></li></ul></aside>
+<aside class="toc"><p>On this page</p><ul><li><a href="#details">Details</a></li><li><a href="#the-one-click-finish">The one-click finish</a></li><li><a href="#bevels-per-edge-and-per-corner">Bevels per edge and per corner</a></li><li><a href="#chamfer-fillet">Chamfer ↔ fillet</a></li><li><a href="#subdivision-support-loops-creases-preview">Subdivision: support loops, creases, preview</a></li><li><a href="#shading-modifiers-and-weld">Shading, modifiers and weld</a></li><li><a href="#every-hard-s-tool">Every Hard S tool</a></li></ul></aside>
 </div>
 <div id="lb" class="lb" hidden><img alt=""></div>
 <script src="assets/search-index.js"></script>

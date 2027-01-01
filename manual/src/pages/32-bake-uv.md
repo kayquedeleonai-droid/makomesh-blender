@@ -6,7 +6,7 @@ cat: finish
 summary: Seams where a texture artist would put them, even texel density, and normal / AO maps baked from your sculpt onto the retopo — each in one click.
 ---
 
-The UV and bake tools are the **UV & bake** family of the **Finish** tab: **Auto Seams**, **Auto UV**, **Smart UV**, **Box UV**, **UV Checker**, **Bake to Low** and **Bake Live**.
+The UV and bake tools are the **UV & bake** family of the **Hard S** tab: **Auto Seams**, **Auto UV**, **Smart UV**, **Box UV**, **UV Checker**, **Bake to Low** and **Bake Live**.
 
 ## UVs
 

@@ -116,8 +116,8 @@ def base(y, h, size):
 
 # the six category tabs, in the order of the job: block out › profiles › cut › finish › retopo, and Measure (set
 # up / check size). Deform, Edit, Scatter, Display and Library sit behind More. (design key, section, name)
-CATS = (("create", "criar", "Create"), ("editar", "editar", "Edit"), ("curves", "curvas", "Curves"),
-        ("cuts", "cortes", "Cuts"), ("finish", "acabamento", "Finish"), ("retopo", "retopo", "Retopo"))
+CATS = (("create", "criar", "Create"), ("editar", "editar", "Edit"), ("finish", "acabamento", "Hard S"),
+        ("cuts", "cortes", "Cuts"), ("curves", "curvas", "Curves"), ("retopo", "retopo", "Retopo"))
 # Create, then Edit next to it (you make a part, then you edit it); the second row is the rest of the job.
 # Scatter sits where Origin was (Origin and the 3D cursor are in the Pivot card); Align closes the row (6 under 6).
 CATS2 = (("measure", "medida", "Measure"), ("scatter", "espalhar", "Scatter"), ("deform", "deformar", "Deform"),
@@ -129,6 +129,7 @@ CAT_OF_SEC = {sec: key for key, sec, _n in ALL_CATS}
 CAT_NAME = {sec: name for _k, sec, name in ALL_CATS}
 SEC_OF_CAT = {key: sec for key, sec, _n in ALL_CATS}
 DEFAULT_SEC = "criar"
+OFF_TINT = 0.55          # how much of the tab's colour an unavailable tool's icon keeps
 
 # ---------------------------------------------------------------------------
 # colour
@@ -3300,7 +3301,8 @@ def _tile(context, c, sec, t, title, tx, ty, colw, s, group="", room=None):
         bg = col("btn")
         p.rr(bx, by, cs, cs, r, bg)
     name = t.get("glyph") or _tile_glyph(sec, t)
-    cc = hx(hxs) if ok else col("off_icon")
+    # a tool that can't run now keeps its tab's colour, dimmed: plain grey read as "this icon is missing"
+    cc = hx(hxs) if ok else p._mix(hx(hxs), bg, OFF_TINT)
     if t.get("lib") and _lib_tile_icon(t, bx, by, cs, ok, hov, s, cc):
         pass
     elif not (name and _tool_icon(name, bx + cs / 2, by + cs / 2, S(ICON, s), cc, bg, _is_spline(t), s)):
@@ -3527,7 +3529,7 @@ def _tip_line(context, c, gm, x, ny, w, spare, s):
         notes = [("Relax and Stick need a Live surface: Make Live first (or select the retopo part)", False)] + notes
     tour_w = 0
     if first_run() and not any(e for _n, e in notes):   # where do I start: the job in three tabs, the tour a click away
-        notes = [("Start: Create › Cuts › Finish", False)] + notes
+        notes = [("Start: Create › Edit › Hard S", False)] + notes
         tour_w = _tour_chip(c, x, ny, w, s)
     if not notes:                          # what this tab is for, then how to learn the rest
         pur = " · ".join(tab_purpose(sec) for sec in gm["shown"] if tab_purpose(sec))

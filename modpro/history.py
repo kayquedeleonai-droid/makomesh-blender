@@ -66,6 +66,10 @@ STEP_FIELDS = {
     "depth": _dist("Depth", 0.0),
     "inset_individual": BoolProperty(name="Individual", default=False, update=_step_upd),
     "outset": BoolProperty(name="Outset", default=False, update=_step_upd),
+    "inset_round": FloatProperty(name="Round Corners", default=0.0, min=0.0, max=1.0, subtype='FACTOR',
+                                 update=_step_upd, description="0: straight corners. Up: the inner corners as arcs"),
+    "inset_keep": BoolProperty(name="Keep Shape", default=False, update=_step_upd,
+                               description="Stop before a narrow part of the shape closes"),
     "width": _dist("Size", 0.05, 1e-4),
     "segments": IntProperty(name="Segments", default=3, min=1, max=100, soft_max=24, update=_step_upd),
     "profile": FloatProperty(name="Profile", default=0.5, min=0.0, max=1.0, subtype='FACTOR', update=_step_upd),
@@ -1167,6 +1171,8 @@ def _tmp_mesh():
 
 
 def write_bm(obj, bm):
+    if "_mk_made" in obj.data:
+        del obj.data["_mk_made"]        # written by Mako, not edited by hand (see props.still_generated)
     if len(obj.modpro_creases.sets):
         from . import crease
         crease.reapply_bm(obj, bm)      # crease sets come back on every rebuilt mesh

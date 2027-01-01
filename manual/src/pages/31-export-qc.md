@@ -8,7 +8,7 @@ summary: One click to a file that's right for Unity, Unreal, Godot, the web, a 3
 
 ## Export Ready
 
-The **Export** family of the **Finish** tab (**GLB**, **FBX Unity**, **FBX Unreal**, **OBJ**, **STL Print**, **USD Cage**, **Alembic Cage**) exports the selected parts (or everything visible). Cutters and other Mako helpers are left out, and modifiers are applied **in the file only** — your .blend keeps its History and live modifiers.
+The **Export** family of the **Hard S** tab (**GLB**, **FBX Unity**, **FBX Unreal**, **OBJ**, **STL Print**, **USD Cage**, **Alembic Cage**) exports the selected parts (or everything visible). Cutters and other Mako helpers are left out, and modifiers are applied **in the file only** — your .blend keeps its History and live modifiers.
 
 :::tools section=acabamento groups="Export"
 

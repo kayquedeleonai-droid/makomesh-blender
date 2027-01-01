@@ -962,7 +962,8 @@ class VIEW3D_PT_modpro_cutters(ModProPanel, bpy.types.Panel):
         target = obj.parent if obj.get(CUTTER_TAG) is not None and obj.parent else obj
         n = len(cutters_of(target))
         row = col.row(align=True)
-        row.operator("modpro.toggle_cutters", text=f"Cutters ({n})", icon_value=icon("eye"))
+        row.operator("modpro.toggle_cutters", text=f"Cutters ({n})", icon_value=icon("eye")).everything = False
+        row.operator("modpro.toggle_cutters", text="All Cutters", icon_value=icon("eye")).everything = True
         row.operator("modpro.apply_cutters", text="Apply", icon_value=icon("apply"))
         if target is not None and target.type == 'MESH':
             on = bool(target.get("modpro_seam"))

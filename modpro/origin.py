@@ -120,6 +120,7 @@ def _transform_data(obj, m):
 def set_origin(obj, p=None, anchor=None, keep=True):
     """p: local point (current coordinates) that becomes the origin.
     anchor: (x, y, z) in MIN/CENTER/MAX; with keep on a procedural part, it stays pinned."""
+    _plain_if_edited(obj)
     pts = local_points(obj)
     if not pts:
         return False
@@ -253,12 +254,20 @@ def _bake_if_history(obj):
         history.bake(obj)
 
 
+def _plain_if_edited(obj):
+    """A live part edited by hand is a plain mesh from here on: its sizes no longer describe it."""
+    from .props import still_generated
+    if obj.type == 'MESH' and obj.modpro.live and not len(obj.modpro_hist.steps) and not still_generated(obj):
+        obj.modpro.live = False
+
+
 def _apply_scale(obj):
     """Apply the object's scale to its data. Returns a message (str) when it can't be done (shared data whose
     users have different scales, or a procedural part sharing its mesh); else None / True."""
     sc = obj.scale.copy()
     if all(abs(c - 1) < 1e-9 for c in sc):
         return
+    _plain_if_edited(obj)
     users = data_users(obj)
     if len(users) > 1:
         s0 = obj.modpro

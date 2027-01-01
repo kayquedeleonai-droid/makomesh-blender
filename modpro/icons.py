@@ -22,7 +22,7 @@ SECTIONS = {
     "simetria": (5, "Symmetry", (0.55, 0.36, 0.96, 1)),
     "cortes": (6, "Cuts", (0.94, 0.27, 0.27, 1)),
     "deformar": (7, "Deform", (0.08, 0.72, 0.65, 1)),
-    "acabamento": (8, "Finish", (0.13, 0.77, 0.37, 1)),
+    "acabamento": (8, "Hard S", (0.13, 0.77, 0.37, 1)),
     "sculpt": (9, "Sculpt", (0.93, 0.28, 0.60, 1)),
     "retopo": (9.5, "Retopo", (0.38, 0.65, 0.98, 1)),
     "sim": (10, "Simulation", (0.64, 0.90, 0.21, 1)),

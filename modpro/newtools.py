@@ -8,6 +8,12 @@ The panel reads NEW_TOOLS and puts each tool in its section (an unknown icon key
 """
 
 NEW_TOOLS = [
+    ("cortes", "Cuts in Edit", "modpro.cuts_in_edit", "cuts_edit", "Live cuts show in Edit Mode too"),
+    ("acabamento", "Detail Stamp", "modpro.detail_stamp", "detail_stamp", "Place a detail exactly where you point"),
+    ("acabamento", "Surface Grip", "modpro.surface_grip", "surface_grip",
+     "Knurling, weaves, metal finishes or panel lines as a material: fine relief with no geometry"),
+    ("acabamento", "Pattern Fill", "modpro.pattern_fill", "pattern_fill",
+     "Fill the selected faces with a pattern of holes, recesses or relief, as a live cut"),
     ("acabamento", "Variable Bevel", "modpro.variable_bevel", "bevel",
      "Bevel the selected edges with per-edge widths: drag = width, wheel = segments, E over an edge = its own "
      "width. Editable in the History"),
@@ -285,6 +291,14 @@ TIPS = {
                                    "the target last)"),
     "modpro.draw_cutter_adjust": ("Adjust Cutter", "Select a Draw Cutter: change its depth, through, bevel, inset, "
                                   "mirror and array afterwards"),
+    "modpro.toggle_cutters|everything=True": ("All Cutters", "Show or hide every cutter in the scene, so only the design "
+                                              "is in view. The cuts stay live"),
+    "modpro.cuts_in_edit": ("Cuts in Edit", "Live cuts show in Edit Mode too, so you see what they remove while you "
+                            "model. Turn it off when a heavy part gets slow to edit"),
+    "modpro.detail_stamp": ("Detail Stamp", "Place a detail exactly where you point: 87 shapes, one click each, live. "
+                            "Wheel = size, Shift+wheel = turn, A / D = other shape"),
+    "modpro.surface_grip": ("Surface Grip", "20 fine surfaces as a material: knurling, weaves, metal finishes, "
+                            "panel lines. Relief with no geometry, at real scale"),
     "modpro.toggle_cutters": (None, "Show or hide the active part's cutters (the number is how many it has)"),
     "modpro.apply_cutters": ("Apply Cuts", "Apply every cut to the mesh and delete the cutters. Do it before "
                              "Boolean Cleanup or Quad Cage"),
@@ -295,9 +309,9 @@ TIPS = {
     "modpro.quad_cage": ("Quad Cage", "Rebuild a cut part as an all-quad SubD cage that keeps its hard edges "
                          "(support loops or creases)"),
     "modpro.quad_cage_back": ("Back to Design", "Delete the Quad Cage and show the design it was built from"),
-    "modpro.pattern_fill": ("Pattern Fill", "Fill the selected face with a pattern of holes, recesses or relief — "
-                            "dots, hex, honeycomb, squares, slots — as a live cut you can still edit. It adds geometry "
-                            "only in the region, no loops run across the model"),
+    "modpro.pattern_fill": ("Pattern Fill", "Fill the selected faces with one of 87 shapes: grids, vents, screws, "
+                            "sci-fi panels. Holes, recesses or relief, with sharp, chamfered or round edges. A live "
+                            "cut: no loops run across the part"),
     "modpro.panel_line_draw@panel_line": ("Panel Line", "Click points on the part: the line becomes a recessed "
                                           "panel groove"),
     "modpro.panel_line_draw@panel_rivets": ("Rivet Line", "A panel groove with rivets along it: click points on "
@@ -711,17 +725,17 @@ LAYOUT = {
         ("Draw a cut", ["modpro.draw_cutter", "modpro.draw_cutter_repeat", "modpro.instant_cut", "modpro.edge_cutter", "modpro.curve_cutter"]),
         ("Cutters", ["modpro.add_cutter@cut_box", "modpro.add_cutter@cut_cyl", "modpro.add_cutter@cut_slot",
                      "modpro.add_cutter@cut_sphere", "modpro.selected_to_cutters", "modpro.draw_cutter_adjust",
-                     "modpro.toggle_cutters", "modpro.apply_cutters"]),
+                     "modpro.toggle_cutters|everything=False", "modpro.toggle_cutters|everything=True",
+                     "modpro.cuts_in_edit", "modpro.apply_cutters"]),
         ("Clean up", ["modpro.boolean_cleanup", "modpro.seam_bevel", "modpro.quad_cage", "modpro.quad_cage_back"]),
-        ("Panel lines", ["modpro.panel_line_draw@panel_line", "modpro.panel_line_draw@panel_rivets",
-                         "modpro.panel_line_draw@panel_hatch", "modpro.panel_line_from_curve"]),
-        ("Patterns", ["modpro.pattern_fill"]),
         ("Text & logo", ["modpro.emboss@emboss", "modpro.emboss@engrave", "modpro.emboss@emboss_logo"]),
         ("Section view", ["modpro.section#Cut X", "modpro.section#Cut Y", "modpro.section#Cut Z",
                           "modpro.section@section_flip", "modpro.section|action=TOGGLE", "modpro.section_outline",
                           "modpro.section|action=REMOVE"]),
     ],
     "acabamento": [
+        ("Detail", ["modpro.detail_stamp", "modpro.pattern_fill", "modpro.surface_grip", "modpro.panel_line_draw@panel_line", "modpro.panel_line_draw@panel_rivets",
+                    "modpro.panel_line_draw@panel_hatch", "modpro.panel_line_from_curve"]),
         ("Sharpen", ["modpro.sharpen", "modpro.sharpen_step", "modpro.sharpen_clear", "modpro.finish"]),
         ("Bevel & fillet", ["modpro.variable_bevel", "modpro.bevel_width", "modpro.vertex_bevel", "modpro.clean_bevel",
                             "modpro.to_fillet", "modpro.to_chamfer", "modpro.unchamfer", "modpro.strip_width", "modpro.variable_fillet",
@@ -812,8 +826,9 @@ PINNED = {
                "modpro.add@c_rect", "modpro.pipe"],
     "cortes": ["modpro.draw_cutter", "modpro.instant_cut", "modpro.add_cutter@cut_box", "modpro.add_cutter@cut_cyl",
                "modpro.boolean_cleanup", "modpro.quad_cage", "modpro.edge_cutter", "modpro.apply_cutters",
-               "modpro.draw_cutter_adjust", "modpro.panel_line_draw@panel_line", "modpro.toggle_cutters"],
-    "acabamento": ["modpro.sharpen", "modpro.sharpen_step", "modpro.variable_bevel", "modpro.vertex_bevel",
+               "modpro.draw_cutter_adjust", "modpro.seam_bevel", "modpro.toggle_cutters|everything=False"],
+    "acabamento": ["modpro.detail_stamp", "modpro.pattern_fill", "modpro.panel_line_draw@panel_line", "modpro.sharpen",
+                   "modpro.sharpen_step", "modpro.variable_bevel", "modpro.vertex_bevel",
                    "modpro.to_fillet", "modpro.to_chamfer", "modpro.unchamfer", "modpro.clean_bevel",
                    "modpro.support_loops", "modpro.auto_seams_uv", "modpro.sharpen_clear"],
     "retopo": ["modpro.quad_draw", "modpro.make_live", "modpro.retopo_relax", "modpro.edit_edge_flow",
@@ -832,7 +847,8 @@ PINNED = {
 # the one tab each tool lives in (it showed in two before); PLACE moves a tool to a tab that fits its job better
 HOME = {"modpro.quad_cage": "cortes", "modpro.topo_guide": "retopo", "modpro.smart_retopo": "retopo",
         "modpro.edge_cutter": "cortes", "modpro.make_live": "retopo"}
-PLACE = {"modpro.quad_cage_back": "cortes", "modpro.maya_keys": "visual"}
+PLACE = {"modpro.quad_cage_back": "cortes", "modpro.maya_keys": "visual",
+         "modpro.panel_line_draw": "acabamento", "modpro.panel_line_from_curve": "acabamento"}
 
 # stack controls of the sidebar (a modifier's up / down / apply / remove, the SubD level − / +): they act on one
 # row of a list, so they are no tool tiles in the panel grid (the sidebar and the History keep them)
@@ -842,8 +858,8 @@ SKIP = {"modpro.modifier_action", "modpro.smooth_preview|level=-1", "modpro.smoo
 TAB_PURPOSE = {
     "criar": "Block out: primitives, parts and drawn shapes",
     "curvas": "Profiles and paths: lathe, loft, sweep, pipes, cables",
-    "cortes": "Cut holes, slots and panels into a part, then clean up",
-    "acabamento": "Sharpen, bevel and SubD, then UVs, bake and export",
+    "cortes": "Cut holes and slots into a part, then clean up",
+    "acabamento": "Hard surface: patterns, panel lines, bevels, creases, then export",
     "retopo": "Rebuild clean quads: draw by hand or automatic, then check",
     "medida": "Real size, ruler and scale check",
     "editar": "Edit Mode tools: extrude, inset, loops, merge, marks",
@@ -874,9 +890,13 @@ GLYPHS = {
     "modpro.reset_section_order": "Reset Section Order", "modpro.subd_preview": "sm_both",
     "modpro.crease_set_new|source=HARD": "mark_crease", "modpro.draw_cutter_repeat": "repeat_cut",
     "modpro.pattern_fill": "pattern_fill",
+    "modpro.toggle_cutters|everything=True": "cutters_all", "modpro.cuts_in_edit": "cuts_edit",
+    "modpro.surface_grip": "surface_grip", "modpro.detail_stamp": "detail_stamp",
     "modpro.bevel_width": "bevel_width", "modpro.strip_width": "strip_width", "modpro.smart_menu": "smart_menu",
     "modpro.sheet_pick": "sheet_pick",
     "wm.call_menu|name=MODPRO_MT_profiles": "Settings", "modpro.shortcuts": "keys_edit",
+    "modpro.section#Cut X": "section_x", "modpro.section#Cut Y": "section_y", "modpro.section#Cut Z": "section_z",
+    "modpro.export|preset=FBX_UNITY": "export_unity", "modpro.export|preset=FBX_UNREAL": "export_unreal",
 }
 
 NEW_TOOLS += [   # hard-surface: Blend Union (blendunion.py)

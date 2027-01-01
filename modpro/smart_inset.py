@@ -1743,8 +1743,138 @@ def step_inset(bm, faces, p):
     o = step_options(p)
     if o["engine"] == "blender":
         return classic_bm(bm, faces, p.thickness, p.depth, p.inset_individual, p.outset)
-    return inset_bm(bm, faces, p.thickness, depth=p.depth, individual=p.inset_individual, outset=p.outset,
-                    even=o["even"], mode=o["mode"])
+    t = p.thickness
+    if getattr(p, "inset_keep", False) and not p.outset and not p.inset_individual:
+        t = min(t, shape_limit(faces))
+    inner = inset_bm(bm, faces, t, depth=p.depth, individual=p.inset_individual, outset=p.outset,
+                     even=o["even"], mode=o["mode"])
+    round_corners(inner, getattr(p, "inset_round", 0.0), bm=bm)
+    return inner
+
+
+_limits = {}             # the outline of a selection -> its limit (the same one is asked for on every mouse move)
+_LIMIT_MAX = 500         # border edges: past this the limit would cost more than the inset
+
+
+def shape_limit(faces):
+    """The largest thickness that keeps the outline's shape: most of half its narrowest neck (a passage next to an inner
+    corner). Past it, the neck closes to a line and the shape is lost. An outline without inner corners has no neck:
+    infinity."""
+    faces = [f for f in faces if f.is_valid]
+    sel = set(faces)
+    n = sum((f.normal * f.calc_area() for f in faces), Vector())
+    if n.length < 1e-12:
+        return float("inf")
+    n.normalize()
+    u = n.orthogonal().normalized()
+    v = n.cross(u)
+    segs, into = [], {}
+    for f in faces:
+        for lp in f.loops:
+            if sum(g in sel for g in lp.edge.link_faces) > 1:
+                continue
+            a, b = lp.vert, lp.link_loop_next.vert
+            p, q = Vector((a.co.dot(u), a.co.dot(v))), Vector((b.co.dot(u), b.co.dot(v)))
+            if (q - p).length > 1e-9:
+                d = (q - p).normalized()
+                into[b] = d
+                segs.append((p, q, Vector((-d.y, d.x)), a, b, d))     # the inside is on the left of the loop
+    if len(segs) > _LIMIT_MAX:
+        return float("inf")
+    key = tuple(sorted((round(s_[0].x, 6), round(s_[0].y, 6), round(s_[1].x, 6), round(s_[1].y, 6)) for s_ in segs))
+    if key in _limits:
+        return _limits[key]
+    inner = {a for _p, _q, _m, a, _b, d in segs if a in into and into[a].x * d.y - into[a].y * d.x < -0.3}
+    best = float("inf")
+    for p, q, m, a0, b0, _d in segs if inner else ():
+        for k in (0.02, 0.25, 0.5, 0.75, 0.98):
+            o = p.lerp(q, k)
+            near = None
+            for a, b, w, a1, b1, _e in segs:
+                if a1 in (a0, b0) or b1 in (a0, b0):
+                    continue
+                e = b - a
+                den = m.x * e.y - m.y * e.x
+                if abs(den) < 1e-12:
+                    continue
+                r = a - o
+                t = (r.x * e.y - r.y * e.x) / den
+                s = (r.x * m.y - r.y * m.x) / den
+                if t > 1e-7 and -1e-6 <= s <= 1 + 1e-6 and (near is None or t < near[0]):
+                    near = (t, w, a1, b1)
+            if near is not None and near[1].dot(m) < -0.8 and inner & {a0, b0, near[2], near[3]}:
+                best = min(best, near[0] * 0.5 * 0.7)
+    if len(_limits) > 64:
+        _limits.clear()
+    _limits[key] = best
+    return best
+
+
+def round_corners(inner, amount, side=3, bm=None):
+    """The corners of the inner outline as arcs (amount 0-1: from straight to as round as the shortest side allows).
+    Only the outline changes: no loops, the rim keeps its corner edges."""
+    if amount <= 1e-4:
+        return
+    from bmesh.utils import edge_split
+    sel = {f for f in inner if f.is_valid}
+    border = {}
+    for f in sel:
+        for lp in f.loops:
+            if sum(g in sel for g in lp.edge.link_faces) == 1:
+                border.setdefault(lp.vert, []).append(lp.edge)
+                border.setdefault(lp.link_loop_next.vert, []).append(lp.edge)
+    jobs = []
+    for w, es in border.items():
+        if len(es) != 2:
+            continue
+        a, b = (e.other_vert(w).co - w.co for e in es)
+        if min(a.length, b.length) < 1e-9:
+            continue
+        ang = a.angle(b)
+        if 0.2 < ang < 2.62:                # a real corner; a flatter turn is already part of a curve
+            jobs.append((w, es, a.copy(), b.copy(), ang))
+    if not jobs:
+        return
+    radius = min(tan(g / 2) * min(a.length, b.length) for _w, _e, a, b, g in jobs) * 0.49 * amount
+    todo = []
+    uvs = list(bm.loops.layers.uv) if bm is not None else []
+    for w, es, a, b, g in jobs:
+        t = radius / tan(g / 2)
+        c = w.co + (a.normalized() + b.normalized()).normalized() * (radius / sin(g / 2))
+        d0, d1 = w.co + a.normalized() * t - c, w.co + b.normalized() * t - c
+        full = d0.angle(d1)
+        arc = [c + (d0 * sin((1 - k) * full) + d1 * sin(k * full)) / sin(full)
+               for k in (i / (2 * side) for i in range(2 * side + 1))]
+        # texture coordinates of the corner and its two sides: the arc points get theirs from the same slant
+        ends, ref = [e.other_vert(w) for e in es], {}
+        f = next((f for f in w.link_faces if all(x in f.verts for x in ends)), None)
+        for lay in uvs if f is not None else ():
+            at = {lp.vert: lp[lay].uv.copy() for lp in f.loops}
+            ref[lay] = (at[w], at[ends[0]] - at[w], at[ends[1]] - at[w])
+        todo.append((w, a, b, arc, ref))
+    for w, a, b, arc, ref in todo:
+        home, fresh = w.co.copy(), [w]
+        for d, pts in ((a, arc[:side]), (b, arc[side + 1:][::-1])):      # farthest from the corner first
+            e = max((e for e in w.link_edges if e in _outline(w, sel)),
+                    key=lambda e: (e.other_vert(w).co - w.co).normalized().dot(d.normalized()))
+            for p in pts:
+                e, nv = edge_split(e, w, 0.5)
+                nv.co = p
+                fresh.append(nv)
+                e = next(x for x in w.link_edges if x.other_vert(w) is nv)
+        w.co = arc[side]
+        aa, bb, ab = a.dot(a), b.dot(b), a.dot(b)
+        den = aa * bb - ab * ab
+        for lay, (at, da, db) in ref.items():
+            for x in fresh:
+                r = x.co - home
+                i, j = (r.dot(a) * bb - r.dot(b) * ab) / den, (r.dot(b) * aa - r.dot(a) * ab) / den
+                for lp in x.link_loops:
+                    lp[lay].uv = at + da * i + db * j
+
+
+def _outline(w, sel):
+    return {e for e in w.link_edges if sum(g in sel for g in e.link_faces) == 1}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1772,7 +1902,7 @@ def _sel_center_2d(context, obj, bm):
 class MODPRO_OT_smart_inset(bpy.types.Operator):
     """Inset that never folds: every vertex keeps its own inner vertex, rounded corners stay rounded in proportion
     (Spread by default). Mouse = thickness, Ctrl = depth, B or I = individual or region, O = outset,
-    E = even thickness, C = spread / collapse / clamp, Shift = precise, Alt + mouse or wheel = navigate,
+    E = even thickness, R = straight / round corners, K = keep shape, C = spread / collapse / clamp, Shift = precise, Alt + mouse or wheel = navigate,
     click/Enter = done, Esc = cancel"""
     bl_idname = "modpro.smart_inset"
     bl_label = "Smart Inset"
@@ -1790,6 +1920,9 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
                              "stay rounded in proportion instead of merging"),
         ('COLLAPSE', "Collapse", "Short edges merge and the inset goes on with an even rim (straight skeleton)"),
         ('CLAMP', "Clamp", "Nothing merges: vertices stop where they would cross (like Bevel's Clamp Overlap)")])
+    corners: FloatProperty(name="Round Corners", default=0.0, min=0.0, max=1.0, subtype='FACTOR',
+                           description="0: straight corners. Up: the inner corners as arcs")
+    keep: BoolProperty(name="Keep Shape", default=True, description="Stop before a narrow part of the shape closes")
     engine: EnumProperty(name="Engine", default='SMART', items=[
         ('SMART', "Smart", "No self-intersections"), ('BLENDER', "Blender", "Blender's own Inset (may overlap)")])
 
@@ -1819,8 +1952,12 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
         if self._engine() == 'BLENDER':
             inner = classic_bm(bm, faces, self.thickness, self.depth, self.individual, self.outset)
         else:
-            inner = inset_bm(bm, faces, self.thickness, depth=self.depth, individual=self.individual,
+            t = self.thickness
+            if self.keep and not self.outset and not self.individual:
+                t = min(t, shape_limit(faces))
+            inner = inset_bm(bm, faces, t, depth=self.depth, individual=self.individual,
                              outset=self.outset, even=self.even, mode=self.mode)
+            round_corners(inner, self.corners, bm=bm)
         for el in (bm.verts, bm.edges, bm.faces):
             for x in el:
                 x.select = False
@@ -1847,7 +1984,8 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
         if self._use_history(context):
             from . import history
             st = history.add_step(context, 'INSET', thickness=max(self.thickness, 1e-4), depth=self.depth,
-                                  inset_individual=self.individual, outset=self.outset, data=self._data())
+                                  inset_individual=self.individual, outset=self.outset, data=self._data(),
+                                  inset_round=self.corners, inset_keep=self.keep)
             if st is not None:
                 self._set_step(st)
                 return {'FINISHED'}
@@ -1862,6 +2000,8 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
             st.data = self._data()
             st.inset_individual = self.individual
             st.outset = self.outset
+            st.inset_round = self.corners
+            st.inset_keep = self.keep
             st.depth = self.depth
         finally:
             history._guard = prev
@@ -1897,7 +2037,8 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
         if self._use_history(context):
             from . import history
             st = history.add_step(context, 'INSET', thickness=1e-4, depth=0.0,
-                                  inset_individual=self.individual, outset=self.outset, data=self._data())
+                                  inset_individual=self.individual, outset=self.outset, data=self._data(),
+                                  inset_round=self.corners, inset_keep=self.keep)
             if st is not None:
                 self.step_index = list(obj.modpro_hist.steps).index(st)
                 self._set_step(st)
@@ -1960,7 +2101,8 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
                 f"Smart Inset  Thickness {th}  Depth {dp}  ·  type a value (Tab: thickness/depth, Backspace)"
                 f"  ·  {'Individual' if self.individual else 'Region'} (B)"
                 f"  ·  Outset {'on' if self.outset else 'off'} (O)  ·  Even {'on' if self.even else 'off'} (E)"
-                f"  ·  {self.mode.title()} (C)  ·  Ctrl depth · Shift precise · Alt+mouse navigates"
+                f"  ·  Corners {'round' if self.corners > 0 else 'straight'} (R)"
+                f"  ·  Keep shape {'on' if self.keep else 'off'} (K)  ·  {self.mode.title()} (C)  ·  Ctrl depth · Shift precise · Alt+mouse navigates"
                 f"  ·  click/Enter ok · Esc/RMB/Ctrl+Z cancel"
                 f"{'  ·  quick preview (Smart result when the mouse rests)' if getattr(self, '_pending', False) else ''}")
 
@@ -2055,6 +2197,14 @@ class MODPRO_OT_smart_inset(bpy.types.Operator):
                 return {'RUNNING_MODAL'}
             if event.type == 'E':
                 self.even = not self.even
+                self._refresh(context)
+                return {'RUNNING_MODAL'}
+            if event.type == 'R':          # straight / rounded corners
+                self.corners = 0.0 if self.corners > 0 else 0.6
+                self._refresh(context)
+                return {'RUNNING_MODAL'}
+            if event.type == 'K':
+                self.keep = not self.keep
                 self._refresh(context)
                 return {'RUNNING_MODAL'}
             if event.type == 'C':

@@ -35,7 +35,7 @@ ICONS = {
 FIELDS = {
     'EXTRUDE': [("amount", "Distance"), ("ext_elem", "Extrude"), ("ext_dir", "Direction"), ("individual", "Individual Faces")],
     'INSET': [("thickness", "Thickness"), ("depth", "Depth"), ("inset_individual", "Individual"),
-              ("outset", "Outset")],
+              ("outset", "Outset"), ("inset_round", "Round Corners"), ("inset_keep", "Keep Shape")],
     'BEVEL': [("width", "Size"), ("segments", "Segments"), ("profile", "Profile"), ("vertices", "Vertices Only")],
     'PANEL_LINE': [("pl_width", "Width"), ("pl_depth", "Depth")],
     'CIRCLE': [("influence", "Influence"), ("circle_cuts", "Extra Divisions"), ("uniform", "Even Spacing")],
