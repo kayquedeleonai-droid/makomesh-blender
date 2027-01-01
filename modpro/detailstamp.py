@@ -663,7 +663,7 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
         for m, k, _o in PF.HS.cut_mods(self.target):
             if k is c and m.type == 'NODES':
                 for n in m.node_group.nodes:
-                    if n.bl_idname == 'GeometryNodeMeshBoolean':
+                    if n.bl_idname == 'GeometryNodeMeshBoolean' and not n.name.endswith("Safe"):
                         n.solver = solver
         pre.hide()
         if self.moving is None:
@@ -671,6 +671,11 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
             pre.keep()
             self.key = None
         return True
+
+    @staticmethod
+    def _ours(context, event):
+        from .modalkeys import over_ui
+        return not over_ui(context, event)
 
     def _undo_one(self):
         if self.made:
@@ -750,6 +755,10 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
             else:
                 self.size *= 1.1 if up else 1 / 1.1
             self._changed(context, event)
+        elif t == 'LEFTMOUSE' and press and not event.alt and not self._ours(context, event):
+            n = len(self.made)                  # a click on the panel or a balloon: done here, and it goes there
+            self._end(context)
+            return {'FINISHED' if n else 'CANCELLED', 'PASS_THROUGH'}
         elif t == 'LEFTMOUSE' and press and not event.alt:
             if self.pending:
                 self._aim(context, event)

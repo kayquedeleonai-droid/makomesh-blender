@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-theme="light" class="print">
-<head><meta charset="utf-8"><title>Mako Mesh 0.94.0 · User Manual</title>
+<head><meta charset="utf-8"><title>Mako Mesh 0.95.0 · User Manual</title>
 <link rel="stylesheet" href="assets/manual.css">
 <style>
 html.print .cover{background:#0a0d13;color:#e8eef6;-webkit-print-color-adjust:exact;print-color-adjust:exact;
@@ -21,7 +21,7 @@ html.print .cover .cv-sign{color:#4fb3ff;font-size:13pt;font-weight:600;letter-s
   <div class="cv-rule"></div>
   <h1>User Manual</h1>
   <p class="cv-tag">Model faster. Edit anything.</p>
-  <p class="cv-meta">Version 0.94.0 · Blender 4.5.0+ · tested on Blender 5.3.1 · January 2027</p>
+  <p class="cv-meta">Version 0.95.0 · Blender 4.5.0+ · tested on Blender 5.3.1 · January 2027</p>
   <div class="cv-sign">Modeling faster.</div>
 </section>
 <section class="ptoc"><h2>Contents</h2><ol><li><a href="#p-index">Mako Mesh Manual</a></li><li><a href="#p-getting-started">Getting Started</a></li><li><a href="#p-create">Create</a></li><li><a href="#p-curves-deform">Curves &amp; Deform</a></li><li><a href="#p-cuts">Cuts</a></li><li><a href="#p-finish">Hard S: details &amp; bevels</a></li><li><a href="#p-smart-inset">Smart Inset</a></li><li><a href="#p-edit-mode">Edit Mode Tools</a></li><li><a href="#p-history">History</a></li><li><a href="#p-scatter">Scatter</a></li><li><a href="#p-retopo">Retopo</a></li><li><a href="#p-measure-pivot">Measure, Pivot &amp; Align</a></li><li><a href="#p-export-qc">Export &amp; Studio QC</a></li><li><a href="#p-bake-uv">Bake &amp; UV</a></li><li><a href="#p-workflow">Palette, Shortcuts, Profiles &amp; Favorites</a></li><li><a href="#p-preferences">Preferences</a></li><li><a href="#p-keymaps">Keymaps</a></li><li><a href="#p-more-modules">Display, Library &amp; Extra Modules</a></li><li><a href="#p-troubleshooting">Troubleshooting &amp; FAQ</a></li><li><a href="#p-changelog">Changelog</a></li><li><a href="#p-license">License &amp; Credits</a></li></ol></section>
@@ -931,7 +931,7 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <p>Point at a face: a grid lies on it. Draw, then take the drawing itself and push it in or pull it out.</p>
 <h4>Draw</h4>
 <ol>
-<li><span class="kc"><kbd>Tab</kbd></span> picks what you draw with: <strong>cells</strong> (drag over them), <strong>lines</strong> (click the corners, the first one closes the shape) or <strong>circles</strong> (drag from the middle).</li>
+<li><span class="kc"><kbd>Tab</kbd></span> picks what you draw with: <strong>cells</strong> (drag over them), <strong>lines</strong> (click the corners, the first one closes the shape), <strong>circles</strong> (drag from the middle) or <strong>triangles</strong> (drag from the middle to a corner; <span class="kc"><kbd>P</kbd></span> changes to diamond, pentagon, hexagon or octagon, <span class="kc"><kbd>Shift</kbd></span> points it freely).</li>
 <li>Shapes that touch become one. <strong>Blue</strong> is solid. <span class="kc"><kbd>X</kbd></span> changes to <strong>red</strong>: a red shape is a hole in the blue one.</li>
 <li>To round a corner of a line, keep the button down on it and drag. Or point at any corner and press <span class="kc"><kbd>C</kbd></span>: square, 45°, round. Away from the corners, <span class="kc"><kbd>C</kbd></span> changes all of them.</li>
 <li>Press the mouse on the blue drawing and drag: in cuts, out raises, past the back is a hole. Or type the depth and press <span class="kc"><kbd>Enter</kbd></span>; with a minus it goes out.</li>
@@ -1021,7 +1021,42 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg></span><div class="tt"><h3 id="modpro-face-grid-edit-true"><a class="anchor" href="#modpro-face-grid-edit-true" aria-hidden="true">#</a>modpro.face_grid|edit=True</h3><p class="where"></p></div></header>
 <p>Pick the <strong>Grid Cut</strong> in the History and run it: the drawing is in your hand again, with its shapes, holes and corners.</p>
 </section>
-<p>On a curved face the grid stays flat. For details that follow a curve, use <a href="#stencils">Stencils</a>.</p>
+<h4>Shape the far end</h4>
+<p>Pick the <strong>Grid Cut</strong> in the History: its balloon has the values.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Value</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Contact</strong></td>
+<td>Rounds the edge where a raised piece meets the part</td>
+</tr>
+<tr>
+<td><strong>Taper</strong></td>
+<td>The top or floor gets smaller; below zero larger</td>
+</tr>
+<tr>
+<td><strong>Twist</strong></td>
+<td>Turns the top or floor</td>
+</tr>
+<tr>
+<td><strong>Tilt</strong>, <strong>Tilt Direction</strong></td>
+<td>A slanted top, or a floor that runs like a ramp</td>
+</tr>
+<tr>
+<td><strong>Around</strong></td>
+<td>How many times it comes round</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="shot"><a href="img/models/face_grid_shapes.png" class="zoom"><img alt="Plain, Contact, Taper, Twist, Tilt." src="img/models/face_grid_shapes.png" loading="lazy"></a><figcaption>The same drawing: plain, with Contact, and with Taper, Twist and Tilt.</figcaption></figure>
+<h4>On curved surfaces</h4>
+<p>The grid bends with the part. Around a cylinder, cone, ball or dome it has whole cells for the full turn; on any other curved surface it covers a piece around the mouse. Everything else works the same: cells, lines, circles, triangles, red holes, corners, depth. <span class="kc"><kbd>R</kbd></span> repeats the drawing around the part. Drag all the way round for a belt. <span class="kc"><kbd>T</kbd></span> cuts through the wall of a tube; a solid part has no other side to reach.</p>
+<figure class="shot"><a href="img/models/face_grid_curved.png" class="zoom"><img alt="The grid on a cylinder, and parts made with it." src="img/models/face_grid_curved.png" loading="lazy"></a><figcaption>Slots, holes and triangles around a tank; windows around a ball.</figcaption></figure>
 <h2 id="stencils"><a class="anchor" href="#stencils" aria-hidden="true">#</a>Stencils</h2>
 <p>A stencil is a finished detail — a vent, a hatch, a triangle, a screw, a pipe in its channel — that you place on the part. It is a <strong>live cut</strong>: the part keeps its own topology, no loops run across it, and it follows flat faces, cylinders and spheres. Each one is a step of the <a href="history.html#cuts-and-stencils">History</a> with its own depth, bevel, size and colour.</p>
 <section class="tool" id="tool-stencil_library" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.stencil_library">
@@ -3394,7 +3429,17 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 </section>
 
 <aside class="co co-note"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 11v5.5 M12 7.6v.1"/></svg><b>Where is it?</b></div><p><strong>Contact Us</strong> is in <em>Display › Help</em>, <strong>Send Feedback</strong> in the About card (click the <strong>MAKO Mesh</strong> wordmark), and both in the command palette (“feedback”).</p></aside></article>
-<article class="pp" id="p-changelog"><h1 class="ph">Changelog</h1><section class="rel" id="v0-94-0"><h2 id="0-94-0"><a class="anchor" href="#0-94-0" aria-hidden="true">#</a><span class="ver">0.94.0</span></h2><ul>
+<article class="pp" id="p-changelog"><h1 class="ph">Changelog</h1><section class="rel" id="v0-95-0"><h2 id="0-95-0"><a class="anchor" href="#0-95-0" aria-hidden="true">#</a><span class="ver">0.95.0</span></h2><ul>
+<li><strong>Face Grid on curved surfaces.</strong> On anything turned around an axis (cylinders, cones, balls, domes, also tilted or only a part of the turn) the grid rolls around it with whole cells. On other curved surfaces it lies on the part around the mouse.</li>
+<li>What you draw follows the curve: pockets with an even depth, raised pieces with a top that bends along, belts all the way round, notches at the rim, windows through the wall of a tube.</li>
+<li><strong>R</strong> repeats the drawing around the part and the arrow keys change how many. <strong>Around</strong> in the History works too.</li>
+<li><strong>Triangles and other polygons</strong> (new to draw with): drag from the middle to a corner. <strong>P</strong> changes between triangle, diamond, pentagon, hexagon and octagon. On the round grid they point in or out.</li>
+<li>New values of a <strong>Grid Cut</strong>, in its balloon and its step: <strong>Contact</strong> rounds the edge where a raised piece meets the part, <strong>Taper</strong> makes its far end smaller or larger, <strong>Twist</strong> turns it, <strong>Tilt</strong> slants the top or makes the floor a ramp.</li>
+<li>Fixed: after a tool ended with an error, new cuts and stencils could stay out of the History until Blender was restarted, so their values did nothing.</li>
+<li>Fixed: the check mark of a balloon also lets go of a picked step, and a modifier without values no longer shows those of another step.</li>
+<li>A click on the panel or a balloon while you place stencils, draw on the grid or draw a panel line finishes the tool instead of drawing behind it.</li>
+</ul></section>
+<section class="rel" id="v0-94-0"><h2 id="0-94-0"><a class="anchor" href="#0-94-0" aria-hidden="true">#</a><span class="ver">0.94.0</span></h2><ul>
 <li><strong>Parts with many cuts are much lighter.</strong> Moving, turning or scaling a part no longer makes its cuts again, so it is instant however many there are.</li>
 <li>Stencils that do not touch each other are now cut in one go. On a part with twelve detailed stencils an edit takes about a third of the time.</li>
 <li>There is nothing to switch on: it settles by itself when you stop for a moment. Every cut keeps its own step, cutter and values.</li>

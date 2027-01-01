@@ -21,12 +21,15 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
 
+from . import facebend as FB
 from . import hs_tools as HS
 from . import stencil as ST
 
 KEY = "mako_grid"
 CORNERS = ('SHARP', 'FLAT', 'ROUND')
-TOOLS = (('CELLS', "Cells"), ('LINES', "Lines"), ('CIRCLE', "Circle"))
+TOOLS = (('CELLS', "Cells"), ('LINES', "Lines"), ('CIRCLE', "Circle"), ('POLY', "Triangle"))
+SIDES = (3, 4, 5, 6, 8)
+NAMES = {3: "Triangle", 4: "Diamond", 5: "Pentagon", 6: "Hexagon", 8: "Octagon"}
 _last = {"mode": 'FIT', "count": 8, "size": 0.0, "tool": 'CELLS'}
 
 
@@ -142,6 +145,35 @@ class Part:
         return (q - p).length if q is not None else 0.0
 
 
+_bare = {}
+
+
+def bare_part(context, ob, part):
+    """The part as it is without its cuts: what a wall was before pieces were taken out of it. (Kept while it does not change.)"""
+    cuts = [m for m, _c, _o in HS.cut_mods(ob) if m.show_viewport]
+    if not cuts:
+        return part
+    me = ob.data
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    off = {m.name for m in cuts}
+    key = (len(me.polygons), hash(co.tobytes()), tuple(round(x, 6) for r in ob.matrix_world for x in r),
+           tuple((m.name, m.type, m.show_viewport) for m in ob.modifiers if m.name not in off and not m.name.startswith("MP Cuts")))
+    got = _bare.get(ob.name)
+    if got is None or got[0] != key:
+        for m in cuts:
+            m.show_viewport = False
+        try:
+            context.view_layer.update()
+            if len(_bare) > 4:
+                _bare.clear()
+            got = _bare[ob.name] = (key, Part(context, ob))
+        finally:
+            for m in cuts:
+                m.show_viewport = True
+    return got[1]
+
+
 class Face:
     """A flat region: its frame (X along the way most of its border runs), its border in 2D."""
 
@@ -184,6 +216,14 @@ class Face:
         # ... and they are of its own size: the thin strips of a bevel around a cap do not make it a curved surface
         size = float(np.median([part.area[g] for g, x in zip(near, lean) if 0.9 < x < 0.99996] or [0.0]))
         return sum(0.9 < x < 0.99996 for x in lean) >= 2 and size > 0.3 * float(part.area[f])
+
+    curved = False
+
+    def world(self, q, h=0.0):
+        return self.frame @ Vector((q.x, q.y, h))
+
+    def normal_at(self, _q):
+        return self.normal
 
     def adopt(self, frame, ring):
         """Use the frame (and the extent) this plane had before: a cut at its border must not move the grid."""
@@ -418,6 +458,12 @@ def circle(c, r, n=72):
     return [c + Vector((math.cos(math.tau * k / n), math.sin(math.tau * k / n))) * r for k in range(n)]
 
 
+def polygon(c, tip, n):
+    """n even sides around c with a corner at tip."""
+    d = tip - c
+    return [turned(tip, c, math.tau * k / n) if d.length else c.copy() for k in range(n)]
+
+
 def _within(ring, pts):
     """Even-odd test of many points."""
     r = np.array([(p.x, p.y) for p in ring])
@@ -434,18 +480,86 @@ def turned(q, mid, a):
     return Vector((mid.x + d.x * c - d.y * s, mid.y + d.x * s + d.y * c))
 
 
-def mirrored(shapes, sym, mid, gx, gy, spin=1):
+def comes(q, g, k, n):
+    """Copy k of n around the middle; on a rolled out surface around the part."""
+    if g.get("wrap"):
+        return Vector((q.x + g["wrap"] * k / n, q.y))
+    return turned(q, g["mid"], math.tau * k / n)
+
+
+def rolled(shapes, wrap):
+    """(the shapes cut to one turn, where that turn starts, is something drawn right there?). What runs over the seam comes in
+    again on the other side; the seam lies in a gap of the drawing when there is one."""
+    spans = []
+    for s in shapes:
+        if not s.get("hole"):
+            x = [q.x for q in s["p"]]
+            lo, hi = min(x), max(x)
+            if hi - lo >= wrap * 0.99999:
+                spans = [(0.0, wrap)]
+                break
+            lo, n = lo % wrap, hi - lo
+            spans += [(lo, lo + n)] if lo + n <= wrap else [(lo, wrap), (0.0, lo + n - wrap)]
+    spans.sort()
+    gaps, at = [], 0.0
+    for lo, hi in spans:
+        if lo > at:
+            gaps.append((lo - at, at, lo))
+        at = max(at, hi)
+    if at < wrap:
+        first = spans[0][0] if spans else 0.0
+        gaps = [g for g in gaps if g[1] > 0] + [(wrap - at + first, at, wrap + first)]
+    best = max(gaps, default=(0.0, 0.0, 0.0))
+    seam = best[0] < wrap * 1e-4
+    x0 = ((best[1] + best[2]) / 2) % wrap
+    if seam:                                            # all the way round: it closes where no corner is near
+        xs = sorted({round(q.x % wrap, 6) for s in shapes for q in s["p"]})
+        x0 = max((((b - a) % wrap or wrap, (a + ((b - a) % wrap or wrap) / 2) % wrap) for a, b in zip(xs, xs[1:] + xs[:1])))[1]
+    out = []
+    for s in shapes:
+        x = [q.x for q in s["p"]]
+        k0, k1 = math.floor((x0 - max(x)) / wrap), math.ceil((x0 + wrap - min(x)) / wrap)
+        for k in range(k0, k1 + 1):
+            if max(x) + k * wrap > x0 and min(x) + k * wrap < x0 + wrap:
+                out.append({**s, "p": [Vector((q.x + k * wrap, q.y)) for q in s["p"]]})
+    return out, x0, seam
+
+
+def even_out(shapes, tol):
+    """Copies that touch differ by rounding: the same place gets the same number."""
+    pts = [q for s in shapes for q in s["p"]]
+    for k in (0, 1):
+        v = np.array([q[k] for q in pts])
+        order = np.argsort(v)
+        group = np.concatenate(([0], np.cumsum(np.diff(v[order]) > tol)))
+        mean = np.bincount(group, v[order]) / np.bincount(group)
+        for i, x in zip(order.tolist(), mean[group].tolist()):
+            pts[i][k] = x
+
+
+def region(draw):
+    """[(outline, [holes])] of a drawing before its corners are cut: with symmetry, copies, and once around."""
+    g = draw["axes"]
+    shapes = mirrored(draw["shapes"], draw["sym"], g["mid"], g["x"], g["y"], draw.get("spin", 1), g)
+    if not g.get("wrap"):
+        return region_of(shapes), None
+    shapes, x0, seam = rolled(shapes, g["wrap"])
+    even_out(shapes, g["wrap"] * 3e-6)
+    return region_of(shapes, window=(x0, x0 + g["wrap"]) if seam else None), (x0, x0 + g["wrap"]) if seam else None
+
+
+def mirrored(shapes, sym, mid, gx, gy, spin=1, g=None):
     """The shapes, their reflections about the middle (sym: left-right, up-down) and their copies around it."""
     out = list(shapes)
     for on, ax in zip(sym, (gx, gy)):
         if on:
             out += [{**s, "p": [q - ax * 2 * (q - mid).dot(ax) for q in s["p"]][::-1]} for s in out]
     if spin > 1:
-        out = [{**s, "p": [turned(q, mid, math.tau * k / spin) for q in s["p"]]} for k in range(spin) for s in out]
+        out = [{**s, "p": [comes(q, g or {"mid": mid}, k, spin) for q in s["p"]]} for k in range(spin) for s in out]
     return out
 
 
-def region_of(shapes, tol=2e-6):
+def region_of(shapes, tol=2e-6, window=None):
     """What is solid: all blue shapes together without the red ones. [(outline, [holes])], outlines counter-clockwise."""
     blue = [s for s in shapes if not s.get("hole") and len(s["p"]) > 2]
     red = [s for s in shapes if s.get("hole") and len(s["p"]) > 2]
@@ -457,6 +571,11 @@ def region_of(shapes, tol=2e-6):
         k, n = len(vs), len(s["p"])
         vs += [q / span for q in s["p"]]
         es += [(k + i, k + (i + 1) % n) for i in range(n)]
+    if window:                                          # one turn of a rolled out surface: only what lies in it
+        y = [q.y for s in blue + red for q in s["p"]]
+        k, lo, hi = len(vs), min(y) - span * 0.01, max(y) + span * 0.01
+        vs += [Vector(q) / span for q in ((window[0], lo), (window[1], lo), (window[1], hi), (window[0], hi))]
+        es += [(k, k + 1), (k + 1, k + 2), (k + 2, k + 3), (k + 3, k)]
     co, _e, tris, _v, _x, _f = delaunay_2d_cdt(vs, es, [], 0, max(tol, 1e-6))
     if not tris:
         return []
@@ -468,6 +587,8 @@ def region_of(shapes, tol=2e-6):
         on |= _within(s["p"], mid)
     for s in red:
         on &= ~_within(s["p"], mid)
+    if window:
+        on &= (mid[:, 0] > window[0]) & (mid[:, 0] < window[1])
     a, b, c = p[t[:, 0]], p[t[:, 1]], p[t[:, 2]]
     turn = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
     t = np.where(turn[:, None] < 0, t[:, ::-1], t)[on & (np.abs(turn) > (span * 1e-7) ** 2)]
@@ -523,15 +644,18 @@ def _bend(a, b, c):
     return math.atan2(u.x * v.y - u.y * v.x, u.dot(v))
 
 
-def corner_key(q, cell):
+def corner_key(q, cell, wrap=0.0):
+    if wrap:                                            # the same corner however often it goes round
+        x = q.x % wrap
+        q = Vector((0.0 if wrap - x < cell * 0.02 else x, q.y))
     return f"{round(q.x / cell * 100)},{round(q.y / cell * 100)}"
 
 
-def style_at(styles, q, cell, other):
+def style_at(styles, q, cell, other, wrap=0.0):
     """The style of the corner at q; a copy that was turned may land a hair beside its key."""
-    got = styles.get(corner_key(q, cell))
+    got = styles.get(corner_key(q, cell, wrap))
     if got is None and styles:
-        x, y = round(q.x / cell * 100), round(q.y / cell * 100)
+        x, y = (int(v) for v in corner_key(q, cell, wrap).split(","))
         got = next((styles[k] for i in (-1, 0, 1) for j in (-1, 0, 1) if (k := f"{x + i},{y + j}") in styles), None)
     return got if got is not None else other
 
@@ -542,11 +666,15 @@ def corners_of(ring):
     return [i for i in range(n) if abs(_bend(ring[i - 1], ring[i], ring[(i + 1) % n])) > 0.35]
 
 
-def shape_corners(ring, styles, every, cell):
+def on_seam(q, window):
+    return window is not None and min(abs(q.x - window[0]), abs(q.x - window[1])) < (window[1] - window[0]) * 2e-5
+
+
+def shape_corners(ring, styles, every, cell, wrap=0.0, window=None):
     """The outline with its corners cut flat or rounded. styles: {corner: (style, size)}, every: the style of the others."""
     n, out = len(ring), []
     real = set(corners_of(ring))
-    want = {i: style_at(styles, ring[i], cell, every) for i in real}
+    want = {i: style_at(styles, ring[i], cell, every, wrap) for i in real if not on_seam(ring[i], window)}
     want = {i: w for i, w in want.items() if w[0] != 'SHARP' and w[1] > 0}
     gone, bent = set(), {}
     for i in want:                                      # a corner at the end of an arc: it may take more than one of its points
@@ -615,15 +743,90 @@ def shape_corners(ring, styles, every, cell):
 def outlines(draw, face_mid=None):
     """[(outline, [holes])] of a drawing with its symmetry and corners."""
     g = draw["axes"]
-    shapes = mirrored(draw["shapes"], draw["sym"], g["mid"], g["x"], g["y"], draw.get("spin", 1))
-    cut = lambda r: shape_corners(r, draw["corners"], draw["every"], g["cell"])         # noqa: E731
-    return [(cut(o), [cut(h) for h in hs]) for o, hs in region_of(shapes)]
+    got, window = region(draw)
+    cut = lambda r: shape_corners(r, draw["corners"], draw["every"], g["cell"], g.get("wrap", 0.0), window)         # noqa: E731
+    return [(cut(o), [cut(h) for h in hs]) for o, hs in got]
 
 
-def grown(ring, d):
-    """Every point moved out of the solid by d (rings run with the solid on their left)."""
+class Warp:
+    """What happens to a drawing between the face and its far end: smaller or larger, turned, its end leaning."""
+
+    def __init__(self, draw, far, window=None):
+        self.taper, self.twist = draw.get("taper", 0.0), draw.get("twist", 0.0)
+        self.tilt, self.lean = draw.get("tilt", 0.0), draw.get("lean", 0.0)
+        self.far = far                                  # the height of the far end, signed
+        if window is not None:                          # a belt has no middle
+            self.taper = self.twist = self.tilt = 0.0
+        self.on = bool(far) and any(abs(v) > 1e-6 for v in (self.taper, self.twist, self.tilt))
+
+    def rows(self, rows):
+        """More rows where it turns."""
+        if not self.on or abs(self.twist) < 1e-6:
+            return rows
+        out = [rows[0]]
+        for a, b in zip(rows, rows[1:]):
+            k = max(1, math.ceil(abs(self._t(b[0]) - self._t(a[0])) * abs(self.twist) / math.radians(5)))
+            out += [(a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k) for i in range(1, k + 1)]
+        return out
+
+    def _t(self, h):
+        return min(max(h / self.far, 0.0), 1.0)
+
+    def put(self, pts, h, mid):
+        """(points, heights) of a row."""
+        if not self.on:
+            return pts, [h] * len(pts)
+        t = self._t(h)
+        s, a = max(1 - self.taper * t, 0.02), self.twist * t
+        pts = [turned(mid + (q - mid) * s, mid, a) for q in pts]
+        if abs(self.tilt) < 1e-6 or t == 0:
+            return pts, [h] * len(pts)
+        d = Vector((math.cos(self.lean), math.sin(self.lean))) * math.tan(self.tilt) * t
+        least = abs(self.far) * 0.03 * t                # the end never comes back through the face
+        up = [h + (q - mid).dot(d) for q in pts]
+        return pts, [max(x, least) if self.far > 0 else min(x, -least) for x in up]
+
+
+def middle(ring):
+    return Vector(((min(q.x for q in ring) + max(q.x for q in ring)) / 2, (min(q.y for q in ring) + max(q.y for q in ring)) / 2))
+
+
+def foot_rows(rows, r):
+    """The raised solid flares into the face: a hollow quarter round of radius r where they meet."""
+    low = rows[-1]
+    keep = [x for x in rows[:-1] if x[0] > r * 1.02]
+    g = keep[-1][1] if keep else 0.0
+    arc = [(r * (1 - math.sin(a)), g + r * (1 - math.cos(a))) for a in (math.pi / 2 * k / 8 for k in range(9))]
+    return [*keep, *arc, (low[0], g + r)]
+
+
+def foot_room(pieces, r):
+    """The largest flare (up to r) that closes no hole and runs into no other piece."""
+    for _o, holes in pieces:
+        for h in holes:
+            r = min(r, 0.4 * min(max(q[k] for q in h) - min(q[k] for q in h) for k in (0, 1)))
+    for _ in range(6):
+        wide = [{"p": grown(o, r)} for o, _h in pieces]
+        if len(pieces) == 1 or len(region_of(wide)) == len(pieces):
+            return r
+        r *= 0.6
+    return 0.0
+
+
+def grown(ring, d, window=None):
+    """Every point moved out of the solid by d (rings run with the solid on their left). Where the drawing closes on itself
+    around the part its two ends stay where they are."""
     n, out = len(ring), []
     for i, q in enumerate(ring):
+        if window is not None and on_seam(q, window):
+            a, b = ring[i - 1], ring[(i + 1) % n]
+            if on_seam(a, window) != on_seam(b, window):
+                e = (q - a) if on_seam(b, window) else (b - q)
+                e = e.normalized()
+                out.append(Vector((q.x, q.y - e.x * d / max(abs(e.x), 0.35) if e.length else q.y)))
+            else:
+                out.append(q.copy())
+            continue
         a, b = (q - ring[i - 1]).normalized(), (ring[(i + 1) % n] - q).normalized()
         u, v = Vector((a.y, -a.x)), Vector((b.y, -b.x))
         m = u + v
@@ -633,13 +836,14 @@ def grown(ring, d):
 
 
 # ---------------------------------------------------------------- the solid
-def build_mesh(name, pieces, rows, open_floor=False, push=None):
+def build_mesh(name, pieces, rows, open_floor=False, push=None, warp=None):
     """A closed solid from outlines with holes. rows: [(height, growth)] from the top down. push: {outline number: [vector]}
     that carries sides lying on the border of the part past it. open_floor marks the floors: a hole in a sheet drops them."""
     co, faces, deep = [], [], []
     num = 0
     for outer, holes in pieces:
         rings = [outer, *holes]
+        mid = middle(outer)
         ids = []                                        # [row][ring] -> vertex numbers
         for h, g in rows:
             line = []
@@ -648,7 +852,8 @@ def build_mesh(name, pieces, rows, open_floor=False, push=None):
                 pts = grown(r, g)
                 pts = [q + move[i] for i, q in enumerate(pts)] if move else pts
                 line.append(list(range(len(co), len(co) + len(pts))))
-                co += [(q.x, q.y, h) for q in pts]
+                pts, up = warp.put(pts, h, mid) if warp else (pts, [h] * len(pts))
+                co += [(q.x, q.y, z) for q, z in zip(pts, up)]
             ids.append(line)
         for a, b in zip(ids, ids[1:]):
             for ra, rb in zip(a, b):
@@ -672,6 +877,131 @@ def build_mesh(name, pieces, rows, open_floor=False, push=None):
         a = me.attributes.new(key, 'INT', 'FACE')
         a.data.foreach_set("value", np.array(vals, np.int32))
     me.polygons.foreach_set("use_smooth", np.ones(len(faces), bool))
+    me.update()
+    if hasattr(me, "set_sharp_from_angle"):
+        me.set_sharp_from_angle(angle=0.56)
+    return me
+
+
+def _steps(ring, step):
+    n = len(ring)
+    return [max(1, math.ceil(max(abs(ring[i].x - ring[i - 1].x) / step[0], abs(ring[i].y - ring[i - 1].y) / step[1]) - 1e-6)) for i in range(n)]
+
+
+def _split(ring, cuts):
+    out = []
+    for i, p in enumerate(ring):
+        out += [ring[i - 1].lerp(p, k / cuts[i]) for k in range(1, cuts[i] + 1)]
+    return out
+
+
+def sheet(rings, step, room=0.0):
+    """Triangles over an outline with holes, with points of a grid inside so that it can bend: (points added, triangles)."""
+    pts = [q for r in rings for q in r]
+    lo = Vector((min(q.x for q in rings[0]), min(q.y for q in rings[0])))
+    hi = Vector((max(q.x for q in rings[0]), max(q.y for q in rings[0])))
+    nx, ny = max(1, math.ceil((hi.x - lo.x) / step[0])), max(1, math.ceil((hi.y - lo.y) / step[1]))
+    gx, gy = np.meshgrid(np.linspace(lo.x, hi.x, nx + 1)[1:-1], np.linspace(lo.y, hi.y, ny + 1)[1:-1])
+    g = np.stack([gx.ravel(), gy.ravel()], 1)
+    if len(g):
+        on = _within(rings[0], g)
+        for h in rings[1:]:
+            on &= ~_within(h, g)
+        g = g[on]
+    if len(g):                                          # not too close to the border
+        sx, sy = (hi.x - lo.x) / nx, (hi.y - lo.y) / ny
+        ok = np.ones(len(g), bool)
+        for r in rings:
+            b = np.array([(q.x, q.y) for q in r])
+            a = np.roll(b, 1, axis=0)
+            scale = np.array([max(sx * 0.4, room * 1.6), max(sy * 0.4, room * 1.6)])
+            a, b, q = a / scale, b / scale, g / scale
+            d = b - a
+            for lo_ in range(0, len(q), 2000):
+                w = q[lo_:lo_ + 2000, None] - a[None]
+                t = np.clip((w * d).sum(2) / np.maximum((d * d).sum(1), 1e-20), 0, 1)
+                ok[lo_:lo_ + 2000] &= (((w - t[..., None] * d) ** 2).sum(2) > 1).all(1)
+        g = g[ok]
+    more = [Vector(q) for q in g.tolist()]
+    span = max(q.length for q in pts) or 1.0
+    es, k = [], 0
+    for r in rings:
+        es += [(k + i, k + (i + 1) % len(r)) for i in range(len(r))]
+        k += len(r)
+    co, _e, tris, src, _x, _f = delaunay_2d_cdt([q / span for q in pts + more], es, [], 0, 1e-9)
+    mid = np.array([[sum(co[i][c] for i in t) / 3 * span for c in (0, 1)] for t in tris]).reshape(-1, 2)
+    on = _within(rings[0], mid)
+    for h in rings[1:]:
+        on &= ~_within(h, mid)
+    every, out = pts + more, []
+    c3 = np.array([(c.x, c.y) for c in co])[np.array(tris)] if tris else np.zeros((0, 3, 2))
+    e1, e2, e3 = c3[:, 1] - c3[:, 0], c3[:, 2] - c3[:, 0], c3[:, 2] - c3[:, 1]
+    flat = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) < 1e-4 * np.maximum(np.maximum((e1 ** 2).sum(1), (e2 ** 2).sum(1)), (e3 ** 2).sum(1))
+    on &= ~flat                                         # a sliver beside a straight side is rounding noise: bent, it would cut across
+    for t, keep in zip(tris, on):
+        if keep:
+            a, b, c = (src[i][0] if src[i] else 0 for i in t)
+            if len({a, b, c}) == 3:
+                out.append((a, b, c) if _bend(every[a], every[b], every[c]) > 0 else (c, b, a))
+    return more, out
+
+
+def build_bent(name, pieces, rows, ground, open_floor=False, push=None, window=None, warp=None):
+    """build_mesh over a ground: the outlines are divided so that they can follow the surface, and the whole is laid on it."""
+    import bmesh
+    flat, high, faces, deep, num = [], [], [], [], 0
+    room = max(abs(g) for _h, g in rows)
+    for outer, holes in pieces:
+        rings = [outer, *holes]
+        cuts, mid = [_steps(r, ground.step) for r in rings], middle(outer)
+        ids = []
+        for h, g in rows:
+            line = []
+            for k, r in enumerate(rings):
+                move = push.get(num + k) if push else None
+                pts = grown(r, g, window)
+                pts = _split([q + move[i] for i, q in enumerate(pts)] if move else pts, cuts[k])
+                line.append(list(range(len(flat), len(flat) + len(pts))))
+                pts, up = warp.put(pts, h, mid) if warp else (pts, [h] * len(pts))
+                flat += pts
+                high += up
+            ids.append(line)
+        for a, b in zip(ids, ids[1:]):
+            for ra, rb in zip(a, b):
+                for i in range(len(ra)):
+                    j = (i + 1) % len(ra)
+                    faces.append((rb[i], rb[j], ra[j], ra[i]))
+                    deep.append(0)
+        num += len(rings)
+        more, tris = sheet([_split(r, c) for r, c in zip(rings, cuts)], ground.step, room)
+        for row, h, up in ((ids[0], rows[0][0], True), (ids[-1], rows[-1][0], False)):
+            names = [i for r in row for i in r] + list(range(len(flat), len(flat) + len(more)))
+            pts, hs = warp.put(more, h, mid) if warp else (more, [h] * len(more))
+            flat += pts
+            high += hs
+            faces += [tuple(names[i] for i in (t if up else reversed(t))) for t in tris]
+            deep += [0 if up else int(open_floor)] * len(tris)
+    co, no = ground.many(np.array([(q.x, q.y) for q in flat], float))
+    co = co + no * np.array(high)[:, None]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(co.tolist(), [], faces)
+    for key, vals in ((ST.PART, [0] * len(faces)), (ST.DEEP, deep)):
+        a = me.attributes.new(key, 'INT', 'FACE')
+        a.data.foreach_set("value", np.array(vals, np.int32))
+    if window:                                          # both ends of the turn meet: one ring, no wall between them
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        ends = [bm.verts[i] for i, q in enumerate(flat) if on_seam(q, window)] if not bm.verts.ensure_lookup_table() else []
+        wall = {v for v in ends}
+        gone = [f for f in bm.faces if all(v in wall for v in f.verts)]
+        bmesh.ops.delete(bm, geom=gone, context='FACES_ONLY')
+        bmesh.ops.remove_doubles(bm, verts=[v for v in ends if v.is_valid], dist=(window[1] - window[0]) * 1e-5)
+        bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context='EDGES')
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+        bm.to_mesh(me)
+        bm.free()
+    me["mk_closed"] = int(_shut(me))
+    me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
     me.update()
     if hasattr(me, "set_sharp_from_angle"):
         me.set_sharp_from_angle(angle=0.56)
@@ -708,15 +1038,19 @@ def cap(rings):
 
 def free_border(face):
     """The border of a face that ends in the open air, as 2D segments: [(a, b)]. The foot of a wall is not free."""
-    part, f, n = face.part, face.frame, face.normal
+    part = face.part
+    if face.curved and face.ground.kind == 'PATCH':
+        return []                                       # its edge is not one of the part
     out, step = [], part.size * 1e-3
-    turned = 1 if _area(face.rings[0]) > 0 else -1
+    way = 1 if _area(face.rings[0]) > 0 else -1
     for r in face.rings:
         for i in range(len(r)):
             a, b = r[i - 1], r[i]
-            d = (b - a).normalized() * turned
+            if face.curved and face.ground.wrap and abs(a.x - b.x) < 1e-9:
+                continue                                # where the surface was rolled out it goes on
+            d = (b - a).normalized() * way
             m = (a + b) / 2 + Vector((d.y, -d.x)) * step
-            if not part.closed or not part.inside(f @ Vector((m.x, m.y, 0)) - n * step):
+            if not part.closed or not part.inside(face.world(m) - face.normal_at(m) * step * (3 if face.curved else 1)):
                 out.append((a, b))
     return out
 
@@ -765,7 +1099,7 @@ def overrun(pieces, free, far, tol):
 
 # ---------------------------------------------------------------- a drawing and its cut
 def new_drawing(cell):
-    return {"shapes": [], "sym": [False, False], "spin": 1, "corners": {}, "every": ['SHARP', cell / 2], "depth": 0.0, "mode": 'RECESS',
+    return {"shapes": [], "sym": [False, False], "spin": 1, "foot": 0.0, "taper": 0.0, "twist": 0.0, "tilt": 0.0, "lean": 0.0, "corners": {}, "every": ['SHARP', cell / 2], "depth": 0.0, "mode": 'RECESS',
             "edge": 'ROUND', "lip": 0.2, "join": True}
 
 
@@ -773,10 +1107,10 @@ def pack(draw, grid, face_key, free, size):
     g = draw["axes"]
     two = lambda q: [round(q.x, 7), round(q.y, 7)]          # noqa: E731
     return json.dumps({
-        "spin": draw.get("spin", 1), "rimtol": draw.get("rimtol", 0.0), **{k: draw[k] for k in ("sym", "corners", "every", "depth", "mode", "edge", "lip", "join")}, "version": 1,
+        **{k: draw.get(k, 0.0) for k in ("foot", "taper", "twist", "tilt", "lean")}, "spin": draw.get("spin", 1), "rimtol": draw.get("rimtol", 0.0), "wall": draw.get("wall", 0.0), **{k: draw[k] for k in ("sym", "corners", "every", "depth", "mode", "edge", "lip", "join")}, "version": 1,
         "shapes": [{"p": [two(q) for q in s["p"]], "hole": bool(s.get("hole")), "round": bool(s.get("round"))} for s in draw["shapes"]],
-        "axes": {"mid": two(g["mid"]), "x": two(g["x"]), "y": two(g["y"]), "cell": g["cell"]},
-        "grid": grid, "plane": list(face_key), "size": size, "rim": [two(q) for q in draw.get("rim", ())],
+        "axes": {"mid": two(g["mid"]), "x": two(g["x"]), "y": two(g["y"]), "cell": g["cell"], "wrap": g.get("wrap", 0.0)},
+        "bend": draw.get("bend"), "grid": grid, "plane": list(face_key), "size": size, "rim": [two(q) for q in draw.get("rim", ())],
         "free": [[two(a), two(b)] for a, b in free]})
 
 
@@ -824,33 +1158,53 @@ def solid(draw, free, size, closed):
 
 def _solid(draw, free, size, closed, slack=0.0):
     """(mesh, depth of its lowest point) of a drawing, in its own frame; (None, why) when it has no area."""
-    pieces = outlines(draw)
+    pieces, ground = outlines(draw), draw.get("ground")
+    window = region(draw)[1] if ground is not None else None
     if slack:
-        pieces = [(grown(o, -slack), [grown(h, -slack) for h in hs]) for o, hs in pieces]
+        pieces = [(grown(o, -slack, window), [grown(h, -slack, window) for h in hs]) for o, hs in pieces]
     if not pieces:
         return None, "nothing to cut: draw something blue"
     d, cell, mode = max(draw["depth"], size * 1e-5), draw["axes"]["cell"], draw["mode"]
+    if ground is not None:
+        limit = ground.deepest() * 0.95
+        if mode != 'RELIEF' or getattr(ground, "way", 1) < 0:
+            d = min(d, limit)
+        def build(name, pcs, rows, sheet_=False, push=None):
+            return build_bent(name, pcs, warp.rows(rows), ground, sheet_, push, window, warp)
+    else:
+        def build(name, pcs, rows, sheet_=False, push=None):
+            return build_mesh(name, pcs, warp.rows(rows), sheet_, push, warp)
+    far = d if mode == 'RELIEF' or not draw["join"] else -d
+    if mode == 'THROUGH':
+        far = -(draw.get("wall", 0.0) or d)
+    warp = Warp(draw, far, window)
     e = 0.0 if draw["edge"] == 'SHARP' else min(draw["lip"] * 0.2 * cell, d * 0.45)
     ring = min(d * 0.03, cell * 0.03)
     if not draw["join"]:
         rows = ST.solid_profile(0.0, d, 'FLAT', cell, max(e, size * 1e-5), 4) if e else [(d, 0.0), (0.0, 0.0)]
-        return build_mesh("Grid Part", pieces, rows), 0.0
+        return build("Grid Part", pieces, rows), 0.0
     if mode == 'RELIEF':
         low = -size * 0.004
         rows = ST.solid_profile(low, d, 'FLAT', cell, e, 4) if e else [(d, 0.0), (low, 0.0)]
-        rows = ring_at(rows, ring)
-        return build_mesh("Grid Cut", pieces, rows), size * 0.01
+        foot = foot_room(pieces, min(draw.get("foot", 0.0), d * 0.8)) if draw.get("foot", 0.0) > size * 1e-5 else 0.0
+        rows = foot_rows(rows, foot) if foot > size * 1e-5 else ring_at(rows, ring)
+        return build("Grid Cut", pieces, rows), size * 0.01
     top, sheet = size * 0.01 + e, mode == 'THROUGH' and not closed
     bottom = -size * 1.05 if mode == 'THROUGH' and closed else None
+    if bottom and ground is not None:                   # round a hollow part: just through its wall
+        wall = draw.get("wall", 0.0) or d
+        bottom = -min(wall + min(wall * 0.5, size * 0.02), limit)
     rows = ST.cut_profile(d, e, draw["edge"], top, 0.0 if mode == 'THROUGH' else min(e, d * 0.2), 4, 0.0, bottom)
     rows = ring_at(rows, -e - ring)
     push = overrun(pieces, free, size * 0.02, max(size * 2e-5, draw.get("rimtol", 0.0)))
-    return build_mesh("Grid Cut", pieces, rows, sheet, push), (size * 1.05 if bottom else d)
+    return build("Grid Cut", pieces, rows, sheet, push), (-bottom if bottom else d)
 
 
 def make(context, target, cutter, draw, frame, free, size, grid, plane):
     """Make or remake the cut of a drawing. (object, message)."""
     closed = HS._is_closed(target)
+    if draw.get("bend"):
+        draw = {**draw, "ground": FB.ground_of(draw["bend"], target, frame if frame is not None else cutter.matrix_world.copy(), size)}
     me, low = solid(draw, free, size, closed)
     if me is None:
         return None, low
@@ -919,11 +1273,14 @@ class Session:
         self.target, self.region, self.rv3d = target, region, rv3d
         self.state, self.tool = 'AIM', _last["tool"]
         self.red = False                        # what is drawn next: a hole
+        self.sides = _last.get("sides", 3)
+        self.belt = False                       # on a turned surface: what is drawn goes round it
         self.copies = _last.get("copies", 8)    # how often a drawing comes round on the round grid
         self.done = []                          # cuts finished in this run
         self.draw = self.cutter = None
         self.memory = {}                        # plane -> grid
         self.part = Part(context, target)
+        self.bare = bare_part(context, target, self.part)
         self.face = self.grid = self.free = None
         self.mouse = Vector((0, 0))
         self.at = None                          # the mouse on the plane
@@ -936,7 +1293,11 @@ class Session:
         for c in target.children:
             d = unpack(c) if c.get(KEY) else None
             if d and d.get("rim"):
-                self.memory[tuple(d["plane"])] = (d["grid"], c.matrix_world.copy(), d["rim"])
+                b = d.get("bend")
+                if b and b["kind"] == 'PATCH':
+                    continue
+                self.memory[tuple(d["plane"])] = (d["grid"], c.matrix_world.copy(), d["rim"],
+                                                  FB.Turn(b["o"], b["a"], b["u"], b["prof"], b["ref"], b["way"], b["span"]) if b else None)
         if edit is not None:
             self._reopen(context, edit)
 
@@ -950,10 +1311,22 @@ class Session:
         return view3d_utils.location_3d_to_region_2d(self.region, self.rv3d, w)
 
     def world(self, q, h=0.0):
-        return self.face.frame @ Vector((q.x, q.y, h))
+        return self.face.world(q, h)
+
+    def faces_us(self, pts, nor):
+        """Which of these world points lie on the side of the part that is seen."""
+        o, d = self.ray(*self.mouse)
+        v = pts - np.array(o) if self.rv3d is not None and self.rv3d.is_perspective else np.array([d[:]])
+        return (v * nor).sum(1) < 0
 
     def plane_point(self, x, y):
         o, d = self.ray(x, y)
+        if self.face.curved:
+            hit = self.part.ray(o, d)
+            if hit is None or hit[1].dot(self.face.normal_at(self.face.flat(hit[0]))) < 0.2:
+                return None
+            near = self.start if self.start is not None else self.at
+            return self.face.flat(hit[0], near.x if near is not None else None)
         m = self.face.frame.inverted()
         a, b = m @ o, m.to_3x3() @ d
         if abs(b.z) < 1e-9 or -a.z / b.z < 0:
@@ -981,11 +1354,25 @@ class Session:
                 if self.at is None or any(not -1.5 < c < n + 1.5 for c, n in zip(self.grid.to(self.at), (self.grid.nx, self.grid.ny))):
                     self.face = self.grid = None
             return
-        if self.face is None or (Vector(hit[1]) - self.face.normal).length > 1e-3 or \
+        bare = self.on_bare(hit)
+        if self.face is not None and self.face.curved and (self.face.part is self.part or bare) and \
+                self.face.has(bare if self.face.part is not self.part else hit):
+            self.at = self.plane_point(x, y)
+            return
+        if self.face is None or self.face.curved or (Vector(hit[1]) - self.face.normal).length > 1e-3 or \
                 abs((hit[0] - self.face.frame.translation).dot(self.face.normal)) > self.size * 2e-4 or not self._on_face(hit[0]):
-            self.face, self.free = Face(self.part, hit), None
+            self.face, self.free = None, None
+            if bare is not None and self.bare is not self.part and Face(self.bare, bare).tiny:      # a curved wall with cuts in it
+                self.face = FB.bend_at(self.bare, bare, self.target, self.size)
+            if self.face is None:
+                self.face = Face(self.part, hit)
+                if self.face.tiny:
+                    self.face = FB.bend_at(self.part, hit, self.target, self.size) or self.face
             got = self.memory.get(self.face.key())
-            if got is not None:
+            if got is not None and self.face.curved:
+                if got[3] is not None:
+                    self.face = FB.Bend(self.face.part, got[3], got[1], self.face.faces)
+            elif got is not None:
                 q = got[1].inverted() @ hit[0]
                 if _within(got[2], np.array([(q.x, q.y)]))[0]:
                     self.face.adopt(got[1], got[2])
@@ -993,6 +1380,17 @@ class Session:
                     got = None
             self._grid(got[0] if got else None)
         self.at = self.plane_point(x, y)
+
+    def on_bare(self, hit):
+        """The same place on the part without its cuts; None on a floor or wall a cut made."""
+        if self.bare is self.part:
+            return hit
+        p, n, t, d = self.bare.bvh.find_nearest(hit[0])
+        if p is None or d > self.size * 2e-4:
+            return None
+        k = int(self.bare.poly[t])
+        n = Vector(self.bare.nor[k])
+        return (p, n, k) if n.dot(hit[1]) > 0.995 else None
 
     def _on_face(self, p):
         q = self.face.frame.inverted() @ p
@@ -1013,7 +1411,7 @@ class Session:
             self.grid = Grid(self.face, g["mode"], g["count"], g["size"], g["turn"], g.get("origin"))
         if not self.face.tiny:
             _last.update(mode=self.grid.mode, count=self.grid.count, size=self.grid.size)
-        self.memory[self.face.key()] = (self.grid.data(), self.face.frame, self.face.base)
+        self.memory[self.face.key()] = (self.grid.data(), self.face.frame, self.face.base, self.face.ground if self.face.curved else None)
 
     def _locked(self):
         if self.state == 'DRAW' or self.poly:
@@ -1057,9 +1455,13 @@ class Session:
         """R: a round grid, and what is drawn comes round; again: back."""
         if self.face is None:
             return
-        if self.face.tiny:
-            self.note = "the round grid needs a flat face"
+        if self.face.tiny or self.face.curved and not self.face.ground.wrap:
+            self.note = "this surface does not go all the way round"
             return
+        if self.face.curved and self.draw is None:
+            self.belt = not self.belt
+            self.copies = max(self.copies, 2)
+            return self._even()
         if self.draw is not None:                       # the drawing keeps its grid: only its copies come and go
             self.draw["spin"] = 1 if self.draw.get("spin", 1) > 1 else max(self.copies, 2)
             return self.refresh(context)
@@ -1069,6 +1471,12 @@ class Session:
             self.copies = 8
         self.around(context, self.copies)
 
+    def _even(self):
+        """A whole number of cells for every copy around the part."""
+        if self.belt and self.grid.mode == 'FIT' and (self.grid.nx % self.copies or self.grid.nx < self.copies * 2):
+            k = self.copies * max(2, round(self.grid.nx / self.copies))      # one cell each would close to a ring
+            self.grid.nx, self.grid.cell = k, Vector((self.face.ground.wrap / k, self.grid.cell.y))
+
     def around(self, context, n):
         """The number of copies around the middle; the slices stay a multiple of it."""
         n = min(max(n, 1), 120)
@@ -1076,9 +1484,12 @@ class Session:
         if self.draw is not None:
             self.draw["spin"] = n
             self.refresh(context)
+        elif self.face.curved:
+            self._grid(self.grid.data())
+            self._even()
         else:
             old = self.grid.count if self.grid.mode == 'ROUND' else 24
-            self._round(count=n * max(1, round(old / n)) if n > 2 else max(old // 4 * 4, 8))
+            self._round(count=n * max(2, round(old / n)) if n > 2 else max(old // 4 * 4, 8))
 
     def follow_edge(self):
         """F: the grid runs along the border edge nearest to the mouse, whole cells on it; again: back to automatic."""
@@ -1117,13 +1528,18 @@ class Session:
         """The drawing keeps the middle and the axes of the grid it was begun on (symmetry), the newest cell size for snapping."""
         if self.draw is not None and "axes" not in self.draw:
             g = self.grid
-            self.draw["axes"] = {"mid": g.mid.copy(), "x": g.x.copy(), "y": g.y.copy(), "cell": min(g.cell)}
+            self.draw["axes"] = {"mid": g.mid.copy(), "x": g.x.copy(), "y": g.y.copy(), "cell": min(g.cell), "wrap": 0.0}
+            if self.face.curved:
+                self.draw["bend"] = self.face.ground.data()
+                wrap = self.draw["axes"]["wrap"] = self.face.ground.wrap
+                if wrap and self.start is not None:     # around a part every line is as good as the next: symmetry about the nearest
+                    self.draw["axes"]["mid"].x = self.grid.snap(self.start, 1).x
 
     def _begin(self, context):
         """A new drawing (the one that is cut already is finished)."""
         if self.draw is None:
             self.draw = new_drawing(min(self.grid.cell))
-            self.draw["spin"] = self.copies if self.grid.mode == 'ROUND' else 1
+            self.draw["spin"] = self.copies if self.grid.mode == 'ROUND' or self.belt else 1
             self._axes()
             self.state = 'DRAW'
 
@@ -1134,6 +1550,7 @@ class Session:
         self.draw = self.cutter = None
         self.pieces, self.state, self.red, self.raw = [], 'AIM', False, 0.0
         self.part = Part(context, self.target)
+        self.bare = bare_part(context, self.target, self.part)
         key, self.face = self.face.key(), None
         return key
 
@@ -1155,6 +1572,10 @@ class Session:
     def hit_drawing(self, q):
         if q is None:
             return False
+        wrap = self.draw["axes"].get("wrap", 0.0) if self.draw and "axes" in self.draw else 0.0
+        if wrap and self.pieces:
+            x0 = min(p.x for o, _h in self.pieces for p in o)
+            q = Vector((x0 + (q.x - x0) % wrap, q.y))
         p = np.array([(q.x, q.y)])
         return any(_within(o, p)[0] and not any(_within(h, p)[0] for h in hs) for o, hs in self.pieces)
 
@@ -1164,13 +1585,16 @@ class Session:
             return None
         g = self.draw["axes"]
         best = None
-        for o, hs in region_of(mirrored(self.draw["shapes"], self.draw["sym"], g["mid"], g["x"], g["y"], self.draw.get("spin", 1))):
+        for o, hs in region(self.draw)[0]:
             for r in (o, *hs):
                 for i in corners_of(r):
                     s = self.to2d(self.world(r[i]))
-                    if s is not None and (s - self.mouse).length < reach and (best is None or (s - self.mouse).length < best[0]):
+                    if s is not None and (not self.face.curved or self.shown(r[i])) and (s - self.mouse).length < reach and (best is None or (s - self.mouse).length < best[0]):
                         best = ((s - self.mouse).length, r[i])
         return best[1] if best else None
+
+    def shown(self, q):
+        return bool(self.faces_us(np.array([self.world(q)[:]]), np.array([self.face.normal_at(q)[:]]))[0])
 
     def _sides(self, q):
         """The corner and its reflections."""
@@ -1179,7 +1603,7 @@ class Session:
             if on:
                 out += [p - ax * 2 * (p - g["mid"]).dot(ax) for p in out]
         n = self.draw.get("spin", 1)
-        return [turned(p, g["mid"], math.tau * k / n) for k in range(n) for p in out]
+        return [comes(p, g, k, n) for k in range(n) for p in out]
 
     def corner_style(self, context):
         """C: the corner under the mouse, or all of them: square, cut at 45°, round."""
@@ -1190,7 +1614,7 @@ class Session:
             d["every"][0] = CORNERS[(CORNERS.index(d["every"][0]) + 1) % 3]
             d["corners"] = {}
         else:
-            keys = [corner_key(p, d["axes"]["cell"]) for p in self._sides(q)]
+            keys = [corner_key(p, d["axes"]["cell"], d["axes"].get("wrap", 0.0)) for p in self._sides(q)]
             now = d["corners"].get(keys[0], d["every"])
             for k in keys:
                 d["corners"][k] = [CORNERS[(CORNERS.index(now[0]) + 1) % 3], now[1]]
@@ -1198,7 +1622,7 @@ class Session:
 
     def set_corner(self, q, size, style='ROUND'):
         for p in self._sides(q):
-            self.draw["corners"][corner_key(p, self.draw["axes"]["cell"])] = [style, size]
+            self.draw["corners"][corner_key(p, self.draw["axes"]["cell"], self.draw["axes"].get("wrap", 0.0))] = [style, size]
 
     def _corner_size(self, k):
         if self.draw is None:
@@ -1211,7 +1635,7 @@ class Session:
             for v in d["corners"].values():
                 v[1] *= k
         else:
-            now = d["corners"].get(corner_key(q, d["axes"]["cell"]), d["every"])
+            now = style_at(d["corners"], q, d["axes"]["cell"], d["every"], d["axes"].get("wrap", 0.0))
             self.set_corner(q, now[1] * k, 'ROUND' if now[0] == 'SHARP' else now[0])
         self.refresh(bpy.context)
         return 'RUN'
@@ -1268,11 +1692,20 @@ class Session:
             on = np.zeros(len(pts), bool)
             for r in self.face.rings:                   # beside the face (a round rim) it says nothing about the thickness here
                 on ^= _within(r, xy)
+            if self.face.curved:
+                on[:] = True
+                deep = self.size * 4e-3                 # begin safely under the facets
+                got = [self.part.wall(self.world(q, -deep), self.face.normal_at(q)) + deep for q in pts]
+                r = self.face.ground.deepest()
+                self.wall = max((w for w in got if w < r * 0.9), default=0.0)        # a solid one: there is no other side to reach
+                self.draw["wall"] = self.wall
+                return
             self.wall = max((self.part.wall(self.world(q), self.face.normal) for q, k in zip(pts, on) if k), default=0.0)
+            self.draw["wall"] = self.wall
 
     def pull_to(self, x, y, ev):
         """The depth for a mouse position: along the normal as it runs on screen."""
-        n, p = self.face.normal, self.world(self.press[1])
+        n, p = self.face.normal_at(self.press[1]), self.world(self.press[1])
         a, b = self.to2d(p), self.to2d(p + n * self.size * 0.1)
         v = Vector((x, y)) - self.press[0]
         px = self.pixel()
@@ -1326,7 +1759,7 @@ class Session:
         elif t == 'TAB':
             names = [k for k, _n in TOOLS]
             if not self.poly:
-                self.tool = _last["tool"] = names[(names.index(self.tool) + (-1 if ev.shift else 1)) % 3]
+                self.tool = _last["tool"] = names[(names.index(self.tool) + (-1 if ev.shift else 1)) % len(names)]
         elif t == 'X':
             self.red = not self.red
             if self.red and self.draw is None:
@@ -1335,8 +1768,11 @@ class Session:
             self.round(context)
         elif t in {'UP_ARROW', 'DOWN_ARROW', 'RIGHT_ARROW', 'LEFT_ARROW'}:
             now = self.draw.get("spin", 1) if self.draw else self.copies
-            if self.face is not None and (now > 1 or self.grid.mode == 'ROUND'):
+            if self.face is not None and (self.draw is not None and now > 1 or self.grid.mode == 'ROUND' or self.belt):
                 self.around(context, now + (1 if t in {'UP_ARROW', 'RIGHT_ARROW'} else -1))
+        elif t == 'P':
+            self.sides = _last["sides"] = SIDES[(SIDES.index(self.sides) + (-1 if ev.shift else 1)) % len(SIDES)] if self.tool == 'POLY' else self.sides
+            self.tool = _last["tool"] = 'POLY'
         elif t == 'F':
             self.follow_edge()
         elif t == 'G':
@@ -1370,6 +1806,9 @@ class Session:
     def through(self, context):
         d = self.draw
         self.measure()
+        if self.face.curved and self.part.closed and not self.wall:
+            self.note = "solid here: there is no other side to reach"
+            return
         if d["mode"] == 'THROUGH':
             d["mode"], d["depth"] = 'RECESS', min(d["depth"], self.wall * 0.5) if self.wall else d["depth"]
         else:
@@ -1446,7 +1885,7 @@ class Session:
                 return self._close(context)
             if not self.poly or (q - self.poly[-1][0]).length > 1e-9:
                 self.poly = (self.poly or []) + [[q, 0.0]]
-        elif self.tool == 'CIRCLE':
+        elif self.tool in {'CIRCLE', 'POLY'}:
             self.start = self._snap(self.at, ev)
         return 'RUN'
 
@@ -1470,6 +1909,20 @@ class Session:
         if self.tool == 'CIRCLE':
             r = round((self.at - self.start).length / min(self.grid.cell) * 2) / 2 * min(self.grid.cell)
             return (circle(self.start, r), r) if r > 0 else None
+        if self.tool == 'POLY':
+            d, cell = self.at - self.start, min(self.grid.cell)
+            r = round(d.length / cell * 2) / 2 * cell
+            if r <= 0:
+                return None
+            a = math.atan2(d.y, d.x)
+            if not (ev and ev.shift):                   # it points along the grid; Shift: wherever the mouse is
+                turn = self.grid.turn
+                if self.grid.mode == 'ROUND' and (self.start - self.grid.mid).length > cell * 0.1:
+                    q = self.start - self.grid.mid      # ... on a round grid in or out, or along the ring
+                    turn = math.atan2(q.y, q.x)
+                part = math.radians(30)
+                a = round((a - turn) / part) * part + turn
+            return polygon(self.start, self.start + Vector((math.cos(a), math.sin(a))) * r, self.sides), r
         return None
 
     def _up(self, context, x, y, ev):
@@ -1582,6 +2035,15 @@ class Session:
         for m, v in zip(mods, on):
             m.show_viewport = v
         frame = c.matrix_world.copy()
+        if d.get("bend"):
+            ground = FB.ground_of(d["bend"], self.target, frame, self.size)
+            ground.press = None
+            self.face, self.cutter, self.draw, self.free = FB.Bend(self.part, ground, frame), c, d, None
+            self._grid(d["grid"])
+            self.copies = d.get("spin", 1) if d.get("spin", 1) > 1 else self.copies
+            self.pieces = outlines(d)
+            self.raw, self.state = d["depth"] if d["mode"] == 'RELIEF' else -d["depth"], 'HOT'
+            return
         n = frame.to_3x3().col[2].normalized()
         # the face under the middle of the drawing gives the border and the grid, the frame stays the cut's own
         mid = sum((q for s in d["shapes"] for q in s["p"]), Vector((0, 0))) / max(sum(len(s["p"]) for s in d["shapes"]), 1)
@@ -1615,34 +2077,85 @@ def scene(s, shift=False):
         return out
     up = s.pixel() * 0.6
     w = lambda q, h=0.0: tuple(s.world(q, h + up))          # noqa: E731
+    bent = s.face.curved
+    if bent:
+        up *= 2
+        step = [x * 1.0 for x in s.face.ground.step]
+
+        def laid(a, b, h=0.0, hide=True):
+            """Straight pieces of the drawing over the curve, as pairs of points, without what lies behind the part."""
+            a, b = (np.array([(q[0], q[1]) for q in x], float).reshape(-1, 2) for x in (a, b))
+            if not len(a):
+                return []
+            k = np.maximum(1, np.ceil(np.abs(b - a) / np.array(step) - 1e-6).max(1)).astype(int)
+            i = np.repeat(np.arange(len(a)), k)
+            t = np.arange(len(i)) - np.repeat(np.cumsum(k) - k, k)
+            p, q = (a[i] + (b - a)[i] * ((t + x) / k[i])[:, None] for x in (0, 1))
+            P, Q = s.face.many(p, h + up), s.face.many(q, h + up)
+            if hide:
+                _c, no = s.face.ground.many((p + q) / 2, False)
+                on = s.faces_us((P + Q) / 2, no @ s.face.turn3.T)
+                P, Q = P[on], Q[on]
+            return np.stack([P, Q], 1).reshape(-1, 3).tolist()
+
+        def filled(rings, h=0.0):
+            cut = [_split(r, _steps(r, step)) for r in rings]
+            more, tris = sheet(cut, step)
+            pts = [q for r in cut for q in r] + more
+            if not tris:
+                return []
+            t, xy = np.array(tris), np.array([(q.x, q.y) for q in pts])
+            P = s.face.many(xy, h + up)
+            _c, no = s.face.ground.many(xy[t].mean(1), False)
+            on = s.faces_us(P[t].mean(1), no @ s.face.turn3.T)
+            return P[t[on]].reshape(-1, 3).tolist()
+    else:
+        def filled(rings, h=0.0):
+            pts = [q for r in rings for q in r]
+            return [w(pts[i], h) for t in cap(rings) for i in t]
     pull = s.state == 'PULL' and abs(s.raw) > 1e-12
 
     def loop(r, h=0.0):
+        if bent:
+            return laid([r[i - 1] for i in range(len(r))], r, h)
         pts = [w(q, h) for q in r]
         return [p for i in range(len(pts)) for p in (pts[i - 1], pts[i])]
     if s.state != 'HOT' or s.red:
         cell = min(s.grid.cell) / s.pixel()
-        step = 1 if cell >= 7 else 2 if cell >= 3.5 else 4 if cell >= 1.7 else 8
+        every = 1 if cell >= 7 else 2 if cell >= 3.5 else 4 if cell >= 1.7 else 8
         soft, hard = [], []
-        for a, b, strong in s.grid.lines(s.face.rings, step):
-            (hard if strong else soft).extend((w(a), w(b)))
+        if bent:
+            got = s.grid.lines(s.face.rings, every)
+            if s.face.ground.wrap:                      # a line every whole copy, or every quarter turn
+                k = max(1, s.grid.nx // (s.copies if s.belt else 4))
+                got = [(a, b, c if abs(a.x - b.x) > 1e-9 else round((a.x - s.grid.o.x) / s.grid.cell.x) % k == 0) for a, b, c in got]
+            for strong, to in ((False, soft), (True, hard)):
+                to += laid([a for a, _b, c in got if bool(c) == strong], [b for _a, b, c in got if bool(c) == strong])
+        else:
+            for a, b, strong in s.grid.lines(s.face.rings, every):
+                (hard if strong else soft).extend((w(a), w(b)))
         out["lines"] += [(soft, (1, 1, 1, 0.5), 1.0), (hard, (1, 1, 1, 0.9), 1.3)]
-        out["lines"].append(([p for r in s.face.rings for p in loop(r)], (1, 1, 1, 0.9), 1.5))
-    if (s.draw.get("spin", 1) if s.draw else s.copies if s.grid.mode == 'ROUND' else 1) > 1:
+        out["lines"].append(([p for r in s.face.rings for p in ((laid([r[0], r[2]], [r[1], r[3]]) if s.face.ground.wrap else loop(r)) if bent else loop(r))], (1, 1, 1, 0.9), 1.5))
+    if not bent and (s.draw.get("spin", 1) if s.draw else s.copies if s.grid.mode == 'ROUND' else 1) > 1:
         out["dots"].append((w(s.draw["axes"]["mid"] if s.draw else s.grid.mid), (*AMBER, 1.0), 9.0))
     sym = s.draw["sym"] if s.draw else getattr(s, "sym", [False, False])
     if any(sym):
         g, far = s.grid, s.size
         for on, ax in zip(sym, (g.y, g.x)):
             if on:
+                if bent:
+                    x0, x1, y0, y1 = s.face.ground.rect()
+                    m = s.draw["axes"]["mid"] if s.draw else g.mid
+                    a, b = (Vector((m.x, y0)), Vector((m.x, y1))) if abs(ax.y) > 0.5 else (Vector((x0, m.y)), Vector((x1, m.y)))
+                    out["lines"].append((laid([a], [b]), (*AMBER, 0.6), 1.5))
+                    continue
                 out["lines"].append(([w(g.mid - ax * far), w(g.mid + ax * far)], (*AMBER, 0.6), 1.5))
     hot = s.state == 'HOT'
     colour = BLUE
     for o, hs in s.pieces:
         rings = [o, *hs]
         if not hot:
-            pts = [q for r in rings for q in r]
-            out["fills"].append(([w(pts[i]) for t in cap(rings) for i in t], (*BLUE, 0.28)))
+            out["fills"].append((filled(rings), (*BLUE, 0.28)))
         out["lines"].append((loop(o), (*colour, 1.0), 2.5))
         for h in hs:
             out["lines"].append((loop(h), (*RED, 1.0), 2.5))
@@ -1651,12 +2164,12 @@ def scene(s, shift=False):
             for r in rings:
                 top, low = loop(r, s.raw), loop(r)
                 walls = []
-                for i in range(0, len(low), 2):
+                for i in range(0, min(len(low), len(top)) if not bent else 0, 2):
                     a, b, d, e = low[i], low[i + 1], top[i + 1], top[i]
                     walls += [a, b, d, a, d, e]
                 out["fills"].append((walls, (*c, 0.16)))
                 out["lines"].append((top, (*c, 1.0), 2.0))
-            out["fills"].append(([w([q for r in rings for q in r][i], s.raw) for t in cap(rings) for i in t], (*c, 0.28)))
+            out["fills"].append((filled(rings, s.raw), (*c, 0.28)))
     if s.draw:                                          # red shapes that stick out of the blue are still seen
         for x in s.draw["shapes"]:
             if x.get("hole"):
@@ -1665,19 +2178,18 @@ def scene(s, shift=False):
     if s.start is not None:
         got = s.live(type("E", (), {"shift": shift}))
         if got:
+            n = s.draw.get("spin", 1) if s.draw else s.copies if s.grid.mode == 'ROUND' or s.belt else 1
+            g = s.draw["axes"] if s.draw else {"mid": s.grid.mid, "wrap": s.face.ground.wrap if bent else 0.0}
             for o, hs in region_of([{"p": got[0]}]):
-                pts = [q for r in (o, *hs) for q in r]
-                tris = [pts[i] for t in cap([o, *hs]) for i in t]
-                n = s.draw.get("spin", 1) if s.draw else s.copies if s.grid.mode == 'ROUND' else 1
                 for k in range(max(n, 1)):              # the copies show fainter while it is drawn
-                    t = (lambda q: q) if k == 0 else lambda q, a=math.tau * k / n: turned(q, s.draw["axes"]["mid"] if s.draw else s.grid.mid, a)
-                    out["fills"].append(([w(t(q)) for q in tris], (*now, 0.35 if k == 0 else 0.14)))
+                    t = lambda q, k=k: q if k == 0 else comes(q, g, k, n)         # noqa: E731
+                    out["fills"].append((filled([[t(q) for q in r] for r in (o, *hs)]), (*now, 0.35 if k == 0 else 0.14)))
                     for r in (o, *hs):
                         out["lines"].append((loop([t(q) for q in r]), (*now, 1.0 if k == 0 else 0.45), 2.5 if k == 0 else 1.5))
     elif s.at is not None and s.press is None and not s.poly and s.state in {'AIM', 'DRAW'} or s.red and s.at is not None and not s.poly:
         if s.tool == 'CELLS' and not (s.hit_drawing(s.at) and not s.red):
             r, _n = s.grid.block(s.at, s.at)
-            out["fills"].append(([w(r[i]) for t in cap([r]) for i in t], (*now, 0.22)))
+            out["fills"].append((filled([r]), (*now, 0.22)))
             out["lines"].append((loop(r), (*now, 0.9), 1.5))
         elif s.tool != 'CELLS':
             out["dots"].append((w(s.grid.snap(s.at)), (*now, 1.0), 9.0))
@@ -1697,8 +2209,11 @@ def scene(s, shift=False):
             r = r[first:] + r[:first]
             stop = min(range(len(r)), key=lambda i: (r[i] - line[-1]).length)
             line = r[:stop + 1]
-        pts3 = [w(q) for q in line]
-        out["lines"].append(([p for a, b in zip(pts3, pts3[1:]) for p in (a, b)], (*now, 1.0), 2.5))
+        if bent:
+            out["lines"].append((laid(line[:-1], line[1:]), (*now, 1.0), 2.5))
+        else:
+            pts3 = [w(q) for q in line]
+            out["lines"].append(([p for a, b in zip(pts3, pts3[1:]) for p in (a, b)], (*now, 1.0), 2.5))
         out["dots"] += [(w(q), (1, 1, 1, 1), 7.0) for q in pts]
         out["dots"].append((w(pts[0]), (*GREEN, 1), 11.0 if s._near(pts[0]) and len(pts) > 2 else 8.0))
     elif s.draw is not None and s.press is None and s.start is None:
@@ -1711,12 +2226,12 @@ def scene(s, shift=False):
 def readout(s):
     """(title, chip, rows, key legend) of the card beside the mouse."""
     from .modalkeys import unit
-    tool = dict(TOOLS)[s.tool]
+    tool = NAMES[s.sides] if s.tool == 'POLY' else dict(TOOLS)[s.tool]
     if s.face is None:
         return "Face Grid", "AIM", [("Point at", "a face of the part")], [("Esc", "leave")]
     g = s.grid
     size = unit(g.cell.x) if abs(g.cell.x - g.cell.y) < g.cell.x * 1e-3 else f"{unit(g.cell.x)} × {unit(g.cell.y)}"
-    spin = s.draw.get("spin", 1) if s.draw else s.copies if g.mode == 'ROUND' else 1
+    spin = s.draw.get("spin", 1) if s.draw else s.copies if g.mode == 'ROUND' or s.belt else 1
     rows = [("Grid", f"{g.nx} × {g.ny} · {size}" if g.mode != 'ROUND' else f"round · {g.nx} slices × {g.ny} rings"), ("Draw", f"{tool} · {'red: a hole' if s.red else 'blue: solid'}")]
     if spin > 1 or g.mode == 'ROUND':
         rows.append(("Around", f"{spin} ×" if spin > 1 else "once"))
@@ -1738,7 +2253,8 @@ def readout(s):
         rows.append(("Typed", s.typed + "_"))
     chip = {'AIM': "AIM", 'DRAW': "DRAW", 'PULL': "PULL"}.get(s.state) or {'RELIEF': "RAISED", 'RECESS': "CUT", 'THROUGH': "HOLE"}[d["mode"]]
     if s.state == 'AIM':
-        keys = [("LMB", {'CELLS': "drag cells", 'LINES': "click corners, drag one to round it", 'CIRCLE': "drag a circle"}[s.tool]), ("Tab", "cells / lines / circle"),
+        keys = [("LMB", {'CELLS': "drag cells", 'LINES': "click corners, drag one to round it", 'CIRCLE': "drag a circle", 'POLY': "drag from its middle to a corner"}[s.tool]), ("Tab", "cells / lines / circle / triangle"),
+                ("P", "triangle, diamond, hexagon..."),
                 ("Wheel", "more / fewer cells"), ("Shift+Wheel", "turn"), ("R", "round grid, repeats around"), ("↑ ↓", "how many around"), ("F", "along this edge"), ("G", "fit / fixed size"), ("S", "symmetry"),
                 ("0-9 Enter", "exact"), ("Enter", "done")]
     else:
@@ -1841,6 +2357,11 @@ class MODPRO_OT_face_grid(bpy.types.Operator):
     def modal(self, context, event):
         s = self.sess
         self.shift = bool(event.shift)
+        if event.type == 'LEFTMOUSE' and event.value == 'PRESS' and s.press is None and s.start is None:
+            from .modalkeys import over_ui
+            if over_ui(context, event):                 # the panel or a balloon: done here, and the click goes there
+                self._end(context)
+                return {'FINISHED' if s.done or s.cutter else 'CANCELLED', 'PASS_THROUGH'}
         try:
             r = s.handle(context, event)
         except Exception as e:                          # nothing is left half done

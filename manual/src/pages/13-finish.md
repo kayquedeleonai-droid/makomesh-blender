@@ -16,7 +16,7 @@ Hard-surface tools live in the **Hard S** tab: **Stencils**, **Surface**, **Pane
 Point at a face: a grid lies on it. Draw, then take the drawing itself and push it in or pull it out.
 
 #### Draw
-1. [[Tab]] picks what you draw with: **cells** (drag over them), **lines** (click the corners, the first one closes the shape) or **circles** (drag from the middle).
+1. [[Tab]] picks what you draw with: **cells** (drag over them), **lines** (click the corners, the first one closes the shape), **circles** (drag from the middle) or **triangles** (drag from the middle to a corner; [[P]] changes to diamond, pentagon, hexagon or octagon, [[Shift]] points it freely).
 2. Shapes that touch become one. **Blue** is solid. [[X]] changes to **red**: a red shape is a hole in the blue one.
 3. To round a corner of a line, keep the button down on it and drag. Or point at any corner and press [[C]]: square, 45°, round. Away from the corners, [[C]] changes all of them.
 4. Press the mouse on the blue drawing and drag: in cuts, out raises, past the back is a hole. Or type the depth and press [[Enter]]; with a minus it goes out.
@@ -54,7 +54,23 @@ Point at a face: a grid lies on it. Draw, then take the drawing itself and push 
 Pick the **Grid Cut** in the History and run it: the drawing is in your hand again, with its shapes, holes and corners.
 :::
 
-On a curved face the grid stays flat. For details that follow a curve, use [Stencils](#stencils).
+#### Shape the far end
+Pick the **Grid Cut** in the History: its balloon has the values.
+
+| Value | What it does |
+|---|---|
+| **Contact** | Rounds the edge where a raised piece meets the part |
+| **Taper** | The top or floor gets smaller; below zero larger |
+| **Twist** | Turns the top or floor |
+| **Tilt**, **Tilt Direction** | A slanted top, or a floor that runs like a ramp |
+| **Around** | How many times it comes round |
+
+![Plain, Contact, Taper, Twist, Tilt.](img/models/face_grid_shapes.png "The same drawing: plain, with Contact, and with Taper, Twist and Tilt.")
+
+#### On curved surfaces
+The grid bends with the part. Around a cylinder, cone, ball or dome it has whole cells for the full turn; on any other curved surface it covers a piece around the mouse. Everything else works the same: cells, lines, circles, triangles, red holes, corners, depth. [[R]] repeats the drawing around the part. Drag all the way round for a belt. [[T]] cuts through the wall of a tube; a solid part has no other side to reach.
+
+![The grid on a cylinder, and parts made with it.](img/models/face_grid_curved.png "Slots, holes and triangles around a tank; windows around a ball.")
 
 ## Stencils
 

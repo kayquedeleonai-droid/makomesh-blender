@@ -217,6 +217,7 @@ def content(context, include_step=True):
         if rows:
             corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
             return f"M. {m_.name}", (0.65, 0.55, 0.98, 1.0), rows, corners, max(max(obj.dimensions), 1e-3)
+        return None                           # it has no values here: never those of another step
     if context.mode == 'EDIT_MESH':
         if not include_step or st is None or not tw.TWEAK_FIELDS.get(st.op):
             return None
@@ -1206,7 +1207,12 @@ class MODPRO_OT_hud_modal(bpy.types.Operator):
                                  **_pin_info(context, ui, lay))
                 return {'RUNNING_MODAL'}
             if _inside(lay.get("ok"), mx, my):
-                dismiss(context.active_object)
+                o = context.active_object
+                if o is not None:
+                    selected_mod.pop(o.name, None)
+                    if o.type == 'MESH' and o.modpro_hist.active >= 0:
+                        o.modpro_hist.active = -1       # the step is let go: its balloon closes too
+                dismiss(o)
                 return {'RUNNING_MODAL'}
             if _inside(lay["btn"], mx, my):
                 _set_open(ui, lay, False)

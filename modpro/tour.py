@@ -314,6 +314,14 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.95.0": ("Face Grid bends with the part", [
+        "On a cylinder, cone or ball the grid rolls around it with whole cells; on any other curve it lies on the surface around the mouse.",
+        "What you draw is cut or raised along the curve, also over the place where it closes, and all the way round.",
+        "R repeats it around the part, the arrow keys change how many.",
+        "New to draw with: triangle, diamond, pentagon, hexagon and octagon. P changes the shape.",
+        "New values of a Grid Cut: Contact rounds where it meets the part; Taper, Twist and Tilt shape its far end.",
+        "Fixed: after a tool ended with an error, new cuts could stay out of the History.",
+    ]),
     "0.94.0": ("Parts with many cuts are much lighter", [
         "Moving or turning a part no longer makes its cuts again: it is instant, however many there are.",
         "Stencils that do not touch each other are cut in one go: editing a full part takes about a third of the time.",

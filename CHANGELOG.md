@@ -2,6 +2,17 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.95.0
+
+- **Face Grid on curved surfaces.** On anything turned around an axis (cylinders, cones, balls, domes, also tilted or only a part of the turn) the grid rolls around it with whole cells. On other curved surfaces it lies on the part around the mouse.
+- What you draw follows the curve: pockets with an even depth, raised pieces with a top that bends along, belts all the way round, notches at the rim, windows through the wall of a tube.
+- **R** repeats the drawing around the part and the arrow keys change how many. **Around** in the History works too.
+- **Triangles and other polygons** (new to draw with): drag from the middle to a corner. **P** changes between triangle, diamond, pentagon, hexagon and octagon. On the round grid they point in or out.
+- New values of a **Grid Cut**, in its balloon and its step: **Contact** rounds the edge where a raised piece meets the part, **Taper** makes its far end smaller or larger, **Twist** turns it, **Tilt** slants the top or makes the floor a ramp.
+- Fixed: after a tool ended with an error, new cuts and stencils could stay out of the History until Blender was restarted, so their values did nothing.
+- Fixed: the check mark of a balloon also lets go of a picked step, and a modifier without values no longer shows those of another step.
+- A click on the panel or a balloon while you place stencils, draw on the grid or draw a panel line finishes the tool instead of drawing behind it.
+
 ## 0.94.0
 
 - **Parts with many cuts are much lighter.** Moving, turning or scaling a part no longer makes its cuts again, so it is instant however many there are.

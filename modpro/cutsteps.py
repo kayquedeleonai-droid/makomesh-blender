@@ -260,7 +260,8 @@ def _remake(st, draft=False):
             corners = {}
         elif d["every"][1] > 0:
             corners = {k: [v[0], v[1] * every[1] / d["every"][1]] for k, v in corners.items()}
-        FG.remake(obj, c, depth=st.cut_depth, mode=st.cut_mode, edge=st.cut_edge, lip=st.cut_bevel, every=every, corners=corners, spin=st.grid_spin)
+        FG.remake(obj, c, depth=st.cut_depth, mode=st.cut_mode, edge=st.cut_edge, lip=st.cut_bevel, every=every, corners=corners, spin=st.grid_spin,
+                  foot=st.grid_foot, taper=st.grid_taper, twist=st.grid_twist, tilt=st.grid_tilt, lean=st.grid_lean)
     else:
         set_round(obj, c, st.cut_round, st.cut_segments, st.cut_profile)
     if st.cut_in:
@@ -300,6 +301,16 @@ hsteps.fields({
         ('ROUND', "Round", "A soft, rounded rim"), ('CHAMFER', "Flat", "A flat bevel: crisp, machined"), ('SHARP', "Sharp", "A hard edge")]),
     "grid_corner": EnumProperty(name="Corners", default='SHARP', update=_upd_cut, description="The corners of the drawing", items=[
         ('SHARP', "Square", "Square corners"), ('FLAT', "45°", "Cut at an angle"), ('ROUND', "Round", "Rounded")]),
+    "grid_foot": FloatProperty(name="Contact", default=0.0, min=0.0, subtype='DISTANCE', precision=4, step=1, update=_upd_cut,
+                               description="Round the edge where the raised piece meets the part"),
+    "grid_taper": FloatProperty(name="Taper", default=0.0, min=-3.0, max=0.95, subtype='FACTOR', soft_min=-1.0, update=_upd_cut,
+                                description="The far end (top or floor) gets smaller, or larger below zero"),
+    "grid_twist": FloatProperty(name="Twist", default=0.0, min=-math.tau, max=math.tau, subtype='ANGLE', update=_upd_cut,
+                                description="Turns the far end"),
+    "grid_tilt": FloatProperty(name="Tilt", default=0.0, min=-math.radians(80), max=math.radians(80), subtype='ANGLE', update=_upd_cut,
+                               description="The far end leans: a slanted top, or a floor that runs like a ramp"),
+    "grid_lean": FloatProperty(name="Tilt Direction", default=0.0, min=-math.tau, max=math.tau, subtype='ANGLE', update=_upd_cut,
+                               description="Which way the far end leans"),
     "grid_spin": IntProperty(name="Around", default=1, min=1, max=120, update=_upd_cut,
                              description="How many times the drawing comes round its middle (1: once)"),
     "grid_csize": FloatProperty(name="Corner Size", default=0.01, min=0.0, subtype='DISTANCE', precision=4, step=1, update=_upd_cut,
@@ -494,6 +505,8 @@ def _fill(obj, st, m, c):
         st.op = 'GRID'
         st.cut_mode, st.cut_depth, st.cut_edge, st.cut_bevel = d["mode"], d["depth"], d["edge"], d["lip"]
         st.grid_spin = d.get("spin", 1)
+        for k in ("foot", "taper", "twist", "tilt", "lean"):
+            setattr(st, "grid_" + k, d.get(k, 0.0))
         st.grid_corner, st.grid_csize, st.cut_tone = d["every"][0], d["every"][1], c.get("modpro_tone", 'PART')
     elif got:
         p, r = got
@@ -645,7 +658,7 @@ _queue = set()
 
 def _busy():
     from . import modalkeys
-    return bool(modalkeys._live)
+    return modalkeys.busy()
 
 
 def _tick():
@@ -848,9 +861,22 @@ hsteps.kind('STENCIL', _run, "Stencil", "detail_stamp",
              ("cut_fill", "Hole Size"), ("cut_count", "Across"), ("cut_tone", "Tone"), ("cut_in", "In Mesh")), mods=_mods)
 G.SHOWN['STENCIL'] = _shown
 hsteps.kind('GRID', _run, "Grid Cut", "face_grid",
-            (("cut_mode", "Type"), ("cut_depth", "Depth"), ("grid_spin", "Around"), ("grid_corner", "Corners"), ("grid_csize", "Corner Size"), ("cut_edge", "Edge"),
+            (("cut_mode", "Type"), ("cut_depth", "Depth"), ("grid_foot", "Contact"), ("grid_taper", "Taper"),
+             ("grid_twist", "Twist"), ("grid_tilt", "Tilt"), ("grid_lean", "Tilt Direction"), ("grid_spin", "Around"), ("grid_corner", "Corners"), ("grid_csize", "Corner Size"), ("cut_edge", "Edge"),
              ("cut_bevel", "Bevel"), ("cut_tone", "Tone"), ("cut_in", "In Mesh")), mods=_mods)
-G.SHOWN['GRID'] = lambda st, f: st.grid_corner != 'SHARP' if f == "grid_csize" else _shown(st, f)
+
+
+def _grid_shown(st, f):
+    if f == "grid_csize":
+        return st.grid_corner != 'SHARP'
+    if f == "grid_foot":
+        return st.cut_mode == 'RELIEF'
+    if f == "grid_lean":
+        return abs(st.grid_tilt) > 1e-4
+    return _shown(st, f)
+
+
+G.SHOWN['GRID'] = _grid_shown
 
 _HOOKS = (("save_pre", flush), ("undo_post", _finish_light), ("redo_post", _finish_light), ("load_post", _finish_light))
 _classes = (MODPRO_OT_round_cut, MODPRO_OT_cuts_into_mesh)

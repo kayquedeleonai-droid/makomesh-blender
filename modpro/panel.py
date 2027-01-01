@@ -3344,7 +3344,7 @@ def _hist_mods(o):
     from .cutsteps import OPS, _mods
     h = getattr(o, "modpro_hist", None)
     mine = {n for st in h.steps if st.op in OPS for n in _mods(st)} if h is not None else set()     # shown as steps
-    return [m for m in o.modifiers if not _twin(m) and m.name not in mine and m.name not in _INTERNAL]
+    return [m for m in o.modifiers if not _twin(m) and m.name not in mine and m.name not in _INTERNAL and not m.name.startswith("MP Cuts")]
 
 
 def _hist_window(h, extra=0):
@@ -3845,7 +3845,12 @@ def _hist_mod_action(context, key, what):
         hud.selected_mod[o.name] = mods[i + 1].name
     elif what == 'DELETE':
         name = m.name
-        mods.remove(m)
+        from . import cutsteps
+        c = next((c for x, c in cutsteps.cuts(o) if x == m), None)
+        if c is not None:
+            cutsteps.drop_cut(o, m, c)          # a cut goes with its cutter
+        else:
+            mods.remove(m)
         hud.selected_mod.pop(o.name, None)
         toast(f"{name} removed")
     elif what == 'BAKE':

@@ -63,7 +63,11 @@ def pass_view_events(cls):
         _live[id(self)] = self                  # running: stop_running() can end it if the add-on goes away
         if view_only(event):
             return {'PASS_THROUGH'}
-        r = m(self, context, event)
+        try:
+            r = m(self, context, event)
+        except Exception:
+            _live.pop(id(self), None)           # Blender ends it after an error
+            raise
         if r and ('FINISHED' in r or 'CANCELLED' in r):
             _live.pop(id(self), None)
         return r
@@ -257,6 +261,43 @@ class HudHandle:
 
 _live = {}                                      # id -> running Mako modal (filled by the modal wrapper above)
 SKIP_STOP = {"MODPRO_OT_panel_modal", "MODPRO_OT_hud_modal", "MODPRO_OT_sheet_hud_click"}   # the panel's own
+
+
+def busy():
+    """Is a Mako tool really running? One that ended without saying so (an error, its viewport closed) is forgotten: it would
+    keep the History waiting for the rest of the session."""
+    if not _live:
+        return False
+    try:
+        wins = list(bpy.context.window_manager.windows)
+        on = {type(op).__name__ for w in wins for op in w.modal_operators} if wins and hasattr(wins[0], "modal_operators") else None
+    except (AttributeError, ReferenceError, TypeError):
+        on = None
+    for k, op in list(_live.items()):
+        try:
+            name = type(op).__name__
+            op.bl_idname
+        except ReferenceError:
+            _live.pop(k, None)
+            continue
+        if on is not None and name not in on:
+            _live.pop(k, None)
+    return any(type(op).__name__ not in SKIP_STOP for op in _live.values())
+
+
+def over_ui(context, event):
+    """Is the mouse on the Mako panel, a balloon, or another region over the view? A click there is not for the tool."""
+    x, y = event.mouse_x, event.mouse_y
+    try:
+        from . import hud, panel
+        if panel._find(x, y, context)[1] is not None or hud._hit(context, x, y) is not None:
+            return True
+    except Exception:
+        pass
+    area = context.area
+    if area is None:
+        return False
+    return any(r.type != 'WINDOW' and r.width > 1 and r.height > 1 and r.x <= x < r.x + r.width and r.y <= y < r.y + r.height for r in area.regions)
 
 
 class _Esc:

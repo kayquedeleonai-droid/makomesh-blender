@@ -1134,6 +1134,11 @@ on the line to put one in, right click on one to take it out. C closes it, H mak
 
     def modal(self, context, event):
         L = self.line
+        if event.type == 'LEFTMOUSE' and event.value == 'PRESS' and L.drag is None:
+            from .modalkeys import over_ui
+            if over_ui(context, event):                 # the panel or a balloon: done here, and the click goes there
+                self._end(context)
+                return {'FINISHED' if L.curve is not None else 'CANCELLED', 'PASS_THROUGH'}
         try:
             r = L.handle(context, event)
         except Exception as e:
