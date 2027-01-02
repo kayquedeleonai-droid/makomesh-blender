@@ -1341,3 +1341,60 @@ def _(p, t, i):
             x, y = s[0] + (e_[0] - s[0]) * k, s[1] + (e_[1] - s[1]) * k
             if sl < a:
                 _rock(p, x, y - 4, 6, "#a7adb4")
+
+
+def _steps_cube(p, x, y, s, k):
+    """A part that grows by a detail at a time."""
+    p.cube(x, y, s)
+    if k > 0:
+        p.cube(x, y - s * 1.0, s * 0.5, (150, 156, 164))
+    if k > 1:
+        p.poly([(x + s * 0.25, y + s * 0.1), (x + s * 0.62, y - s * 0.11), (x + s * 0.62, y + s * 0.38), (x + s * 0.25, y + s * 0.59)], "#16181b")
+    if k > 2:
+        p.cube(x, y - s * 1.5, s * 0.26, (230, 150, 50))
+
+
+@drawn("modpro.timelapse_record")
+def _(p, t, i):
+    k = min(int(t * 4), 3)
+    _steps_cube(p, 78, 84, 38, k)
+    p.box(10, 10, 62, 20, CARD, 4)
+    p.dot(21, 20, 4, "#ee4444" if i % 2 == 0 else "#7a2a2a")
+    p.text(30, 20.5, f"REC {k + 1}", 10, anchor="lm")
+    for j in range(k + 1):
+        p.box(156, 10 + j * 34, 62, 30, CARD, 3)
+        _steps_cube(p, 187, 27 + j * 34, 8, j)
+
+
+@drawn("modpro.timelapse_video")
+def _(p, t, i):
+    e = ease(t / 0.4)
+    for j in range(4):
+        x0, y0 = 14 + (j % 2) * 48, 30 + (j // 2) * 46
+        x, y = x0 + (128 - x0) * e, y0 + (50 - y0) * e
+        if e < 0.97:
+            p.box(x, y, 42, 38, CARD, 3)
+            _steps_cube(p, x + 21, y + 24, 9, j)
+    if t > 0.3:
+        p.box(112, 26, 112, 98, CARD, 6)
+        k = min(int((t - 0.3) / 0.7 * 4), 3)
+        _steps_cube(p, 168, 82, 24, k)
+        p.box(122, 112, 92, 4, CARD2, 2)
+        p.box(122, 112, max(92 * (t - 0.3) / 0.7, 4), 4, ACC, 2)
+
+
+@drawn("modpro.timelapse_settings")
+def _(p, t, i):
+    a = math.radians(200 + 300 * t)
+    p.d.ellipse([40 * _S, 62 * _S, 200 * _S, 126 * _S], outline=LINE_, width=int(1.5 * _S))
+    x, y = 120 + 80 * math.cos(a), 94 + 32 * math.sin(a)
+
+    def cam():
+        p.box(x - 11, y - 8, 22, 16, ACC, 3)
+        q = math.copysign(1, 120 - x)
+        p.poly([(x + q * 10, y), (x + q * 18, y - 6), (x + q * 18, y + 6)], ACC)
+    if math.sin(a) < 0:
+        cam()
+    _steps_cube(p, 120, 84, 30, 3)
+    if math.sin(a) >= 0:
+        cam()

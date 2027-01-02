@@ -8,6 +8,9 @@ The panel reads NEW_TOOLS and puts each tool in its section (an unknown icon key
 """
 
 NEW_TOOLS = [
+    ("visual", "Record Timelapse", "modpro.timelapse_record", "timelapse_record", "A picture after each action"),
+    ("visual", "Make Video", "modpro.timelapse_video", "timelapse_video", "The pictures become an MP4"),
+    ("visual", "Timelapse Settings", "modpro.timelapse_settings", "timelapse_settings", "Camera, size and space used"),
     ("cortes", "Cuts in Edit", "modpro.cuts_in_edit", "cuts_edit", "Live cuts show in Edit Mode too"),
     ("cortes", "Round Cut", "modpro.round_cut", "round_cut", "Round the edge a cut leaves"),
     ("cortes", "Cuts into Mesh", "modpro.cuts_into_mesh", "cuts_mesh", "Live cuts become part of the mesh, still editable"),
@@ -330,6 +333,9 @@ TIPS = {
     "modpro.radial_around": ("Radial Array", "Select the part, then click the object in the middle: copies go around it. Wheel: how many."),
     "modpro.hinge": ("Hinge", "Turns the part about the picked edge, or about a pin selected last. Open swings it."),
     "modpro.save_stencil": ("Save as Stencil", "Keeps the drawing of the picked Grid Cut as your own stencil, under Mine."),
+    "modpro.timelapse_record": ("Record Timelapse", "A picture after each action, taken when you pause, with a camera of its own. Click again to stop. Undone actions are left out."),
+    "modpro.timelapse_video": ("Make Video", "An MP4 of this file's timelapse, with tool names and a final turn. It is made in the background."),
+    "modpro.timelapse_settings": ("Timelapse Settings", "Turntable or your own view, picture size, how long a picture takes, and deleting the pictures."),
     "modpro.bake_final": ("Bake Final", "The selected parts and all their cuts as one clean, closed mesh. The originals are kept, hidden."),
     "modpro.stencil_library": ("Stencils", "227 details by picture: panels, triangles, screws, tubes, vents, wear. Click one, "
                                "then click on the part. Sunk, raised or a hole"),
@@ -869,6 +875,7 @@ LAYOUT = {
                   "modpro.feedback", "modpro.check_update"]),
         ("View", ["modpro.look_cycle", "modpro.subd_preview", "modpro.smart_menu", "modpro.maya_keys",
                   "wm.call_menu|name=MODPRO_MT_profiles"]),
+        ("Timelapse", ["modpro.timelapse_record", "modpro.timelapse_video", "modpro.timelapse_settings"]),
         ("Studio light", ["modpro.studio|look=GREY", "modpro.studio|look=DARK", "modpro.studio|look=WHITE"]),
         ("Blender theme", [f"modpro.mako_theme|theme={t_}" for t_ in ("MONO", "MIDNIGHT", "OBSIDIAN", "GRAPHITE", "SMOKE", "STEEL",
                                                                        "INK", "DEFAULT")]),
@@ -950,7 +957,7 @@ GLYPHS = {
     "modpro.crease_set_new|source=HARD": "mark_crease", "modpro.draw_cutter_repeat": "repeat_cut",
     "modpro.pattern_fill": "pattern_fill",
     "modpro.toggle_cutters|everything=True": "cutters_all", "modpro.cuts_in_edit": "cuts_edit",
-    "modpro.face_grid": "face_grid", "modpro.face_grid|edit=True": "face_grid_edit", "modpro.save_stencil": "save_stencil", "modpro.plating": "plating", "modpro.radial_around": "radial_around", "modpro.hinge": "hinge", "modpro.asset|kind=HINGE": "as_hinge", "modpro.asset|kind=LATCH": "as_latch", "modpro.asset|kind=HANDLE": "as_handle", "modpro.asset|kind=PISTON": "as_piston", "modpro.asset|kind=CAP": "as_cap", "modpro.asset|kind=WHEEL": "as_wheel", "modpro.asset|kind=SEAT": "as_seat", "modpro.asset|kind=STICK": "as_stick", "modpro.asset|kind=CONSOLE": "as_console", "modpro.asset|kind=LIGHT": "as_light", "modpro.asset|kind=GRILLE": "as_grille", "modpro.bake_final": "bake_final", "modpro.panel_line_draw|edit=True": "panel_line_edit", "modpro.panel_line_draw|seam=True": "panel_seam", "modpro.stencil_library": "stencil_lib", "modpro.surface_grip": "surface_grip", "modpro.detail_stamp": "detail_stamp", "modpro.round_cut": "round_cut",
+    "modpro.timelapse_record": "timelapse_record", "modpro.timelapse_video": "timelapse_video", "modpro.timelapse_settings": "timelapse_settings", "modpro.face_grid": "face_grid", "modpro.face_grid|edit=True": "face_grid_edit", "modpro.save_stencil": "save_stencil", "modpro.plating": "plating", "modpro.radial_around": "radial_around", "modpro.hinge": "hinge", "modpro.asset|kind=HINGE": "as_hinge", "modpro.asset|kind=LATCH": "as_latch", "modpro.asset|kind=HANDLE": "as_handle", "modpro.asset|kind=PISTON": "as_piston", "modpro.asset|kind=CAP": "as_cap", "modpro.asset|kind=WHEEL": "as_wheel", "modpro.asset|kind=SEAT": "as_seat", "modpro.asset|kind=STICK": "as_stick", "modpro.asset|kind=CONSOLE": "as_console", "modpro.asset|kind=LIGHT": "as_light", "modpro.asset|kind=GRILLE": "as_grille", "modpro.bake_final": "bake_final", "modpro.panel_line_draw|edit=True": "panel_line_edit", "modpro.panel_line_draw|seam=True": "panel_seam", "modpro.stencil_library": "stencil_lib", "modpro.surface_grip": "surface_grip", "modpro.detail_stamp": "detail_stamp", "modpro.round_cut": "round_cut",
     "modpro.cuts_into_mesh": "cuts_mesh", "modpro.edge_kit": "edge_kit", "modpro.auto_panels": "auto_panels",
     "modpro.tone|kind=LIGHT": "tone_light", "modpro.tone|kind=MID": "tone_mid", "modpro.tone|kind=DARK": "tone_dark",
     "modpro.bevel_width": "bevel_width", "modpro.strip_width": "strip_width", "modpro.smart_menu": "smart_menu",
@@ -974,6 +981,9 @@ for _fam, _keys in LAYOUT.get("cortes", []):
         _keys.insert(_keys.index("modpro.seam_bevel") + 1 if "modpro.seam_bevel" in _keys else len(_keys),
                      "modpro.blend_union")
 GLYPHS["modpro.blend_union"] = "sdf_blend"
+SYNONYMS["modpro.timelapse_record"] = "timelapse time lapse record film video process capture camera turntable"
+SYNONYMS["modpro.timelapse_video"] = "timelapse time lapse video mp4 film export process"
+SYNONYMS["modpro.timelapse_settings"] = "timelapse time lapse settings camera size delete pictures"
 SYNONYMS["modpro.bake_final"] = "bake final merge join apply everything one mesh export retopology union collapse"
 SYNONYMS["modpro.save_stencil"] = "save stencil own custom shape library keep drawing grid mine"
 GLYPHS["modpro.sdf_bake"] = "sdf_bake"

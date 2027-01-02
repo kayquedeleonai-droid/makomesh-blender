@@ -314,6 +314,11 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.97.0": ("Record a timelapse of your work", [
+        "Record Timelapse, in Display: a picture after each action, with a camera that turns slowly around the part.",
+        "Make Video turns them into an MP4 in the background, with tool names and a final turn.",
+        "What you undo leaves the video. Your view and your file are not touched.",
+    ]),
     "0.96.1": ("Every button shows what it does", [
         "Hold the mouse over any tool: 82 more of them now play a short animation of what it does.",
         "Fixed: Radial Array around a Lathe part always uses its axis.",

@@ -3,7 +3,7 @@
  "manifest": {
   "schema_version": "1.0.0",
   "id": "modpro",
-  "version": "0.96.1",
+  "version": "0.97.0",
   "name": "Mako Mesh",
   "tagline": "Hard-surface modeling with procedural parts and editable history",
   "maintainer": "Kayque Deleon <kayquedeleonai@gmail.com>",
@@ -23,7 +23,7 @@
   ],
   "permissions": {
    "network": "Check for and download Mako Mesh updates (with online access on)",
-   "files": "Save kits, exports and bug reports",
+   "files": "Save kits, exports, timelapses and bug reports",
    "clipboard": "Copy the bug report"
   }
  },
@@ -4470,6 +4470,33 @@
     {
      "title": "New tools",
      "tiles": [
+      {
+       "text": "Record Timelapse",
+       "idname": "modpro.timelapse_record",
+       "props": {},
+       "icon": "timelapse_record",
+       "icon_name": "sec_visual",
+       "icon_path": "M5 4H19A2.5 2.5 0 0 1 21.5 6.5V14A2.5 2.5 0 0 1 19 16.5H5A2.5 2.5 0 0 1 2.5 14V6.5A2.5 2.5 0 0 1 5 4Z M12 16.5v4 M7.5 20.5h9",
+       "desc": "A picture after each action"
+      },
+      {
+       "text": "Make Video",
+       "idname": "modpro.timelapse_video",
+       "props": {},
+       "icon": "timelapse_video",
+       "icon_name": "sec_visual",
+       "icon_path": "M5 4H19A2.5 2.5 0 0 1 21.5 6.5V14A2.5 2.5 0 0 1 19 16.5H5A2.5 2.5 0 0 1 2.5 14V6.5A2.5 2.5 0 0 1 5 4Z M12 16.5v4 M7.5 20.5h9",
+       "desc": "The pictures become an MP4"
+      },
+      {
+       "text": "Timelapse Settings",
+       "idname": "modpro.timelapse_settings",
+       "props": {},
+       "icon": "timelapse_settings",
+       "icon_name": "sec_visual",
+       "icon_path": "M5 4H19A2.5 2.5 0 0 1 21.5 6.5V14A2.5 2.5 0 0 1 19 16.5H5A2.5 2.5 0 0 1 2.5 14V6.5A2.5 2.5 0 0 1 5 4Z M12 16.5v4 M7.5 20.5h9",
+       "desc": "Camera, size and space used"
+      },
       {
        "text": "Look",
        "idname": "modpro.look_cycle",
@@ -9305,6 +9332,33 @@
     {
      "title": "New tools",
      "tiles": [
+      {
+       "text": "Record Timelapse",
+       "idname": "modpro.timelapse_record",
+       "props": {},
+       "icon": "timelapse_record",
+       "icon_name": "sec_visual",
+       "icon_path": "M5 4H19A2.5 2.5 0 0 1 21.5 6.5V14A2.5 2.5 0 0 1 19 16.5H5A2.5 2.5 0 0 1 2.5 14V6.5A2.5 2.5 0 0 1 5 4Z M12 16.5v4 M7.5 20.5h9",
+       "desc": "A picture after each action"
+      },
+      {
+       "text": "Make Video",
+       "idname": "modpro.timelapse_video",
+       "props": {},
+       "icon": "timelapse_video",
+       "icon_name": "sec_visual",
+       "icon_path": "M5 4H19A2.5 2.5 0 0 1 21.5 6.5V14A2.5 2.5 0 0 1 19 16.5H5A2.5 2.5 0 0 1 2.5 14V6.5A2.5 2.5 0 0 1 5 4Z M12 16.5v4 M7.5 20.5h9",
+       "desc": "The pictures become an MP4"
+      },
+      {
+       "text": "Timelapse Settings",
+       "idname": "modpro.timelapse_settings",
+       "props": {},
+       "icon": "timelapse_settings",
+       "icon_name": "sec_visual",
+       "icon_path": "M5 4H19A2.5 2.5 0 0 1 21.5 6.5V14A2.5 2.5 0 0 1 19 16.5H5A2.5 2.5 0 0 1 2.5 14V6.5A2.5 2.5 0 0 1 5 4Z M12 16.5v4 M7.5 20.5h9",
+       "desc": "Camera, size and space used"
+      },
       {
        "text": "Look",
        "idname": "modpro.look_cycle",
@@ -15578,6 +15632,41 @@
      ]
     ],
     [
+     "Timelapse",
+     [
+      {
+       "text": "Record Timelapse",
+       "orig": "Record Timelapse",
+       "idname": "modpro.timelapse_record",
+       "props": {},
+       "icon": "timelapse_record",
+       "icon_name": "sec_visual",
+       "icon_path": "M5 4H19A2.5 2.5 0 0 1 21.5 6.5V14A2.5 2.5 0 0 1 19 16.5H5A2.5 2.5 0 0 1 2.5 14V6.5A2.5 2.5 0 0 1 5 4Z M12 16.5v4 M7.5 20.5h9",
+       "desc": "A picture after each action, taken when you pause, with a camera of its own. Click again to stop. Undone actions are left out."
+      },
+      {
+       "text": "Make Video",
+       "orig": "Make Video",
+       "idname": "modpro.timelapse_video",
+       "props": {},
+       "icon": "timelapse_video",
+       "icon_name": "sec_visual",
+       "icon_path": "M5 4H19A2.5 2.5 0 0 1 21.5 6.5V14A2.5 2.5 0 0 1 19 16.5H5A2.5 2.5 0 0 1 2.5 14V6.5A2.5 2.5 0 0 1 5 4Z M12 16.5v4 M7.5 20.5h9",
+       "desc": "An MP4 of this file's timelapse, with tool names and a final turn. It is made in the background."
+      },
+      {
+       "text": "Timelapse Settings",
+       "orig": "Timelapse Settings",
+       "idname": "modpro.timelapse_settings",
+       "props": {},
+       "icon": "timelapse_settings",
+       "icon_name": "sec_visual",
+       "icon_path": "M5 4H19A2.5 2.5 0 0 1 21.5 6.5V14A2.5 2.5 0 0 1 19 16.5H5A2.5 2.5 0 0 1 2.5 14V6.5A2.5 2.5 0 0 1 5 4Z M12 16.5v4 M7.5 20.5h9",
+       "desc": "Turntable or your own view, picture size, how long a picture takes, and deleting the pictures."
+      }
+     ]
+    ],
+    [
      "Studio light",
      [
       {
@@ -15865,6 +15954,41 @@
        "icon_name": "Settings",
        "icon_path": "M10.18 5.34 L10.55 2.81 L13.45 2.81 L13.82 5.34 L15.42 6.01 L17.47 4.48 L19.52 6.53 L17.99 8.58 L18.66 10.18 L21.19 10.55 L21.19 13.45 L18.66 13.82 L17.99 15.42 L19.52 17.47 L17.47 19.52 L15.42 17.99 L13.82 18.66 L13.45 21.19 L10.55 21.19 L10.18 18.66 L8.58 17.99 L6.53 19.52 L4.48 17.47 L6.01 15.42 L5.34 13.82 L2.81 13.45 L2.81 10.55 L5.34 10.18 L6.01 8.58 L4.48 6.53 L6.53 4.48 L8.58 6.01Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
        "desc": "Saved favorites, tab order, panel look and keys: switch or save one"
+      }
+     ]
+    ],
+    [
+     "Timelapse",
+     [
+      {
+       "text": "Record Timelapse",
+       "orig": "Record Timelapse",
+       "idname": "modpro.timelapse_record",
+       "props": {},
+       "icon": "timelapse_record",
+       "icon_name": "sec_visual",
+       "icon_path": "M5 4H19A2.5 2.5 0 0 1 21.5 6.5V14A2.5 2.5 0 0 1 19 16.5H5A2.5 2.5 0 0 1 2.5 14V6.5A2.5 2.5 0 0 1 5 4Z M12 16.5v4 M7.5 20.5h9",
+       "desc": "A picture after each action, taken when you pause, with a camera of its own. Click again to stop. Undone actions are left out."
+      },
+      {
+       "text": "Make Video",
+       "orig": "Make Video",
+       "idname": "modpro.timelapse_video",
+       "props": {},
+       "icon": "timelapse_video",
+       "icon_name": "sec_visual",
+       "icon_path": "M5 4H19A2.5 2.5 0 0 1 21.5 6.5V14A2.5 2.5 0 0 1 19 16.5H5A2.5 2.5 0 0 1 2.5 14V6.5A2.5 2.5 0 0 1 5 4Z M12 16.5v4 M7.5 20.5h9",
+       "desc": "An MP4 of this file's timelapse, with tool names and a final turn. It is made in the background."
+      },
+      {
+       "text": "Timelapse Settings",
+       "orig": "Timelapse Settings",
+       "idname": "modpro.timelapse_settings",
+       "props": {},
+       "icon": "timelapse_settings",
+       "icon_name": "sec_visual",
+       "icon_path": "M5 4H19A2.5 2.5 0 0 1 21.5 6.5V14A2.5 2.5 0 0 1 19 16.5H5A2.5 2.5 0 0 1 2.5 14V6.5A2.5 2.5 0 0 1 5 4Z M12 16.5v4 M7.5 20.5h9",
+       "desc": "Turntable or your own view, picture size, how long a picture takes, and deleting the pictures."
       }
      ]
     ],
@@ -18253,6 +18377,18 @@
    "label": "Landscape",
    "desc": "Procedural landscape at the 3D cursor. Live: height, size of the mountains, ridges, island, snow line\u2026"
   },
+  "modpro.timelapse_record": {
+   "label": "Record Timelapse",
+   "desc": "Record a timelapse: one picture after each action, taken when you pause. Your view and your file are not touched"
+  },
+  "modpro.timelapse_settings": {
+   "label": "Timelapse Settings",
+   "desc": "Camera and size of the timelapse, how long a picture takes, and the space the pictures use"
+  },
+  "modpro.timelapse_video": {
+   "label": "Make Video",
+   "desc": "Make an MP4 from the pictures of this file. It runs beside Blender, so you can go on working"
+  },
   "modpro.to_chamfer": {
    "label": "To Chamfer",
    "desc": "Turn the selected fillet or round bevel strip into one flat chamfer face across"
@@ -18816,6 +18952,27 @@
   }
  ],
  "new_tools": [
+  [
+   "visual",
+   "Record Timelapse",
+   "modpro.timelapse_record",
+   "timelapse_record",
+   "A picture after each action"
+  ],
+  [
+   "visual",
+   "Make Video",
+   "modpro.timelapse_video",
+   "timelapse_video",
+   "The pictures become an MP4"
+  ],
+  [
+   "visual",
+   "Timelapse Settings",
+   "modpro.timelapse_settings",
+   "timelapse_settings",
+   "Camera, size and space used"
+  ],
   [
    "cortes",
    "Cuts in Edit",

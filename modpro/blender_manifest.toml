@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "modpro"
-version = "0.96.1"
+version = "0.97.0"
 name = "Mako Mesh"
 tagline = "Hard-surface modeling with procedural parts and editable history"
 maintainer = "Kayque Deleon <kayquedeleonai@gmail.com>"
@@ -16,5 +16,5 @@ tags = ["Modeling", "Mesh", "User Interface"]
 
 [permissions]
 network = "Check for and download Mako Mesh updates (with online access on)"
-files = "Save kits, exports and bug reports"
+files = "Save kits, exports, timelapses and bug reports"
 clipboard = "Copy the bug report"

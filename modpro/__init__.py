@@ -33,6 +33,7 @@ from . import bakefinal  # hard-surface: Bake Final (everything live as one clos
 from . import assets, hinge  # functional parts for the Library, parts that turn
 from . import pivotarray  # hard-surface: Radial Array around a picked object
 from . import plating  # hard-surface: Plating (a skin of panels in one cut)
+from . import timelapse  # Timelapse: a picture after every action, and a video of them
 from . import autodetail  # hard-surface: Tone, Edge Kit, Auto Panels
 from . import surfacegrip  # hard-surface: Surface Grip (knurling as a material)
 from . import blendunion  # hard-surface: Blend Union (fillet where parts meet)
@@ -47,7 +48,7 @@ modules = (icons, crease, props, history, tweak, operators, hs_tools, applymods,
            palette, shortcuts_overlay, tour, favsets, profiles, histpreview,
            quadcage, topoguide,
            autoquads, patterns, bake, uvtools, autosave,
-           hsteps, drawcut, sharpen, chamfer, boolclean, patternfill, cutsteps, cutpass, detailstamp, facegrid, stencillib, ownstencils, assets, hinge, pivotarray, plating, autodetail, surfacegrip, blendunion, bakefinal, scatter,
+           hsteps, drawcut, sharpen, chamfer, boolclean, patternfill, cutsteps, cutpass, detailstamp, facegrid, stencillib, ownstencils, assets, hinge, pivotarray, plating, timelapse, autodetail, surfacegrip, blendunion, bakefinal, scatter,
            fieldquads, qdfill,
            feedback,
            modalkeys, bevelwidth, smartmenu, alignment,

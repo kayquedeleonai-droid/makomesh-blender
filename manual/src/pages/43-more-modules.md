@@ -8,7 +8,7 @@ summary: The Display tab (help, viewport look, studio light, Blender themes), th
 
 ## Display
 
-The **Display** tab (second row of tabs) holds help, the viewport look and the panel's own resets: **Help**, **View**, **Studio light**, **Blender theme** and **Panel**.
+The **Display** tab (second row of tabs) holds help, the viewport look and the panel's own resets: **Help**, **View**, **Timelapse**, **Studio light**, **Blender theme** and **Panel**.
 
 ![The Display tab.](img/panel/tab_visual_all.png "Display, expanded."){.narrow}
 
@@ -24,6 +24,20 @@ The **Display** tab (second row of tabs) holds help, the viewport look and the p
 
 :::tool modpro.smart_menu key="Shift+Q"
 Press [[Shift+Q]] over the 3D view (or click **Smart Menu**): the first items follow what's selected — the likely next tool for a face, an edge loop or a part — and the rest of the menu stays in the same place every time, so your hand learns it.
+:::
+
+:::tool modpro.timelapse_record
+Records how a part is made. While it is on, Mako takes one picture after each action, when you pause for a moment: it does not film the screen, and your view and your file are not touched. A red **REC** in the corner counts the pictures. Click again to stop. Record again in the same file later and it goes on where it was.
+
+What you undo leaves the video too. In the Rendered view it waits, so that your render is not interrupted.
+:::
+
+:::tool modpro.timelapse_video
+Makes an MP4 next to your .blend (or in your home folder while the file is not saved). Choose how many pictures per second, whether the **tool names** are written in the corner, and whether it ends with the finished part turning **once around**. It is made in the background, and the corner of the view says how far it is.
+:::
+
+:::tool modpro.timelapse_settings
+**Turntable** is a camera of its own that turns slowly around the part and always shows all of it; **My View** takes the pictures from where you look. **Size** is 720p or 1080p. Here you also see how long a picture takes on your computer and how much space the pictures use, and you can delete them once the video is done.
 :::
 
 :::tool modpro.mako_theme theme=MONO title="Blender Theme"

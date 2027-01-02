@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.97.0
+
+- **Timelapse** (new, Display tab): **Record Timelapse** takes a picture after each action, when you pause, with a camera of its own that turns slowly around the part. Your view and your file are not touched, and what you undo leaves the video.
+- **Make Video** turns the pictures into an MP4 in the background, with the name of each tool and a final turn of the finished part.
+- **Timelapse Settings:** turntable or your own view, 720p or 1080p, how long a picture takes on your computer, and deleting the pictures.
+
 ## 0.96.1
 
 - **Every tool shows what it does.** Hold the mouse over a button: 82 buttons that only had text now have an animation too, among them Plating, Face Grid, Radial Array, Hinge, Stencils, the functional parts, the exports and the themes. Panel Line, Curve to Panel, Boolean Cleanup and Clean Bevel have new ones that are easier to read.
