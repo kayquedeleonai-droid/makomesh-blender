@@ -46,7 +46,7 @@ FIELDS = {
     'INSET': [("thickness", "Thickness"), ("depth", "Depth"), ("inset_individual", "Individual"),
               ("outset", "Outset"), ("inset_round", "Round Corners"), ("inset_keep", "Keep Shape")],
     'BEVEL': [("width", "Size"), ("segments", "Segments"), ("profile", "Profile"), ("vertices", "Vertices Only"),
-              ("bev_corner", "Corner"), ("bev_wide", "Wide Edges"), ("bev_axis", "Wide Along")],
+              ("bev_corner", "Corner"), ("bev_wide", "Wide Edges"), ("bev_axis", "Wide Along"), ("bev_limit", "Limit")],
     'PANEL_LINE': [("pl_width", "Width"), ("pl_depth", "Depth")],
     'CIRCLE': [("influence", "Influence"), ("circle_cuts", "Extra Divisions"), ("uniform", "Even Spacing")],
     'HOLE': [("hole_margin", "Margin"), ("hole_segments", "Sides"), ("hole_thickness", "Rim"),
@@ -64,7 +64,7 @@ FIELDS = {
     'FILL': [],
     'DISSOLVE': [("dissolve_angle", "Angle")],
     'QUADS': [],
-    'MARK': [("mark_kind", "Type"), ("mark_value", "Strength"), ("mark_clear", "Clear")],
+    'MARK': [("mark_kind", "Type"), ("mark_value", "Strength"), ("mark_soft", "Softness"), ("mark_clear", "Clear")],
     'SYMMETRIZE': [("sym_axis", "Axis"), ("sym_positive", "From + to −")],
     'CLEANUP': [("clean_dist", "Distance")],
     'MOVE': [("influence", "Influence")],
@@ -284,6 +284,133 @@ def inset(bm, p):
     return True
 
 
+def _has_hole(faces):
+    """More than one outline around a region of faces."""
+    links = {}
+    for e in {e for f in faces for e in f.edges}:
+        if sum(f in faces for f in e.link_faces) == 1:
+            for v in e.verts:
+                links.setdefault(v, []).append(e.other_vert(v))
+    seen, loops = set(), 0
+    for v in links:
+        if v in seen:
+            continue
+        loops += 1
+        todo = [v]
+        while todo:
+            w = todo.pop()
+            if w not in seen:
+                seen.add(w)
+                todo += links[w]
+    return loops > 1
+
+
+def _make_way(bm):
+    """Loops that cross a flat face shape nothing, but a bevel stops where they begin. The flat faces beside the edges lose
+    them, as few as it takes. Returns the edges that are left of the ones to bevel."""
+    mark = bm.edges.layers.int.get("mk_way") or bm.edges.layers.int.new("mk_way")       # a new layer: the edges are read again
+    edges = sel_edges(bm)
+    for e in bm.edges:
+        e[mark] = 0
+    for e in edges:
+        e[mark] = 1
+    flat, seen, regions = radians(0.3), set(), []
+    for start in [f for e in edges for f in e.link_faces]:            # the flat regions the edges lie on
+        if start in seen:
+            continue
+        seen.add(start)
+        region, todo = [start], [start]
+        while todo:
+            f = todo.pop()
+            for e in f.edges:
+                if e[mark] or len(e.link_faces) != 2 or not e.smooth or e.seam:
+                    continue
+                g = next(x for x in e.link_faces if x is not f) if e.link_faces[0] is not e.link_faces[1] else f
+                if g not in seen and g.material_index == start.material_index and g.normal.angle(start.normal, 9.0) < flat:
+                    seen.add(g)
+                    region.append(g)
+                    todo.append(g)
+        if len(region) > 1:
+            regions.append((region, start.normal.copy()))
+    for region, n in regions:
+        inside = set(region)
+        hole = _has_hole(inside)
+        if not hole:
+            made = bmesh.ops.dissolve_faces(bm, faces=region, use_verts=False)["region"]
+        else:                                           # a face cannot have a hole: as few edges as it takes stay
+            inner = [e for e in {e for f in region for e in f.edges} if all(f in inside for f in e.link_faces)]
+            made = bmesh.ops.dissolve_limit(bm, angle_limit=flat, use_dissolve_boundaries=False, verts=[], edges=inner, delimit=set())["region"]
+        for f in made:
+            if isinstance(f, bmesh.types.BMFace) and f.is_valid:
+                f.normal_update()
+                if f.normal.dot(n) < 0:
+                    f.normal_flip()
+    for v in {v for e in bm.edges if e[mark] for v in e.verts}:      # points that are left in the middle of a straight edge
+        if v.is_valid and len(v.link_edges) == 2 and all(e[mark] for e in v.link_edges):
+            a, b = (e.other_vert(v).co - v.co for e in v.link_edges)
+            if a.length > 1e-9 and b.length > 1e-9 and a.angle(-b) < flat:
+                one = v.link_edges[0]
+                far = one.other_vert(v)
+                other = next(e for e in v.link_edges if e is not one).other_vert(v)
+                bmesh.utils.vert_collapse_edge(v, one)
+                joined = bm.edges.get((far, other)) if far.is_valid and other.is_valid else None
+                if joined is not None:
+                    joined[mark] = 1
+    for f in bm.faces:
+        f.select = False
+    for e in bm.edges:
+        e.select_set(bool(e[mark]))
+    bm.edges.layers.int.remove(mark)
+    return sel_edges(bm)
+
+
+def _reach(lines, faces):
+    """How far the new faces go from the edges they were made from: the width the bevel really has."""
+    best = 0.0
+    for v in {v for f in faces for v in f.verts}:
+        near = 1e18
+        for a, d, n in lines:
+            t = max(0.0, min(1.0, (v.co - a).dot(d) / n))
+            near = min(near, (v.co - a - d * t).length_squared)
+        best = max(best, near)
+    return best ** 0.5
+
+
+def _bevel_free(bm, p, run):
+    """run(edges, clamp) -> faces. Bevels the selected edges as wide as asked; the loops of flat faces make way when they are
+    in it. What holds it then is the shape itself, and the step knows how far it got."""
+    edges = sel_edges(bm)
+    how = getattr(p, "bev_limit", 'LOOPS')
+    if not edges or how == 'LOOPS' or len(edges) > 1500:
+        return None
+    lines = lambda es: [(e.verts[0].co.copy(), e.verts[1].co - e.verts[0].co, max((e.verts[1].co - e.verts[0].co).length_squared, 1e-18)) for e in es]
+    if how == 'NONE':
+        p.bev_held = 0.0
+        return run(edges, False)
+    L = lines(edges)
+    trial = bm.copy()
+    made = _bevel_raw(trial, sel_edges(trial), p.width, 1, 0.5, True)
+    got = _reach(L, made) if made else 0.0
+    trial.free()
+    if got < p.width * 0.985:
+        edges = _make_way(bm)
+        L = lines(edges)
+        faces = run(edges, True)
+        got = _reach(L, [f for f in faces if f.is_valid]) if faces else 0.0
+    else:
+        faces = run(edges, True)
+    p.bev_held = got if 0.0 < got < p.width * 0.985 else 0.0
+    return faces
+
+
+def _bevel_raw(bm, edges, width, segments, profile, clamp, cut=False):
+    return bmesh.ops.bevel(bm, geom=list(dict.fromkeys(v for e in edges for v in e.verts)) + edges, offset=width, offset_type='OFFSET',
+                           profile_type='SUPERELLIPSE', segments=segments, profile=profile, affect='EDGES', clamp_overlap=clamp,
+                           material=-1, loop_slide=True, mark_seam=False, mark_sharp=False, harden_normals=False,
+                           face_strength_mode='NONE', miter_outer='SHARP', miter_inner='SHARP', spread=0.1,
+                           vmesh_method='CUTOFF' if cut else 'ADJ')['faces']
+
+
 def _bevel(bm, offset, segments, profile, vertices):
     if vertices:
         geom = sel_verts(bm)
@@ -341,7 +468,9 @@ def bevel(bm, p):
     faces = None
     if not p.vertices and how == 'RUN':
         faces = bevel_run_through(bm, p.width, p.segments, p.profile, p.bev_wide, p.bev_axis)
-    elif not p.vertices and how == 'CUT':
+    elif not p.vertices:
+        faces = _bevel_free(bm, p, lambda es, clamp: _bevel_raw(bm, es, p.width, p.segments, p.profile, clamp, how == 'CUT'))
+    if faces is None and not p.vertices and how == 'CUT':
         faces = _bevel_ops(bm, sel_edges(bm), p.width, p.segments, p.profile, True) if sel_edges(bm) else []
     if faces is None:
         faces = _bevel(bm, p.width, p.segments, p.profile, p.vertices)
@@ -913,13 +1042,20 @@ def quads(bm, p):
 LAYERS = {'CREASE': 'crease_edge', 'BEVEL_WEIGHT': 'bevel_weight_edge'}
 
 
+SOFT = "mako_crease_soft"            # crease.SOFT_ATTR
+
+
 def ensure_layers(bm, p):
     """Create the layers BEFORE reading the selection (creating a layer invalidates references)."""
+    made = False
     if p is not None and getattr(p, "op", "") == 'MARK' and p.mark_kind in LAYERS:
         if bm.edges.layers.float.get(LAYERS[p.mark_kind]) is None:
             bm.edges.layers.float.new(LAYERS[p.mark_kind])
-            return True
-    return False
+            made = True
+        if p.mark_kind == 'CREASE' and p.mark_soft > 0 and not p.mark_clear and bm.edges.layers.float.get(SOFT) is None:
+            bm.edges.layers.float.new(SOFT)
+            made = True
+    return made
 
 
 def mark(bm, p):
@@ -937,6 +1073,10 @@ def mark(bm, p):
         lay = bm.edges.layers.float.get(LAYERS[k])
         for e in edges:
             e[lay] = 0.0 if p.mark_clear else p.mark_value
+        soft = bm.edges.layers.float.get(SOFT) if k == 'CREASE' else None
+        if soft is not None:
+            for e in edges:
+                e[soft] = 0.0 if p.mark_clear else p.mark_soft
     return True
 
 

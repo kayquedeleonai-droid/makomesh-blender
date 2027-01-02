@@ -607,7 +607,7 @@ class MODPRO_OT_bevel(ModProEditOp, bpy.types.Operator):
             return {'CANCELLED'}
         from . import tweak
         st = tweak.start(context, 'BEVEL', width=self.width, segments=self.segments, profile=self.profile,
-                    vertices=self.vertices)
+                    vertices=self.vertices, bev_limit='SHAPE')
         if st is None:
             self.report({'WARNING'}, "The current selection doesn't work for this action")
             return {'CANCELLED'}

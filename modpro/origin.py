@@ -287,6 +287,19 @@ def _apply_scale(obj):
             for c in u.children:
                 c.matrix_parent_inverse = m @ c.matrix_parent_inverse
         return None
+    if obj.type == 'MESH' and len(obj.modpro_hist.steps):       # the History stays: the scale is its next step
+        from . import history
+        history.record_manual(obj)
+        m = Matrix.Diagonal(sc).to_4x4()
+        _transform_data(obj, m)
+        if m.determinant() < 0:
+            obj.data.flip_normals()
+        loc, rot, _ = obj.matrix_world.decompose()
+        obj.matrix_world = Matrix.Translation(loc) @ rot.to_matrix().to_4x4()
+        for c in obj.children:
+            c.matrix_parent_inverse = m @ c.matrix_parent_inverse
+        history.record_manual(obj)
+        return None
     _bake_if_history(obj)
     s = obj.modpro
     uniform = abs(sc.x - sc.y) < 1e-6 and abs(sc.y - sc.z) < 1e-6

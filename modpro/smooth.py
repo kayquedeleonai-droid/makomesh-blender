@@ -36,7 +36,7 @@ def smooth_mod(o, create=False):
             pass
         # keep it before Weighted Normal / Triangulate, after mirror, bevel, booleans...
         idx = len(o.modifiers) - 1
-        target = next((i for i, x in enumerate(o.modifiers) if x.type in LAST_TYPES and x != m), None)
+        target = next((i for i, x in enumerate(o.modifiers) if x.type in LAST_TYPES and x != m and x.name != "Crease Hold"), None)
         if target is not None and target < idx:
             o.modifiers.move(idx, target)
     return m

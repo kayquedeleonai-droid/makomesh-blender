@@ -111,6 +111,7 @@ A **recipe** is a list of steps with a name, kept outside your .blend files (bes
 You can still model by hand between steps. Mako records it:
 
 - Moving vertices becomes **Manual edit (position)**.
+- Applying location, rotation or scale becomes its own step, such as **Apply Scale**. The steps before it stay editable.
 - Seams, sharp edges, creases, bevel weights and smooth shading become **Manual edit (marks)**.
 - A topology change made with Blender's tools (delete, knife, loop cut…) becomes a new base: the steps before it are **locked**. A lock and a divider show it, and a chip offers **Unlock**. Steps can't be moved across a lock.
 

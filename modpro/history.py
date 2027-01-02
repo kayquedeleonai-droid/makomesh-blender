@@ -28,7 +28,7 @@ import bmesh
 import bpy
 from bpy.props import (BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty,
                        PointerProperty, StringProperty, FloatVectorProperty)
-from mathutils import Vector, kdtree
+from mathutils import Matrix, Vector, kdtree
 
 from . import geomops as G
 from . import stepkinds as _SK   # new step kinds (Variable Bevel, Clean + Bevel, Edge Flow): fills geomops
@@ -80,6 +80,11 @@ STEP_FIELDS = {
         ('CUT', "Cut Corner", "The corner is cut flat where the rounds meet")]),
     "bev_wide": FloatProperty(name="Wide Edges", default=4.0, min=1.0, max=30.0, soft_max=12.0, update=_step_upd,
                               description="Run Through: how many times wider the round of the main edges is"),
+    "bev_limit": EnumProperty(name="Limit", default='LOOPS', update=_step_upd, items=[
+        ('SHAPE', "Shape", "Loops that cross a flat face make way, so only the shape itself holds the bevel"),
+        ('LOOPS', "Loops", "Every loop stays, and the bevel stops where the first one is"),
+        ('NONE', "None", "Nothing holds it. Around edges shorter than the bevel, faces can go over each other")]),
+    "bev_held": FloatProperty(name="Held At", default=0.0, options={'HIDDEN'}),
     "bev_axis": EnumProperty(name="Wide Along", default='Z', update=_step_upd, items=[('X', "X", ""), ('Y', "Y", ""), ('Z', "Z", "")],
                              description="Run Through: the main edges are the ones along this axis"),
     "pl_width": _dist("Width", 0.03, 1e-4, 0.1),
@@ -146,6 +151,9 @@ STEP_FIELDS = {
         ('BEVEL_WEIGHT', "Bevel Weight", "")]),
     "mark_value": FloatProperty(name="Strength", default=1.0, min=0.0, max=1.0, subtype='FACTOR',
                                 update=_step_upd),
+    "mark_soft": FloatProperty(name="Softness", default=0.0, min=0.0, soft_max=1.0, subtype='DISTANCE', precision=4, update=_step_upd,
+                               description="Crease: round the held edge to this radius. Live, no edges added to your "
+                                           "mesh. 0 = as hard as the crease"),
     "mark_clear": BoolProperty(name="Clear", default=False, update=_step_upd),
     "sym_axis": EnumProperty(name="Axis", default='X', update=_step_upd,
                              items=[('X', "X", ""), ('Y', "Y", ""), ('Z', "Z", "")]),
@@ -1122,6 +1130,11 @@ MARK_LAYERS = ("crease_edge", "bevel_weight_edge")
 def _apply_moves(bm, data, influence):
     moves = data.get("m", [])
     ok = True
+    if data.get("x"):
+        m = Matrix([data["x"][k:k + 4] for k in range(0, 16, 4)])
+        bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
+        if m.to_3x3().determinant() < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
     if moves:
         ok = _apply_positions(bm, moves, influence)
     if data.get("k") or data.get("s") or data.get("p"):
@@ -1239,6 +1252,8 @@ def write_bm(obj, bm):
     if len(obj.modpro_creases.sets):
         from . import crease
         crease.reapply_bm(obj, bm)      # crease sets come back on every rebuilt mesh
+    from . import crease as _cr
+    soft = _cr.hold(bm)                 # Softness of creases: what the live rounding reads
     me = obj.data
     if obj.mode == 'EDIT':
         bm.select_flush(True)           # as Edit Mode shows it (the result saved next has the same selection)
@@ -1252,6 +1267,7 @@ def write_bm(obj, bm):
     else:
         bm.to_mesh(me)
         me.update()
+    _cr.refresh_soft(obj, soft)
 
 
 def current_bm(obj):
@@ -1486,6 +1502,45 @@ def _new_step(h, op, name=None):
     return st
 
 
+def _as_one(a, b):
+    """(name, matrix) when one location, rotation or scale takes the points of a to those of b. None when points moved on
+    their own. Earlier steps can then change freely: the matrix does not care how many points there are."""
+    import numpy as np
+    n = len(a.verts)
+    if n < 4:
+        return None
+    A = np.array([v.co for v in a.verts], dtype=np.float64)
+    B = np.array([v.co for v in b.verts], dtype=np.float64)
+    ca, cb = A.mean(0), B.mean(0)
+    X, Y = A - ca, B - cb
+    size = max(float(np.abs(X).max()), 1e-9)
+    _u, s, vt = np.linalg.svd(X, full_matrices=False)
+    rank = int((s > s[0] * 1e-5).sum())
+    if rank < 2:
+        return None
+    R = np.linalg.lstsq(X, Y, rcond=1e-6)[0].T
+    if rank == 2:                                       # a flat part: its normal follows, scaled like the rest
+        k = vt[2]
+        p, q = R @ vt[0], R @ vt[1]
+        up = np.cross(p, q)
+        ln = np.linalg.norm(up)
+        if ln < 1e-12:
+            return None
+        R = R + np.outer(up / ln * np.sqrt(ln) * np.sign(np.dot(np.cross(vt[0], vt[1]), k)), k)
+    if float(np.abs(X @ R.T - Y).max()) > max(size, float(np.abs(Y).max())) * 2e-5:
+        return None
+    G_ = R.T @ R
+    if np.abs(G_ - np.diag(np.diag(G_))).max() > np.abs(G_).max() * 1e-4:
+        return None                                     # a shear is no location, rotation or scale
+    t = cb - R @ ca
+    R[np.abs(R) < 1e-7] = 0.0
+    one = np.abs(np.diag(G_) - 1).max() < 1e-4
+    plain = np.abs(R - np.diag(np.diag(R))).max() < 1e-5
+    kind = ("Location" if plain and one and np.diag(R).min() > 0 else "Rotation" if one and np.linalg.det(R) > 0 else "Scale" if plain else "Transform")
+    m = Matrix([[*map(float, R[i]), float(t[i])] for i in range(3)] + [[0.0, 0.0, 0.0, 1.0]])
+    return f"Apply {kind}", m
+
+
 def record_manual(obj):
     """If the mesh was edited outside Mako, store that as a step."""
     global _guard
@@ -1537,8 +1592,15 @@ def record_manual(obj):
         if same and not (moves or erecs or frecs or paint):
             h.result_sig = sig          # nothing really changed (an older signature, float noise): no empty step
         elif same:
-            st = _new_step(h, 'MOVE', None if moves else "Manual edit (marks)")
-            d = {"m": moves}
+            whole = _as_one(expected, cur) if len(moves) > len(expected.verts) * 0.6 else None
+            if whole is not None:                       # location, rotation or scale applied: the part moved as one
+                name, m = whole
+                moves = []
+                st = _new_step(h, 'MOVE', name)
+                d = {"m": [], "x": [x for row in m for x in row]}
+            else:
+                st = _new_step(h, 'MOVE', None if moves else "Manual edit (marks)")
+                d = {"m": moves}
             if erecs:
                 d["k"] = erecs
             if frecs:
@@ -1817,7 +1879,7 @@ def step_summary(st, limit=4):
             d = _unpack(st.data) or {}
         except Exception:
             d = {}
-        bits = []
+        bits = ["The whole part"] if d.get("x") else []
         if d.get("m"):
             bits.append(f"{len(d['m'])} point{'s' if len(d['m']) != 1 else ''} moved")
         if d.get("k"):

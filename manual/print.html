@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-theme="light" class="print">
-<head><meta charset="utf-8"><title>Mako Mesh 0.97.0 · User Manual</title>
+<head><meta charset="utf-8"><title>Mako Mesh 0.98.0 · User Manual</title>
 <link rel="stylesheet" href="assets/manual.css">
 <style>
 html.print .cover{background:#0a0d13;color:#e8eef6;-webkit-print-color-adjust:exact;print-color-adjust:exact;
@@ -21,7 +21,7 @@ html.print .cover .cv-sign{color:#4fb3ff;font-size:13pt;font-weight:600;letter-s
   <div class="cv-rule"></div>
   <h1>User Manual</h1>
   <p class="cv-tag">Model faster. Edit anything.</p>
-  <p class="cv-meta">Version 0.97.0 · Blender 4.5.0+ · tested on Blender 5.3.1 · January 2027</p>
+  <p class="cv-meta">Version 0.98.0 · Blender 4.5.0+ · tested on Blender 5.3.1 · January 2027</p>
   <div class="cv-sign">Modeling faster.</div>
 </section>
 <section class="ptoc"><h2>Contents</h2><ol><li><a href="#p-index">Mako Mesh Manual</a></li><li><a href="#p-getting-started">Getting Started</a></li><li><a href="#p-create">Create</a></li><li><a href="#p-curves-deform">Curves &amp; Deform</a></li><li><a href="#p-cuts">Cuts</a></li><li><a href="#p-finish">Hard S: details &amp; bevels</a></li><li><a href="#p-smart-inset">Smart Inset</a></li><li><a href="#p-edit-mode">Edit Mode Tools</a></li><li><a href="#p-history">History</a></li><li><a href="#p-scatter">Scatter</a></li><li><a href="#p-retopo">Retopo</a></li><li><a href="#p-measure-pivot">Measure, Pivot &amp; Align</a></li><li><a href="#p-export-qc">Export &amp; Studio QC</a></li><li><a href="#p-bake-uv">Bake &amp; UV</a></li><li><a href="#p-workflow">Palette, Shortcuts, Profiles &amp; Favorites</a></li><li><a href="#p-preferences">Preferences</a></li><li><a href="#p-keymaps">Keymaps</a></li><li><a href="#p-more-modules">Display, Library &amp; Extra Modules</a></li><li><a href="#p-troubleshooting">Troubleshooting &amp; FAQ</a></li><li><a href="#p-changelog">Changelog</a></li><li><a href="#p-license">License &amp; Credits</a></li></ol></section>
@@ -1411,10 +1411,16 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <p><strong>SubD Cage</strong>, <strong>Cage + Smooth</strong> and <strong>SubD Smooth</strong> in the SubD family switch the preview of the selected parts: the real (low) mesh, the smooth surface with the cage on top, or only the smooth surface. The keys are <span class="kc"><kbd>Alt</kbd><kbd>1</kbd></span> <span class="kc"><kbd>Alt</kbd><kbd>2</kbd></span> <span class="kc"><kbd>Alt</kbd><kbd>3</kbd></span> (or <span class="kc"><kbd>1</kbd></span> <span class="kc"><kbd>2</kbd></span> <span class="kc"><kbd>3</kbd></span> with <strong>Smooth Preview keys</strong> set to <em>1 / 2 / 3</em>), and <span class="kc"><kbd>Page Up</kbd></span> / <span class="kc"><kbd>Page Down</kbd></span> change the level. The preview is a <em>Smooth Preview</em> Subdivision modifier shown in the viewport only — apply it to keep it in renders and exports.</p>
 </section>
 
+<section class="tool" id="tool-mark_edges-crease" style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18c4.5 0 7-2.5 9.5-11 2.5 8.5 5 11 9.5 11 M9.5 21h5"/></svg></span><div class="tt"><h3 id="crease-softness"><a class="anchor" href="#crease-softness" aria-hidden="true">#</a>Crease Softness</h3><p class="where">Edit tab · Edit Mode</p></div></header>
+<p class="what">Crease the selected edges: Subdivision keeps them sharp. Softness in the balloon rounds them, live</p>
+<p><strong>Mark Crease</strong> keeps the selected edges hard under a Subdivision. Raise <strong>Softness</strong> in its balloon and they become a clean round with that radius instead. The round is live (<em>Crease Softness</em> and <em>Crease Hold</em> in the modifier list): your mesh keeps its few edges, the flat faces beside it stay flat, and it shows with or without a Subdivision. Set it back to 0 for the hard crease.</p>
+</section>
+
 <section class="tool" id="tool-crease_set_new-selected" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.crease_set_new">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.31 11.22C5.1 11.22 6.65 9.67 8.2 4.4C9.75 9.67 11.3 11.22 14.09 11.22 M18.5 15v6.5 M15.25 18.25h6.5"/></svg></span><div class="tt"><h3 id="crease-sets"><a class="anchor" href="#crease-sets" aria-hidden="true">#</a>Crease Sets</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">New crease set from the selected edges (or from every hard edge of the part)</p>
-<p>Named sets of creased edges, saved in the part: <strong>Crease Set</strong> from the selected edges, <strong>Crease Hard</strong> from every hard edge of the part; <strong>Delete Set</strong> removes the active one. In Edit Mode more buttons add to, take from, select and refind a set. A lighter alternative to support loops when your renderer reads creases.</p>
+<p>Named sets of creased edges, saved in the part: <strong>Crease Set</strong> from the selected edges, <strong>Crease Hard</strong> from every hard edge of the part; <strong>Delete Set</strong> removes the active one. In Edit Mode more buttons add to, take from, select and refind a set. Each set has its own strength and <strong>Softness</strong>. A lighter alternative to support loops when your renderer reads creases.</p>
 </section>
 <h2 id="shading-modifiers-and-weld"><a class="anchor" href="#shading-modifiers-and-weld" aria-hidden="true">#</a>Shading, modifiers and weld</h2>
 <div class="tgrid">
@@ -1732,6 +1738,7 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V11.5L11.5 3.5h9v17Z M3.5 7V3.5H7"/></svg></span><div class="tt"><h3 id="bevel"><a class="anchor" href="#bevel" aria-hidden="true">#</a>Bevel</h3><p class="where">Edit tab · Edit Mode</p></div><span class=tkeys><span class="kc"><kbd>Ctrl</kbd><kbd>B</kbd></span></span></header>
 <p class="what">Bevel the selected edges (or vertices). Editable step</p>
 <p>Where beveled edges meet, <strong>Corner</strong> in the step's balloon picks the look: <strong>Even</strong> (the same round everywhere), <strong>Run Through</strong> (the edges along one axis get a wide round and the others follow; <strong>Wide Edges</strong> and <strong>Wide Along</strong> set it) or <strong>Cut Corner</strong> (cut flat).</p>
+<p><strong>Limit</strong> decides when the bevel stops growing: <strong>Shape</strong> (default) ignores loops that only cross a flat face and stops at the shortest real edge, <strong>Loops</strong> stops at every edge, <strong>None</strong> never stops, so faces can overlap. When something holds it, the balloon shows the size it got (<em>held at</em>): leave the tiny edges out of the selection to let the rest grow.</p>
 </section>
 <h2 id="cut-and-loop"><a class="anchor" href="#cut-and-loop" aria-hidden="true">#</a>Cut and loop</h2>
 <section class="tool" id="tool-multicut" style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.multicut">
@@ -1916,7 +1923,7 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <h4 class="tg-h">Edges</h4>
 <ul class="tg">
 <li style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18.5 L12 5 L21 18.5 M9.2 9.3a3.4 3.4 0 0 0 5.6 0 M7 21.5h10"/></svg></span><div><b>Mark Sharp</b><span>Mark the selected edges sharp (shading splits there)</span></div></li>
-<li style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18c4.5 0 7-2.5 9.5-11 2.5 8.5 5 11 9.5 11 M9.5 21h5"/></svg></span><div><b>Mark Crease</b><span>Crease the selected edges: Subdivision keeps them sharp</span></div></li>
+<li style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18c4.5 0 7-2.5 9.5-11 2.5 8.5 5 11 9.5 11 M9.5 21h5"/></svg></span><div><b>Mark Crease</b><span>Crease the selected edges: Subdivision keeps them sharp. Softness in the balloon rounds them, live</span></div></li>
 <li style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21L21 3 M6.02 15.02 L8.98 17.98 M10.52 10.52 L13.48 13.48 M15.02 6.02 L17.98 8.98"/></svg></span><div><b>Mark Seam</b><span>Mark the selected edges as UV seams: where the UVs split when you unwrap</span></div></li>
 <li style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18.5 L12 5 L21 18.5 M9.2 9.3a3.4 3.4 0 0 0 5.6 0 M7 21.5h10 M4.5 20.5L20.5 4.5"/></svg></span><div><b>Clear Sharp</b><span>Clear sharp from the selected edges</span></div></li>
 <li style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18c4.5 0 7-2.5 9.5-11 2.5 8.5 5 11 9.5 11 M9.5 21h5 M4.5 20.5L20.5 4.5"/></svg></span><div><b>Clear Crease</b><span>Clear crease from the selected edges</span></div></li>
@@ -2099,6 +2106,7 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <p>You can still model by hand between steps. Mako records it:</p>
 <ul>
 <li>Moving vertices becomes <strong>Manual edit (position)</strong>.</li>
+<li>Applying location, rotation or scale becomes its own step, such as <strong>Apply Scale</strong>. The steps before it stay editable.</li>
 <li>Seams, sharp edges, creases, bevel weights and smooth shading become <strong>Manual edit (marks)</strong>.</li>
 <li>A topology change made with Blender's tools (delete, knife, loop cut…) becomes a new base: the steps before it are <strong>locked</strong>. A lock and a divider show it, and a chip offers <strong>Unlock</strong>. Steps can't be moved across a lock.</li>
 </ul>
@@ -3607,7 +3615,12 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 </section>
 
 <aside class="co co-note"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 11v5.5 M12 7.6v.1"/></svg><b>Where is it?</b></div><p><strong>Contact Us</strong> is in <em>Display › Help</em>, <strong>Send Feedback</strong> in the About card (click the <strong>MAKO Mesh</strong> wordmark), and both in the command palette (“feedback”).</p></aside></article>
-<article class="pp" id="p-changelog"><h1 class="ph">Changelog</h1><section class="rel" id="v0-97-0"><h2 id="0-97-0"><a class="anchor" href="#0-97-0" aria-hidden="true">#</a><span class="ver">0.97.0</span></h2><ul>
+<article class="pp" id="p-changelog"><h1 class="ph">Changelog</h1><section class="rel" id="v0-98-0"><h2 id="0-98-0"><a class="anchor" href="#0-98-0" aria-hidden="true">#</a><span class="ver">0.98.0</span></h2><ul>
+<li><strong>Mark Crease</strong> has a <strong>Softness</strong>: the edge it holds becomes a clean round with the radius you set, live, and your mesh gets no extra edges. The flat faces beside it stay flat under a Subdivision. Crease Sets have it too.</li>
+<li>Fixed: <strong>Bevel</strong> stopped growing at loops that only cross a flat face. They make way now. When a short edge does hold it back, the balloon shows the size it got, and <strong>Limit</strong> lets you choose.</li>
+<li>Fixed: <strong>applying location, rotation or scale</strong> is its own History step (Apply Scale, for example). Changing an earlier step after it no longer deforms the part, and Mako's Apply Scale keeps the History.</li>
+</ul></section>
+<section class="rel" id="v0-97-0"><h2 id="0-97-0"><a class="anchor" href="#0-97-0" aria-hidden="true">#</a><span class="ver">0.97.0</span></h2><ul>
 <li><strong>Timelapse</strong> (new, Display tab): <strong>Record Timelapse</strong> takes a picture after each action, when you pause, with a camera of its own that turns slowly around the part. Your view and your file are not touched, and what you undo leaves the video.</li>
 <li><strong>Make Video</strong> turns the pictures into an MP4 in the background, with the name of each tool and a final turn of the finished part.</li>
 <li><strong>Timelapse Settings:</strong> turntable or your own view, 720p or 1080p, how long a picture takes on your computer, and deleting the pictures.</li>

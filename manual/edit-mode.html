@@ -21,7 +21,7 @@
     <span class="hint"><kbd>/</kbd></span>
     <div id="results" class="results" role="listbox" hidden></div>
   </div>
-  <span class="ver">v0.97.0</span>
+  <span class="ver">v0.98.0</span>
   <button class="theme" id="theme" aria-label="Switch light / dark theme" title="Light / dark">
     <svg class="sun" viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -65,7 +65,7 @@
 </nav>
 <main id="main">
   <div class="hero">
-    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 11a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0 M10.1 9.3 L4.5 5.5 M13.9 9.3 L19.5 5.5 M12 13.6 L12 20.5 M3.3 5.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M18.3 5.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M10.8 20.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0"/></svg><span>Mako Mesh 0.97.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
+    <p class="crumb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 11a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0 M10.1 9.3 L4.5 5.5 M13.9 9.3 L19.5 5.5 M12 13.6 L12 20.5 M3.3 5.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M18.3 5.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M10.8 20.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0"/></svg><span>Mako Mesh 0.98.0 · Blender 4.5.0+ · tested on 5.3.1</span></p>
     <h1>Edit Mode Tools</h1>
     <p class="lede">Extrude, inset and bevel as History steps, plus the fast mesh tools — Multi-Cut, Quick Loops, Bridge, Target Weld, Soft Select, Auto Symmetry and more.</p>
   </div>
@@ -136,6 +136,7 @@
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5V11.5L11.5 3.5h9v17Z M3.5 7V3.5H7"/></svg></span><div class="tt"><h3 id="bevel"><a class="anchor" href="#bevel" aria-hidden="true">#</a>Bevel</h3><p class="where">Edit tab · Edit Mode</p></div><span class=tkeys><span class="kc"><kbd>Ctrl</kbd><kbd>B</kbd></span></span></header>
 <p class="what">Bevel the selected edges (or vertices). Editable step</p>
 <p>Where beveled edges meet, <strong>Corner</strong> in the step's balloon picks the look: <strong>Even</strong> (the same round everywhere), <strong>Run Through</strong> (the edges along one axis get a wide round and the others follow; <strong>Wide Edges</strong> and <strong>Wide Along</strong> set it) or <strong>Cut Corner</strong> (cut flat).</p>
+<p><strong>Limit</strong> decides when the bevel stops growing: <strong>Shape</strong> (default) ignores loops that only cross a flat face and stops at the shortest real edge, <strong>Loops</strong> stops at every edge, <strong>None</strong> never stops, so faces can overlap. When something holds it, the balloon shows the size it got (<em>held at</em>): leave the tiny edges out of the selection to let the rest grow.</p>
 </section>
 <h2 id="cut-and-loop"><a class="anchor" href="#cut-and-loop" aria-hidden="true">#</a>Cut and loop</h2>
 <section class="tool" id="tool-multicut" style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.multicut">
@@ -320,7 +321,7 @@
 <h4 class="tg-h">Edges</h4>
 <ul class="tg">
 <li style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18.5 L12 5 L21 18.5 M9.2 9.3a3.4 3.4 0 0 0 5.6 0 M7 21.5h10"/></svg></span><div><b>Mark Sharp</b><span>Mark the selected edges sharp (shading splits there)</span></div></li>
-<li style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18c4.5 0 7-2.5 9.5-11 2.5 8.5 5 11 9.5 11 M9.5 21h5"/></svg></span><div><b>Mark Crease</b><span>Crease the selected edges: Subdivision keeps them sharp</span></div></li>
+<li style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18c4.5 0 7-2.5 9.5-11 2.5 8.5 5 11 9.5 11 M9.5 21h5"/></svg></span><div><b>Mark Crease</b><span>Crease the selected edges: Subdivision keeps them sharp. Softness in the balloon rounds them, live</span></div></li>
 <li style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21L21 3 M6.02 15.02 L8.98 17.98 M10.52 10.52 L13.48 13.48 M15.02 6.02 L17.98 8.98"/></svg></span><div><b>Mark Seam</b><span>Mark the selected edges as UV seams: where the UVs split when you unwrap</span></div></li>
 <li style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18.5 L12 5 L21 18.5 M9.2 9.3a3.4 3.4 0 0 0 5.6 0 M7 21.5h10 M4.5 20.5L20.5 4.5"/></svg></span><div><b>Clear Sharp</b><span>Clear sharp from the selected edges</span></div></li>
 <li style="--cat:#ffc120;--cat-l:#c28c00" data-op="modpro.mark_edges"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18c4.5 0 7-2.5 9.5-11 2.5 8.5 5 11 9.5 11 M9.5 21h5 M4.5 20.5L20.5 4.5"/></svg></span><div><b>Clear Crease</b><span>Clear crease from the selected edges</span></div></li>
@@ -358,7 +359,7 @@
   </div>
   <nav class="pn"><a class="prev" href="smart-inset.html"><span>Previous</span>Smart Inset</a><a class="next" href="history.html"><span>Next</span>History</a></nav>
   <footer class="foot">
-    <p>Mako Mesh 0.97.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
+    <p>Mako Mesh 0.98.0 · Manual built from the add-on itself: tool names, tooltips and keys come from the code.</p>
     <p>Add-on code: GPL-3.0-or-later · Name and logo: see the <a href="license.html">trademark policy</a> · Blender® is a registered trademark of the Blender Foundation.</p>
     <p><a href="print.html">The whole manual on one page (print or save as PDF)</a> · <a href="troubleshooting.html#send-feedback">Send feedback</a></p>
   </footer>

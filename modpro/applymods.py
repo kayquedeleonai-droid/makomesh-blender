@@ -124,6 +124,9 @@ def apply_upto(context, obj, name=None, apply_hidden_target=True):
             if m is not None:
                 m.show_viewport = True
     _cleanup(context, obj, cutters, groups)
+    if "Crease Softness" in applied:
+        from . import crease
+        crease.spent(obj)
     return applied, kept, notes
 
 
@@ -161,6 +164,9 @@ def bake_history(context, obj):
         for n in applied:
             obj.modifiers.remove(obj.modifiers[n])
         _cleanup(context, obj, cutters, groups)
+        if "Crease Softness" in applied:
+            from . import crease
+            crease.spent(obj)
         kept = [m.name for m in obj.modifiers]
     finally:
         for n in held:

@@ -3,7 +3,7 @@
  "manifest": {
   "schema_version": "1.0.0",
   "id": "modpro",
-  "version": "0.97.0",
+  "version": "0.98.0",
   "name": "Mako Mesh",
   "tagline": "Hard-surface modeling with procedural parts and editable history",
   "maintainer": "Kayque Deleon <kayquedeleonai@gmail.com>",
@@ -11017,7 +11017,7 @@
        "icon": "mark_crease",
        "icon_name": "mark_crease",
        "icon_path": "M2.5 18c4.5 0 7-2.5 9.5-11 2.5 8.5 5 11 9.5 11 M9.5 21h5",
-       "desc": "Crease the selected edges: Subdivision keeps them sharp"
+       "desc": "Crease the selected edges: Subdivision keeps them sharp. Softness in the balloon rounds them, live"
       },
       {
        "text": "Mark Seam",

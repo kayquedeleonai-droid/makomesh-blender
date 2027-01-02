@@ -196,6 +196,20 @@ def undismiss(obj):
         tag_redraw()
 
 
+def _step_rows(st, fields):
+    if st.op == 'MOVE' and st.name.startswith("Apply "):
+        return []                                     # location, rotation or scale applied: nothing to set
+    if st.op == 'MARK':                               # only what this kind of mark uses
+        off = set() if st.mark_kind in {'CREASE', 'BEVEL_WEIGHT'} and not st.mark_clear else {"mark_value"}
+        if st.mark_kind != 'CREASE' or st.mark_clear:
+            off.add("mark_soft")
+        elif st.mark_soft > 0:
+            off.add("mark_value")                     # the rounding holds it now
+        fields = [f for f in fields if f[0] not in off]
+    held = st.op == 'BEVEL' and st.bev_held > 0       # an edge shorter than the bevel stops it: say so, with the size it has
+    return [(st, p, f"Size · held at {st.bev_held:.3g}" if held and p == "width" else l) for p, l in fields]
+
+
 def content(context, include_step=True):
     """(title, colour, lines, world_points, ref_size) or None."""
     obj = context.active_object
@@ -222,7 +236,7 @@ def content(context, include_step=True):
         if not include_step or st is None or not tw.TWEAK_FIELDS.get(st.op):
             return None
         h = obj.modpro_hist
-        rows = [(st, p, l) for p, l in tw.TWEAK_FIELDS[st.op]]
+        rows = _step_rows(st, tw.TWEAK_FIELDS[st.op])
         pts = _edit_points(obj)
         if not pts:
             return None
@@ -230,7 +244,7 @@ def content(context, include_step=True):
         return f"{h.active + 1}. {st.name}", SECTIONS["editar"][2], rows, corners, ref
     if context.mode == 'OBJECT' and st is not None and tw.TWEAK_FIELDS.get(st.op):
         h = obj.modpro_hist
-        rows = [(st, p, l) for p, l in tw.TWEAK_FIELDS[st.op]]
+        rows = _step_rows(st, tw.TWEAK_FIELDS[st.op])
         corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
         return f"{h.active + 1}. {st.name}", SECTIONS["editar"][2], rows, corners, max(max(obj.dimensions), 1e-3)
 
@@ -285,6 +299,8 @@ def content(context, include_step=True):
     for m in obj.modifiers:
         if len(rows) >= MAX_ROWS:
             break
+        if m.name in {"Crease Softness", "Crease Hold"}:
+            continue                                  # its values are the crease's
         for p, l in MOD_FIELDS.get(m.type, []):
             if m.type == 'SIMPLE_DEFORM' and m.deform_method in {'TAPER', 'STRETCH'}:
                 p, l = "factor", "Strength"
@@ -338,7 +354,7 @@ def step_balloons(context):
             continue
         if st.op == 'MOVE' and st.name == "Manual edit (marks)":
             fields = []                               # only seams / sharp / creases: Influence moves nothing
-        rows = [(st, p, l) for p, l in fields]
+        rows = _step_rows(st, fields)
         out.append(dict(kind='STEP', index=i, step=st, title=f"{i + 1}. {st.name}", rows=rows,
                         anchor=step_anchor(obj, st), open=st.ui_open and bool(rows), active=i == h.active,
                         enabled=st.enabled, broken=st.broken))
@@ -1080,7 +1096,8 @@ def _sens(data, prop, ref):
     # step followed the whole object's bbox. A tiny part-scaled floor lets a value that
     # sits at ~0 still grow.
     cur = abs(getattr(data, prop, 0.0) or 0.0)
-    return max(cur, max(ref, 1e-3) * 1e-4) * 0.02
+    floor = 1e-2 if prop == "mark_soft" else 1e-4     # Softness starts at 0: it has to answer from the first pixels
+    return max(cur, max(ref, 1e-3) * floor) * 0.02
 
 
 def _set(data, prop, value):

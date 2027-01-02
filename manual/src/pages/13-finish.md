@@ -272,8 +272,12 @@ Select a chamfer or fillet strip in Edit Mode and drag: the strip gets wider or 
 **SubD Cage**, **Cage + Smooth** and **SubD Smooth** in the SubD family switch the preview of the selected parts: the real (low) mesh, the smooth surface with the cage on top, or only the smooth surface. The keys are [[Alt+1]] [[Alt+2]] [[Alt+3]] (or [[1]] [[2]] [[3]] with **Smooth Preview keys** set to *1 / 2 / 3*), and [[Page Up]] / [[Page Down]] change the level. The preview is a *Smooth Preview* Subdivision modifier shown in the viewport only — apply it to keep it in renders and exports.
 :::
 
+:::tool modpro.mark_edges kind=CREASE title="Crease Softness"
+**Mark Crease** keeps the selected edges hard under a Subdivision. Raise **Softness** in its balloon and they become a clean round with that radius instead. The round is live (*Crease Softness* and *Crease Hold* in the modifier list): your mesh keeps its few edges, the flat faces beside it stay flat, and it shows with or without a Subdivision. Set it back to 0 for the hard crease.
+:::
+
 :::tool modpro.crease_set_new source=SELECTED title="Crease Sets"
-Named sets of creased edges, saved in the part: **Crease Set** from the selected edges, **Crease Hard** from every hard edge of the part; **Delete Set** removes the active one. In Edit Mode more buttons add to, take from, select and refind a set. A lighter alternative to support loops when your renderer reads creases.
+Named sets of creased edges, saved in the part: **Crease Set** from the selected edges, **Crease Hard** from every hard edge of the part; **Delete Set** removes the active one. In Edit Mode more buttons add to, take from, select and refind a set. Each set has its own strength and **Softness**. A lighter alternative to support loops when your renderer reads creases.
 :::
 
 ## Shading, modifiers and weld

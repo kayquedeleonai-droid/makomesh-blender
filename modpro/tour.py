@@ -314,6 +314,11 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.98.0": ("Creases you can soften", [
+        "Mark Crease has a Softness: the held edge becomes a clean round, live, with no edges added to your mesh.",
+        "Bevel goes past loops on flat faces; when a short edge does stop it, the balloon shows the size it got.",
+        "Applying location, rotation or scale is a History step, and the steps before it stay editable.",
+    ]),
     "0.97.0": ("Record a timelapse of your work", [
         "Record Timelapse, in Display: a picture after each action, with a camera that turns slowly around the part.",
         "Make Video turns them into an MP4 in the background, with tool names and a final turn.",

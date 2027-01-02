@@ -566,7 +566,7 @@ TIPS = {
     "modpro.panel_line": ("Panel Edges", "A recessed panel groove along the selected edges"),
     "modpro.select_sharp": ("Sharp by Angle", "Select edges sharper than the angle and mark them sharp"),
     "modpro.mark_edges|kind=SHARP": ("Mark Sharp", "Mark the selected edges sharp (shading splits there)"),
-    "modpro.mark_edges|kind=CREASE": ("Mark Crease", "Crease the selected edges: Subdivision keeps them sharp"),
+    "modpro.mark_edges|kind=CREASE": ("Mark Crease", "Crease the selected edges: Subdivision keeps them sharp. Softness in the balloon rounds them, live"),
     "modpro.mark_edges|kind=SEAM": ("Mark Seam", "Mark the selected edges as UV seams: where the UVs split when you "
                                                  "unwrap"),
     "modpro.mark_edges|clear=True,kind=SHARP": ("Clear Sharp", "Clear sharp from the selected edges"),

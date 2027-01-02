@@ -30,6 +30,8 @@ While dragging: [[Shift]] precise, [[Ctrl]] snap, click or [[Enter]] confirm, [[
 
 :::tool modpro.bevel key="Ctrl+B" keyop=modpro.step_drag
 Where beveled edges meet, **Corner** in the step's balloon picks the look: **Even** (the same round everywhere), **Run Through** (the edges along one axis get a wide round and the others follow; **Wide Edges** and **Wide Along** set it) or **Cut Corner** (cut flat).
+
+**Limit** decides when the bevel stops growing: **Shape** (default) ignores loops that only cross a flat face and stops at the shortest real edge, **Loops** stops at every edge, **None** never stops, so faces can overlap. When something holds it, the balloon shows the size it got (*held at*): leave the tiny edges out of the selection to let the rest grow.
 :::
 
 ## Cut and loop

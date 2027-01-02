@@ -1494,6 +1494,8 @@ class MODPRO_OT_mark_edges(bpy.types.Operator):
     ])
     clear: BoolProperty(name="Clear", default=False)
     value: FloatProperty(name="Crease Strength", default=1.0, min=0.0, max=1.0, subtype='FACTOR')
+    soft: FloatProperty(name="Softness", default=0.0, min=0.0, soft_max=1.0, subtype='DISTANCE',
+                        description="Crease: round the held edge to this radius, live")
 
     @classmethod
     def description(cls, context, props):
@@ -1506,7 +1508,7 @@ class MODPRO_OT_mark_edges(bpy.types.Operator):
 
     def execute(self, context):
         from . import history
-        st = history.add_step(context, 'MARK', mark_kind=self.kind, mark_clear=self.clear, mark_value=self.value)
+        st = history.add_step(context, 'MARK', mark_kind=self.kind, mark_clear=self.clear, mark_value=self.value, mark_soft=self.soft)
         if st is None:
             self.report({'WARNING'}, "Select edges")
             return {'CANCELLED'}

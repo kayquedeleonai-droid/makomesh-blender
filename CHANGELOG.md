@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.98.0
+
+- **Mark Crease** has a **Softness**: the edge it holds becomes a clean round with the radius you set, live, and your mesh gets no extra edges. The flat faces beside it stay flat under a Subdivision. Crease Sets have it too.
+- Fixed: **Bevel** stopped growing at loops that only cross a flat face. They make way now. When a short edge does hold it back, the balloon shows the size it got, and **Limit** lets you choose.
+- Fixed: **applying location, rotation or scale** is its own History step (Apply Scale, for example). Changing an earlier step after it no longer deforms the part, and Mako's Apply Scale keeps the History.
+
 ## 0.97.0
 
 - **Timelapse** (new, Display tab): **Record Timelapse** takes a picture after each action, when you pause, with a camera of its own that turns slowly around the part. Your view and your file are not touched, and what you undo leaves the video.

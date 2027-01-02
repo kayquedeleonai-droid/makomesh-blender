@@ -26,7 +26,132 @@ SET_ATTR = "modpro_crease_set"
 CREASE_ATTR = "crease_edge"
 VSET_ATTR = "modpro_crease_vset"     # vertex creases: the same sets, tagged on vertices
 VCREASE_ATTR = "crease_vert"
+SOFT_ATTR = "mako_crease_soft"       # Softness: the radius each creased edge is rounded to (0 = the crease alone)
+NEAR_ATTR = "mako_crease_near"       # points of soft edges: the live rounding copies it to every point it makes
+FREE_ATTR = "mako_crease_free"       # edges that are not soft: they round with the subdivision as always
+SOFT_MOD = "Crease Softness"
+HOLD_MOD = "Crease Hold"
+HOLD_GROUP = "Mako Crease Hold"
 _busy = False
+
+
+def has_soft(data):
+    """data: a mesh or a bmesh. Some crease has Softness."""
+    if isinstance(data, bmesh.types.BMesh):
+        lay = data.edges.layers.float.get(SOFT_ATTR)
+        return lay is not None and any(e[lay] > 0 for e in data.edges)
+    at = data.attributes.get(SOFT_ATTR)
+    return at is not None and at.domain == 'EDGE' and any(x.value > 0 for x in at.data)
+
+
+def hold(bm):
+    """Write what the live rounding reads. Call it last: it makes and removes layers."""
+    if bm.edges.layers.float.get(SOFT_ATTR) is None:
+        return False
+    some = has_soft(bm)
+    for layers, n in ((bm.verts.layers.float, NEAR_ATTR), (bm.edges.layers.float, FREE_ATTR)):
+        lay = layers.get(n)
+        if some and lay is None:
+            layers.new(n)
+        elif not some and lay is not None:
+            layers.remove(lay)
+    if some:
+        soft, free, near = bm.edges.layers.float.get(SOFT_ATTR), bm.edges.layers.float.get(FREE_ATTR), bm.verts.layers.float.get(NEAR_ATTR)
+        for v in bm.verts:
+            v[near] = 1.0 if any(e[soft] > 0 for e in v.link_edges) else 0.0
+        for e in bm.edges:
+            e[free] = 0.0 if e[soft] > 0 else 1.0
+    return some
+
+
+def hold_group():
+    """After the rounding: crease what it made and the flat faces beside it, so a subdivision on top keeps the radius
+    exact and the flat faces flat. Edges and points that are not part of a soft edge are left alone."""
+    g = bpy.data.node_groups.get(HOLD_GROUP)
+    if g is not None:
+        return g
+    g = bpy.data.node_groups.new(HOLD_GROUP, 'GeometryNodeTree')
+    g.is_modifier = True
+    for way in ('INPUT', 'OUTPUT'):
+        g.interface.new_socket("Geometry", in_out=way, socket_type='NodeSocketGeometry')
+    new, link = g.nodes.new, g.links.new
+    first, last = new('NodeGroupInput'), new('NodeGroupOutput')
+
+    def named(n):
+        a = new('GeometryNodeInputNamedAttribute')
+        a.data_type = 'FLOAT'
+        a.inputs["Name"].default_value = n
+        return a.outputs[0]
+
+    def compare(a, how, b):
+        c = new('FunctionNodeCompare')
+        c.operation = how
+        link(a, c.inputs[0])
+        c.inputs[1].default_value = b
+        return c.outputs[0]
+
+    def both(a, how, b):
+        m = new('FunctionNodeBooleanMath')
+        m.operation = how
+        link(a, m.inputs[0])
+        link(b, m.inputs[1])
+        return m.outputs[0]
+
+    near = named(NEAR_ATTR)
+    ends = new('GeometryNodeFieldOnDomain')
+    ends.data_type, ends.domain = 'FLOAT', 'EDGE'
+    link(near, ends.inputs[0])
+    flat = compare(new('GeometryNodeInputMeshEdgeAngle').outputs["Unsigned Angle"], 'LESS_THAN', 0.002)
+    edges = both(compare(ends.outputs[0], 'GREATER_THAN', 0.999), 'AND', both(compare(named(FREE_ATTR), 'LESS_THAN', 0.5), 'OR', flat))
+    geo = first.outputs[0]
+    for name, domain, pick in ((CREASE_ATTR, 'EDGE', edges), (VCREASE_ATTR, 'POINT', compare(near, 'GREATER_THAN', 0.999))):
+        st = new('GeometryNodeStoreNamedAttribute')
+        st.data_type, st.domain = 'FLOAT', domain
+        st.inputs["Name"].default_value = name
+        link(pick, st.inputs["Selection"])
+        next(x for x in st.inputs if x.name == "Value" and x.enabled).default_value = 1.0
+        link(geo, st.inputs["Geometry"])
+        geo = st.outputs[0]
+    link(geo, last.inputs[0])
+    for k, n in enumerate(g.nodes):
+        n.location = (k * 190, -(k % 3) * 170)
+    return g
+
+
+def spent(obj):
+    """The live rounding was applied: its edges are real now and must not be rounded a second time."""
+    for st in obj.modpro_creases.sets:
+        st["soft"] = 0.0
+    at = obj.data.attributes.get(SOFT_ATTR)
+    if at is not None:
+        obj.data.attributes.remove(at)
+
+
+def refresh_soft(obj, some=None):
+    """Keep the live rounding of a part in step with its Softness: made when needed, gone when not."""
+    if obj is None or obj.type != 'MESH':
+        return
+    m, h = obj.modifiers.get(SOFT_MOD), obj.modifiers.get(HOLD_MOD)
+    if some is None:
+        some = has_soft(bmesh.from_edit_mesh(obj.data) if obj.mode == 'EDIT' else obj.data)
+    if not some:
+        if m is not None:
+            obj.modifiers.remove(m)
+        if h is not None and (obj.mode == 'EDIT' or obj.data.attributes.get(NEAR_ATTR) is None):
+            obj.modifiers.remove(h)               # with the points still there, the rounding was applied: keep holding it
+        return
+    from . import stepkinds
+    if m is None or m.type != 'BEVEL':
+        m = stepkinds._bevel_mod(obj, SOFT_MOD)
+        for k, v in (("limit_method", 'WEIGHT'), ("edge_weight", SOFT_ATTR), ("offset_type", 'OFFSET'),
+                     ("width", 1.0),               # the radius is on each edge
+                     ("use_clamp_overlap", True), ("segments", 8), ("profile", 0.5), ("harden_normals", True)):
+            setattr(m, k, v)
+    if h is None or h.type != 'NODES':
+        h = obj.modifiers.new(HOLD_MOD, 'NODES')
+        h.node_group = hold_group()
+        names = [x.name for x in obj.modifiers]
+        obj.modifiers.move(names.index(HOLD_MOD), names.index(SOFT_MOD) + 1)
 
 
 def _pack(obj):
@@ -52,6 +177,8 @@ class ModProCreaseSet(bpy.types.PropertyGroup):
     uid: IntProperty(default=0)
     strength: FloatProperty(name="Crease", default=1.0, min=0.0, max=1.0, subtype='FACTOR', update=_upd,
                             description="How sharp these edges stay when the part is subdivided")
+    soft: FloatProperty(name="Softness", default=0.0, min=0.0, soft_max=1.0, subtype='DISTANCE', precision=4, update=_upd,
+                        description="Round the held edges to this radius, live. 0 = as hard as the crease")
     enabled: BoolProperty(name="On", default=True, update=_upd)
     data: StringProperty(default="")      # saved edge positions (local), the backup
 
@@ -216,7 +343,12 @@ def reapply_bm(obj, bm, refresh=True):
     vlay = vcl = None
     if use_v:
         vlay, vcl = _vlayers(bm)       # before the edge layers' element lookups (a new layer invalidates them)
+    had_soft = bm.edges.layers.float.get(SOFT_ATTR) is not None
+    if not had_soft and any(st.soft > 0 for st in cs.sets):
+        bm.edges.layers.float.new(SOFT_ATTR)
+        had_soft = True
     lay, cl = _layers(bm)
+    sl = bm.edges.layers.float.get(SOFT_ATTR) if had_soft else None
     counts = {}
     for st in cs.sets:
         bit = 1 << st.uid
@@ -237,10 +369,13 @@ def reapply_bm(obj, bm, refresh=True):
             st["data"] = capture(bm, owned, vowned)      # follow the part as it changes (no update callback)
         counts[st.uid] = len(owned) + len(vowned)
     strength = {st.uid: (st.strength if st.enabled else 0.0) for st in cs.sets}
+    soft = {st.uid: (st.soft if st.enabled else 0.0) for st in cs.sets}
     for e in bm.edges:
         bits = e[lay]
         if bits:
             e[cl] = max((v for uid, v in strength.items() if bits & (1 << uid)), default=0.0)
+            if sl is not None:
+                e[sl] = max((v for uid, v in soft.items() if bits & (1 << uid)), default=0.0)
     if use_v:
         for v in bm.verts:
             bits = v[vlay]
@@ -270,7 +405,13 @@ def reapply(obj):
         return {}
     _busy = True
     try:
-        return _with_bm(obj, lambda bm: reapply_bm(obj, bm))
+        def run(bm):
+            r = reapply_bm(obj, bm)
+            hold(bm)
+            return r
+        r = _with_bm(obj, run)
+        refresh_soft(obj)
+        return r
     finally:
         _busy = False
 
@@ -284,6 +425,7 @@ def transfer(src, dst, matrix=None):
         n.name = st.name
         n["uid"] = st.uid
         n["strength"] = st.strength
+        n["soft"] = st.soft
         n["enabled"] = st.enabled
         n["data"] = st.data
     if not len(dcs.sets):
@@ -305,8 +447,12 @@ def transfer(src, dst, matrix=None):
             if use_v:
                 for v in match_verts(bm, st.data, matrix):
                     v[vlay] |= 1 << st.uid
-        return reapply_bm(dst, bm)
-    return _with_bm(dst, run)
+        r = reapply_bm(dst, bm)
+        hold(bm)
+        return r
+    r = _with_bm(dst, run)
+    refresh_soft(dst)
+    return r
 
 
 def _new_uid(cs):
@@ -449,6 +595,7 @@ class MODPRO_OT_crease_set_edit(bpy.types.Operator):
             if use_v:
                 vlay, vcl = _vlayers(bm)
             lay, cl = _layers(bm)
+            sl = bm.edges.layers.float.get(SOFT_ATTR)
             if use_v:
                 for v in bm.verts:
                     if self.action == 'ADD' and want_v and v.select:
@@ -476,6 +623,8 @@ class MODPRO_OT_crease_set_edit(bpy.types.Operator):
                         e[lay] &= ~bit
                         if not e[lay]:
                             e[cl] = 0.0
+                            if sl is not None:
+                                e[sl] = 0.0
             elif self.action == 'SELECT':
                 for e in bm.edges:
                     e.select = bool(e[lay] & bit)
@@ -490,6 +639,8 @@ class MODPRO_OT_crease_set_edit(bpy.types.Operator):
                         e[lay] &= ~bit
                         if not e[lay]:
                             e[cl] = 0.0
+                            if sl is not None:
+                                e[sl] = 0.0
             if self.action in {'ADD', 'REMOVE'}:
                 st["data"] = capture(bm, [e for e in bm.edges if e[lay] & bit],    # your choice becomes the backup
                                      [v for v in bm.verts if v[vlay] & bit] if use_v else ())
@@ -504,6 +655,9 @@ class MODPRO_OT_crease_set_edit(bpy.types.Operator):
             cs.sets.remove(cs.active)
             cs.active = max(0, cs.active - 1)
         reapply(o)
+        if not len(cs.sets):                     # the last set is gone: so is its rounding
+            _with_bm(o, hold)
+            refresh_soft(o)
         return {'FINISHED'}
 
 
@@ -513,6 +667,7 @@ class MODPRO_UL_crease_sets(bpy.types.UIList):
         row.prop(item, "enabled", text="", icon='CHECKBOX_HLT' if item.enabled else 'CHECKBOX_DEHLT', emboss=False)
         row.prop(item, "name", text="", emboss=False)
         row.prop(item, "strength", text="", slider=True)
+        row.prop(item, "soft", text="")
 
 
 classes = (ModProCreaseSet, ModProCreases, MODPRO_OT_crease_set_new, MODPRO_OT_crease_set_edit, MODPRO_UL_crease_sets)
