@@ -11,12 +11,13 @@ import bpy
 from bpy.props import EnumProperty, StringProperty
 
 from . import detailstamp as DT
+from . import ownstencils as OW
 from . import patternfill as PF
 
 KINDS = (('RECESS', "Sunk"), ('RELIEF', "Raised"), ('THROUGH', "Hole"))
 EDGES = (('ROUND', "Round"), ('CHAMFER', "Flat"), ('SHARP', "Sharp"))
 PAD, CELL, NAMES, SIDE = 14, 92, 20, 132
-_state = {"family": None, "scroll": 0.0, "handle": None}
+_state = {"family": None, "scroll": 0.0, "handle": None, "sure": None}
 
 
 def families():
@@ -76,6 +77,23 @@ def hit(lay, mx, my):
     return 'box' if x <= mx < x + w and y <= my < y + h else None
 
 
+_tris = {}
+
+
+def own_picture(key, x, y, w, h, col):
+    """A stencil of your own has no picture file: its shape is drawn."""
+    import gpu
+    from gpu_extras.batch import batch_for_shader
+    if key not in _tris:
+        _tris[key] = OW.triangles(key)
+    k = min(w, h) * 0.86
+    sh = gpu.shader.from_builtin('UNIFORM_COLOR')
+    b = batch_for_shader(sh, 'TRIS', {"pos": [(x + w / 2 + a * k, y + h / 2 + c * k) for a, c in _tris[key]]})
+    gpu.state.blend_set('ALPHA')
+    sh.uniform_float("color", (*col[:3], 0.85))
+    b.draw(sh)
+
+
 def draw(region, lay, family, kind, edge, now, hover, title, hint):
     import gpu
     from . import gxui as U
@@ -119,7 +137,12 @@ def draw(region, lay, family, kind, edge, now, hover, title, hint):
                 U.rr(bx - px(3), by - px(1), bw + px(6), bh + px(4), px(9), U.hx(green, 0.95 if key == now else 0.55))
             pic = bh - px(NAMES)
             U.rr(bx, by + bh - pic, bw, pic, px(7), U.col("txt", 0.06))
-            P.image("pat_" + key.lower(), bx, by + bh - pic, bw, pic)
+            if OW.is_own(key):
+                own_picture(key, bx, by + bh - pic, bw, pic, U.col("txt"))
+                if lit:
+                    U.text(bx + bw - px(5), by + bh - px(14), "X again: delete" if _state["sure"] == key else "X delete", px(9), U.col("muted"), 'R')
+            else:
+                P.image("pat_" + key.lower(), bx, by + bh - pic, bw, pic)
             dark = lit or key == now
             U.text(bx + bw / 2, by + px(6), U.cut(PF.CATALOG[key][0], px(11), bw), px(11),
                    (0.03, 0.09, 0.05, 1) if dark else U.col("txt"), 'C')
@@ -289,6 +312,8 @@ class MODPRO_OT_stencil_library(bpy.types.Operator):
         if t == 'MOUSEMOVE':
             h = hit(lay, *self._mouse(event))
             self.hover = h if isinstance(h, tuple) else None
+            if self.hover is None or self.hover[1] != _state["sure"]:
+                _state["sure"] = None
         elif press and t in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'TRACKPADPAN'} or t == 'TRACKPADPAN':
             d = (event.mouse_prev_y - event.mouse_y) if t == 'TRACKPADPAN' else (-80 if t == 'WHEELUPMOUSE' else 80)
             self.scroll = min(max(lay["scroll"] + d, 0.0), lay["most"])
@@ -296,6 +321,16 @@ class MODPRO_OT_stencil_library(bpy.types.Operator):
             names = [f for f, _k in families()]
             self.family = names[(names.index(self.family) + (-1 if t == 'UP_ARROW' else 1)) % len(names)]
             self.scroll = 0.0
+        elif press and t in {'X', 'DEL'} and self.hover and self.hover[0] == "shape" and OW.is_own(self.hover[1]):
+            key = self.hover[1]
+            if _state["sure"] != key:           # once more: it is gone for every file
+                _state["sure"] = key
+            else:
+                OW.take_out(key)
+                _state["sure"], self.hover = None, None
+                names = dict(families())
+                if self.family not in names:
+                    self.family, self.scroll = next(iter(names)), 0.0
         elif press and t in {'ESC', 'RIGHTMOUSE'}:
             return self._close(context, {'CANCELLED'})
         elif press and t == 'LEFTMOUSE':

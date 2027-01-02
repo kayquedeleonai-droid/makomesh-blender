@@ -10,6 +10,7 @@ Sizes follow the region: "Across" is how many cells fit its short side, so the p
 whatever the size of the part. Every cell that would stick out of the selected faces is left out. The settings are
 stored on the cutter: select it and run Pattern Fill again to change them."""
 import json
+import numpy as np
 import math
 
 import bmesh
@@ -22,23 +23,27 @@ from . import detailshapes as DS
 from . import detailshapes2 as DS2
 from . import hs_tools as HS
 from . import stencil as ST
+from . import stencils_damage as DAMAGE
 from . import stencils_mech as MECH
 from . import stencils_scifi as SCIFI
 
 KEY = "modpro_pattern"
 MAX_CELLS = 4000
 MAX_POINTS = 220000
-STENCILS = {**SCIFI.C3, **MECH.C3}            # shapes made to be placed one by one
+STENCILS = {**SCIFI.C3, **MECH.C3, **DAMAGE.C4}            # shapes made to be placed one by one
 CATALOG = {**DS.C, **DS2.C2, **STENCILS}
 _FAMILIES = ("Grids", "Vents", "Sci-fi", "Triangles", "Panels", "Symbols", "Details", "Screws", "Fasteners", "Tubes",
-             "Connectors", "Mechanisms", "Markings", "Wear")
+             "Connectors", "Mechanisms", "Markings", "Wear", "Damage")
 CATALOG = {k: v for f in _FAMILIES for k, v in CATALOG.items() if v[2] == f}
 KEYS_ = list(CATALOG)
 _items = []
 
 
 def build_shape(key, *settings):
-    make = SCIFI.build3 if key in SCIFI.C3 else MECH.build3 if key in MECH.C3 else DS2.build2 if key in DS2.C2 else DS.build
+    if key.startswith("OWN_"):
+        from . import ownstencils
+        return ownstencils.build(key)
+    make = DAMAGE.build4 if key in DAMAGE.C4 else SCIFI.build3 if key in SCIFI.C3 else MECH.build3 if key in MECH.C3 else DS2.build2 if key in DS2.C2 else DS.build
     return make(key, *settings)
 
 
@@ -146,6 +151,9 @@ DEFAULTS = dict(pattern='DOT', layout='AUTO', mode='AUTO', across=0, seed=0, gap
 def resolve(params):
     """The settings with every Auto turned into what suits the shape."""
     p = {**DEFAULTS, **params}
+    if p["pattern"] not in CATALOG and p.get("own"):    # a stencil of someone's own that came with this file
+        from . import ownstencils
+        ownstencils.put(p["own"], False)
     _n, _t, family, _l, across, through = CATALOG[p["pattern"]]
     if p["layout"] == 'AUTO':
         one = across == 1 and (family in {"Details", "Markings"} or p["pattern"] in STENCILS)
@@ -167,6 +175,10 @@ EDGE_NAMES = (('ROUND', "Round"), ('CHAMFER', "Flat"), ('SHARP', "Sharp"))
 
 def auto_depth(pattern, mode, cell, single=False):
     """A depth that suits a shape of this size. One stencil is a detail of the surface: it stays shallow."""
+    if pattern.startswith("OWN_"):
+        from . import ownstencils
+        if ownstencils.depth(pattern) > 0:
+            return cell * ownstencils.depth(pattern)
     d = 0.08 if mode == 'RELIEF' else DS.DEPTH.get(CATALOG[pattern][2], 0.06)
     return cell * (min(d, 0.2 if CATALOG[pattern][2] == "Vents" and pattern in SCIFI.C3 else 0.06) if single and mode != 'RELIEF' else d)
 
@@ -280,6 +292,11 @@ def _light(key, variants, tol):
     return out
 
 
+def _dish(s):
+    """The depth of a dent from its middle (s 0) to its rim (1): round in the middle, a soft edge at the rim."""
+    return 0.35 * (1 - s * s) + 0.65 * (1 + math.cos(math.pi * s)) / 2
+
+
 def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay, draft=False, shell=False):
     many = len(spots) > 60
     if "panels" in reg:
@@ -331,6 +348,15 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
             if relief:                                          # ... and where there is no plate under it, on the part itself
                 rows[-1] = (-0.05 + (lo - hi) / pitch * (not curved), rows[-1][1])
             return rows, False
+        if o.get("bowl"):
+            r, deep, n = o["bowl"] * 0.985, k * d_, 7 if draft else 18
+            if relief:
+                rows = [(hi / pitch * (not curved) + deep * _dish(s), -r * (1 - s)) for s in (j / n for j in range(n + 1))]
+                return rows + [(-0.05 + (lo - hi) / pitch * (not curved), 0.0)], False
+            if not through:
+                base, e = 0.0 if curved else lo / pitch, 0.02 * deep         # over the rim it goes on at a slant: a clean cut
+                out = e / max(deep * 1.4 / r, 1e-6)
+                return [((hi + eps) / pitch, out), (base + e, out)] + [(base - deep * _dish(1 - j / n), -r * j / n) for j in range(1, n + 1)], False
         if relief:
             return ST.solid_profile(-0.05 + (lo - hi) / pitch * (not curved), hi / pitch * (not curved) + k * d_, 'FLAT', thin,
                                     lip, seg) if lip else [(hi / pitch * (not curved) + k * d_, 0.0), (-0.05 + (lo - hi) / pitch * (not curved), 0.0)], False
@@ -358,7 +384,8 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
             k_add += bool(add)
             sizes = [(h * pitch, [a * pitch for a in w[0](g)]) for h, g in prof]
             holes = [(h * pitch, [a * pitch for a in w[2](g)]) for h, g in prof] if len(w) > 2 and w[2] is not None else None
-            row.append(([a * pitch for a in w[0](0.0)], sizes, holes, part, hole, len(prof) if shell else max(0, len(prof) - 2)))
+            many = [[(h * pitch, [a * pitch for a in f(g)]) for h, g in prof] for f in (w[3].get("holes", ()) if len(w) > 3 else ())]
+            row.append(([a * pitch for a in w[0](0.0)], sizes, holes, part, hole, len(prof) if shell else max(0, len(prof) - 2), many))
         adds = max(adds, k_add)
         ready.append(row)
     if adds > ST.MAX_ADD:
@@ -385,15 +412,18 @@ def _build(p, reg, spots, flat, ground, within, pitch, margin, depth, short, lay
     for pieces, where, rot in same.values():
         one = ST.Mesher() if len(where) > 1 else me
         at = Vector((0, 0)) if len(where) > 1 else where[0]
-        for _ring, sizes, holes, part, hole, lips in pieces:
+        for _ring, sizes, holes, part, hole, lips, many in pieces:
             sizes, holes = ([(h, [at + rot @ a for a in w]) for h, w in z] if z else None for z in (sizes, holes))
-            one.piece(ground, sizes, part, hole, lips, holes)
+            one.piece(ground, sizes, part, hole, lips, holes, [[(h, [at + rot @ a for a in w]) for h, w in z] for z in many])
         if one is not me:
             me.repeat(one, [tuple(q) for q in where])
     if not made:
         return None, "No whole shape fits in the selected faces: raise Across or lower Margin"
+    straight = curved and through and "stamp" in reg and not shell
+    if straight:
+        ground.drop = -abs(reg["low"]) * 0.5
     out = me.mesh("Pattern", ground, exact=not draft)
-    LAST.update(src=me.src, top=hi + eps if curved and not relief else None)
+    LAST.update(src=me.src, drop=ground.drop if straight else None, top=hi + eps if curved and not relief else None)
     out["mk_ops"] = (cuts, adds)
     out["mk_depth"] = depth
     out["mk_low"] = max(-min((h for v_ in ready for w in v_ for h, _r in w[1]), default=0.0), depth) + pitch * 0.05
@@ -416,6 +446,66 @@ def _surface(obj, reg, conform):
             m.show_viewport = True
 
 
+def places(rep, m):
+    """Where the copies of a stencil at frame m are (matrices in its own frame, the first is itself). rep: spin copies around the
+    axis (o, a), and mirrored across the planes named in mirror through the middle c; all in the part's space."""
+    flips = [Matrix.Identity(4)]
+    c = Vector(rep.get("c", (0, 0, 0)))
+    for k, name in enumerate("XYZ"):
+        if name in rep.get("mirror", ""):
+            s = Matrix.Diagonal([-1.0 if j == k else 1.0 for j in range(3)] + [1.0])
+            s = Matrix.Translation(c) @ s @ Matrix.Translation(-c)
+            flips += [s @ f for f in flips]
+    n, o, a = max(1, int(rep.get("spin", 1))), Vector(rep.get("o", (0, 0, 0))), Vector(rep.get("a", (0, 0, 1)))
+    turns = [Matrix.Translation(o) @ Matrix.Rotation(math.tau * k / n, 4, a) @ Matrix.Translation(-o) for k in range(n)]
+    i, out, seen = m.inverted(), [], []
+    for f in flips:
+        for t in turns:
+            x = t @ f
+            at = x @ m.translation
+            if all((at - q).length > 1e-5 * max(1.0, q.length) for q in seen):       # on the mirror or the axis itself: once
+                seen.append(at)
+                out.append(i @ x @ m)
+    return out
+
+
+def repeated(me, rep, m):
+    """The cutter with its copies. Those that run into each other (holes that cross in the middle) are operands of their own."""
+    at = places(rep, m)
+    if len(at) < 2:
+        return me
+    from mathutils.bvhtree import BVHTree
+    co, polys = [v.co.copy() for v in me.vertices], [tuple(f.vertices) for f in me.polygons]
+    trees = [BVHTree.FromPolygons([x @ v for v in co], polys) for x in at]
+    near = max((v.length for v in co), default=0.0) * 2
+    slot, cuts, adds = [], *me["mk_ops"]
+    for i, t in enumerate(trees):
+        used = {slot[j] for j in range(i) if (at[i].translation - at[j].translation).length < near and trees[j].overlap(t)}
+        slot.append(next(k for k in range(i + 1) if k not in used))
+    sets = max(slot) + 1
+    bm = bmesh.new()
+    for x, k in zip(at, slot):
+        one = me.copy()
+        if sets > 1:
+            a = one.attributes[ST.PART]
+            v = np.empty(len(one.polygons), np.int32)
+            a.data.foreach_get("value", v)
+            a.data.foreach_set("value", np.where(v < cuts, v + cuts * k, v + cuts * (sets - 1) + adds * k).astype(np.int32))
+        one.transform(x)
+        if x.determinant() < 0:
+            one.flip_normals()
+        bm.from_mesh(one)
+        bpy.data.meshes.remove(one)
+    keep = {k: me[k] for k in me.keys()}
+    bm.to_mesh(me)
+    bm.free()
+    for k, v in keep.items():
+        me[k] = v
+    me["mk_ops"] = (cuts * sets, adds * sets)
+    me.update()
+    return me
+
+
 def apply_pattern(target, reg, params, cutter=None, matrix=None, wrap=None, check=True, draft=False):
     """Make (or remake) the live cutter. (cutter, message); cutter None when nothing could be made. matrix: the cutter's
     own place on the part (Detail Stamp: the region is given around its origin)."""
@@ -427,6 +517,13 @@ def apply_pattern(target, reg, params, cutter=None, matrix=None, wrap=None, chec
         return None, "these settings close the shape: lower Spacing"
     if me is None:
         return None, info
+    if reg.get("repeat") and matrix is not None:
+        me = repeated(me, reg["repeat"], matrix)
+    if p["pattern"].startswith("OWN_"):
+        from . import ownstencils
+        p["own"] = {k: v for k, v in ownstencils.SHAPES[p["pattern"]].items() if k != "kept"}
+    else:
+        p.pop("own", None)
     tone = cutter.get("modpro_tone", 'PART') if cutter is not None else 'PART'
     if tone != 'PART':
         from .autodetail import tone_material
@@ -488,6 +585,9 @@ def _discard(target, cutter):
 def stored(cutter):
     try:
         d = json.loads(cutter.get(KEY, ""))
+        if d["p"]["pattern"] not in CATALOG and d["p"].get("own"):       # someone's own stencil, that came with this file
+            from . import ownstencils
+            ownstencils.put(d["p"]["own"], False)
         return d["p"], d["r"]
     except (ValueError, KeyError, TypeError, AttributeError):
         return None

@@ -273,6 +273,15 @@ def content(context, include_step=True):
     if obj.type == 'CURVE' and obj.data.bevel_depth > 0 and feat != 'BASE':
         rows += [(obj.data, "bevel_depth", "Tube Radius"), (obj.data, "bevel_resolution", "Tube Divisions")]
         title = title or "Tube"
+    from . import hinge
+    turns = hinge.of(obj)
+    if turns is not None:
+        rows += [(turns.modpro_hinge, "open", "Open"), (turns.modpro_hinge, "low", "Closed At"), (turns.modpro_hinge, "high", "Open At")]
+        title = title or "Hinge"
+    from . import pivotarray
+    if pivotarray.find(obj) is not None:
+        rows += [(obj.modpro_ring, "copies", "Copies"), (obj.modpro_ring, "angle", "Angle"), (obj.modpro_ring, "axis", "Axis"), (obj.modpro_ring, "rise", "Rise")]
+        title = title or "Radial Array"
     for m in obj.modifiers:
         if len(rows) >= MAX_ROWS:
             break

@@ -305,6 +305,13 @@ def sig_mesh(me):
     for name in ("crease_edge", "bevel_weight_edge"):
         v = _attr(me, name, 'EDGE', np.float32, ne)
         out.append(f"{float((we * v.astype(np.float64)).sum()):.4f}" if v is not None else "0.0000")
+    paint = _attr(me, "material_index", 'FACE', np.int32, nf) if nf and me.attributes.get("material_index") is not None else None
+    if paint is not None and paint.any():           # faces with a material of their own, by the place of their corners
+        ls = np.zeros(nf, np.int32)
+        me.polygons.foreach_get("loop_start", ls)
+        lv = np.zeros(len(me.loops), np.int32)
+        me.loops.foreach_get("vertex_index", lv)
+        out.append(f"m{float(((7.0 + np.add.reduceat(co[lv] @ np.array([1.7, 2.3, 3.1]), ls)) * paint).sum()):.4f}")
     return "/".join(out)
 
 
@@ -730,7 +737,7 @@ stats = {"hit": 0, "miss": 0, "steps_run": 0, "resumed_at": -1}
 PURE_OPS = {'MOVE', 'CHECKPOINT', 'EXTRUDE', 'INSET', 'SMART_INSET', 'BEVEL', 'PANEL_LINE', 'CIRCLE', 'HOLE',
             'FLATTEN', 'STRAIGHTEN', 'RELAX', 'SUBDIVIDE', 'MERGE', 'BRIDGE', 'GRID_FILL', 'FILL', 'DISSOLVE',
             'QUADS', 'MARK', 'SYMMETRIZE', 'CLEANUP', 'SUPPORT', 'CIRCULARIZE', 'SPIN', 'BEND', 'SMOOTH_SUB',
-            'EDGE_FLOW', 'MM_WIDTH', 'MM_FILLET', 'MM_CHAMFER', 'MM_UNCHAMFER', 'BLEND_UNION', 'CUT', 'STENCIL', 'GRID'}
+            'EDGE_FLOW', 'MM_WIDTH', 'MM_FILLET', 'MM_CHAMFER', 'MM_UNCHAMFER', 'BLEND_UNION', 'CUT', 'STENCIL', 'GRID', 'PLATE'}
 
 
 class _Snap:
@@ -1117,8 +1124,8 @@ def _apply_moves(bm, data, influence):
     ok = True
     if moves:
         ok = _apply_positions(bm, moves, influence)
-    if data.get("k") or data.get("s"):
-        ok = _apply_marks(bm, data.get("k", []), data.get("s", [])) and ok
+    if data.get("k") or data.get("s") or data.get("p"):
+        ok = _apply_marks(bm, data.get("k", []), data.get("s", []), data.get("p", [])) and ok
     return ok
 
 
@@ -1149,7 +1156,7 @@ def _apply_positions(bm, moves, influence):
     return True
 
 
-def _apply_marks(bm, erecs, frecs):
+def _apply_marks(bm, erecs, frecs, paint=()):
     """Seams / sharp / crease / bevel weight on edges and smooth shading on faces, set by hand (found like a
     step's selection: exact place first, then the place relative to the part's box)."""
     lays = {}
@@ -1160,6 +1167,7 @@ def _apply_marks(bm, erecs, frecs):
     tight = max(size.length, 1e-6) * 1e-4
     ok = True
     for recs, items, key, extra, tols in ((erecs, list(bm.edges), _edge_mid, _edge_extra, (tight, 0.3)),
+                                          (paint, list(bm.faces), lambda f: f.calc_center_median(), _face_extra, (tight, 0.35)),
                                           (frecs, list(bm.faces), lambda f: f.calc_center_median(), _face_extra,
                                            (tight, 0.35))):
         if not recs:
@@ -1176,6 +1184,8 @@ def _apply_marks(bm, erecs, frecs):
                 x.seam = bool(r[10])
                 x[lays["crease_edge"]] = r[11]
                 x[lays["bevel_weight_edge"]] = r[12]
+            elif recs is paint:
+                x.material_index = r[9]
             else:
                 x.smooth = bool(r[9])
     return ok
@@ -1204,13 +1214,16 @@ def _diff_marks(expected, cur):
             m = (a + b) / 2
             erecs.append(_r(m) + _norm(m, lo, size) + [round(abs(c), 5) for c in dv] + list(now))
     fk = {frozenset(v.index for v in f.verts): f for f in expected.faces}
-    frecs = []
+    frecs, paint = [], []
     for f in cur.faces:
         x = fk.get(frozenset(v.index for v in f.verts))
         if x is not None and x.smooth != f.smooth:
             c = f.calc_center_median()
             frecs.append(_r(c) + _norm(c, lo, size) + [round(n, 5) for n in f.normal] + [int(f.smooth)])
-    return erecs, frecs
+        if x is not None and x.material_index != f.material_index:
+            c = f.calc_center_median()
+            paint.append(_r(c) + _norm(c, lo, size) + [round(n, 5) for n in f.normal] + [f.material_index])
+    return erecs, frecs, paint
 
 
 def _tmp_mesh():
@@ -1502,7 +1515,7 @@ def record_manual(obj):
             expected = replay_to_bm(obj)
         same = expected is not None and (len(expected.verts), len(expected.edges), len(expected.faces)) == \
             (len(cur.verts), len(cur.edges), len(cur.faces))
-        moves, erecs, frecs = [], [], []
+        moves, erecs, frecs, paint = [], [], [], []
         if same:
             # same topology: find every vertex that moved (by index; check that the rest matches)
             expected.verts.ensure_lookup_table()
@@ -1520,8 +1533,8 @@ def record_manual(obj):
                 for a, b in zip(expected.verts, cur.verts):
                     if (b.co - a.co).length > diag * 1e-6:
                         moves.append(_r(a.co) + _norm(a.co, lo, size) + _r(b.co - a.co))
-                erecs, frecs = _diff_marks(expected, cur)
-        if same and not (moves or erecs or frecs):
+                erecs, frecs, paint = _diff_marks(expected, cur)
+        if same and not (moves or erecs or frecs or paint):
             h.result_sig = sig          # nothing really changed (an older signature, float noise): no empty step
         elif same:
             st = _new_step(h, 'MOVE', None if moves else "Manual edit (marks)")
@@ -1530,6 +1543,8 @@ def record_manual(obj):
                 d["k"] = erecs
             if frecs:
                 d["s"] = frecs
+            if paint:
+                d["p"] = paint
             st.data = _pack(d)
             save_result(obj, cur)
         else:
@@ -1609,7 +1624,7 @@ def _drop_new_history(obj, started):
     clear_cache(obj)
 
 
-CUT_OPS = {'CUT', 'STENCIL', 'GRID'}          # cutsteps.py
+CUT_OPS = {'CUT', 'STENCIL', 'GRID', 'PLATE'}          # cutsteps.py
 
 
 def settle_cuts(h):
@@ -1809,6 +1824,8 @@ def step_summary(st, limit=4):
             bits.append(f"{len(d['k'])} edge mark{'s' if len(d['k']) != 1 else ''}")
         if d.get("s"):
             bits.append(f"{len(d['s'])} face{'s' if len(d['s']) != 1 else ''} shaded")
+        if d.get("p"):
+            bits.append(f"{len(d['p'])} face{'s' if len(d['p']) != 1 else ''} painted")
         return " · ".join(bits) or "Hand edit"
     out = []
     for k, label in G.fields_of(st)[:limit]:
@@ -2224,7 +2241,7 @@ class MODPRO_OT_hist(bpy.types.Operator):
             if not others:
                 self.report({'WARNING'}, "Select the other parts too (the one with the step last)")
                 return {'CANCELLED'}
-            if h.steps[i].op in {'CHECKPOINT', 'MOVE', 'CUT', 'STENCIL', 'GRID'}:
+            if h.steps[i].op in {'CHECKPOINT', 'MOVE'} | CUT_OPS:
                 self.report({'WARNING'}, "Manual edits and cuts belong to their part: they can't be copied")
                 return {'CANCELLED'}
             ok, bad = copy_to(obj, i, others)

@@ -81,12 +81,50 @@ def wrap_at(surf, m, size, cells=9):
     return None if w.flat() or w.hard() else w
 
 
-def place(target, m, size, surf=None, cutter=None, check=True, draft=False, **params):
-    """Make a stencil at frame m (the part's space), or remake / move an existing one. (cutter, message)."""
+MIRRORS = ("", "X", "Y", "Z", "XY")
+
+
+def axis_at(target, m, part=None):
+    """(point, direction) of what a stencil at frame m goes round, in the part's space: the axis of the turned surface it
+    lies on (cylinder, cone, ball), else the normal of the face through the middle of the part."""
+    from . import facebend as FB
+    from . import facegrid as FG
+    n = m.to_3x3().col[2].normalized()
+    lo, hi = (Vector(f(v[k] for v in target.bound_box) for k in range(3)) for f in (min, max))
+    mid = (lo + hi) / 2
+    try:
+        w = target.matrix_world
+        part = part or FG.bare_part(bpy.context, target, FG.Part(bpy.context, target))
+        p = w @ m.translation
+        d = (w.to_3x3() @ n).normalized()
+        got = FB.find(part, int(part.poly[part.bvh.find_nearest(p)[2]]), d, w.to_3x3())
+        if got is not None:
+            i = w.inverted()
+            return i @ got[0].o, (i.to_3x3() @ got[0].a).normalized()
+    except (AttributeError, ValueError, ZeroDivisionError, TypeError, IndexError) as e:
+        print("Mako stencils: axis", repr(e))
+    return mid, n
+
+
+def repeat_of(target, m, spin=1, mirror="", old=None):
+    """What the cut keeps about its copies, or None for a single one."""
+    if spin < 2 and not mirror:
+        return None
+    o, a = (Vector(old["o"]), Vector(old["a"])) if old else axis_at(target, m)
+    lo, hi = (Vector(f(v[k] for v in target.bound_box) for k in range(3)) for f in (min, max))
+    return {"spin": int(spin), "mirror": mirror, "o": list(o), "a": list(a), "c": list((lo + hi) / 2)}
+
+
+def place(target, m, size, surf=None, cutter=None, check=True, draft=False, repeat=None, **params):
+    """Make a stencil at frame m (the part's space), or remake / move an existing one. (cutter, message).
+    repeat: its copies (repeat_of)."""
     if surf is None:
         surf = PF._surface(target, None, True)
     p = {"layout": 'SINGLE', "across": 1, "margin": 0.0, **params}
-    c, msg = PF.apply_pattern(target, stamp_region(target, size), p, cutter, matrix=m, wrap=wrap_at(surf, m, size, 5 if draft else 9), check=check, draft=draft)
+    reg = stamp_region(target, size)
+    if repeat:
+        reg["repeat"] = repeat
+    c, msg = PF.apply_pattern(target, reg, p, cutter, matrix=m, wrap=wrap_at(surf, m, size, 5 if draft else 9), check=check, draft=draft)
     if c is None:
         return None, msg
     if cutter is None:
@@ -116,7 +154,8 @@ def rebuild(target, cutter, size=None, **params):
     got = PF.stored(cutter)
     if got is None or "stamp" not in got[1]:
         return None, "not a stencil"
-    return place(target, frame_of(target, cutter), size or got[1]["stamp"], cutter=cutter, **{**got[0], **params})
+    return place(target, frame_of(target, cutter), size or got[1]["stamp"], cutter=cutter,
+                 **{"repeat": got[1].get("repeat"), **got[0], **params})
 
 
 def outline(pattern, size, m, mw, wrap=None):
@@ -124,7 +163,7 @@ def outline(pattern, size, m, mw, wrap=None):
     if pattern not in _rings:
         rings = []
         for w in PF.build_shape(pattern)[0][0]:
-            for ring in (w[0], *(r for r in w[2:3] if r is not None)):
+            for ring in (w[0], *(r for r in w[2:3] if r is not None), *(w[3].get("holes", ()) if len(w) > 3 else ())):
                 pts = ring(0.0)
                 pts = [pts[i] for i in ST.thin_out([pts], 1e-3)]
                 for i, q in enumerate(pts):
@@ -479,7 +518,7 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
     """Place a stencil exactly where you point: it cuts live under the mouse, click leaves it there, as many as you want.
     Hold S and move = how deep it sinks, hold B and move = its bevel, wheel = size, Shift + wheel or Q / E = turn,
     A / D = other shape, W / X = other family, Tab = Stencil Library, I = invert (sunk / raised), M = sunk / raised / hole, F = round / flat / sharp edge,
-    Ctrl = snap to the middle of the face, Backspace = take one back.
+    Ctrl = snap to the middle of the face, R and V = repeat around and mirror (R then Ctrl + wheel = how many), Backspace = take one back.
     With a stencil selected: pick it up and put it somewhere else"""
     bl_idname = "modpro.detail_stamp"
     bl_label = "Detail Stamp"
@@ -517,6 +556,8 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
         context.view_layer.objects.active = target
         self.pre = Preview(target, moving)
         self.surf = PF._surface(target, None, True)
+        from . import facegrid as FG
+        self.part = FG.bare_part(context, target, FG.Part(context, target))      # while it can still be seen: to find its axis
         self.pre.hide()
         self.made, self.spot, self.m, self.wrap = [], None, None, None
         self.dirty, self.seen, self.key = False, 0.0, None
@@ -526,6 +567,7 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
         self.cost = 0.0                         # seconds the last cut took
         self.hold = None                        # ('S' | 'B', start x, start value)
         self.params = {}
+        self.spin, self.flip, self.axis, self.rep = 1, "", None, None
         if moving is not None:
             p, r = PF.stored(moving)
             self.shape, self.size, self.params = p["pattern"], r["stamp"], dict(p)
@@ -537,6 +579,8 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
             x, y = frame(f.to_3x3().col[2])
             u = f.to_3x3().col[0]
             self.angle = math.atan2(u.dot(y), u.dot(x))
+            rep = r.get("repeat") or {}
+            self.spin, self.flip = rep.get("spin", 1), rep.get("mirror", "")
         else:
             self.shape = self.pattern if self.properties.is_property_set("pattern") else _last["pattern"]
             if self.shape not in PF.CATALOG:
@@ -584,12 +628,37 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
         if self.spot is not None:
             self.m = frame_matrix(*self.spot, self.angle)
             self.wrap = wrap_at(self.surf, self.m, self.size, 5)
-            _draw["lines"] = outline(self.shape, self.size, self.m, self.target.matrix_world, self.wrap)
+            mw = self.target.matrix_world
+            _draw["lines"] = one = outline(self.shape, self.size, self.m, mw, self.wrap)
+            self.rep = self._repeat()
+            if self.rep:                        # the copies: their outlines now, their cuts with the click
+                w = mw @ self.m
+                i = w.inverted()
+                _draw["lines"] = np.vstack([(one @ np.array(x.to_3x3().transposed()) + np.array(x.translation)).astype(np.float32)
+                                            for x in (w @ c @ i for c in PF.places(self.rep, self.m))])
         else:
             _draw["lines"] = ()
         self.dirty, self.seen = True, time.perf_counter()
         _run["shape"] = self.shape
         self._text(context, event)
+
+    def _repeat(self):
+        """The copies where the mouse is now. What they go round is looked up again only on another face."""
+        if self.spin < 2 and not self.flip:
+            return None
+        p, n = self.m.translation, self.m.to_3x3().col[2]
+        if self.axis is not None:
+            o, a, flat = self.axis
+            if flat is not None and abs(n.dot(flat)) > 0.9999 or flat is None and self._on_axis(p, n, o, a):
+                return repeat_of(self.target, self.m, self.spin, self.flip, {"o": o, "a": a})
+        o, a = axis_at(self.target, self.m, self.part)
+        self.axis = (o, a, None if abs(a.dot(n)) < 0.9999 else n.copy())
+        return repeat_of(self.target, self.m, self.spin, self.flip, {"o": o, "a": a})
+
+    def _on_axis(self, p, n, o, a):
+        """Still on the same turned surface: its normal points away from the axis."""
+        out = (p - o) - a * (p - o).dot(a)
+        return abs(n.dot(a)) < 0.999 and abs(out.normalized().cross(a).dot(n)) < 0.02
 
     def _cut(self, full=False):
         """The cut under the mouse, on the preview: a light one while it moves, the final one when it rests.
@@ -609,6 +678,7 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
         if pre.cutter is not None and self.key == key and (self.full if full else not self.full or self.cost <= 0.08):
             if self.wrap is not None:
                 src, wrap = self.src, self.wrap if not self.full else wrap_at(self.surf, self.m, self.size) or self.wrap
+                wrap.drop = self.drop
                 if self.top is not None:
                     src[self.top, 2] = wrap.sag() + self.size * 0.05
                 me = pre.cutter.data
@@ -627,7 +697,7 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
             c["modpro_tone"] = tone
             place(pre.ob, self.m, self.size, self.surf, c, check=False, draft=not full, **s)
         pre.cutter, self.key, self.full = c, key, full
-        self.src = np.array(PF.LAST["src"], float)
+        self.src, self.drop = np.array(PF.LAST["src"], float), PF.LAST["drop"]
         self.top = np.abs(self.src[:, 2] - PF.LAST["top"]) < self.size * 1e-7 if PF.LAST["top"] is not None else None
         pre.show(True)
 
@@ -637,12 +707,15 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
         names = {a: b for a, b, _d in PF.MODES}
         fam = PF.CATALOG[self.shape][2]
         mates = [k for k in PF.KEYS_ if PF.CATALOG[k][2] == fam]
+        mates += [] if self.shape in mates else [self.shape]         # taken out of the library meanwhile
         hud(event, [(("MOVE STENCIL · " if self.moving else "DETAIL STAMP · ") + PF.CATALOG[self.shape][0]
                      + f"  ·  {fam} {mates.index(self.shape) + 1}/{len(mates)}", WHITE, 12),
                     (f"{names[mode]} · depth ×{self.deep:.2f} · {dict(PF.EDGE_NAMES)[self.edge_]} edge {self.bevel:.0%}"
+                     + (f" · around ×{self.spin}" if self.spin > 1 else "") + (f" · mirror {' + '.join(self.flip)}" if self.flip else "")
                      + ("" if self.moving else f" · {len(self.made)} placed"), GOLD, 11),
                     ("Tab library · click place · hold S depth · hold B bevel · wheel size · Shift+wheel or Q E turn · "
-                     "A D shape · W X family · I invert · M hole · F edge · Ctrl middle of face · Enter done", GREY, 9.5)])
+                     "A D shape · W X family · I invert · M hole · F edge · Ctrl middle of face · Enter done", GREY, 9.5),
+                    ("R repeat around" + (" · Ctrl+wheel how many" if self.spin > 1 else "") + " · V mirror", GREY, 9.5)])
         _redraw(context)
 
     # --- placing ---
@@ -653,11 +726,14 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
         pre = self.pre
         self._cut(full=True)
         pre.whole()
+        if self.rep and pre.cutter is not None:
+            place(pre.ob, self.m, self.size, self.surf, pre.cutter, check=False, repeat=self.rep, **self._settings())
+            self.key = None
         if pre.cutter is None or not PF._result_ok(pre.ob, pre.cutter):
             self.key = None
             return False
         solver = pre.mod().node_group.nodes["Boolean"].solver
-        c, _msg = place(self.target, self.m, self.size, self.surf, self.moving, check=False, **self._settings())
+        c, _msg = place(self.target, self.m, self.size, self.surf, self.moving, check=False, repeat=self.rep, **self._settings())
         if c is None:
             return False
         for m, k, _o in PF.HS.cut_mods(self.target):
@@ -687,7 +763,8 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
     def _family(self, way):
         """The first shape of the next family."""
         fams = list(dict.fromkeys(PF.CATALOG[k][2] for k in PF.KEYS_))
-        f = fams[(fams.index(PF.CATALOG[self.shape][2]) + way) % len(fams)]
+        now = PF.CATALOG[self.shape][2]
+        f = fams[((fams.index(now) if now in fams else 0) + way) % len(fams)]
         self.shape = next(k for k in PF.KEYS_ if PF.CATALOG[k][2] == f)
 
     def _end(self, context):
@@ -750,7 +827,9 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
                 self.pending = True
         elif t in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'} and not event.alt:
             up = t == 'WHEELUPMOUSE'
-            if event.shift:
+            if event.ctrl and self.spin > 1:
+                self.spin = min(max(self.spin + (1 if up else -1), 2), 120)
+            elif event.shift:
                 self.angle += math.radians(15 if up else -15)
             else:
                 self.size *= 1.1 if up else 1 / 1.1
@@ -773,7 +852,7 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
             self.angle += math.radians(15 if t == 'Q' else -15)
             self._changed(context, event)
         elif press and t in {'A', 'D', 'LEFT_ARROW', 'RIGHT_ARROW'}:
-            k = PF.KEYS_.index(self.shape) + (1 if t in {'D', 'RIGHT_ARROW'} else -1)
+            k = (PF.KEYS_.index(self.shape) if self.shape in PF.KEYS_ else 0) + (1 if t in {'D', 'RIGHT_ARROW'} else -1)
             self.shape = PF.KEYS_[k % len(PF.KEYS_)]
             self._changed(context, event)
         elif press and t in {'W', 'X', 'UP_ARROW', 'DOWN_ARROW'}:
@@ -788,6 +867,12 @@ class MODPRO_OT_detail_stamp(bpy.types.Operator):
             self._changed(context, event)
         elif press and t == 'I':                # the same design the other way round
             self.mode_ = 'RECESS' if self.mode_ == 'RELIEF' else 'RELIEF'
+            self._changed(context, event)
+        elif press and t == 'R':
+            self.spin = 1 if self.spin > 1 else 6
+            self._changed(context, event)
+        elif press and t == 'V':
+            self.flip = MIRRORS[(MIRRORS.index(self.flip) + 1) % len(MIRRORS)]
             self._changed(context, event)
         elif press and t == 'F':
             order = ['ROUND', 'CHAMFER', 'SHARP']

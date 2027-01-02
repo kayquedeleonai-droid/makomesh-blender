@@ -189,11 +189,41 @@ PANEL_SHRINK = {'CUBE': ("size_x", "size_y"), 'SLOT': ("size_x", "size_y"),
                 'CYLINDER': ("radius", "radius_top"), 'SPHERE': ("radius",)}
 
 
+def _shrink_walls(src, dst, gap):
+    """dst becomes src (an outline pushed along Z) with its side walls moved inwards by gap."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(src)
+    bm.normal_update()
+    to = {}
+    for v in bm.verts:
+        ns = []
+        for f in v.link_faces:
+            if abs(f.normal.z) < 0.5:
+                n = f.normal.copy()
+                n.z = 0.0
+                n.normalize()
+                if all(n.dot(o) < 0.9999 for o in ns):
+                    ns.append(n)
+        if ns:
+            m = sum(ns[1:], ns[0].copy())
+            k = m.dot(ns[0])
+            to[v] = v.co - (m * (gap / k) if k > 0.1 else ns[0] * gap)
+    for v, co in to.items():
+        v.co = co
+    bm.to_mesh(dst)
+    bm.free()
+    dst.update()
+
+
 def sync_panel_cutters(obj):
     """Panel cutters (children) copy the main cutter's shape, smaller by the gap."""
     for ch in obj.children:
         gap = ch.get("modpro_gap")
         if gap is None or ch.type != 'MESH':
+            continue
+        if getattr(obj, "modpro_shape", None) is not None and obj.modpro_shape.is_shape:
+            _shrink_walls(obj.data, ch.data, gap)        # a drawn outline: its own mesh, the walls moved in
             continue
         cs, s = ch.modpro, obj.modpro
         cs.live = False

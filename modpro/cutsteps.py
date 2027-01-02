@@ -24,13 +24,14 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, St
 from . import geomops as G
 from . import hs_tools as HS
 from . import stencil as ST
+from . import plating
 from . import hsteps
 
 CID = "modpro_cid"
 IN = "modpro_in_mesh"
 ROUND_ATTR = "mk_round"
 TMP = "Mako_cut_tmp"
-OPS = ('CUT', 'STENCIL', 'GRID')
+OPS = ('CUT', 'STENCIL', 'GRID', 'PLATE')
 BASE_MAX = 400000            # vertices: heavier parts keep their cuts as plain modifiers (no copy of the mesh is made)
 
 
@@ -213,14 +214,31 @@ def change_shape(st, pattern):
     _m, c = step_cut(st)
     p, r = PF.stored(c)
     c[PF.KEY] = json.dumps({"p": {**p, "pattern": pattern}, "r": r})
-    _remake(st)
+    _remake(st, fresh=True)
     _quiet(lambda: setattr(st, "name", PF.CATALOG[pattern][0]))
 
 
-def _remake(st, draft=False):
-    """Make the cut of a step again with the step's values."""
+def _remake(st, draft=False, fresh=False):
+    """Make the cut of a step again with the step's values. fresh: also when none of them changed (another shape)."""
     obj = st.id_data
     _m, c = step_cut(st)
+    if st.op == 'PLATE':
+        if draft:                                       # one cut with every panel: it follows when the value rests
+            return
+        from . import plating as PT
+        got = PT.stored(c)
+        if got is None:
+            return
+        want = {**PT.DEFAULTS, **got[0], **{k: getattr(st, "plate_" + k) for k in PT.DEFAULTS}}
+        if not fresh and all(abs(float(want[k]) - float(got[0].get(k, PT.DEFAULTS[k]))) < 1e-7 for k in PT.DEFAULTS):
+            return
+        PT.apply(obj, got[1], want, c)
+        place_mods(obj)
+        if st.cut_in:
+            refresh(obj, [st])
+        from . import hud
+        hud.tag_redraw()
+        return
     if st.op == 'STENCIL':
         from . import detailstamp as DT
         from . import patternfill as PF
@@ -230,7 +248,11 @@ def _remake(st, draft=False):
             paint_cutter(obj, c, st.cut_tone)
         s = stencil_params(st)
         have = PF.resolve(p)
-        same = all((abs(have[k] - v) < 1e-7 if isinstance(v, float) else have[k] == v) for k, v in s.items()) and \
+        rep = r.get("repeat")
+        now, want = ((rep or {}).get("spin", 1), (rep or {}).get("mirror", "")), (st.grid_spin, MIRROR[st.cut_mirror])
+        if "stamp" in r and now != want:
+            rep = DT.repeat_of(obj, DT.frame_of(obj, c), *want, old=rep)
+        same = not fresh and now == want and all((abs(have[k] - v) < 1e-7 if isinstance(v, float) else have[k] == v) for k, v in s.items()) and \
             abs(r.get("stamp", st.cut_size) - st.cut_size) < 1e-9
         if same and not draft and not c.get(DRAFT):      # only the tone changed, or nothing did
             obj.update_tag()
@@ -241,6 +263,7 @@ def _remake(st, draft=False):
             return
         if "stamp" in r:
             s.pop("across", None)
+            s["repeat"] = rep
             got = DT.rebuild(obj, c, st.cut_size, check=not draft, draft=draft, **s)
         else:
             got = PF.apply_pattern(obj, r, {**p, **s}, c, check=not draft, draft=draft)
@@ -283,7 +306,13 @@ def _upd_in(self, context):
         place_mods(obj)
 
 
+MIRROR = {'NONE': "", 'X': "X", 'Y': "Y", 'Z': "Z", 'XY': "XY"}
+
+
 hsteps.fields({
+    "cut_mirror": EnumProperty(name="Mirror", default='NONE', update=_upd_cut, description="The same stencil on the other side of the part too", items=[
+        ('NONE', "Off", "Only where it was placed"), ('X', "X", "Across the part's X"), ('Y', "Y", "Across the part's Y"),
+        ('Z', "Z", "Across the part's Z"), ('XY', "X + Y", "Four of them")]),
     "cut_id": StringProperty(),
     "cut_sig": StringProperty(),
     "cut_in": BoolProperty(name="In Mesh", default=False, update=_upd_in,
@@ -312,7 +341,7 @@ hsteps.fields({
     "grid_lean": FloatProperty(name="Tilt Direction", default=0.0, min=-math.tau, max=math.tau, subtype='ANGLE', update=_upd_cut,
                                description="Which way the far end leans"),
     "grid_spin": IntProperty(name="Around", default=1, min=1, max=120, update=_upd_cut,
-                             description="How many times the drawing comes round its middle (1: once)"),
+                             description="How many times it comes round its middle, or round the axis of a turned part (1: once)"),
     "grid_csize": FloatProperty(name="Corner Size", default=0.01, min=0.0, subtype='DISTANCE', precision=4, step=1, update=_upd_cut,
                                 description="How much of every corner is cut or rounded"),
     "cut_fill": FloatProperty(name="Hole Size", default=0.6, min=0.05, max=0.98, subtype='FACTOR', update=_upd_cut,
@@ -445,6 +474,9 @@ def place_mods(obj):
         for x in (m, round_of(obj, m)):
             if x is not None and (x.show_viewport != show or x.show_render != show):
                 x.show_viewport = x.show_render = show
+        rv = bpy.data.objects.get(c.get("mako_bolts", ""))
+        if rv is not None and rv.hide_viewport == st.enabled:
+            rv.hide_viewport = rv.hide_render = not st.enabled       # the bolts of a Plating go with its step
         if bool(c.get(IN)) != st.cut_in:
             if st.cut_in:
                 c[IN] = True
@@ -457,6 +489,8 @@ def _title(c):
     got = PF.stored(c)
     if c.get("mako_grid"):
         return "Grid Cut"
+    if c.get("mako_plating"):
+        return "Plating"
     if c.name.startswith(("Edge Kit", "Auto Panels")):
         return c.name.split(".")[0]
     if got:
@@ -484,13 +518,13 @@ def _shown(st, field):
         return st.cut_mode != 'THROUGH' or not HS._is_closed(st.id_data)        # on a sheet: how thick the rim of the hole is
     if field == "cut_bevel":
         return st.cut_edge != 'SHARP'
-    if field in {"cut_size", "cut_fill", "cut_count"}:
+    if field in {"cut_size", "cut_fill", "cut_count", "grid_spin", "cut_mirror"}:
         from . import patternfill as PF
         got = PF.stored(step_cut(st)[1]) if step_cut(st)[1] is not None else None
         single = bool(got and "stamp" in got[1])
         if field == "cut_fill" and got and not PF.uses_gap(got[0]["pattern"]):
             return False
-        return single if field == "cut_size" else not single and (st.cut_count > 0 or field == "cut_fill" and "panels" not in (got[1] if got else {}))
+        return single if field in {"cut_size", "grid_spin", "cut_mirror"} else not single and (st.cut_count > 0 or field == "cut_fill" and "panels" not in (got[1] if got else {}))
     return True
 
 
@@ -499,7 +533,12 @@ def _fill(obj, st, m, c):
     from . import detailshapes as DS
     from . import patternfill as PF
     got = PF.stored(c)
-    if c.get("mako_grid"):
+    if c.get("mako_plating"):
+        from . import plating as PT
+        st.op = 'PLATE'
+        for k, v in {**PT.DEFAULTS, **PT.stored(c)[0]}.items():
+            setattr(st, "plate_" + k, v)
+    elif c.get("mako_grid"):
         from . import facegrid as FG
         d = FG.unpack(c)
         st.op = 'GRID'
@@ -512,6 +551,9 @@ def _fill(obj, st, m, c):
         p, r = got
         st.op = 'STENCIL'
         st.cut_size = r.get("stamp", 0.0) or 1.0
+        rep = r.get("repeat") or {}
+        st.grid_spin = rep.get("spin", 1)
+        st.cut_mirror = next((k for k, v in MIRROR.items() if v == rep.get("mirror", "")), 'NONE')
         pitch = r.get("stamp")
         auto = PF.auto_depth(p["pattern"], PF.resolve(p)["mode"], pitch, True) if pitch else float(c.data.get("mk_depth", 0.01))
         st.cut_depth = p["depth"] if p["depth"] > 0 else auto
@@ -562,7 +604,7 @@ def sync(obj):
             if owned:
                 bm.free()
         for m, c in new:
-            st = H._new_step(h, 'GRID' if c.get("mako_grid") else 'STENCIL' if _is_stencil(c) else 'CUT', _title(c))
+            st = H._new_step(h, 'PLATE' if c.get("mako_plating") else 'GRID' if c.get("mako_grid") else 'STENCIL' if _is_stencil(c) else 'CUT', _title(c))
             st.cut_id = cid_of(c)
             _fill(obj, st, m, c)
         H.settle_cuts(h)
@@ -605,6 +647,9 @@ def drop_cut(obj, m, c):
         bpy.data.node_groups.remove(g)
     if any(k is c for o in bpy.data.objects if o.type == 'MESH' and o is not obj for _m, k, _o in HS.cut_mods(o)):
         return
+    rv = bpy.data.objects.get(c.get("mako_bolts", ""))
+    if rv is not None and rv.get("mako_bolts_of") == c.name:
+        bpy.data.objects.remove(rv)
     me = c.data
     for ch in list(c.children):
         bpy.data.objects.remove(ch)
@@ -672,6 +717,8 @@ def _tick():
         if o is None or o.type != 'MESH' or o.library is not None:
             continue
         try:
+            from . import cutmates
+            cutmates.tend(o)
             sync(o)
             if o.mode == 'OBJECT':
                 refresh(o)
@@ -684,6 +731,10 @@ def _wants(o):
     """Cheap test: does this part have a cut without a step, or the other way round?"""
     if _old(o):
         return True
+    from . import cutmates
+    if o.get("mako_me") is not None or HS.cut_mods(o):
+        if HS.cut_mods(o) and cutmates.wants(o):
+            return True
     ids = {st.cut_id for st in o.modpro_hist.steps if st.op in OPS}
     mine = {c.get(CID) for _m, c in cuts(o)}
     return ids != mine
@@ -697,6 +748,8 @@ def _on_depsgraph(scene, depsgraph=None):
     dg = depsgraph or bpy.context.evaluated_depsgraph_get()
     for u in dg.updates:
         o = getattr(u.id, "original", None)
+        if isinstance(o, (bpy.types.Mesh, bpy.types.Material)):      # a slot filled, faces painted
+            o = getattr(bpy.context, "object", None)
         if not isinstance(o, bpy.types.Object) or o.type != 'MESH' or o.name == TMP or o.get("modpro_preview"):
             continue
         if o.get(HS.CUTTER_TAG) is not None:
@@ -857,13 +910,27 @@ hsteps.kind('CUT', _run, "Cut", "cut_box",
             (("cut_round", "Round Edge"), ("cut_segments", "Smoothness"), ("cut_profile", "Edge Shape"), ("cut_in", "In Mesh")),
             mods=_mods)
 hsteps.kind('STENCIL', _run, "Stencil", "detail_stamp",
-            (("cut_mode", "Type"), ("cut_depth", "Depth"), ("cut_edge", "Edge"), ("cut_bevel", "Bevel"), ("cut_size", "Size"),
+            (("cut_mode", "Type"), ("cut_depth", "Depth"), ("cut_edge", "Edge"), ("cut_bevel", "Bevel"), ("cut_size", "Size"), ("grid_spin", "Around"), ("cut_mirror", "Mirror"),
              ("cut_fill", "Hole Size"), ("cut_count", "Across"), ("cut_tone", "Tone"), ("cut_in", "In Mesh")), mods=_mods)
 G.SHOWN['STENCIL'] = _shown
 hsteps.kind('GRID', _run, "Grid Cut", "face_grid",
             (("cut_mode", "Type"), ("cut_depth", "Depth"), ("grid_foot", "Contact"), ("grid_taper", "Taper"),
              ("grid_twist", "Twist"), ("grid_tilt", "Tilt"), ("grid_lean", "Tilt Direction"), ("grid_spin", "Around"), ("grid_corner", "Corners"), ("grid_csize", "Corner Size"), ("cut_edge", "Edge"),
              ("cut_bevel", "Bevel"), ("cut_tone", "Tone"), ("cut_in", "In Mesh")), mods=_mods)
+
+
+def _plate_field(k):
+    from .plating import FIELDS
+    kind, kw = FIELDS[k]
+    return kind(**{**kw, "update": _upd_cut})
+
+
+hsteps.fields({"plate_" + k: _plate_field(k) for k in plating.DEFAULTS})
+hsteps.kind('PLATE', _run, "Plating", "plating",
+            tuple(("plate_" + k, n) for k, n in (("rows", "Rows"), ("cols", "Columns"), ("gap", "Gap"), ("depth", "Depth"), ("shift", "Shift"), ("uneven", "Uneven"),
+                                                 ("sunk", "Deeper"), ("hatch", "Hatches"), ("vent", "Slots"), ("seed", "Layout"), ("bolts", "Bolts"), ("bolt", "Bolt Size"),
+                                                 ("space", "Bolt Spacing"), ("cut", "Cut Corners"), ("margin", "Margin"))) + (("cut_in", "In Mesh"),), mods=_mods)
+G.SHOWN['PLATE'] = lambda st, f: st.plate_bolts or f not in {"plate_bolt", "plate_space"}
 
 
 def _grid_shown(st, f):

@@ -18,6 +18,22 @@ NEW_TOOLS = [
     ("acabamento", "Auto Panels", "modpro.auto_panels", "auto_panels", "Divide the selected faces into panels"),
     ("acabamento", "Face Grid", "modpro.face_grid", "face_grid", "Draw on a grid on the face, then push or pull"),
     ("acabamento", "Edit Grid Drawing", "modpro.face_grid|edit=True", "face_grid_edit", "Open a Grid Cut again"),
+    ("acabamento", "Plating", "modpro.plating", "plating", "Cover the selected faces with panels"),
+    ("acabamento", "Radial Array", "modpro.radial_around", "radial_around", "Repeat the part around an object you click"),
+    ("acabamento", "Hinge", "modpro.hinge", "hinge", "Make the part turn like a door"),
+    ("criar", "Hinge Part", "modpro.asset|kind=HINGE", "as_hinge", "Two leaves and a pin"),
+    ("criar", "Latch", "modpro.asset|kind=LATCH", "as_latch", "A quick latch for a cover"),
+    ("criar", "Handle", "modpro.asset|kind=HANDLE", "as_handle", "A grab bar on two feet"),
+    ("criar", "Piston", "modpro.asset|kind=PISTON", "as_piston", "A cylinder and its rod"),
+    ("criar", "Fuel Cap", "modpro.asset|kind=CAP", "as_cap", "A filler with a grip and a bolted ring"),
+    ("criar", "Wheel", "modpro.asset|kind=WHEEL", "as_wheel", "A tyre on a bolted rim"),
+    ("criar", "Seat", "modpro.asset|kind=SEAT", "as_seat", "A pilot seat with arm rests"),
+    ("criar", "Control Stick", "modpro.asset|kind=STICK", "as_stick", "A stick with its boot and buttons"),
+    ("criar", "Console", "modpro.asset|kind=CONSOLE", "as_console", "A desk with screens, keys and knobs"),
+    ("criar", "Nav Light", "modpro.asset|kind=LIGHT", "as_light", "A lens in a faired base"),
+    ("criar", "Grille", "modpro.asset|kind=GRILLE", "as_grille", "A ring with slats that open"),
+    ("acabamento", "Save as Stencil", "modpro.save_stencil", "save_stencil", "Keep a grid drawing in Stencils"),
+    ("acabamento", "Bake Final", "modpro.bake_final", "bake_final", "Everything live as one clean mesh"),
     ("acabamento", "Seam Line", "modpro.panel_line_draw|seam=True", "panel_seam", "A hairline between two plates"),
     ("acabamento", "Edit Line Points", "modpro.panel_line_draw|edit=True", "panel_line_edit", "Move a panel line's points"),
     ("acabamento", "Stencils", "modpro.stencil_library", "stencil_lib", "Details to place on the part, by picture"),
@@ -310,7 +326,12 @@ TIPS = {
                          "a hole. Then push it in or pull it out"),
     "modpro.face_grid|edit=True": ("Edit Grid Drawing", "Open the picked Grid Cut of the History again: change its shapes, holes, corners "
                                    "and depth"),
-    "modpro.stencil_library": ("Stencils", "212 details by picture: panels, triangles, screws, tubes, vents, wear. Click one, "
+    "modpro.plating": ("Plating", "Cover the selected faces with panels, hatches, slots and bolts that follow their outline. One cut, one step."),
+    "modpro.radial_around": ("Radial Array", "Select the part, then click the object in the middle: copies go around it. Wheel: how many."),
+    "modpro.hinge": ("Hinge", "Turns the part about the picked edge, or about a pin selected last. Open swings it."),
+    "modpro.save_stencil": ("Save as Stencil", "Keeps the drawing of the picked Grid Cut as your own stencil, under Mine."),
+    "modpro.bake_final": ("Bake Final", "The selected parts and all their cuts as one clean, closed mesh. The originals are kept, hidden."),
+    "modpro.stencil_library": ("Stencils", "227 details by picture: panels, triangles, screws, tubes, vents, wear. Click one, "
                                "then click on the part. Sunk, raised or a hole"),
     "modpro.round_cut": ("Round Cut", "Round the edges a cut leaves, live: drag = radius, wheel = smoothness. The picked cut, or "
                          "every cut of the part"),
@@ -333,7 +354,7 @@ TIPS = {
     "modpro.quad_cage": ("Quad Cage", "Rebuild a cut part as an all-quad SubD cage that keeps its hard edges "
                          "(support loops or creases)"),
     "modpro.quad_cage_back": ("Back to Design", "Delete the Quad Cage and show the design it was built from"),
-    "modpro.pattern_fill": ("Pattern Fill", "Fill the selected faces with a pattern, one of 212 shapes: grids, vents, screws, "
+    "modpro.pattern_fill": ("Pattern Fill", "Fill the selected faces with a pattern, one of 227 shapes: grids, vents, screws, "
                             "panels. Holes, recesses or relief, as one live cut"),
     "modpro.panel_line_draw@panel_line": ("Panel Line", "Click points on the part: the groove is cut while you draw. Drag "
                                           "a point to move it, click on the line to put one in"),
@@ -730,6 +751,9 @@ LAYOUT = {
         # "Parts": the one home of the parts, with M sizes
         ("Parts", ["modpro.lib_part@bolt", "modpro.lib_part@nut", "modpro.lib_part@rivet", "modpro.lib_part@vent",
                    "modpro.lib_part@slot", "modpro.lib_part@spring"]),
+        ("Functional parts", ["modpro.asset|kind=HINGE", "modpro.asset|kind=LATCH", "modpro.asset|kind=HANDLE", "modpro.asset|kind=PISTON",
+                              "modpro.asset|kind=CAP", "modpro.asset|kind=WHEEL", "modpro.asset|kind=GRILLE", "modpro.asset|kind=LIGHT",
+                              "modpro.asset|kind=SEAT", "modpro.asset|kind=STICK", "modpro.asset|kind=CONSOLE"]),
         ("Draw a shape", ["modpro.draw_shape@draw_shape", "modpro.draw_shape#Rectangle", "modpro.draw_shape#Circle",
                           "modpro.draw_shape@shape_ngon", "modpro.draw_shape#Ellipse", "modpro.draw_shape#Star",
                           "modpro.draw_shape#Freehand", "modpro.draw_shape@shape_text"]),
@@ -763,8 +787,10 @@ LAYOUT = {
                           "modpro.section|action=REMOVE"]),
     ],
     "acabamento": [
-        ("Face grid", ["modpro.face_grid@face_grid", "modpro.face_grid@face_grid_edit"]),
-        ("Stencils", ["modpro.stencil_library", "modpro.pattern_fill", "modpro.edge_kit", "modpro.auto_panels"]),
+        ("Face grid", ["modpro.face_grid@face_grid", "modpro.face_grid@face_grid_edit", "modpro.save_stencil"]),
+        ("Panels", ["modpro.plating", "modpro.auto_panels"]),
+        ("Repeat & move", ["modpro.radial_around", "modpro.curve_array", "modpro.hinge"]),
+        ("Stencils", ["modpro.stencil_library", "modpro.pattern_fill", "modpro.edge_kit"]),
         ("Surface", ["modpro.surface_grip", "modpro.tone|kind=LIGHT", "modpro.tone|kind=MID", "modpro.tone|kind=DARK"]),
         ("Panel lines", ["modpro.panel_line_draw@panel_line", "modpro.panel_line_draw|seam=True", "modpro.panel_line_draw@panel_rivets",
                     "modpro.panel_line_draw@panel_hatch", "modpro.panel_line_draw|edit=True", "modpro.panel_line_from_curve"]),
@@ -785,7 +811,7 @@ LAYOUT = {
                           "modpro.add_modifier@mod_boolean", "modpro.apply_all"]),
         ("UV & bake", ["modpro.auto_seams_uv", "modpro.auto_uv|method=AUTO", "modpro.auto_uv|method=SMART",
                        "modpro.auto_uv|method=BOX", "modpro.uv_checker", "modpro.bake", "modpro.bake_from_live"]),
-        ("Export", ["modpro.export@export_glb", "modpro.export|preset=FBX_UNITY", "modpro.export|preset=FBX_UNREAL",
+        ("Export", ["modpro.bake_final", "modpro.export@export_glb", "modpro.export|preset=FBX_UNITY", "modpro.export|preset=FBX_UNREAL",
                     "modpro.export@export_obj", "modpro.export@export_stl", "modpro.export_usd_cage",
                     "modpro.export_abc_cage"]),
         ("Extras", ["modpro.weld@weld", "modpro.weld@weld_smooth", "modpro.weld@weld_square",
@@ -924,7 +950,7 @@ GLYPHS = {
     "modpro.crease_set_new|source=HARD": "mark_crease", "modpro.draw_cutter_repeat": "repeat_cut",
     "modpro.pattern_fill": "pattern_fill",
     "modpro.toggle_cutters|everything=True": "cutters_all", "modpro.cuts_in_edit": "cuts_edit",
-    "modpro.face_grid": "face_grid", "modpro.face_grid|edit=True": "face_grid_edit", "modpro.panel_line_draw|edit=True": "panel_line_edit", "modpro.panel_line_draw|seam=True": "panel_seam", "modpro.stencil_library": "stencil_lib", "modpro.surface_grip": "surface_grip", "modpro.detail_stamp": "detail_stamp", "modpro.round_cut": "round_cut",
+    "modpro.face_grid": "face_grid", "modpro.face_grid|edit=True": "face_grid_edit", "modpro.save_stencil": "save_stencil", "modpro.plating": "plating", "modpro.radial_around": "radial_around", "modpro.hinge": "hinge", "modpro.asset|kind=HINGE": "as_hinge", "modpro.asset|kind=LATCH": "as_latch", "modpro.asset|kind=HANDLE": "as_handle", "modpro.asset|kind=PISTON": "as_piston", "modpro.asset|kind=CAP": "as_cap", "modpro.asset|kind=WHEEL": "as_wheel", "modpro.asset|kind=SEAT": "as_seat", "modpro.asset|kind=STICK": "as_stick", "modpro.asset|kind=CONSOLE": "as_console", "modpro.asset|kind=LIGHT": "as_light", "modpro.asset|kind=GRILLE": "as_grille", "modpro.bake_final": "bake_final", "modpro.panel_line_draw|edit=True": "panel_line_edit", "modpro.panel_line_draw|seam=True": "panel_seam", "modpro.stencil_library": "stencil_lib", "modpro.surface_grip": "surface_grip", "modpro.detail_stamp": "detail_stamp", "modpro.round_cut": "round_cut",
     "modpro.cuts_into_mesh": "cuts_mesh", "modpro.edge_kit": "edge_kit", "modpro.auto_panels": "auto_panels",
     "modpro.tone|kind=LIGHT": "tone_light", "modpro.tone|kind=MID": "tone_mid", "modpro.tone|kind=DARK": "tone_dark",
     "modpro.bevel_width": "bevel_width", "modpro.strip_width": "strip_width", "modpro.smart_menu": "smart_menu",
@@ -948,6 +974,8 @@ for _fam, _keys in LAYOUT.get("cortes", []):
         _keys.insert(_keys.index("modpro.seam_bevel") + 1 if "modpro.seam_bevel" in _keys else len(_keys),
                      "modpro.blend_union")
 GLYPHS["modpro.blend_union"] = "sdf_blend"
+SYNONYMS["modpro.bake_final"] = "bake final merge join apply everything one mesh export retopology union collapse"
+SYNONYMS["modpro.save_stencil"] = "save stencil own custom shape library keep drawing grid mine"
 GLYPHS["modpro.sdf_bake"] = "sdf_bake"
 SYNONYMS["modpro.sdf_bake"] = "bake quads retopology retopo remesh quadriflow clean topology sdf blend convert"
 

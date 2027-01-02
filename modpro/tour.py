@@ -314,6 +314,14 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.96.0": ("A skin of panels, rings and hinges", [
+        "Plating: select faces and they become panels that follow their outline, with hatches, slots and bolts. One step in the History.",
+        "Radial Array: click the object in the middle and the copies go around it. Hinge: doors and flaps with one Open value.",
+        "Functional parts in Create: hinges, latches, pistons, wheels, seats, a console and more.",
+        "Save as Stencil keeps your own drawings. Stencils go around (R) and mirrored (V), and a Damage family is new.",
+        "Bake Final makes one clean, closed mesh of the selected parts.",
+        "Fixed: Shift+D gives the copy its own cuts, and materials given after the cuts stay on their faces.",
+    ]),
     "0.95.0": ("Face Grid bends with the part", [
         "On a cylinder, cone or ball the grid rolls around it with whole cells; on any other curve it lies on the surface around the mouse.",
         "What you draw is cut or raised along the curve, also over the place where it closes, and all the way round.",

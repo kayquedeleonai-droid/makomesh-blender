@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-theme="light" class="print">
-<head><meta charset="utf-8"><title>Mako Mesh 0.95.0 · User Manual</title>
+<head><meta charset="utf-8"><title>Mako Mesh 0.96.0 · User Manual</title>
 <link rel="stylesheet" href="assets/manual.css">
 <style>
 html.print .cover{background:#0a0d13;color:#e8eef6;-webkit-print-color-adjust:exact;print-color-adjust:exact;
@@ -21,7 +21,7 @@ html.print .cover .cv-sign{color:#4fb3ff;font-size:13pt;font-weight:600;letter-s
   <div class="cv-rule"></div>
   <h1>User Manual</h1>
   <p class="cv-tag">Model faster. Edit anything.</p>
-  <p class="cv-meta">Version 0.95.0 · Blender 4.5.0+ · tested on Blender 5.3.1 · January 2027</p>
+  <p class="cv-meta">Version 0.96.0 · Blender 4.5.0+ · tested on Blender 5.3.1 · January 2027</p>
   <div class="cv-sign">Modeling faster.</div>
 </section>
 <section class="ptoc"><h2>Contents</h2><ol><li><a href="#p-index">Mako Mesh Manual</a></li><li><a href="#p-getting-started">Getting Started</a></li><li><a href="#p-create">Create</a></li><li><a href="#p-curves-deform">Curves &amp; Deform</a></li><li><a href="#p-cuts">Cuts</a></li><li><a href="#p-finish">Hard S: details &amp; bevels</a></li><li><a href="#p-smart-inset">Smart Inset</a></li><li><a href="#p-edit-mode">Edit Mode Tools</a></li><li><a href="#p-history">History</a></li><li><a href="#p-scatter">Scatter</a></li><li><a href="#p-retopo">Retopo</a></li><li><a href="#p-measure-pivot">Measure, Pivot &amp; Align</a></li><li><a href="#p-export-qc">Export &amp; Studio QC</a></li><li><a href="#p-bake-uv">Bake &amp; UV</a></li><li><a href="#p-workflow">Palette, Shortcuts, Profiles &amp; Favorites</a></li><li><a href="#p-preferences">Preferences</a></li><li><a href="#p-keymaps">Keymaps</a></li><li><a href="#p-more-modules">Display, Library &amp; Extra Modules</a></li><li><a href="#p-troubleshooting">Troubleshooting &amp; FAQ</a></li><li><a href="#p-changelog">Changelog</a></li><li><a href="#p-license">License &amp; Credits</a></li></ol></section>
@@ -294,6 +294,8 @@ html.print .cover .cv-sign{color:#4fb3ff;font-size:13pt;font-weight:600;letter-s
 </section>
 
 <figure class="sprite"><div class="sp" style="--frames:12;background-image:url(img/explainers/modpro_sdf_blend.png)" role="img" aria-label="SDF Blend: parts melt into one form, like clay."></div><figcaption>SDF Blend: parts melt into one form, like clay.</figcaption></figure>
+<h2 id="functional-parts"><a class="anchor" href="#functional-parts" aria-hidden="true">#</a>Functional parts</h2>
+<p>Small assemblies for machines, vehicles and ships: <strong>Hinge Part</strong>, <strong>Latch</strong>, <strong>Handle</strong>, <strong>Piston</strong>, <strong>Fuel Cap</strong>, <strong>Wheel</strong>, <strong>Grille</strong>, <strong>Nav Light</strong>, <strong>Seat</strong>, <strong>Control Stick</strong> and <strong>Console</strong>. Each one lands at the 3D cursor, or on the face you picked in Edit Mode, and its size, length, width and count are in <em>Adjust Last Operation</em>. Put a <strong>Piston</strong> or a <strong>Hinge Part</strong> where it belongs, then make the cover turn with <a href="finish.html#repeat-and-move">Hinge</a>.</p>
 <h2 id="every-create-tool"><a class="anchor" href="#every-create-tool" aria-hidden="true">#</a>Every Create tool</h2>
 <div class="tgrid">
 <h4 class="tg-h">Primitives</h4>
@@ -313,6 +315,21 @@ html.print .cover .cv-sign{color:#4fb3ff;font-size:13pt;font-weight:600;letter-s
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.lib_part"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4H18.5A2.5 2.5 0 0 1 21 6.5V17.5A2.5 2.5 0 0 1 18.5 20H5.5A2.5 2.5 0 0 1 3 17.5V6.5A2.5 2.5 0 0 1 5.5 4Z M7.5 9.5h9 M7.5 14.5h9"/></svg></span><div><b>Vent</b></div></li>
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.lib_part"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 7h9a5 5 0 0 1 0 10h-9a5 5 0 0 1 0-10Z M8 12h8"/></svg></span><div><b>Slot</b></div></li>
 <li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.lib_part"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.50 3.90 L4.69 3.45 L5.24 3.03 L6.14 2.67 L7.32 2.40 L8.75 2.25 L10.33 2.23 L12.00 2.35 L13.67 2.62 L15.25 3.02 L16.68 3.56 L17.86 4.21 L18.76 4.96 L19.31 5.76 L19.50 6.60 L19.31 7.44 L18.76 8.24 L17.86 8.99 L16.68 9.64 L15.25 10.18 L13.67 10.58 L12.00 10.85 L10.33 10.97 L8.75 10.95 L7.32 10.80 L6.14 10.53 L5.24 10.17 L4.69 9.75 L4.50 9.30 L4.69 8.85 L5.24 8.43 L6.14 8.07 L7.32 7.80 L8.75 7.65 L10.33 7.63 L12.00 7.75 L13.67 8.02 L15.25 8.42 L16.68 8.96 L17.86 9.61 L18.76 10.36 L19.31 11.16 L19.50 12.00 L19.31 12.84 L18.76 13.64 L17.86 14.39 L16.68 15.04 L15.25 15.58 L13.67 15.98 L12.00 16.25 L10.33 16.37 L8.75 16.35 L7.32 16.20 L6.14 15.93 L5.24 15.57 L4.69 15.15 L4.50 14.70 L4.69 14.25 L5.24 13.83 L6.14 13.47 L7.32 13.20 L8.75 13.05 L10.33 13.03 L12.00 13.15 L13.67 13.42 L15.25 13.82 L16.68 14.36 L17.86 15.01 L18.76 15.76 L19.31 16.56 L19.50 17.40 L19.31 18.24 L18.76 19.04 L17.86 19.79 L16.68 20.44 L15.25 20.98 L13.67 21.38 L12.00 21.65 L10.33 21.77 L8.75 21.75 L7.32 21.60 L6.14 21.33 L5.24 20.97 L4.69 20.55 L4.50 20.10"/></svg></span><div><b>Spring</b></div></li>
+</ul>
+<h4 class="tg-h">Functional parts</h4>
+<p class="tg-d">Add a functional part on the selected face or on the 3D cursor. With one picked already: change its values</p>
+<ul class="tg chips">
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.asset"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg></span><div><b>Hinge Part</b></div></li>
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.asset"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg></span><div><b>Latch</b></div></li>
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.asset"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg></span><div><b>Handle</b></div></li>
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.asset"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg></span><div><b>Piston</b></div></li>
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.asset"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg></span><div><b>Fuel Cap</b></div></li>
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.asset"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg></span><div><b>Wheel</b></div></li>
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.asset"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg></span><div><b>Grille</b></div></li>
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.asset"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg></span><div><b>Nav Light</b></div></li>
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.asset"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg></span><div><b>Seat</b></div></li>
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.asset"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg></span><div><b>Control Stick</b></div></li>
+<li style="--cat:#ffac2e;--cat-l:#a86600" data-op="modpro.asset"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9"/></svg></span><div><b>Console</b></div></li>
 </ul>
 <h4 class="tg-h">Draw a shape</h4>
 <p class="tg-d">Draw a shape on a surface or the ground. P Polygon · R Rectangle · C Circle · N NGon · E Ellipse · S Star · D Donut · G Egg · A Arc · L Line · H Helix · F Freehand · T Text. O: solid / curve · X: solid / cut · M: mirror · type numbers for exact sizes (Enter) · Ctrl grid · Shift 15° / square · Backspace undo · Enter / right-click finish. Freehand: Shift + stroke adds to the Freehand part under it, Ctrl + stroke cuts it</p>
@@ -922,7 +939,7 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <li style="--cat:#ff5c47;--cat-l:#ea1b00" data-op="modpro.section"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12.5 L6.5 7 L17 7 L13.5 12.5Z M15.5 15.5l5.5 5.5 M21 15.5l-5.5 5.5"/></svg></span><div><b>End Section</b><span>Section View: a live cut through the selected parts (all visible parts when none is selected). Move or turn the Section Plane to slide the cut; the cut faces are hatched red</span></div></li>
 </ul>
 </div></article>
-<article class="pp" id="p-finish"><h1 class="ph">Hard S: details &amp; bevels</h1><p>Hard-surface tools live in the <strong>Hard S</strong> tab: <strong>Stencils</strong>, <strong>Surface</strong>, <strong>Panel lines</strong>, <strong>Sharpen</strong>, <strong>Bevel &amp; fillet</strong>, <strong>Creases</strong>, <strong>SubD</strong>, <strong>Shading</strong>, <strong>Add modifier</strong>, <strong>UV &amp; bake</strong> and <strong>Export</strong>; weld beads, decals and the studio light wait in <strong>Extras</strong>. Bevel itself (<span class="kc"><kbd>Ctrl</kbd><kbd>B</kbd></span>) is a History step in Edit Mode — see <a href="edit-mode.html">Edit Mode tools</a>.</p>
+<article class="pp" id="p-finish"><h1 class="ph">Hard S: details &amp; bevels</h1><p>Hard-surface tools live in the <strong>Hard S</strong> tab: <strong>Panels</strong>, <strong>Repeat &amp; move</strong>, <strong>Stencils</strong>, <strong>Surface</strong>, <strong>Panel lines</strong>, <strong>Sharpen</strong>, <strong>Bevel &amp; fillet</strong>, <strong>Creases</strong>, <strong>SubD</strong>, <strong>Shading</strong>, <strong>Add modifier</strong>, <strong>UV &amp; bake</strong> and <strong>Export</strong>; weld beads, decals and the studio light wait in <strong>Extras</strong>. Bevel itself (<span class="kc"><kbd>Ctrl</kbd><kbd>B</kbd></span>) is a History step in Edit Mode — see <a href="edit-mode.html">Edit Mode tools</a>.</p>
 <figure class="shot narrow"><a href="img/panel/tab_acabamento_all.png" class="zoom"><img alt="The Hard S tab, all tools shown." src="img/panel/tab_acabamento_all.png" loading="lazy"></a><figcaption>Hard S, expanded.</figcaption></figure>
 <h2 id="face-grid"><a class="anchor" href="#face-grid" aria-hidden="true">#</a>Face Grid</h2>
 <section class="tool" id="tool-face_grid" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.face_grid">
@@ -1139,6 +1156,14 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 </table></div>
 <p>While you move, you see a light version of the stencil; it turns into the final one when the mouse rests or when you click.</p>
 <p>To move one later, turn on <strong>Cutters</strong>, select it and click <strong>Stencils</strong>: it is under your mouse, with its settings.</p>
+<h4>Around and mirrored</h4>
+<p>While placing, <span class="kc"><kbd>R</kbd></span> repeats the stencil around the part's middle and <span class="kc"><kbd>Ctrl</kbd><kbd>Wheel</kbd></span> changes how many; <span class="kc"><kbd>V</kbd></span> puts the same one on the other side. Later, <strong>Around</strong> and <strong>Mirror</strong> are in its History step.</p>
+</section>
+<p>The <strong>Damage</strong> family has scratches, cracks, dents, chips and broken spots, to wear a part down after it is finished.</p>
+<section class="tool" id="tool-save_stencil" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.save_stencil">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg></span><div class="tt"><h3 id="save-as-stencil"><a class="anchor" href="#save-as-stencil" aria-hidden="true">#</a>Save as Stencil</h3><p class="where">Hard S tab</p></div></header>
+<p class="what">Keep the drawing of the picked Grid Cut as a stencil of your own: it is in Stencils, under Mine, in every file</p>
+<p>Draw a shape with <a href="#face-grid">Face Grid</a> and press <span class="kc"><kbd>K</kbd></span> to keep it, or pick its <strong>Grid Cut</strong> in the History and run this tool. It gets a name and a picture and stands in the family <strong>Mine</strong>, in every file, with the same settings as the stencils of Mako. To delete one of yours, press <span class="kc"><kbd>X</kbd></span> twice on its picture.</p>
 </section>
 <figure class="shot"><a href="img/models/stencils.png" class="zoom"><img alt="Some of the stencils." src="img/models/stencils.png" loading="lazy"></a><figcaption>Part of the library. Everything is real geometry.</figcaption></figure>
 <section class="tool" id="tool-pattern_fill" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.pattern_fill">
@@ -1158,6 +1183,63 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01"/></svg></span><div class="tt"><h3 id="auto-panels"><a class="anchor" href="#auto-panels" aria-hidden="true">#</a>Auto Panels</h3><p class="where">Hard S tab</p></div></header>
 <p class="what">Divides the selected faces into panels with fine joints, screws and a few sunken plates. Seed gives another layout. One live cut, one History step</p>
 <p>Select a flat face and run it: it is divided into panels with fine joints, screws at the corners and some sunken plates. Change <strong>Seed</strong> for another layout.</p>
+</section>
+<h2 id="plating"><a class="anchor" href="#plating" aria-hidden="true">#</a>Plating</h2>
+<section class="tool" id="tool-plating" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.plating">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg></span><div class="tt"><h3 id="plating-x"><a class="anchor" href="#plating-x" aria-hidden="true">#</a>Plating</h3><p class="where">Hard S tab</p></div></header>
+<p class="what">Cover the selected faces with panels: shifted rows, some deeper, some hatches or slots, with bolts along their edges. One cut and one History step, whatever the number. Select faces that go all the way round for a belt</p>
+<p>Select the faces to cover in Edit Mode (a wing, the side of a hull, a cowling) and run it. They become a skin of panels that follows the outline of the selection, so a tapered wing gets tapered panels. Select faces that go <strong>all the way round</strong> the part for a belt.</p>
+<p>It is one cut and one step of the History, however many panels there are. Pick the step to change it:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Value</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Rows</strong>, <strong>Columns</strong></td>
+<td>How many panels</td>
+</tr>
+<tr>
+<td><strong>Gap</strong>, <strong>Depth</strong></td>
+<td>The seams between them</td>
+</tr>
+<tr>
+<td><strong>Shift</strong>, <strong>Uneven</strong></td>
+<td>Move every second row, and make the panels different in size</td>
+</tr>
+<tr>
+<td><strong>Deeper</strong>, <strong>Hatches</strong>, <strong>Slots</strong></td>
+<td>How many panels lie lower, open as a door, or carry slots</td>
+</tr>
+<tr>
+<td><strong>Bolts</strong>, <strong>Bolt Size</strong>, <strong>Bolt Spacing</strong></td>
+<td>Bolts along the edges. They leave out holes and other cuts</td>
+</tr>
+<tr>
+<td><strong>Layout</strong></td>
+<td>Another arrangement</td>
+</tr>
+</tbody>
+</table></div>
+<p>On a part with <strong>Symmetry</strong>, leave a small distance between the selection and the mirror plane. On a <strong>Lathe</strong> part, turn on <strong>Ready for Details</strong> and run <strong>Apply All</strong> first, so that its faces can be picked.</p>
+</section>
+<h2 id="repeat-and-move"><a class="anchor" href="#repeat-and-move" aria-hidden="true">#</a>Repeat and move</h2>
+<section class="tool" id="tool-radial_around" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.radial_around">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg></span><div class="tt"><h3 id="radial-array"><a class="anchor" href="#radial-array" aria-hidden="true">#</a>Radial Array</h3><p class="where">Hard S tab</p></div></header>
+<p class="what">Repeat the part around another object: run it, then click what is in the middle (a hub, an axle, a flange). The copies go around the origin of that object and follow it when it moves or turns</p>
+<p>Blades around a hub, bolts around a flange, petals around a nozzle. Select the part, run the tool and <strong>click the object in the middle</strong>: the copies go around the origin of that object. <span class="kc"><kbd>Wheel</kbd></span> changes how many before you click.</p>
+<p>The ring stays live. Move or turn the middle and it follows. <strong>Copies</strong>, <strong>Angle</strong> (less than a full turn for an arc), <strong>Axis</strong> and <strong>Rise</strong> (a spiral) are in the balloon. An Empty works as the middle too.</p>
+<p>To follow a drawn line instead, use <strong>Curve Array</strong> beside it.</p>
+</section>
+
+<section class="tool" id="tool-hinge" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.hinge">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 18a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0 M6.8 18 L9.64 18 M12.48 18 L15.32 18 M18.16 18 L21 18 M6.3 16.7 L15.6 7.4 M20 18A15 15 0 0 0 16.49 8.36 M19.23 8.67 L16.49 8.36 L16.32 11.11"/></svg></span><div class="tt"><h3 id="hinge"><a class="anchor" href="#hinge" aria-hidden="true">#</a>Hinge</h3><p class="where">Hard S tab</p></div></header>
+<p class="what">Make the part turn like a door. Edit Mode: pick the edge it turns about. Object Mode: select the part, then the pin last. Open in its balloon swings it between two angles</p>
+<p>Doors, covers, flaps, legs. In Edit Mode, pick the edge the part turns about. In Object Mode, select the part, then its pin last. The part gets a small pivot, and <strong>Open</strong> in the balloon swings it between <strong>Closed At</strong> and <strong>Open At</strong>. Open can be animated.</p>
+<p>Cuts made by something that stays behind are baked into the part, so it keeps its shape when it swings. The link between Open and the movement is kept in the file, but the slider needs Mako.</p>
 </section>
 <h2 id="surface-and-tones"><a class="anchor" href="#surface-and-tones" aria-hidden="true">#</a>Surface and tones</h2>
 <section class="tool" id="tool-tone" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.tone">
@@ -1335,19 +1417,35 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <p class="what">Click a face to put a decal on it · wheel = size · Ctrl+wheel = spin · right-click / Esc = done</p>
 <p>Presets: <strong>Panel Line</strong>, <strong>Vent Grille</strong>, <strong>Warning Stripe</strong> (no image files needed), or your own image.</p>
 </section>
+<h2 id="bake-final"><a class="anchor" href="#bake-final" aria-hidden="true">#</a>Bake Final</h2>
+<section class="tool" id="tool-bake_final" style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.bake_final">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg></span><div class="tt"><h3 id="bake-final-x"><a class="anchor" href="#bake-final-x" aria-hidden="true">#</a>Bake Final</h3><p class="where">Hard S tab</p></div></header>
+<p class="what">One clean mesh out of everything: the selected parts with their cuts, stencils and modifiers, joined where they go into each other. The originals are kept, hidden. Contact rounds the edge where the parts meet</p>
+<p>Makes one clean, closed mesh of the selected parts: cuts, stencils and modifiers go in, and parts that go into each other become one surface. <strong>Contact</strong> rounds the edge where they meet. The originals stay in the file, hidden, live and editable.</p>
+</section>
 <h2 id="every-hard-s-tool"><a class="anchor" href="#every-hard-s-tool" aria-hidden="true">#</a>Every Hard S tool</h2>
 <div class="tgrid">
 <h4 class="tg-h">Face grid</h4>
 <ul class="tg">
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.face_grid"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h17v17h-17Z M9.170 3.500v17 M3.500 9.170h17 M14.830 14.830v5.670 M14.830 14.830h5.670 M9.170 14.830h-5.670 M14.830 3.500v5.670 M12 12l3.200 -3.200 M9.170 14.830h5.660v-5.660h-5.660Z"/></svg></span><div><b>Face Grid</b><span>Draw on a grid that lies on the face under the mouse: cells, lines with round corners, circles. Blue is solid, red is a hole in it. Then push the drawing in or pull it out. Live, and it can be opened again</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.face_grid"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.500 11V3.500h-17v17H11 M9.170 3.500v17 M3.500 9.170h17 M13.500 20.500l0.600 -2.900l5.100 -5.100l2.300 2.300l-5.100 5.100Z"/></svg></span><div><b>Edit Grid Drawing</b><span>Draw on a grid that lies on the face under the mouse: cells, lines with round corners, circles. Blue is solid, red is a hole in it. Then push the drawing in or pull it out. Live, and it can be opened again</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.save_stencil"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg></span><div><b>Save as Stencil</b><span>Keep the drawing of the picked Grid Cut as a stencil of your own: it is in Stencils, under Mine, in every file</span></div></li>
+</ul>
+<h4 class="tg-h">Panels</h4>
+<ul class="tg">
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.plating"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg></span><div><b>Plating</b><span>Cover the selected faces with panels: shifted rows, some deeper, some hatches or slots, with bolts along their edges. One cut and one History step, whatever the number. Select faces that go all the way round for a belt</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.auto_panels"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01"/></svg></span><div><b>Auto Panels</b><span>Divides the selected faces into panels with fine joints, screws and a few sunken plates. Seed gives another layout. One live cut, one History step</span></div></li>
+</ul>
+<h4 class="tg-h">Repeat &amp; move</h4>
+<ul class="tg">
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.radial_around"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg></span><div><b>Radial Array</b><span>Repeat the part around another object: run it, then click what is in the middle (a hub, an axle, a flange). The copies go around the origin of that object and follow it when it moves or turns</span></div></li>
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.hinge"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 18a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0 M6.8 18 L9.64 18 M12.48 18 L15.32 18 M18.16 18 L21 18 M6.3 16.7 L15.6 7.4 M20 18A15 15 0 0 0 16.49 8.36 M19.23 8.67 L16.49 8.36 L16.32 11.11"/></svg></span><div><b>Hinge</b><span>Make the part turn like a door. Edit Mode: pick the edge it turns about. Object Mode: select the part, then the pin last. Open in its balloon swings it between two angles</span></div></li>
 </ul>
 <h4 class="tg-h">Stencils</h4>
 <ul class="tg">
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.stencil_library"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500"/></svg></span><div><b>Stencils</b><span>Place a detail on the part: pick it by its picture, then click where you want it, as many times as you like. Each one can sink in, stand up or be a hole</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.pattern_fill"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0"/></svg></span><div><b>Pattern Fill</b><span>Fill the selected faces with a pattern of holes, recesses or relief: a live cut that adds no loops to the part. Select its cutter and run it again to change the settings</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.edge_kit"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20.500L20.500 3 M5.200 11.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M9.200 7.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M13.200 3.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0"/></svg></span><div><b>Edge Kit</b><span>A row of details along the selected edges, evenly spaced on the face next to them: screws, pins, slots, or any stencil. One live cut for each face</span></div></li>
-<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.auto_panels"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01"/></svg></span><div><b>Auto Panels</b><span>Divides the selected faces into panels with fine joints, screws and a few sunken plates. Seed gives another layout. One live cut, one History step</span></div></li>
 </ul>
 <h4 class="tg-h">Surface</h4>
 <ul class="tg">
@@ -1425,6 +1523,7 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 </ul>
 <h4 class="tg-h">Export</h4>
 <ul class="tg">
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.bake_final"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg></span><div><b>Bake Final</b><span>One clean mesh out of everything: the selected parts with their cuts, stencils and modifiers, joined where they go into each other. The originals are kept, hidden. Contact rounds the edge where the parts meet</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8 12a4 9 0 1 0 8 0a4 9 0 1 0 -8 0 M3 12h18"/></svg></span><div><b>GLB</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5v11h7 M10.5 6.5h-7 M13.5 8.5v5a3 3 0 0 0 6 0v-5 M16.5 21v-3 M15 19.5l1.5 1.5 1.5-1.5"/></svg></span><div><b>FBX Unity</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0 M7.5 9v3.5a2.5 2.5 0 0 0 5 0V9 M20.5 9v10 M18.5 17l2 2 2-2"/></svg></span><div><b>FBX Unreal</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
@@ -2589,6 +2688,7 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 <div class="tgrid">
 <h4 class="tg-h">Export</h4>
 <ul class="tg">
+<li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.bake_final"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z"/></svg></span><div><b>Bake Final</b><span>One clean mesh out of everything: the selected parts with their cuts, stencils and modifiers, joined where they go into each other. The originals are kept, hidden. Contact rounds the edge where the parts meet</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8 12a4 9 0 1 0 8 0a4 9 0 1 0 -8 0 M3 12h18"/></svg></span><div><b>GLB</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5v11h7 M10.5 6.5h-7 M13.5 8.5v5a3 3 0 0 0 6 0v-5 M16.5 21v-3 M15 19.5l1.5 1.5 1.5-1.5"/></svg></span><div><b>FBX Unity</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
 <li style="--cat:#34f47a;--cat-l:#0ab849" data-op="modpro.export"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0 M7.5 9v3.5a2.5 2.5 0 0 0 5 0V9 M20.5 9v10 M18.5 17l2 2 2-2"/></svg></span><div><b>FBX Unreal</b><span>Export the selected parts (or everything visible) ready for a game engine, the web or a 3D printer. Cutters and other Mako helpers are left out and modifiers are applied in the file only</span></div></li>
@@ -3429,7 +3529,24 @@ The balloon has <strong>Corner Radius</strong>, the corner <strong>Blend</strong
 </section>
 
 <aside class="co co-note"><div class="co-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z M12 11v5.5 M12 7.6v.1"/></svg><b>Where is it?</b></div><p><strong>Contact Us</strong> is in <em>Display › Help</em>, <strong>Send Feedback</strong> in the About card (click the <strong>MAKO Mesh</strong> wordmark), and both in the command palette (“feedback”).</p></aside></article>
-<article class="pp" id="p-changelog"><h1 class="ph">Changelog</h1><section class="rel" id="v0-95-0"><h2 id="0-95-0"><a class="anchor" href="#0-95-0" aria-hidden="true">#</a><span class="ver">0.95.0</span></h2><ul>
+<article class="pp" id="p-changelog"><h1 class="ph">Changelog</h1><section class="rel" id="v0-96-0"><h2 id="0-96-0"><a class="anchor" href="#0-96-0" aria-hidden="true">#</a><span class="ver">0.96.0</span></h2><ul>
+<li><strong>Plating</strong> (new, Hard S): the faces you select become a skin of panels that follows their outline, with shifted rows, deeper panels, hatches, slots and bolts. It is one cut and one History step, and every value can be changed there.</li>
+<li><strong>Radial Array</strong> (new, Hard S): select a part, click the object in the middle, and the copies go around its origin. It stays live and follows the middle. <strong>Curve Array</strong> is beside it now.</li>
+<li><strong>Hinge</strong> (new, Hard S): doors, covers and flaps turn about an edge or a pin, with one <strong>Open</strong> value that can be animated.</li>
+<li><strong>Functional parts</strong> (new, Create): hinge, latch, handle, piston, fuel cap, wheel, grille, nav light, seat, control stick and console, each with its own sizes.</li>
+<li><strong>Your own stencils:</strong> draw with Face Grid and press <strong>K</strong>, or use <strong>Save as Stencil</strong>. They stand under <strong>Mine</strong> in every file.</li>
+<li><strong>Stencils around and mirrored:</strong> <strong>R</strong> and <strong>V</strong> while you place one, or <strong>Around</strong> and <strong>Mirror</strong> later in its step.</li>
+<li>15 <strong>Damage</strong> stencils: scratches, cracks, dents, chips and broken spots.</li>
+<li><strong>Bake Final</strong> (new): one clean, closed mesh of the selected parts, with the edge where they meet rounded if you like. The originals are kept.</li>
+<li><strong>Lathe · Ready for Details:</strong> a turned part with crisp corners whose faces can be picked for panels after Apply All.</li>
+<li>Fixed: <strong>Shift+D</strong> on a part with cuts. The copy now gets cutters, panel lines and bolts of its own. Before, both parts shared them and the copy lost its cuts.</li>
+<li>Fixed: materials given to faces after the cuts are kept when the History rebuilds the part, and the walls of a cut take the material of the face they are cut into.</li>
+<li>Fixed: <strong>Around</strong> with many copies and round corners could break the part.</li>
+<li>Fixed: dark spots on the mirrored side of curved parts with cuts and Symmetry.</li>
+<li>Fixed: a hole stencil on a full cylinder or ball now goes straight through.</li>
+<li>Fixed: a Panel cut with a drawn shape came out empty, and changing a stencil for another shape sometimes did nothing.</li>
+</ul></section>
+<section class="rel" id="v0-95-0"><h2 id="0-95-0"><a class="anchor" href="#0-95-0" aria-hidden="true">#</a><span class="ver">0.95.0</span></h2><ul>
 <li><strong>Face Grid on curved surfaces.</strong> On anything turned around an axis (cylinders, cones, balls, domes, also tilted or only a part of the turn) the grid rolls around it with whole cells. On other curved surfaces it lies on the part around the mouse.</li>
 <li>What you draw follows the curve: pockets with an even depth, raised pieces with a top that bends along, belts all the way round, notches at the rim, windows through the wall of a tube.</li>
 <li><strong>R</strong> repeats the drawing around the part and the arrow keys change how many. <strong>Around</strong> in the History works too.</li>

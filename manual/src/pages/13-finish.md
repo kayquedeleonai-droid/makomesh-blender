@@ -6,7 +6,7 @@ cat: finish
 summary: Everything that makes a part read as hard surface — details placed where you point, patterns, grips and panel lines, Sharpen in one click, bevels per edge, chamfers turned into fillets and back, support loops and creases for Subdivision.
 ---
 
-Hard-surface tools live in the **Hard S** tab: **Stencils**, **Surface**, **Panel lines**, **Sharpen**, **Bevel & fillet**, **Creases**, **SubD**, **Shading**, **Add modifier**, **UV & bake** and **Export**; weld beads, decals and the studio light wait in **Extras**. Bevel itself ([[Ctrl+B]]) is a History step in Edit Mode — see [Edit Mode tools](edit-mode.html).
+Hard-surface tools live in the **Hard S** tab: **Panels**, **Repeat & move**, **Stencils**, **Surface**, **Panel lines**, **Sharpen**, **Bevel & fillet**, **Creases**, **SubD**, **Shading**, **Add modifier**, **UV & bake** and **Export**; weld beads, decals and the studio light wait in **Extras**. Bevel itself ([[Ctrl+B]]) is a History step in Edit Mode — see [Edit Mode tools](edit-mode.html).
 
 ![The Hard S tab, all tools shown.](img/panel/tab_acabamento_all.png "Hard S, expanded."){.narrow}
 
@@ -108,6 +108,15 @@ And how its edge looks: **Round**, **Flat** (a crisp, machined bevel) or **Sharp
 While you move, you see a light version of the stencil; it turns into the final one when the mouse rests or when you click.
 
 To move one later, turn on **Cutters**, select it and click **Stencils**: it is under your mouse, with its settings.
+
+#### Around and mirrored
+While placing, [[R]] repeats the stencil around the part's middle and [[Ctrl+Wheel]] changes how many; [[V]] puts the same one on the other side. Later, **Around** and **Mirror** are in its History step.
+:::
+
+The **Damage** family has scratches, cracks, dents, chips and broken spots, to wear a part down after it is finished.
+
+:::tool modpro.save_stencil
+Draw a shape with [Face Grid](#face-grid) and press [[K]] to keep it, or pick its **Grid Cut** in the History and run this tool. It gets a name and a picture and stands in the family **Mine**, in every file, with the same settings as the stencils of Mako. To delete one of yours, press [[X]] twice on its picture.
 :::
 
 ![Some of the stencils.](img/models/stencils.png "Part of the library. Everything is real geometry.")
@@ -124,6 +133,41 @@ Select an edge loop or a few edges, then run it: screws, pins, slots or dashes w
 
 :::tool modpro.auto_panels
 Select a flat face and run it: it is divided into panels with fine joints, screws at the corners and some sunken plates. Change **Seed** for another layout.
+:::
+
+## Plating
+
+:::tool modpro.plating
+Select the faces to cover in Edit Mode (a wing, the side of a hull, a cowling) and run it. They become a skin of panels that follows the outline of the selection, so a tapered wing gets tapered panels. Select faces that go **all the way round** the part for a belt.
+
+It is one cut and one step of the History, however many panels there are. Pick the step to change it:
+
+| Value | What it does |
+|---|---|
+| **Rows**, **Columns** | How many panels |
+| **Gap**, **Depth** | The seams between them |
+| **Shift**, **Uneven** | Move every second row, and make the panels different in size |
+| **Deeper**, **Hatches**, **Slots** | How many panels lie lower, open as a door, or carry slots |
+| **Bolts**, **Bolt Size**, **Bolt Spacing** | Bolts along the edges. They leave out holes and other cuts |
+| **Layout** | Another arrangement |
+
+On a part with **Symmetry**, leave a small distance between the selection and the mirror plane. On a **Lathe** part, turn on **Ready for Details** and run **Apply All** first, so that its faces can be picked.
+:::
+
+## Repeat and move
+
+:::tool modpro.radial_around
+Blades around a hub, bolts around a flange, petals around a nozzle. Select the part, run the tool and **click the object in the middle**: the copies go around the origin of that object. [[Wheel]] changes how many before you click.
+
+The ring stays live. Move or turn the middle and it follows. **Copies**, **Angle** (less than a full turn for an arc), **Axis** and **Rise** (a spiral) are in the balloon. An Empty works as the middle too.
+
+To follow a drawn line instead, use **Curve Array** beside it.
+:::
+
+:::tool modpro.hinge
+Doors, covers, flaps, legs. In Edit Mode, pick the edge the part turns about. In Object Mode, select the part, then its pin last. The part gets a small pivot, and **Open** in the balloon swings it between **Closed At** and **Open At**. Open can be animated.
+
+Cuts made by something that stays behind are baked into the part, so it keeps its shape when it swings. The link between Open and the movement is kept in the file, but the slider needs Mako.
 :::
 
 ## Surface and tones
@@ -237,6 +281,12 @@ Named sets of creased edges, saved in the part: **Crease Set** from the selected
 
 :::tool modpro.decal_place
 Presets: **Panel Line**, **Vent Grille**, **Warning Stripe** (no image files needed), or your own image.
+:::
+
+## Bake Final
+
+:::tool modpro.bake_final
+Makes one clean, closed mesh of the selected parts: cuts, stencils and modifiers go in, and parts that go into each other become one surface. **Contact** rounds the edge where they meet. The originals stay in the file, hidden, live and editable.
 :::
 
 ## Every Hard S tool

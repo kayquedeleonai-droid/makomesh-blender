@@ -523,6 +523,9 @@ def rebuild(obj):
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.update()
+    if any("modpro_gap" in c for c in obj.children):
+        from .props import sync_panel_cutters
+        sync_panel_cutters(obj)
 
 
 def frame_from(point, normal):

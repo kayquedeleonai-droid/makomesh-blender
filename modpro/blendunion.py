@@ -96,7 +96,21 @@ def union_group():
 FLAT, SHARP = "mako_bu_flat", "mako_bu_sharp"
 
 
-def union_bm(bm, hole=False):
+def _shading(out):
+    fl = out.faces.layers.int.get(FLAT)
+    sl = out.edges.layers.int.get(SHARP)
+    if fl is not None:
+        for f in out.faces:
+            f.smooth = not f[fl]
+        out.faces.layers.int.remove(fl)
+    if sl is not None:
+        for e in out.edges:
+            e.smooth = not e[sl]
+        out.edges.layers.int.remove(sl)
+    return out
+
+
+def union_bm(bm, hole=False, fast=True):
     """Exact self-union of bm's pieces. Returns a new bmesh with the SEAM edge layer (1 on intersection edges). Flat
     shading and sharp edges are carried through as attributes (the boolean node drops them)."""
     fl = bm.faces.layers.int.get(FLAT) or bm.faces.layers.int.new(FLAT)
@@ -105,6 +119,14 @@ def union_bm(bm, hole=False):
         f[fl] = 0 if f.smooth else 1
     for e in bm.edges:
         e[sl] = 0 if e.smooth else 1
+    if not hole and fast:
+        from . import bakefinal
+        out = bakefinal.union(bm)
+        if out is not None:
+            bm.faces.layers.int.remove(bm.faces.layers.int[FLAT])
+            bm.edges.layers.int.remove(bm.edges.layers.int[SHARP])
+            return _shading(out)
+        fl, sl = bm.faces.layers.int[FLAT], bm.edges.layers.int[SHARP]
     me = bpy.data.meshes.new(TMP)
     bm.to_mesh(me)
     bm.faces.layers.int.remove(fl)
@@ -126,17 +148,7 @@ def union_bm(bm, hole=False):
         res = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=dg)
         out = bmesh.new()
         out.from_mesh(res)
-        fl = out.faces.layers.int.get(FLAT)
-        sl = out.edges.layers.int.get(SHARP)
-        if fl is not None:
-            for f in out.faces:
-                f.smooth = not f[fl]
-            out.faces.layers.int.remove(fl)
-        if sl is not None:
-            for e in out.edges:
-                e.smooth = not e[sl]
-            out.edges.layers.int.remove(sl)
-        return out
+        return _shading(out)
     finally:
         bpy.data.objects.remove(ob)
         bpy.data.meshes.remove(me)

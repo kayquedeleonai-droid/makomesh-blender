@@ -545,15 +545,25 @@ def best_solver(target, cutter):
 # cuts carry them onto the faces they make from the part; "MP Shade Restore" (last) sets them as custom normals.
 # Faces that come from a cutter (the walls of a hole) have none stored and keep their own normals.
 SHADE_ATTR = "mp_srf_n"
+SHADE_AT = "mk_shade_at"
 SHADE_CAP, SHADE_RES = "MP Shade Capture", "MP Shade Restore"
 
 
 def _shade_groups():
-    cap = bpy.data.node_groups.get(SHADE_CAP)
-    if cap is None:
-        cap = bpy.data.node_groups.new(SHADE_CAP, 'GeometryNodeTree')
-        cap.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
-        cap.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    def old(name):
+        """The group of that name, empty and ready to be built (again, when an older version made it)."""
+        g = bpy.data.node_groups.get(name)
+        if g is not None and g.get("mako_v") == 4:
+            return g, False
+        if g is None:
+            g = bpy.data.node_groups.new(name, 'GeometryNodeTree')
+            g.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
+            g.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+        g.nodes.clear()
+        g["mako_v"] = 4
+        return g, True
+    cap, todo = old(SHADE_CAP)
+    if todo:
         N, L = cap.nodes, cap.links
         gi, go = N.new('NodeGroupInput'), N.new('NodeGroupOutput')
         st = N.new('GeometryNodeStoreNamedAttribute')
@@ -563,12 +573,14 @@ def _shade_groups():
         nrm = N.new('GeometryNodeInputNormal')
         L.new(gi.outputs[0], st.inputs["Geometry"])
         L.new(nrm.outputs[0], st.inputs["Value"])
-        L.new(st.outputs[0], go.inputs[0])
-    res = bpy.data.node_groups.get(SHADE_RES)
-    if res is None:
-        res = bpy.data.node_groups.new(SHADE_RES, 'GeometryNodeTree')
-        res.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
-        res.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+        at = N.new('GeometryNodeStoreNamedAttribute')       # and where it was: Symmetry moves the copy, not this
+        at.data_type, at.domain = 'FLOAT_VECTOR', 'CORNER'
+        at.inputs["Name"].default_value = SHADE_AT
+        L.new(st.outputs[0], at.inputs["Geometry"])
+        L.new(N.new('GeometryNodeInputPosition').outputs[0], at.inputs["Value"])
+        L.new(at.outputs[0], go.inputs[0])
+    res, todo = old(SHADE_RES)
+    if todo:
         N, L = res.nodes, res.links
         gi, go = N.new('NodeGroupInput'), N.new('NodeGroupOutput')
         att = N.new('GeometryNodeInputNamedAttribute')
@@ -584,7 +596,36 @@ def _shade_groups():
         sw = N.new('GeometryNodeSwitch'); sw.input_type = 'VECTOR'
         L.new(has.outputs[0], sw.inputs["Switch"])
         L.new(nrm.outputs[0], sw.inputs["False"])
-        L.new(unit.outputs["Vector"], sw.inputs["True"])
+
+        # a face that Symmetry copied has the normals of its twin: they are mirrored along the way it was moved
+        def vec(op, a, b=None, **val):
+            m = N.new('ShaderNodeVectorMath'); m.operation = op
+            L.new(a, m.inputs[0])
+            if b is not None:
+                L.new(b, m.inputs[1])
+            return m
+        was = N.new('GeometryNodeInputNamedAttribute'); was.data_type = 'FLOAT_VECTOR'
+        was.inputs["Name"].default_value = SHADE_AT
+        gone = vec('SUBTRACT', N.new('GeometryNodeInputPosition').outputs[0], was.outputs["Attribute"])
+        turned = vec('REFLECT', unit.outputs["Vector"], vec('NORMALIZE', gone.outputs[0]).outputs[0])
+        flat = N.new('GeometryNodeFieldOnDomain')
+        flat.data_type, flat.domain = 'FLOAT_VECTOR', 'FACE'
+        L.new(nrm.outputs[0], next(x for x in flat.inputs if x.enabled))
+        true = next(x for x in flat.outputs if x.enabled)
+        gain = N.new('ShaderNodeMath'); gain.operation = 'SUBTRACT'
+        L.new(vec('DOT_PRODUCT', turned.outputs[0], true).outputs["Value"], gain.inputs[0])
+        L.new(vec('DOT_PRODUCT', unit.outputs["Vector"], true).outputs["Value"], gain.inputs[1])
+        fits = N.new('ShaderNodeMath'); fits.operation = 'GREATER_THAN'
+        L.new(gain.outputs[0], fits.inputs[0]); fits.inputs[1].default_value = -0.02
+        moved = N.new('ShaderNodeMath'); moved.operation = 'GREATER_THAN'
+        L.new(vec('LENGTH', gone.outputs[0]).outputs["Value"], moved.inputs[0]); moved.inputs[1].default_value = 2e-5
+        both = N.new('ShaderNodeMath'); both.operation = 'MULTIPLY'
+        L.new(fits.outputs[0], both.inputs[0]); L.new(moved.outputs[0], both.inputs[1])
+        side = N.new('GeometryNodeSwitch'); side.input_type = 'VECTOR'
+        L.new(both.outputs[0], side.inputs["Switch"])
+        L.new(unit.outputs["Vector"], side.inputs["False"])
+        L.new(turned.outputs[0], side.inputs["True"])
+        L.new(side.outputs[0], sw.inputs["True"])
         sm = N.new('GeometryNodeSetMeshNormal')
         sm.mode = 'FREE'
         sm.domain = 'CORNER'

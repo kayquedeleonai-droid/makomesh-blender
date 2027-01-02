@@ -3,7 +3,7 @@
  "manifest": {
   "schema_version": "1.0.0",
   "id": "modpro",
-  "version": "0.95.0",
+  "version": "0.96.0",
   "name": "Mako Mesh",
   "tagline": "Hard-surface modeling with procedural parts and editable history",
   "maintainer": "Kayque Deleon <kayquedeleonai@gmail.com>",
@@ -533,6 +533,127 @@
        "icon_name": "Freehand",
        "icon_path": "M13.5 13.5l7-7a1.6 1.6 0 0 0-2.3-2.3l-7 7-1 3.3Z M3 19.5c1.5-2.5 3.5-3 4.5-1.5s2.5 1.5 4-.5",
        "desc": "Editable curves"
+      },
+      {
+       "text": "Hinge Part",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "HINGE"
+       },
+       "icon": "as_hinge",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "Two leaves and a pin"
+      },
+      {
+       "text": "Latch",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "LATCH"
+       },
+       "icon": "as_latch",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A quick latch for a cover"
+      },
+      {
+       "text": "Handle",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "HANDLE"
+       },
+       "icon": "as_handle",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A grab bar on two feet"
+      },
+      {
+       "text": "Piston",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "PISTON"
+       },
+       "icon": "as_piston",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A cylinder and its rod"
+      },
+      {
+       "text": "Fuel Cap",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "CAP"
+       },
+       "icon": "as_cap",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A filler with a grip and a bolted ring"
+      },
+      {
+       "text": "Wheel",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "WHEEL"
+       },
+       "icon": "as_wheel",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A tyre on a bolted rim"
+      },
+      {
+       "text": "Seat",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "SEAT"
+       },
+       "icon": "as_seat",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A pilot seat with arm rests"
+      },
+      {
+       "text": "Control Stick",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "STICK"
+       },
+       "icon": "as_stick",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A stick with its boot and buttons"
+      },
+      {
+       "text": "Console",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "CONSOLE"
+       },
+       "icon": "as_console",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A desk with screens, keys and knobs"
+      },
+      {
+       "text": "Nav Light",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "LIGHT"
+       },
+       "icon": "as_light",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A lens in a faired base"
+      },
+      {
+       "text": "Grille",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "GRILLE"
+       },
+       "icon": "as_grille",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A ring with slats that open"
       }
      ]
     }
@@ -2633,6 +2754,51 @@
        "desc": "Open a Grid Cut again"
       },
       {
+       "text": "Plating",
+       "idname": "modpro.plating",
+       "props": {},
+       "icon": "plating",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Cover the selected faces with panels"
+      },
+      {
+       "text": "Radial Array",
+       "idname": "modpro.radial_around",
+       "props": {},
+       "icon": "radial_around",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Repeat the part around an object you click"
+      },
+      {
+       "text": "Hinge",
+       "idname": "modpro.hinge",
+       "props": {},
+       "icon": "hinge",
+       "icon_name": "hinge",
+       "icon_path": "M3.2 18a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0 M6.8 18 L9.64 18 M12.48 18 L15.32 18 M18.16 18 L21 18 M6.3 16.7 L15.6 7.4 M20 18A15 15 0 0 0 16.49 8.36 M19.23 8.67 L16.49 8.36 L16.32 11.11",
+       "desc": "Make the part turn like a door"
+      },
+      {
+       "text": "Save as Stencil",
+       "idname": "modpro.save_stencil",
+       "props": {},
+       "icon": "save_stencil",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Keep a grid drawing in Stencils"
+      },
+      {
+       "text": "Bake Final",
+       "idname": "modpro.bake_final",
+       "props": {},
+       "icon": "bake_final",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Everything live as one clean mesh"
+      },
+      {
        "text": "Seam Line",
        "idname": "modpro.panel_line_draw",
        "props": {
@@ -4723,6 +4889,127 @@
        "icon_name": "Freehand",
        "icon_path": "M13.5 13.5l7-7a1.6 1.6 0 0 0-2.3-2.3l-7 7-1 3.3Z M3 19.5c1.5-2.5 3.5-3 4.5-1.5s2.5 1.5 4-.5",
        "desc": "Editable curves"
+      },
+      {
+       "text": "Hinge Part",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "HINGE"
+       },
+       "icon": "as_hinge",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "Two leaves and a pin"
+      },
+      {
+       "text": "Latch",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "LATCH"
+       },
+       "icon": "as_latch",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A quick latch for a cover"
+      },
+      {
+       "text": "Handle",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "HANDLE"
+       },
+       "icon": "as_handle",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A grab bar on two feet"
+      },
+      {
+       "text": "Piston",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "PISTON"
+       },
+       "icon": "as_piston",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A cylinder and its rod"
+      },
+      {
+       "text": "Fuel Cap",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "CAP"
+       },
+       "icon": "as_cap",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A filler with a grip and a bolted ring"
+      },
+      {
+       "text": "Wheel",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "WHEEL"
+       },
+       "icon": "as_wheel",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A tyre on a bolted rim"
+      },
+      {
+       "text": "Seat",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "SEAT"
+       },
+       "icon": "as_seat",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A pilot seat with arm rests"
+      },
+      {
+       "text": "Control Stick",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "STICK"
+       },
+       "icon": "as_stick",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A stick with its boot and buttons"
+      },
+      {
+       "text": "Console",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "CONSOLE"
+       },
+       "icon": "as_console",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A desk with screens, keys and knobs"
+      },
+      {
+       "text": "Nav Light",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "LIGHT"
+       },
+       "icon": "as_light",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A lens in a faired base"
+      },
+      {
+       "text": "Grille",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "GRILLE"
+       },
+       "icon": "as_grille",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A ring with slats that open"
       }
      ]
     }
@@ -7300,6 +7587,51 @@
        "desc": "Open a Grid Cut again"
       },
       {
+       "text": "Plating",
+       "idname": "modpro.plating",
+       "props": {},
+       "icon": "plating",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Cover the selected faces with panels"
+      },
+      {
+       "text": "Radial Array",
+       "idname": "modpro.radial_around",
+       "props": {},
+       "icon": "radial_around",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Repeat the part around an object you click"
+      },
+      {
+       "text": "Hinge",
+       "idname": "modpro.hinge",
+       "props": {},
+       "icon": "hinge",
+       "icon_name": "hinge",
+       "icon_path": "M3.2 18a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0 M6.8 18 L9.64 18 M12.48 18 L15.32 18 M18.16 18 L21 18 M6.3 16.7 L15.6 7.4 M20 18A15 15 0 0 0 16.49 8.36 M19.23 8.67 L16.49 8.36 L16.32 11.11",
+       "desc": "Make the part turn like a door"
+      },
+      {
+       "text": "Save as Stencil",
+       "idname": "modpro.save_stencil",
+       "props": {},
+       "icon": "save_stencil",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Keep a grid drawing in Stencils"
+      },
+      {
+       "text": "Bake Final",
+       "idname": "modpro.bake_final",
+       "props": {},
+       "icon": "bake_final",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Everything live as one clean mesh"
+      },
+      {
        "text": "Seam Line",
        "idname": "modpro.panel_line_draw",
        "props": {
@@ -9160,6 +9492,143 @@
      ]
     ],
     [
+     "Functional parts",
+     [
+      {
+       "text": "Hinge Part",
+       "orig": "Hinge Part",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "HINGE"
+       },
+       "icon": "as_hinge",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "Two leaves and a pin"
+      },
+      {
+       "text": "Latch",
+       "orig": "Latch",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "LATCH"
+       },
+       "icon": "as_latch",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A quick latch for a cover"
+      },
+      {
+       "text": "Handle",
+       "orig": "Handle",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "HANDLE"
+       },
+       "icon": "as_handle",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A grab bar on two feet"
+      },
+      {
+       "text": "Piston",
+       "orig": "Piston",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "PISTON"
+       },
+       "icon": "as_piston",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A cylinder and its rod"
+      },
+      {
+       "text": "Fuel Cap",
+       "orig": "Fuel Cap",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "CAP"
+       },
+       "icon": "as_cap",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A filler with a grip and a bolted ring"
+      },
+      {
+       "text": "Wheel",
+       "orig": "Wheel",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "WHEEL"
+       },
+       "icon": "as_wheel",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A tyre on a bolted rim"
+      },
+      {
+       "text": "Grille",
+       "orig": "Grille",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "GRILLE"
+       },
+       "icon": "as_grille",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A ring with slats that open"
+      },
+      {
+       "text": "Nav Light",
+       "orig": "Nav Light",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "LIGHT"
+       },
+       "icon": "as_light",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A lens in a faired base"
+      },
+      {
+       "text": "Seat",
+       "orig": "Seat",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "SEAT"
+       },
+       "icon": "as_seat",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A pilot seat with arm rests"
+      },
+      {
+       "text": "Control Stick",
+       "orig": "Control Stick",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "STICK"
+       },
+       "icon": "as_stick",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A stick with its boot and buttons"
+      },
+      {
+       "text": "Console",
+       "orig": "Console",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "CONSOLE"
+       },
+       "icon": "as_console",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A desk with screens, keys and knobs"
+      }
+     ]
+    ],
+    [
      "Draw a shape",
      [
       {
@@ -9583,6 +10052,143 @@
        "icon_name": "spring",
        "icon_path": "M4.50 3.90 L4.69 3.45 L5.24 3.03 L6.14 2.67 L7.32 2.40 L8.75 2.25 L10.33 2.23 L12.00 2.35 L13.67 2.62 L15.25 3.02 L16.68 3.56 L17.86 4.21 L18.76 4.96 L19.31 5.76 L19.50 6.60 L19.31 7.44 L18.76 8.24 L17.86 8.99 L16.68 9.64 L15.25 10.18 L13.67 10.58 L12.00 10.85 L10.33 10.97 L8.75 10.95 L7.32 10.80 L6.14 10.53 L5.24 10.17 L4.69 9.75 L4.50 9.30 L4.69 8.85 L5.24 8.43 L6.14 8.07 L7.32 7.80 L8.75 7.65 L10.33 7.63 L12.00 7.75 L13.67 8.02 L15.25 8.42 L16.68 8.96 L17.86 9.61 L18.76 10.36 L19.31 11.16 L19.50 12.00 L19.31 12.84 L18.76 13.64 L17.86 14.39 L16.68 15.04 L15.25 15.58 L13.67 15.98 L12.00 16.25 L10.33 16.37 L8.75 16.35 L7.32 16.20 L6.14 15.93 L5.24 15.57 L4.69 15.15 L4.50 14.70 L4.69 14.25 L5.24 13.83 L6.14 13.47 L7.32 13.20 L8.75 13.05 L10.33 13.03 L12.00 13.15 L13.67 13.42 L15.25 13.82 L16.68 14.36 L17.86 15.01 L18.76 15.76 L19.31 16.56 L19.50 17.40 L19.31 18.24 L18.76 19.04 L17.86 19.79 L16.68 20.44 L15.25 20.98 L13.67 21.38 L12.00 21.65 L10.33 21.77 L8.75 21.75 L7.32 21.60 L6.14 21.33 L5.24 20.97 L4.69 20.55 L4.50 20.10",
        "desc": "Add a coil spring part: turns, radius and wire thickness stay editable"
+      }
+     ]
+    ],
+    [
+     "Functional parts",
+     [
+      {
+       "text": "Hinge Part",
+       "orig": "Hinge Part",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "HINGE"
+       },
+       "icon": "as_hinge",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "Two leaves and a pin"
+      },
+      {
+       "text": "Latch",
+       "orig": "Latch",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "LATCH"
+       },
+       "icon": "as_latch",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A quick latch for a cover"
+      },
+      {
+       "text": "Handle",
+       "orig": "Handle",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "HANDLE"
+       },
+       "icon": "as_handle",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A grab bar on two feet"
+      },
+      {
+       "text": "Piston",
+       "orig": "Piston",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "PISTON"
+       },
+       "icon": "as_piston",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A cylinder and its rod"
+      },
+      {
+       "text": "Fuel Cap",
+       "orig": "Fuel Cap",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "CAP"
+       },
+       "icon": "as_cap",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A filler with a grip and a bolted ring"
+      },
+      {
+       "text": "Wheel",
+       "orig": "Wheel",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "WHEEL"
+       },
+       "icon": "as_wheel",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A tyre on a bolted rim"
+      },
+      {
+       "text": "Grille",
+       "orig": "Grille",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "GRILLE"
+       },
+       "icon": "as_grille",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A ring with slats that open"
+      },
+      {
+       "text": "Nav Light",
+       "orig": "Nav Light",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "LIGHT"
+       },
+       "icon": "as_light",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A lens in a faired base"
+      },
+      {
+       "text": "Seat",
+       "orig": "Seat",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "SEAT"
+       },
+       "icon": "as_seat",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A pilot seat with arm rests"
+      },
+      {
+       "text": "Control Stick",
+       "orig": "Control Stick",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "STICK"
+       },
+       "icon": "as_stick",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A stick with its boot and buttons"
+      },
+      {
+       "text": "Console",
+       "orig": "Console",
+       "idname": "modpro.asset",
+       "props": {
+        "kind": "CONSOLE"
+       },
+       "icon": "as_console",
+       "icon_name": "create",
+       "icon_path": "M7 3H17A4 4 0 0 1 21 7V17A4 4 0 0 1 17 21H7A4 4 0 0 1 3 17V7A4 4 0 0 1 7 3Z M12 7.5v9 M7.5 12h9",
+       "desc": "A desk with screens, keys and knobs"
       }
      ]
     ],
@@ -10669,6 +11275,66 @@
        "icon_name": "face_grid_edit",
        "icon_path": "M20.500 11V3.500h-17v17H11 M9.170 3.500v17 M3.500 9.170h17 M13.500 20.500l0.600 -2.900l5.100 -5.100l2.300 2.300l-5.100 5.100Z",
        "desc": "Open the picked Grid Cut of the History again: change its shapes, holes, corners and depth"
+      },
+      {
+       "text": "Save as Stencil",
+       "orig": "Save as Stencil",
+       "idname": "modpro.save_stencil",
+       "props": {},
+       "icon": "save_stencil",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Keeps the drawing of the picked Grid Cut as your own stencil, under Mine."
+      }
+     ]
+    ],
+    [
+     "Panels",
+     [
+      {
+       "text": "Plating",
+       "orig": "Plating",
+       "idname": "modpro.plating",
+       "props": {},
+       "icon": "plating",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Cover the selected faces with panels, hatches, slots and bolts that follow their outline. One cut, one step."
+      },
+      {
+       "text": "Auto Panels",
+       "orig": "Auto Panels",
+       "idname": "modpro.auto_panels",
+       "props": {},
+       "icon": "auto_panels",
+       "icon_name": "auto_panels",
+       "icon_path": "M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01",
+       "desc": "Divides the selected faces into panels with joints, screws and sunken plates"
+      }
+     ]
+    ],
+    [
+     "Repeat & move",
+     [
+      {
+       "text": "Radial Array",
+       "orig": "Radial Array",
+       "idname": "modpro.radial_around",
+       "props": {},
+       "icon": "radial_around",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Select the part, then click the object in the middle: copies go around it. Wheel: how many."
+      },
+      {
+       "text": "Hinge",
+       "orig": "Hinge",
+       "idname": "modpro.hinge",
+       "props": {},
+       "icon": "hinge",
+       "icon_name": "hinge",
+       "icon_path": "M3.2 18a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0 M6.8 18 L9.64 18 M12.48 18 L15.32 18 M18.16 18 L21 18 M6.3 16.7 L15.6 7.4 M20 18A15 15 0 0 0 16.49 8.36 M19.23 8.67 L16.49 8.36 L16.32 11.11",
+       "desc": "Turns the part about the picked edge, or about a pin selected last. Open swings it."
       }
      ]
     ],
@@ -10683,7 +11349,7 @@
        "icon": "stencil_lib",
        "icon_name": "stencil_lib",
        "icon_path": "M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500",
-       "desc": "212 details by picture: panels, triangles, screws, tubes, vents, wear. Click one, then click on the part. Sunk, raised or a hole"
+       "desc": "227 details by picture: panels, triangles, screws, tubes, vents, wear. Click one, then click on the part. Sunk, raised or a hole"
       },
       {
        "text": "Pattern Fill",
@@ -10693,7 +11359,7 @@
        "icon": "pattern_fill",
        "icon_name": "pattern_fill",
        "icon_path": "M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0",
-       "desc": "Fill the selected faces with a pattern, one of 212 shapes: grids, vents, screws, panels. Holes, recesses or relief, as one live cut"
+       "desc": "Fill the selected faces with a pattern, one of 227 shapes: grids, vents, screws, panels. Holes, recesses or relief, as one live cut"
       },
       {
        "text": "Edge Kit",
@@ -10704,16 +11370,6 @@
        "icon_name": "edge_kit",
        "icon_path": "M3 20.500L20.500 3 M5.200 11.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M9.200 7.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M13.200 3.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0",
        "desc": "A row of screws, pins, slots or any stencil along the selected edges"
-      },
-      {
-       "text": "Auto Panels",
-       "orig": "Auto Panels",
-       "idname": "modpro.auto_panels",
-       "props": {},
-       "icon": "auto_panels",
-       "icon_name": "auto_panels",
-       "icon_path": "M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01",
-       "desc": "Divides the selected faces into panels with joints, screws and sunken plates"
       }
      ]
     ],
@@ -11288,6 +11944,16 @@
      "Export",
      [
       {
+       "text": "Bake Final",
+       "orig": "Bake Final",
+       "idname": "modpro.bake_final",
+       "props": {},
+       "icon": "bake_final",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "The selected parts and all their cuts as one clean, closed mesh. The originals are kept, hidden."
+      },
+      {
        "text": "GLB",
        "orig": "GLB Web/Godot",
        "idname": "modpro.export",
@@ -11456,6 +12122,66 @@
        "icon_name": "face_grid_edit",
        "icon_path": "M20.500 11V3.500h-17v17H11 M9.170 3.500v17 M3.500 9.170h17 M13.500 20.500l0.600 -2.900l5.100 -5.100l2.300 2.300l-5.100 5.100Z",
        "desc": "Open the picked Grid Cut of the History again: change its shapes, holes, corners and depth"
+      },
+      {
+       "text": "Save as Stencil",
+       "orig": "Save as Stencil",
+       "idname": "modpro.save_stencil",
+       "props": {},
+       "icon": "save_stencil",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Keeps the drawing of the picked Grid Cut as your own stencil, under Mine."
+      }
+     ]
+    ],
+    [
+     "Panels",
+     [
+      {
+       "text": "Plating",
+       "orig": "Plating",
+       "idname": "modpro.plating",
+       "props": {},
+       "icon": "plating",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Cover the selected faces with panels, hatches, slots and bolts that follow their outline. One cut, one step."
+      },
+      {
+       "text": "Auto Panels",
+       "orig": "Auto Panels",
+       "idname": "modpro.auto_panels",
+       "props": {},
+       "icon": "auto_panels",
+       "icon_name": "auto_panels",
+       "icon_path": "M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01",
+       "desc": "Divides the selected faces into panels with joints, screws and sunken plates"
+      }
+     ]
+    ],
+    [
+     "Repeat & move",
+     [
+      {
+       "text": "Radial Array",
+       "orig": "Radial Array",
+       "idname": "modpro.radial_around",
+       "props": {},
+       "icon": "radial_around",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "Select the part, then click the object in the middle: copies go around it. Wheel: how many."
+      },
+      {
+       "text": "Hinge",
+       "orig": "Hinge",
+       "idname": "modpro.hinge",
+       "props": {},
+       "icon": "hinge",
+       "icon_name": "hinge",
+       "icon_path": "M3.2 18a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0 M6.8 18 L9.64 18 M12.48 18 L15.32 18 M18.16 18 L21 18 M6.3 16.7 L15.6 7.4 M20 18A15 15 0 0 0 16.49 8.36 M19.23 8.67 L16.49 8.36 L16.32 11.11",
+       "desc": "Turns the part about the picked edge, or about a pin selected last. Open swings it."
       }
      ]
     ],
@@ -11470,7 +12196,7 @@
        "icon": "stencil_lib",
        "icon_name": "stencil_lib",
        "icon_path": "M3.500 3.500h7.500v7.500h-7.500Z M13 11L16.750 3.800L20.500 11Z M7.250 13.200m-3.700 3.700a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0 -7.400 0 M13.500 14.500h7 M13.500 17h7 M13.500 19.500h4.500",
-       "desc": "212 details by picture: panels, triangles, screws, tubes, vents, wear. Click one, then click on the part. Sunk, raised or a hole"
+       "desc": "227 details by picture: panels, triangles, screws, tubes, vents, wear. Click one, then click on the part. Sunk, raised or a hole"
       },
       {
        "text": "Pattern Fill",
@@ -11480,7 +12206,7 @@
        "icon": "pattern_fill",
        "icon_name": "pattern_fill",
        "icon_path": "M3 4h18v16H3Z M6.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M10.6 12.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M6.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0 M14.6 16a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0",
-       "desc": "Fill the selected faces with a pattern, one of 212 shapes: grids, vents, screws, panels. Holes, recesses or relief, as one live cut"
+       "desc": "Fill the selected faces with a pattern, one of 227 shapes: grids, vents, screws, panels. Holes, recesses or relief, as one live cut"
       },
       {
        "text": "Edge Kit",
@@ -11491,16 +12217,6 @@
        "icon_name": "edge_kit",
        "icon_path": "M3 20.500L20.500 3 M5.200 11.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M9.200 7.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0 M13.200 3.500a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0",
        "desc": "A row of screws, pins, slots or any stencil along the selected edges"
-      },
-      {
-       "text": "Auto Panels",
-       "orig": "Auto Panels",
-       "idname": "modpro.auto_panels",
-       "props": {},
-       "icon": "auto_panels",
-       "icon_name": "auto_panels",
-       "icon_path": "M3.500 3.500h17v17h-17Z M10.500 3.500v9 M3.500 12.500h17 M15 12.500v8 M6 6h.01 M18 15.500h.01",
-       "desc": "Divides the selected faces into panels with joints, screws and sunken plates"
       }
      ]
     ],
@@ -12086,6 +12802,16 @@
     [
      "Export",
      [
+      {
+       "text": "Bake Final",
+       "orig": "Bake Final",
+       "idname": "modpro.bake_final",
+       "props": {},
+       "icon": "bake_final",
+       "icon_name": "sec_acabamento",
+       "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
+       "desc": "The selected parts and all their cuts as one clean, closed mesh. The originals are kept, hidden."
+      },
       {
        "text": "GLB",
        "orig": "GLB Web/Godot",
@@ -16291,6 +17017,10 @@
    "label": "Apply Cuts",
    "desc": "Apply all cuts to the mesh and delete the cutters"
   },
+  "modpro.asset": {
+   "label": "Functional Part",
+   "desc": "Add a functional part on the selected face or on the 3D cursor. With one picked already: change its values"
+  },
   "modpro.attach": {
    "label": "Attach",
    "desc": "Place the selected part on another surface: it follows the mouse standing on the surface's normal.\nClick places it \u00b7 wheel turns it (Ctrl: 5\u00b0 steps) \u00b7 Shift+click places a copy and keeps going \u00b7 Esc cancels"
@@ -16318,6 +17048,10 @@
   "modpro.bake": {
    "label": "Bake High \u2192 Low",
    "desc": "Bake the detail of the selected high parts onto the active low part: normal map, AO, color, roughness.\nSelect the high-detail parts, then the low part (active). The low part needs UVs (Auto UV is run if it has none).\nThe cage distance is worked out from the size of the parts"
+  },
+  "modpro.bake_final": {
+   "label": "Bake Final",
+   "desc": "One clean mesh out of everything: the selected parts with their cuts, stencils and modifiers, joined where they go\ninto each other. The originals are kept, hidden. Contact rounds the edge where the parts meet"
   },
   "modpro.bake_from_live": {
    "label": "Bake from Live",
@@ -16477,7 +17211,7 @@
   },
   "modpro.detail_stamp": {
    "label": "Detail Stamp",
-   "desc": "Place a stencil exactly where you point: it cuts live under the mouse, click leaves it there, as many as you want.\nHold S and move = how deep it sinks, hold B and move = its bevel, wheel = size, Shift + wheel or Q / E = turn,\nA / D = other shape, W / X = other family, Tab = Stencil Library, I = invert (sunk / raised), M = sunk / raised / hole, F = round / flat / sharp edge,\nCtrl = snap to the middle of the face, Backspace = take one back.\nWith a stencil selected: pick it up and put it somewhere else"
+   "desc": "Place a stencil exactly where you point: it cuts live under the mouse, click leaves it there, as many as you want.\nHold S and move = how deep it sinks, hold B and move = its bevel, wheel = size, Shift + wheel or Q / E = turn,\nA / D = other shape, W / X = other family, Tab = Stencil Library, I = invert (sunk / raised), M = sunk / raised / hole, F = round / flat / sharp edge,\nCtrl = snap to the middle of the face, R and V = repeat around and mirror (R then Ctrl + wheel = how many), Backspace = take one back.\nWith a stencil selected: pick it up and put it somewhere else"
   },
   "modpro.distribute": {
    "label": "Distribute",
@@ -16662,6 +17396,10 @@
   "modpro.grass_field": {
    "label": "Grass Field",
    "desc": "Grow a grass field on the active landscape or ground: only on gentle slopes, above the beach, below the snow"
+  },
+  "modpro.hinge": {
+   "label": "Hinge",
+   "desc": "Make the part turn like a door. Edit Mode: pick the edge it turns about. Object Mode: select the part, then the pin last.\nOpen in its balloon swings it between two angles"
   },
   "modpro.hist": {
    "label": "History",
@@ -16927,6 +17665,10 @@
    "label": "Place on Surface",
    "desc": "Place the active part (or a Library part) on any surface under the mouse: it stands on the normal.\nWheel = size, Ctrl+wheel = spin, click = stamp a copy, Shift+click = a row of copies from the last one, Esc = done"
   },
+  "modpro.plating": {
+   "label": "Plating",
+   "desc": "Cover the selected faces with panels: shifted rows, some deeper, some hatches or slots, with bolts along their edges.\nOne cut and one History step, whatever the number. Select faces that go all the way round for a belt"
+  },
   "modpro.profile_delete": {
    "label": "Delete Profile",
    "desc": "Delete one of your profiles (built-in ones come back)"
@@ -16990,6 +17732,10 @@
   "modpro.quick_loops": {
    "label": "Quick Loops",
    "desc": "Add several edge loops at once: hover an edge, turn the wheel for how many, move the mouse sideways to\nspread them, click to apply"
+  },
+  "modpro.radial_around": {
+   "label": "Radial Array",
+   "desc": "Repeat the part around another object: run it, then click what is in the middle (a hub, an axle, a flange). The copies go\naround the origin of that object and follow it when it moves or turns"
   },
   "modpro.radial_array": {
    "label": "Radial Array",
@@ -17106,6 +17852,10 @@
   "modpro.ruler": {
    "label": "Ruler",
    "desc": "Blender's ruler: drag to measure distances and angles anywhere"
+  },
+  "modpro.save_stencil": {
+   "label": "Save as Stencil",
+   "desc": "Keep the drawing of the picked Grid Cut as a stencil of your own: it is in Stencils, under Mine, in every file"
   },
   "modpro.scale_check": {
    "label": "Scale Check",
@@ -17683,7 +18433,7 @@
    "idname": "modpro.step_drag",
    "type": "E",
    "value": "PRESS",
-   "ctrl": true,
+   "ctrl": false,
    "shift": false,
    "alt": false,
    "oskey": false,
@@ -17691,7 +18441,7 @@
    "props": {
     "op": "EXTRUDE"
    },
-   "string": "Ctrl E"
+   "string": "E"
   },
   {
    "keymap": "Mesh",
@@ -18135,6 +18885,118 @@
    "modpro.face_grid|edit=True",
    "face_grid_edit",
    "Open a Grid Cut again"
+  ],
+  [
+   "acabamento",
+   "Plating",
+   "modpro.plating",
+   "plating",
+   "Cover the selected faces with panels"
+  ],
+  [
+   "acabamento",
+   "Radial Array",
+   "modpro.radial_around",
+   "radial_around",
+   "Repeat the part around an object you click"
+  ],
+  [
+   "acabamento",
+   "Hinge",
+   "modpro.hinge",
+   "hinge",
+   "Make the part turn like a door"
+  ],
+  [
+   "criar",
+   "Hinge Part",
+   "modpro.asset|kind=HINGE",
+   "as_hinge",
+   "Two leaves and a pin"
+  ],
+  [
+   "criar",
+   "Latch",
+   "modpro.asset|kind=LATCH",
+   "as_latch",
+   "A quick latch for a cover"
+  ],
+  [
+   "criar",
+   "Handle",
+   "modpro.asset|kind=HANDLE",
+   "as_handle",
+   "A grab bar on two feet"
+  ],
+  [
+   "criar",
+   "Piston",
+   "modpro.asset|kind=PISTON",
+   "as_piston",
+   "A cylinder and its rod"
+  ],
+  [
+   "criar",
+   "Fuel Cap",
+   "modpro.asset|kind=CAP",
+   "as_cap",
+   "A filler with a grip and a bolted ring"
+  ],
+  [
+   "criar",
+   "Wheel",
+   "modpro.asset|kind=WHEEL",
+   "as_wheel",
+   "A tyre on a bolted rim"
+  ],
+  [
+   "criar",
+   "Seat",
+   "modpro.asset|kind=SEAT",
+   "as_seat",
+   "A pilot seat with arm rests"
+  ],
+  [
+   "criar",
+   "Control Stick",
+   "modpro.asset|kind=STICK",
+   "as_stick",
+   "A stick with its boot and buttons"
+  ],
+  [
+   "criar",
+   "Console",
+   "modpro.asset|kind=CONSOLE",
+   "as_console",
+   "A desk with screens, keys and knobs"
+  ],
+  [
+   "criar",
+   "Nav Light",
+   "modpro.asset|kind=LIGHT",
+   "as_light",
+   "A lens in a faired base"
+  ],
+  [
+   "criar",
+   "Grille",
+   "modpro.asset|kind=GRILLE",
+   "as_grille",
+   "A ring with slats that open"
+  ],
+  [
+   "acabamento",
+   "Save as Stencil",
+   "modpro.save_stencil",
+   "save_stencil",
+   "Keep a grid drawing in Stencils"
+  ],
+  [
+   "acabamento",
+   "Bake Final",
+   "modpro.bake_final",
+   "bake_final",
+   "Everything live as one clean mesh"
   ],
   [
    "acabamento",

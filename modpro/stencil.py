@@ -244,9 +244,33 @@ class Mesher:
                 continue
             add([names[k] for k in f])
 
-    def piece(self, ground, rows, part, deep=False, lip=0, holes=None):
+    def _many(self, ground, rows, part, deep, lip, many):
+        """An outline with any number of holes (rings run with the solid on their left)."""
+        from .facegrid import sheet
+        every = [rows, *many]
+        if ground.step is not None:
+            out = []
+            for z in every:
+                cuts = [max(1, math.ceil((p - z[-1][1][i - 1]).length / (ground.step * 0.8))) for i, p in enumerate(z[-1][1])]
+                out.append([(h, _split(r, cuts)) for h, r in z])
+            every = out
+        idx = [[self._row(ground, r, h) for h, r in z] for z in every]
+        for ring in idx:
+            for k, (a, b) in enumerate(zip(ring, ring[1:])):
+                self._skin(a, b, part, deep and k >= lip)
+        for level, up in ((0, True), (-1, False)):
+            rings, h = [z[level][1] for z in every], every[0][level][0]
+            far = 1e9 if ground.step is None else ground.step
+            more, tris = sheet(rings, (far, far))
+            names = [i for ring in idx for i in ring[level]] + self._row(ground, more, h)
+            for t in tris:
+                self._face(tuple(names[i] for i in (t if up else reversed(t))), part, deep and not up)
+
+    def piece(self, ground, rows, part, deep=False, lip=0, holes=None, many=()):
         """rows: [(height, outline)] top to bottom; holes: the same for the island left standing in the middle.
-        lip: the first rows that stay on an open surface."""
+        lip: the first rows that stay on an open surface. many: any number of holes, as rows like those of the outline."""
+        if many:
+            return self._many(ground, rows, part, deep, lip, many)
         if ground.step is not None:
             cuts = [max(1, math.ceil((p - rows[-1][1][i - 1]).length / (ground.step * 0.8))) for i, p in enumerate(rows[-1][1])]
             rows = [(h, _split(r, cuts)) for h, r in rows]
@@ -308,6 +332,11 @@ class Mesher:
 def lay(src, ground, exact=True):
     """Points (x, y, height) on a ground."""
     co, no = ground.many(src[:, :2], exact)
+    drop = getattr(ground, "drop", None)
+    if drop is not None:                                # the far end of a hole lies straight below its rim: along the
+        import numpy as np                              # surface's own normals the walls would meet and turn inside out
+        # (only a stencil has this: its own frame looks along z; the facet under it may lean a little)
+        no = np.where(src[:, 2:] < drop, np.array((0.0, 0.0, 1.0))[None], no)
     return co + no * src[:, 2:]
 
 

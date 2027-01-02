@@ -676,7 +676,7 @@ def shape_corners(ring, styles, every, cell, wrap=0.0, window=None):
     real = set(corners_of(ring))
     want = {i: style_at(styles, ring[i], cell, every, wrap) for i in real if not on_seam(ring[i], window)}
     want = {i: w for i, w in want.items() if w[0] != 'SHARP' and w[1] > 0}
-    gone, bent = set(), {}
+    gone, bent, nick = set(), {}, set()
     for i in want:                                      # a corner at the end of an arc: it may take more than one of its points
         q, side = ring[i], []
         for way in (-1, 1):
@@ -689,6 +689,9 @@ def shape_corners(ring, styles, every, cell, wrap=0.0, window=None):
                     break
             side.append((pts, far * (0.499 if j in want else 0.98)))
         t = min(want[i][1], side[0][1], side[1][1])
+        if t < min(want[i][1], cell) * 0.02:            # a nick where copies overlap: there is nothing to round
+            nick.add(i)
+            continue
         if t <= min((s[0][1] - q).length for s in side) * 0.98:
             continue
         ends = []
@@ -710,6 +713,7 @@ def shape_corners(ring, styles, every, cell, wrap=0.0, window=None):
         h = 4 / 3 * math.tan(turn / 4) / max(math.tan(turn / 2), 1e-6) * t if turn < 3 else t * 0.6
         a, b = s + u * h, e + v * h
         bent[i] = [s * (1 - x) ** 3 + a * 3 * x * (1 - x) ** 2 + b * 3 * x * x * (1 - x) + e * x ** 3 for x in (j / k for j in range(k + 1))]
+    want = {i: w for i, w in want.items() if i not in nick}
     for i, q in enumerate(ring):
         if i in gone:
             continue
@@ -1790,6 +1794,9 @@ class Session:
             if self.draw["mode"] != 'RELIEF' and not self.draw["join"]:
                 self.draw["mode"] = 'RELIEF'
             self.refresh(context)
+        elif t == 'K' and self.draw is not None and self.pieces:
+            from . import ownstencils
+            self.note = ownstencils.from_drawing(self.draw)[1]
         elif t == 'H':
             self.help = not self.help
         return 'RUN'
@@ -2259,7 +2266,7 @@ def readout(s):
                 ("0-9 Enter", "exact"), ("Enter", "done")]
     else:
         keys = [("Drag the drawing", "push in / pull out"), ("X", "blue solid / red hole"), ("Tab", "cells / lines / circle"), ("C", "corners"),
-                ("Ctrl+Wheel", "corner size"), ("S", "symmetry"), ("R", "repeat around"), ("↑ ↓", "how many"), ("I", "in / out"), ("T", "through"), ("N", "own part"), ("0-9 Enter", "depth, - is out"), ("RMB", "back"),
+                ("Ctrl+Wheel", "corner size"), ("S", "symmetry"), ("R", "repeat around"), ("↑ ↓", "how many"), ("I", "in / out"), ("T", "through"), ("N", "own part"), ("K", "save as stencil"), ("0-9 Enter", "depth, - is out"), ("RMB", "back"),
                 ("Enter", "done")]
     return "Face Grid", chip, rows, keys + [("H", "help")]
 

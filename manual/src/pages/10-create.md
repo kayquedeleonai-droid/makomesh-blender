@@ -81,6 +81,10 @@ While you move a part or drag a setting, the blend is computed coarser so it sta
 
 :::sprite modpro_sdf_blend caption="SDF Blend: parts melt into one form, like clay."
 
+## Functional parts
+
+Small assemblies for machines, vehicles and ships: **Hinge Part**, **Latch**, **Handle**, **Piston**, **Fuel Cap**, **Wheel**, **Grille**, **Nav Light**, **Seat**, **Control Stick** and **Console**. Each one lands at the 3D cursor, or on the face you picked in Edit Mode, and its size, length, width and count are in *Adjust Last Operation*. Put a **Piston** or a **Hinge Part** where it belongs, then make the cover turn with [Hinge](finish.html#repeat-and-move).
+
 ## Every Create tool
 
 :::tools section=criar

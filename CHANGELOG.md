@@ -2,6 +2,24 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.96.0
+
+- **Plating** (new, Hard S): the faces you select become a skin of panels that follows their outline, with shifted rows, deeper panels, hatches, slots and bolts. It is one cut and one History step, and every value can be changed there.
+- **Radial Array** (new, Hard S): select a part, click the object in the middle, and the copies go around its origin. It stays live and follows the middle. **Curve Array** is beside it now.
+- **Hinge** (new, Hard S): doors, covers and flaps turn about an edge or a pin, with one **Open** value that can be animated.
+- **Functional parts** (new, Create): hinge, latch, handle, piston, fuel cap, wheel, grille, nav light, seat, control stick and console, each with its own sizes.
+- **Your own stencils:** draw with Face Grid and press **K**, or use **Save as Stencil**. They stand under **Mine** in every file.
+- **Stencils around and mirrored:** **R** and **V** while you place one, or **Around** and **Mirror** later in its step.
+- 15 **Damage** stencils: scratches, cracks, dents, chips and broken spots.
+- **Bake Final** (new): one clean, closed mesh of the selected parts, with the edge where they meet rounded if you like. The originals are kept.
+- **Lathe · Ready for Details:** a turned part with crisp corners whose faces can be picked for panels after Apply All.
+- Fixed: **Shift+D** on a part with cuts. The copy now gets cutters, panel lines and bolts of its own. Before, both parts shared them and the copy lost its cuts.
+- Fixed: materials given to faces after the cuts are kept when the History rebuilds the part, and the walls of a cut take the material of the face they are cut into.
+- Fixed: **Around** with many copies and round corners could break the part.
+- Fixed: dark spots on the mirrored side of curved parts with cuts and Symmetry.
+- Fixed: a hole stencil on a full cylinder or ball now goes straight through.
+- Fixed: a Panel cut with a drawn shape came out empty, and changing a stencil for another shape sometimes did nothing.
+
 ## 0.95.0
 
 - **Face Grid on curved surfaces.** On anything turned around an axis (cylinders, cones, balls, domes, also tilted or only a part of the turn) the grid rolls around it with whole cells. On other curved surfaces it lies on the part around the mouse.

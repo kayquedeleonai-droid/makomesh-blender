@@ -4,6 +4,7 @@
 # Part of the Mako Suite. Stable release; the version is set in blender_manifest.toml.
 """Loft (a surface through several profiles) and Lathe (turn a profile around an axis, live)."""
 
+import math
 import json
 from math import pi
 
@@ -295,6 +296,49 @@ def lathe_mod(obj):
     return m if m is not None and m.type == 'SCREW' else None
 
 
+def crisp_lathe(context, obj):
+    """The same lathe on a mesh profile: a part like any other, with its corners sharp."""
+    m = lathe_mod(obj)
+    keep = {k: getattr(m, k) for k in ("axis", "angle", "steps", "render_steps", "use_merge_vertices", "merge_threshold")}
+    obj.modifiers.remove(m)
+    dg = context.evaluated_depsgraph_get()
+    dg.update()
+    me = bpy.data.meshes.new_from_object(obj.evaluated_get(dg), depsgraph=dg)
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.delete(bm, geom=bm.faces[:], context='FACES_ONLY')
+    k = 'XYZ'.index(keep["axis"])                       # an edge that runs along the axis turns into nothing
+    far = lambda v: math.hypot(v.co[(k + 1) % 3], v.co[(k + 2) % 3])        # noqa: E731
+    big = max((far(v) for v in bm.verts), default=0.0)
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if all(far(v) < big * 1e-5 for v in e.verts)], context='EDGES')
+    bm.to_mesh(me)
+    bm.free()
+    new = bpy.data.objects.new(obj.name, me)
+    for c in obj.users_collection:
+        c.objects.link(new)
+    new.parent, new.matrix_parent_inverse = obj.parent, obj.matrix_parent_inverse.copy()
+    new.matrix_world = obj.matrix_world
+    name, data = obj.name, obj.data
+    bpy.data.objects.remove(obj)
+    if data.users == 0:
+        bpy.data.curves.remove(data)
+    new.name = name
+    n = new.modifiers.new(LATHE, 'SCREW')
+    for k, v in keep.items():
+        setattr(n, k, v)
+    n.screw_offset, n.use_normal_calculate, n.use_smooth_shade = 0.0, True, True
+    for o in context.selected_objects:
+        o.select_set(False)
+    new.select_set(True)
+    context.view_layer.objects.active = new
+    try:
+        bpy.ops.object.shade_auto_smooth(angle=0.5236)
+    except (RuntimeError, AttributeError):
+        pass
+    return new
+
+
 class MODPRO_OT_lathe(bpy.types.Operator):
     """Lathe: turn the profile (curve or mesh edges) around an axis into a round part. Stays live: angle, steps, axis"""
     bl_idname = "modpro.lathe"
@@ -307,6 +351,8 @@ class MODPRO_OT_lathe(bpy.types.Operator):
         ('CURSOR', "3D Cursor", "Move the origin to the 3D cursor and turn around it")])
     steps: IntProperty(name="Steps", default=32, min=3, max=512)
     angle: FloatProperty(name="Angle", default=2 * pi, min=-2 * pi, max=2 * pi, subtype='ANGLE')
+    crisp: BoolProperty(name="Ready for Details", default=False, description="The profile becomes a mesh (the turning stays live): "
+                        "its corners look crisp, and panel lines, stencils and cuts go on it")
 
     @classmethod
     def poll(cls, context):
@@ -341,6 +387,8 @@ class MODPRO_OT_lathe(bpy.types.Operator):
         idx = obj.modifiers.find(LATHE)
         if idx > 0:                       # the lathe makes the shape: it goes first
             obj.modifiers.move(idx, 0)
+        if self.crisp and obj.type == 'CURVE':
+            crisp_lathe(context, obj)
         return {'FINISHED'}
 
 
