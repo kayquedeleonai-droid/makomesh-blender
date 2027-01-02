@@ -123,11 +123,14 @@ def edge_rows(bm, edges, count, inset, size, side, turn, spread):
             continue
         d.normalize()
         k = max(1, count if count else round(ln / (size * 2.2 * spread)))
-        end = min(inset + size * 0.2, ln * 0.3) if k > 1 else ln / 2
+        end = min(inset, ln * 0.3) if k > 1 else ln / 2
         inward = n.cross(d)
         pts = [a + d * (end + (ln - 2 * end) * (i / (k - 1) if k > 1 else 0.0)) + inward * inset for i in range(k)]
         key = (tuple(round(x, 3) for x in n), round(a.dot(n), 4))
-        groups.setdefault(key, (n, d, []))[2].extend((p, d) for p in pts)
+        row = groups.setdefault(key, (n, d, []))[2]
+        for p in pts:                                     # two edges that meet share the detail in their corner
+            if all((p - q).length > size * 1.05 for q, _d in row):
+                row.append((p, d))
     out = []
     for n, d, pts in groups.values():
         c = sum((p for p, _d in pts), Vector()) / len(pts)

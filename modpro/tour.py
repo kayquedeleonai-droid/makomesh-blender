@@ -314,6 +314,11 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.96.1": ("Every button shows what it does", [
+        "Hold the mouse over any tool: 82 more of them now play a short animation of what it does.",
+        "Fixed: Radial Array around a Lathe part always uses its axis.",
+        "Fixed: Edge Kit on edges that meet puts one detail in the corner.",
+    ]),
     "0.96.0": ("A skin of panels, rings and hinges", [
         "Plating: select faces and they become panels that follow their outline, with hatches, slots and bolts. One step in the History.",
         "Radial Array: click the object in the middle and the copies go around it. Hinge: doors and flaps with one Open value.",

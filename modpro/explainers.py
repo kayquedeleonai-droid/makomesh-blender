@@ -23,23 +23,12 @@ def key(idname, props=None):
     return "-".join(parts).replace(".", "_").replace(" ", "")
 
 
-# Tools that show no clip, on purpose (the art director's rule: a clip only when the tool changes the model you
-# see; panel / app / file / report tools and pure settings don't get one, a still wouldn't say more than the text).
-# tools/make_explainers.py makes a clip for every other visible tile; tests/test_v88_tooltips.py checks both lists.
+# Every tile of the panel shows a clip: what the tool does to a part, or a small drawing for the ones that open, save
+# or set something. The exception are the Library's materials, whose swatches show their own preview.
+# tools/make_explainers.py makes them; tests/test_v88_tooltips.py checks that none is missing.
 NO_CLIP = {
-    "UI": ("modpro.tour", "modpro.shortcut_sheet", "modpro.shortcuts", "modpro.bug_report", "modpro.feedback",
-           "modpro.check_update", "modpro.smart_menu", "modpro.maya_keys", "wm.call_menu", "modpro.mako_theme",
-           "modpro.reset_panel_layout", "modpro.reset_section_order", "modpro.edit_mesh", "modpro.soft_select",
-           "modpro.live_all_tools", "modpro.scatter_drawer", "modpro.draw_cutter_adjust", "modpro.kit_save", "modpro.kit_add",
-           "modpro.look_cycle"),
-    "files": ("modpro.export", "modpro.export_usd_cage", "modpro.export_abc_cage", "modpro.bake",
-              "modpro.bake_from_live"),
-    "reports": ("modpro.check_mesh", "modpro.topo_guide", "modpro.topo_guide_report", "modpro.qc_run",
-                "modpro.topo_lock", "modpro.ruler", "modpro.scale_check", "modpro.make_live"),
-    "no visible change": ("modpro.cleanup", "modpro.apply_cutters", "modpro.scatter_realize", "modpro.crease_set_edit",
-                          "modpro.sdf_apply"),
-    "picture tip": ("modpro.lib_material",),          # the Library's swatches show their own preview
-    # (the user's own kits, modpro.kit_add, show their thumbnails: listed under UI)
+    "picture tip": ("modpro.lib_material",),
+    "the user's own": ("modpro.kit_add",),            # a kit shows its thumbnail
 }
 
 

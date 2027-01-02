@@ -11284,7 +11284,7 @@
        "icon": "save_stencil",
        "icon_name": "sec_acabamento",
        "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
-       "desc": "The drawing of the picked Grid Cut becomes a stencil of your own, in Stencils under Mine: in every file, at any size. While you draw, K does the same."
+       "desc": "Keeps the drawing of the picked Grid Cut as your own stencil, under Mine."
       }
      ]
     ],
@@ -11299,7 +11299,7 @@
        "icon": "plating",
        "icon_name": "sec_acabamento",
        "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
-       "desc": "The selected faces become a skin of panels that follows their outline: shifted rows, deeper ones, hatches, slots, with bolts along the edges. One cut, however many there are. Faces all the way round make a belt."
+       "desc": "Cover the selected faces with panels, hatches, slots and bolts that follow their outline. One cut, one step."
       },
       {
        "text": "Auto Panels",
@@ -11324,7 +11324,7 @@
        "icon": "radial_around",
        "icon_name": "sec_acabamento",
        "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
-       "desc": "Select the part, then click what is in the middle: the copies go around the origin of that object and follow it when it moves or turns. Wheel: how many."
+       "desc": "Select the part, then click the object in the middle: copies go around it. Wheel: how many."
       },
       {
        "text": "Hinge",
@@ -11334,7 +11334,7 @@
        "icon": "hinge",
        "icon_name": "hinge",
        "icon_path": "M3.2 18a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0 M6.8 18 L9.64 18 M12.48 18 L15.32 18 M18.16 18 L21 18 M6.3 16.7 L15.6 7.4 M20 18A15 15 0 0 0 16.49 8.36 M19.23 8.67 L16.49 8.36 L16.32 11.11",
-       "desc": "Edit Mode: pick the edge the part turns about. Object Mode: the part, then its pin last. Open in the balloon swings it between two angles, and can be animated."
+       "desc": "Turns the part about the picked edge, or about a pin selected last. Open swings it."
       }
      ]
     ],
@@ -11951,7 +11951,7 @@
        "icon": "bake_final",
        "icon_name": "sec_acabamento",
        "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
-       "desc": "The selected parts, with all their cuts, stencils and modifiers, as one new closed mesh. Parts that go into each other are joined, and Contact rounds the edge where they meet. The originals are kept, hidden."
+       "desc": "The selected parts and all their cuts as one clean, closed mesh. The originals are kept, hidden."
       },
       {
        "text": "GLB",
@@ -12131,7 +12131,7 @@
        "icon": "save_stencil",
        "icon_name": "sec_acabamento",
        "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
-       "desc": "The drawing of the picked Grid Cut becomes a stencil of your own, in Stencils under Mine: in every file, at any size. While you draw, K does the same."
+       "desc": "Keeps the drawing of the picked Grid Cut as your own stencil, under Mine."
       }
      ]
     ],
@@ -12146,7 +12146,7 @@
        "icon": "plating",
        "icon_name": "sec_acabamento",
        "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
-       "desc": "The selected faces become a skin of panels that follows their outline: shifted rows, deeper ones, hatches, slots, with bolts along the edges. One cut, however many there are. Faces all the way round make a belt."
+       "desc": "Cover the selected faces with panels, hatches, slots and bolts that follow their outline. One cut, one step."
       },
       {
        "text": "Auto Panels",
@@ -12171,7 +12171,7 @@
        "icon": "radial_around",
        "icon_name": "sec_acabamento",
        "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
-       "desc": "Select the part, then click what is in the middle: the copies go around the origin of that object and follow it when it moves or turns. Wheel: how many."
+       "desc": "Select the part, then click the object in the middle: copies go around it. Wheel: how many."
       },
       {
        "text": "Hinge",
@@ -12181,7 +12181,7 @@
        "icon": "hinge",
        "icon_name": "hinge",
        "icon_path": "M3.2 18a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0 M6.8 18 L9.64 18 M12.48 18 L15.32 18 M18.16 18 L21 18 M6.3 16.7 L15.6 7.4 M20 18A15 15 0 0 0 16.49 8.36 M19.23 8.67 L16.49 8.36 L16.32 11.11",
-       "desc": "Edit Mode: pick the edge the part turns about. Object Mode: the part, then its pin last. Open in the balloon swings it between two angles, and can be animated."
+       "desc": "Turns the part about the picked edge, or about a pin selected last. Open swings it."
       }
      ]
     ],
@@ -12810,7 +12810,7 @@
        "icon": "bake_final",
        "icon_name": "sec_acabamento",
        "icon_path": "M3.5 21V14.5A9 9 0 0 1 12.5 5.5H14 M3.5 21H14 M18.5 9.4C18.8 11.99 19.51 12.7 22.1 13C19.51 13.3 18.8 14.01 18.5 16.6C18.2 14.01 17.49 13.3 14.9 13C17.49 12.7 18.2 11.99 18.5 9.4Z M17.5 2.9C17.66 4.27 18.03 4.64 19.4 4.8C18.03 4.96 17.66 5.33 17.5 6.7C17.34 5.33 16.97 4.96 15.6 4.8C16.97 4.64 17.34 4.27 17.5 2.9Z",
-       "desc": "The selected parts, with all their cuts, stencils and modifiers, as one new closed mesh. Parts that go into each other are joined, and Contact rounds the edge where they meet. The originals are kept, hidden."
+       "desc": "The selected parts and all their cuts as one clean, closed mesh. The originals are kept, hidden."
       },
       {
        "text": "GLB",
@@ -18433,7 +18433,7 @@
    "idname": "modpro.step_drag",
    "type": "E",
    "value": "PRESS",
-   "ctrl": true,
+   "ctrl": false,
    "shift": false,
    "alt": false,
    "oskey": false,
@@ -18441,7 +18441,7 @@
    "props": {
     "op": "EXTRUDE"
    },
-   "string": "Ctrl E"
+   "string": "E"
   },
   {
    "keymap": "Mesh",

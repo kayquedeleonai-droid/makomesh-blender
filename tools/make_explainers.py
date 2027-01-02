@@ -3404,6 +3404,11 @@ def _bumpy_side():
     return o
 
 
+# the clips added for 0.96 and the drawn ones, in this same namespace
+_more = os.path.join(os.path.dirname(os.path.abspath(__file__)), "explainers_more.py")
+exec(compile(open(_more, encoding="utf-8").read(), _more, "exec"))
+
+
 # ============================================================================ main
 
 def main():

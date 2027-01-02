@@ -110,6 +110,9 @@ def values(ob):
 
 def best_axis(ob, center):
     """The axis of the middle that makes a ring: the one the part lies farthest beside (a hub's own long axis wins a tie)."""
+    turned = next((m.axis for m in center.modifiers if m.type == 'SCREW' and abs(m.angle) > 6.28), None)
+    if turned is not None:                              # made with Lathe: it says itself what it turns around
+        return turned
     d = center.matrix_world.inverted_safe() @ (ob.matrix_world @ (sum((Vector(c) for c in ob.bound_box), Vector()) / 8))
     dims = center.dimensions
     flat = [abs(a - b) / max(a, b, 1e-9) for a, b in ((dims.y, dims.z), (dims.x, dims.z), (dims.x, dims.y))]

@@ -151,7 +151,7 @@ It is one cut and one step of the History, however many panels there are. Pick t
 | **Bolts**, **Bolt Size**, **Bolt Spacing** | Bolts along the edges. They leave out holes and other cuts |
 | **Layout** | Another arrangement |
 
-On a part with **Symmetry**, leave a small distance between the selection and the mirror plane. On a **Lathe** part, turn on **Ready for Details** and run **Apply All** first, so that its faces can be picked.
+On a part with **Symmetry**, leave a small distance between the selection and the mirror plane. On a **Lathe** part, turn on **Ready for Details** and run **Apply Mods** first, so that its faces can be picked.
 :::
 
 ## Repeat and move

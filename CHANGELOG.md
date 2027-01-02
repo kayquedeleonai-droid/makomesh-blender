@@ -2,6 +2,12 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.96.1
+
+- **Every tool shows what it does.** Hold the mouse over a button: 82 buttons that only had text now have an animation too, among them Plating, Face Grid, Radial Array, Hinge, Stencils, the functional parts, the exports and the themes. Panel Line, Curve to Panel, Boolean Cleanup and Clean Bevel have new ones that are easier to read.
+- Fixed: **Radial Array** could pick the wrong axis when the object in the middle is a Lathe part about as wide as it is long.
+- Fixed: **Edge Kit** on edges that meet put two details over each other in the corner, and the face around them showed broken.
+
 ## 0.96.0
 
 - **Plating** (new, Hard S): the faces you select become a skin of panels that follows their outline, with shifted rows, deeper panels, hatches, slots and bolts. It is one cut and one History step, and every value can be changed there.
