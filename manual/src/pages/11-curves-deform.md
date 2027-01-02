@@ -20,6 +20,7 @@ The balloon has **Corner Radius**, the corner **Blend** — **G2 · Smooth** (cu
 :::
 
 :::tool modpro.lathe
+To put panel lines, stencils and cuts on a turned part, start from a curve and turn on **Ready for Details** in *Adjust Last Operation*: the profile becomes a mesh with crisp corners, and the turning stays live.
 :::
 
 :::sprite modpro_lathe caption="Lathe: a profile turned into a round part."
@@ -68,6 +69,7 @@ Live deformers on the part's axis; the angle or factor sits in the balloon. Tip:
 :::
 
 :::tool modpro.radial_array
+To turn copies around another object and keep them linked to it, use the Hard S tab's [Radial Array](finish.html#tool-radial_around).
 :::
 
 ### How to…

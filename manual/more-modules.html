@@ -76,7 +76,7 @@
 <section class="tool" id="tool-tour" style="--cat:#11dfff;--cat-l:#00a8c2" data-op="modpro.tour">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v14l9-7Z M16.5 5v14 M20.5 5v14"/></svg></span><div class="tt"><h3 id="take-the-tour"><a class="anchor" href="#take-the-tour" aria-hidden="true">#</a>Take the Tour</h3><p class="where">Display tab</p></div></header>
 <p class="what">Show the Mako tour (one card per part of the panel and per tab) or what&#x27;s new in this version</p>
-<p><strong>Take the Tour</strong> opens the four first-run cards again; after an update it shows what's new.</p>
+<p><strong>Take the Tour</strong> opens the first-run cards again: one for each part of the panel and each tab. After an update, one card shows what's new by itself.</p>
 </section>
 
 <section class="tool" id="tool-look_cycle" style="--cat:#11dfff;--cat-l:#00a8c2" data-op="modpro.look_cycle">
@@ -155,14 +155,19 @@
 <figure class="shot narrow"><a href="img/panel/drawer_lib_metal.png" class="zoom"><img alt="The Materials drawer on Metal." src="img/panel/drawer_lib_metal.png" loading="lazy"></a><figcaption>Metal: the swatches, a larger preview on hover.</figcaption></figure>
 <h3 id="my-kits"><a class="anchor" href="#my-kits" aria-hidden="true">#</a>My Kits</h3>
 <ul>
-<li><strong>Place</strong> puts the active part on any surface under the mouse, standing on its normal — see <a href="measure-pivot.html#tool-attach">Place on Surface</a>.</li>
+<li><strong>Place</strong> puts the active part on any surface under the mouse, standing on its normal — see <a href="#tool-place_parts">Place</a>.</li>
 <li><strong>Save as Kit</strong> stores the selected parts in your own library — outside this file, available in every project. Your kits follow as tiles with a thumbnail (<strong>+N</strong> when there are more than fit); click one to add it at the 3D cursor.</li>
 <li>Right-click a kit: <strong>Rename</strong>, <strong>Delete</strong> or open the kits <strong>Folder</strong>.</li>
 </ul>
+<section class="tool" id="tool-place_parts" style="--cat:#ec73ff;--cat-l:#a700c2" data-op="modpro.place_parts">
+<header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4h4.5v16.5h-4.5Z M10 4h4.5v16.5h-4.5Z M16 5.6 L19.4 4.6 L21.6 19.6 L18.2 20.6Z"/></svg></span><div class="tt"><h3 id="place"><a class="anchor" href="#place" aria-hidden="true">#</a>Place</h3><p class="where">Library tab</p></div></header>
+<p class="what">Place the active part (or a Library part) on any surface under the mouse: it stands on the normal. Wheel = size, Ctrl+wheel = spin, click = stamp a copy, Shift+click = a row of copies from the last one, Esc = done</p>
+
+</section>
+
 <div class="tgrid">
 <ul class="tg">
 <li style="--cat:#ec73ff;--cat-l:#a700c2" data-op="modpro.lib_material"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4h4.5v16.5h-4.5Z M10 4h4.5v16.5h-4.5Z M16 5.6 L19.4 4.6 L21.6 19.6 L18.2 20.6Z"/></svg></span><div><b>Simple</b><span>Apply this material to the selected parts (Ctrl: add it as a new slot; in Edit Mode, to the selected faces)</span></div></li>
-<li style="--cat:#ec73ff;--cat-l:#a700c2" data-op="modpro.place_parts"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4h4.5v16.5h-4.5Z M10 4h4.5v16.5h-4.5Z M16 5.6 L19.4 4.6 L21.6 19.6 L18.2 20.6Z"/></svg></span><div><b>Place</b><span>Place the active part (or a Library part) on any surface under the mouse: it stands on the normal. Wheel = size, Ctrl+wheel = spin, click = stamp a copy, Shift+click = a row of copies from the last one, Esc = done</span></div></li>
 <li style="--cat:#ec73ff;--cat-l:#a700c2" data-op="modpro.kit_save"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4h4.5v16.5h-4.5Z M10 4h4.5v16.5h-4.5Z M16 5.6 L19.4 4.6 L21.6 19.6 L18.2 20.6Z"/></svg></span><div><b>Save as Kit</b><span>Save the selected parts as a kit in your own library (outside this file, available in every project)</span></div></li>
 <li style="--cat:#3d7bff;--cat-l:#2563eb" data-op="modpro.kit_add"><span class="ticon sm"></span><div><b>Add Kit</b><span>Add this kit at the 3D cursor</span></div></li>
 <li style="--cat:#3d7bff;--cat-l:#2563eb" data-op="modpro.kit_rename"><span class="ticon sm"></span><div><b>Rename Kit</b><span>Rename this kit in your library (its file and thumbnail)</span></div></li>

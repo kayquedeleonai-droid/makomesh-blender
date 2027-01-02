@@ -49,7 +49,7 @@ For a modifier row, Up / Down / Copy / Delete act on the modifier, its eye hides
 
 ## Cuts and stencils
 
-Every cut and every stencil is a step too, red for cuts and green for stencils. Click it to change its **depth**, **bevel**, **size** and **tone**, and the **rounding** of the edges it left.
+Every cut and every stencil is a step too, red for cuts and green for stencils. Click it to change its **depth**, **bevel**, **size** and **tone**, and the **rounding** of the edges it left. Stencils also have **Around** and **Mirror**.
 
 A cut starts as a **live cut**: it stays at the end of the History and follows its cutter. Turn on **In Mesh** in its step, or move it above another step, and it is made in the mesh at that place: extrudes and bevels after it can then work on its faces. Deleting the step takes the cutter away with it.
 

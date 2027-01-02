@@ -69,7 +69,13 @@ Maya® is a trademark of Autodesk, Inc. Mako Mesh is not affiliated with Autodes
 |---|---|
 | [Quad Draw](retopo.html#tool-quad_draw) | Click dot · Shift+click quad · Shift+drag relax · Ctrl+click loop · Tab+drag strip · X symmetry · F patch · C contours · R R relax all · P plane / Live · RMB options |
 | [Draw Cutter](cuts.html#tool-draw_cutter) | B C P L / Tab shape · M or 1–6 mode · Shift square · Ctrl grid · T through · Wheel bevel · X Y Z mirror · A array |
-| [Smart Inset](smart-inset.html) | B / I region ↔ individual · O outset · E even · C overlap mode · Ctrl depth · Shift precise · type a value |
+| [Face Grid](finish.html#tool-face_grid) | Tab what to draw · P polygon · X solid / hole · Wheel cells · Shift+Wheel turn · R round · ↑ ↓ how many · S symmetry · C corner · I in / out · T through · N own part · K save as stencil |
+| [Stencils](finish.html#tool-stencil_library) | Click place · Tab pictures · A / D shape · W / X family · I invert · M sunk / raised / hole · F edge · hold S depth · hold B edge size · R around · V mirror · Q / E turn |
+| [Panel Line](cuts.html#tool-panel_line_draw) | Click points · drag moves one · RMB / X takes one out · C close · G seam · P shape · H hatch · R rivets · + / − width · Ctrl+Wheel corners |
+| [Round Cut](cuts.html#tool-round_cut) | Drag radius · Wheel smoothness · Shift fine |
+| [Radial Array](finish.html#tool-radial_around) | Wheel copies · click the object in the middle · Esc |
+| [Variable Bevel](finish.html#tool-variable_bevel) | Drag width · Wheel segments · E over an edge: its own width |
+| [Smart Inset](smart-inset.html) | B / I region ↔ individual · O outset · E even · R corners · K keep shape · C overlap mode · Ctrl depth · Shift precise · type a value |
 | [Instant Cut](cuts.html#tool-instant_cut) | R / C / F or Tab shape · Ctrl square / round · Esc |
 | [Draw Shape](create.html#tool-draw_shape-poly-solid-mesh) | P R C N E S D G A L H F T shape · O curve / solid · X cut · M mirror · Ctrl grid · Shift 15° |
 | [Edge Cutter](cuts.html#tool-edge_cutter) | Drag width · Wheel segments · C round / chamfer · Tab what to cut · Shift fine |

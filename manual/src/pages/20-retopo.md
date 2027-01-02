@@ -12,7 +12,7 @@ summary: From a dense sculpt, scan or boolean result to clean quads — by hand 
 
 | Your mesh | Route |
 |---|---|
-| A sculpt, a scan or an AI mesh, and you want control of every loop | [Make Live](#tool-make_live) → [Quad Draw](#tool-quad_draw) |
+| A sculpt, a scan or any dense mesh, and you want control of every loop | [Make Live](#tool-make_live) → [Quad Draw](#tool-quad_draw) |
 | The same, and you want it done now | [Auto Quads](#tool-auto_quads) (your Quad Draw strokes can guide it) |
 | A hard-surface part made with cuts, to subdivide | [Quad Cage](#tool-quad_cage) |
 | No sculpt yet, only an idea or a reference | [Quad Draw on a plane](#quad-draw-without-a-sculpt) |
@@ -70,7 +70,7 @@ In Quad Draw press [[C]], drag across the arm at the shoulder, then at the elbow
 
 ## Automatic
 
-:::tool modpro.auto_quads
+:::tool modpro.auto_quads desc="One click from a dense sculpt or scan to clean quads: target face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends. Works on millions of triangles."
 #### Options
 | Option | What it does |
 |---|---|
@@ -133,4 +133,6 @@ Studio QC is covered with the exports: [Export & Studio QC](export-qc.html#tool-
 
 ## Every Retopo tool
 
-:::tools section=retopo
+[Auto Quads](#tool-auto_quads) has its own card above.
+
+:::tools section=retopo skip=modpro.auto_quads

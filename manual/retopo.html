@@ -81,7 +81,7 @@
 </thead>
 <tbody>
 <tr>
-<td>A sculpt, a scan or an AI mesh, and you want control of every loop</td>
+<td>A sculpt, a scan or any dense mesh, and you want control of every loop</td>
 <td><a href="#tool-make_live">Make Live</a> → <a href="#tool-quad_draw">Quad Draw</a></td>
 </tr>
 <tr>
@@ -216,7 +216,7 @@
 <h2 id="automatic"><a class="anchor" href="#automatic" aria-hidden="true">#</a>Automatic</h2>
 <section class="tool" id="tool-auto_quads" style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.auto_quads">
 <header><span class="ticon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h11.5V20H3Z M3 14.25h11.5 M8.75 8.5V20 M18.5 2.5v6 M15.5 5.5h6"/></svg></span><div class="tt"><h3 id="auto-quads"><a class="anchor" href="#auto-quads" aria-hidden="true">#</a>Auto Quads</h3><p class="where">Retopo tab</p></div></header>
-<p class="what">One click from a dense sculpt, scan or AI mesh to clean quads: target face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends. Works on millions of triangles</p>
+<p class="what">One click from a dense sculpt or scan to clean quads: target face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends. Works on millions of triangles.</p>
 <h4>Options</h4>
 <div class="tw"><table>
 <thead>
@@ -333,6 +333,7 @@
 <p>Studio QC is covered with the exports: <a href="export-qc.html#tool-qc_run">Export &amp; Studio QC</a>.</p>
 </section>
 <h2 id="every-retopo-tool"><a class="anchor" href="#every-retopo-tool" aria-hidden="true">#</a>Every Retopo tool</h2>
+<p><a href="#tool-auto_quads">Auto Quads</a> has its own card above.</p>
 <div class="tgrid">
 <h4 class="tg-h">Draw by hand</h4>
 <ul class="tg">
@@ -345,7 +346,6 @@
 </ul>
 <h4 class="tg-h">Automatic</h4>
 <ul class="tg">
-<li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.auto_quads"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h11.5V20H3Z M3 14.25h11.5 M8.75 8.5V20 M18.5 2.5v6 M15.5 5.5h6"/></svg></span><div><b>Auto Quads</b><span>One click from a dense sculpt, scan or AI mesh to clean quads: target face count, hard edges kept, symmetry, your Quad Draw strokes as guides, more quads where it bends. Works on millions of triangles</span></div></li>
 <li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.smart_retopo"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12v12H3Z M9 9v12 M3 15h12 M18.5 2.5c.3 2.4 1.1 3.2 3.5 3.5-2.4.3-3.2 1.1-3.5 3.5-.3-2.4-1.1-3.2-3.5-3.5 2.4-.3 3.2-1.1 3.5-3.5Z"/></svg></span><div><b>Smart Retopo</b><span>Design first, topology later: rebuild the part as clean, even quads that follow the design (the design stays as a hidden reference)</span></div></li>
 <li style="--cat:#ff70d0;--cat-l:#e00097" data-op="modpro.clean_to_quads"><span class="ticon sm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 17.5l4-8 4 8Z M13.5 9.5h8v8h-8Z"/></svg></span><div><b>Clean to Quads</b><span>Light clean-up of the mesh itself: weld, dissolve flat leftovers (hard edges kept), pair triangles into quads. All Quads splits every face once so only quads are left</span></div></li>
 </ul>

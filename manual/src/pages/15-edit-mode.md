@@ -6,7 +6,7 @@ cat: edit
 summary: Extrude, inset and bevel as History steps, plus the fast mesh tools — Multi-Cut, Quick Loops, Bridge, Target Weld, Soft Select, Auto Symmetry and more.
 ---
 
-The **Edit** tab (second row of tabs) fills up when you [[Tab]] into Edit Mode on a mesh: **Model**, **Cut & loops**, **Shape**, **Merge & clean**, **Edges**, **Symmetry**, **Parts** and **Live surface**. Outside Edit Mode it shows **Edit Mesh** and the tools that work on whole parts:
+The **Edit** tab (beside **Create**) fills up when you [[Tab]] into Edit Mode on a mesh: **Model**, **Cut & loops**, **Shape**, **Merge & clean**, **Edges**, **Symmetry**, **Parts** and **Live surface**. Outside Edit Mode it shows **Edit Mesh** and the tools that work on whole parts:
 
 :::tools section=editar
 
@@ -29,6 +29,7 @@ While dragging: [[Shift]] precise, [[Ctrl]] snap, click or [[Enter]] confirm, [[
 :::sprite modpro_extrude caption="Extrude: faces out from the surface, edges and vertices straight up."
 
 :::tool modpro.bevel key="Ctrl+B" keyop=modpro.step_drag
+Where beveled edges meet, **Corner** in the step's balloon picks the look: **Even** (the same round everywhere), **Run Through** (the edges along one axis get a wide round and the others follow; **Wide Edges** and **Wide Along** set it) or **Cut Corner** (cut flat).
 :::
 
 ## Cut and loop

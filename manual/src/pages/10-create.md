@@ -6,9 +6,9 @@ cat: create
 summary: Parts that stay editable. Primitives, bolts and other parts, drawn shapes, splines and SDF blends — each with its settings in a balloon next to the part.
 ---
 
-![The Create tab with every tool shown (“+N More” expanded).](img/panel/tab_criar_all.png "Create, expanded: Primitives, Parts, Draw a shape, Splines and SDF Blend."){.narrow}
+![The Create tab with every tool shown (“+N More” expanded).](img/panel/tab_criar_all.png "Create, expanded."){.narrow}
 
-The tab's families, in the order of the job: **Primitives**, **Parts**, **Draw a shape**, **Splines** and **SDF Blend**.
+The tab's families, in the order of the job: **Primitives**, **Parts**, **Functional parts**, **Draw a shape**, **Splines** and **SDF Blend**.
 
 ## How Create parts work
 
@@ -83,7 +83,7 @@ While you move a part or drag a setting, the blend is computed coarser so it sta
 
 ## Functional parts
 
-Small assemblies for machines, vehicles and ships: **Hinge Part**, **Latch**, **Handle**, **Piston**, **Fuel Cap**, **Wheel**, **Grille**, **Nav Light**, **Seat**, **Control Stick** and **Console**. Each one lands at the 3D cursor, or on the face you picked in Edit Mode, and its size, length, width and count are in *Adjust Last Operation*. Put a **Piston** or a **Hinge Part** where it belongs, then make the cover turn with [Hinge](finish.html#repeat-and-move).
+Small assemblies for machines, vehicles and ships: **Hinge Part**, **Latch**, **Handle**, **Piston**, **Fuel Cap**, **Wheel**, **Grille**, **Nav Light**, **Seat**, **Control Stick** and **Console**. Each one lands at the 3D cursor, or on the face you picked in Edit Mode, and **Size**, **Length**, **Width**, **Count** and **Open** (how far it is open or pulled out) are in *Adjust Last Operation*. To change one later, select it in Object Mode and click its tile again. Put a **Piston** or a **Hinge Part** where it belongs, then make the cover turn with [Hinge](finish.html#repeat-and-move).
 
 ## Every Create tool
 

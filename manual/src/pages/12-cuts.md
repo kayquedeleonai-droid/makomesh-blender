@@ -6,7 +6,7 @@ cat: cuts
 summary: Draw a cutter right on the surface, cut a hole in one stroke, keep every cutter live — then clean the result and turn it into quads.
 ---
 
-![The Cuts tab.](img/panel/tab_cortes.png "Cuts: Draw a cut, Cutters, Clean up, Text & logo and Section view."){.narrow}
+![The Cuts tab.](img/panel/tab_cortes.png "The Cuts tab."){.narrow}
 
 ## Which cut tool?
 
@@ -77,9 +77,12 @@ modpro.curve_cutter
 :::
 
 - **Cutters (N)** shows or hides the cutters (N is how many the part has). **All Cutters** does it for the whole scene, so only the design is in view.
-- **Cuts in Edit** shows the live cuts in Edit Mode too (on by default), so you see what they remove while you model. **Apply Cuts** bakes all cuts into the mesh and deletes the cutters; it refuses a cut that would leave nothing of the part.
+- **Apply Cuts** bakes all cuts into the mesh and deletes the cutters; it refuses a cut that would leave nothing of the part.
 - Overlapping cutters get slightly different depths automatically, so their faces don't fight.
 - A cutter that overlaps itself (mirrored about its origin, tight arrays, joined cutters) or only touches a face or an edge no longer erases the part or leaves open edges.
+
+:::tool modpro.cuts_in_edit
+:::
 
 :::tool modpro.edge_cutter
 #### Keys
@@ -98,7 +101,7 @@ The cut stays editable: select the cutter to change Width, Segments and Shape. *
 
 ## Work on the cut
 
-Every cut is a step of the [History](history.html#cuts-and-stencils).
+The family **Work on the cut**. Every cut is a step of the [History](history.html#cuts-and-stencils).
 
 :::tool modpro.round_cut
 Move the mouse for the radius, [[Wheel]] for how smooth it is. It rounds the cut picked in the History, or every cut of the part when none is picked. Each cut keeps its own radius in its History step.
@@ -160,6 +163,8 @@ The design stays hidden as a reference. Run Quad Cage again on the cage to redo 
 
 ## Panel lines, text and logos
 
+The panel line tools are in the **Hard S** tab, family **Panel lines**. Text and logos are in the **Cuts** tab.
+
 :::tool modpro.panel_line_draw
 Click points on the part's surface: the groove is cut while you draw, and it follows curves and runs over hard edges.
 
@@ -168,6 +173,7 @@ Click points on the part's surface: the groove is cut while you draw, and it fol
 | Drag a point | Move it |
 | Click on the line | Put a point in |
 | [[RMB]] or [[X]] on a point | Take it out |
+| [[Backspace]] | Take the last point out |
 | [[Shift]] | Steps of 15° |
 | [[C]], or a click on the first point | Close the line |
 | [[Ctrl+Wheel]] | Radius of the corners, down to sharp |
@@ -180,11 +186,11 @@ Click points on the part's surface: the groove is cut while you draw, and it fol
 Its balloon has **Width**, **Depth**, **Corners**, **Edge** (crisp to soft) and **Shape**: all of them live.
 :::
 
-:::tool modpro.panel_line_draw|seam=True
+:::tool modpro.panel_line_draw seam=True title="Seam Line" id="tool-seam_line" desc="Click points on the part: a hairline gap, like two plates side by side."
 The same tool, starting with the hairline: narrow and deep, with straight walls and crisp edges.
 :::
 
-:::tool modpro.panel_line_draw|edit=True
+:::tool modpro.panel_line_draw edit=True title="Edit Line Points" id="tool-edit_line_points" desc="Open a panel line again: drag its points on the part, put points in, take them out. The groove follows."
 Opens a finished line again, with the keys above. Pick the line, or the part: then it is the newest one on it.
 :::
 

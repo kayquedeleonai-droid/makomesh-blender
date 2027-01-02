@@ -25,16 +25,16 @@ The panel has two rows of tabs: **Create · Edit · Hard S · Cuts · Curves · 
 
 | Area | What you do there |
 |---|---|
-| [Create](create.html) | Primitives that stay editable, parts (bolts, nuts, rivets, vents, slots, springs), drawn shapes, splines, SDF blends |
+| [Create](create.html) | Primitives that stay editable, parts (bolts, nuts, rivets, vents, slots, springs), functional parts (hinges, latches, wheels, pistons…), drawn shapes, splines, SDF blends |
 | [Curves & Deform](curves-deform.html) | Lathe, loft, sweeps, cables, pipes; bend, taper, twist, conform, radial array |
-| [Cuts](cuts.html) | Draw Cutter, Repeat Cut, Instant Cut, live cutters, Boolean Cleanup, Blend Union, Quad Cage, panel lines, section view |
-| [Hard S: details & bevels](finish.html) | Stencils, Pattern Fill, Surface Grip, Panel Line, Sharpen, Variable Bevel, Bevel Width, Strip Width, To Fillet / To Chamfer / Remove Chamfer, support loops, creases, shading |
+| [Cuts](cuts.html) | Draw Cutter, Repeat Cut, Instant Cut, live cutters, Round Cut, Boolean Cleanup, Blend Union, Quad Cage, text and logos, section view |
+| [Hard S: details & bevels](finish.html) | Face Grid, Stencils, Pattern Fill, Plating, Radial Array, Hinge, Surface Grip, Panel Line, Sharpen, Variable Bevel, Bevel Width, Strip Width, To Fillet / To Chamfer / Remove Chamfer, support loops, creases, shading |
 | [Smart Inset](smart-inset.html) | The inset that never folds over itself |
 | [Edit Mode tools](edit-mode.html) | Extrude, Bridge, Multi-Cut, Quick Loops, Target Weld, Soft Select, Auto Symmetry and more |
 | [Retopo](retopo.html) | Make Live, Quad Draw, Auto Quads, Patch Fill, Topo Guide, Check Mesh, Mirror by ID |
 | [Measure, Pivot & Align](measure-pivot.html) | Real scale, exact size, ruler; the Pivot card (origin, 3D cursor, mirror, apply, view, snap, flatten, gizmo, align); the Align tab (line up, center on the world, stack, distribute, place on a surface) |
 | [Display, Library & Extra Modules](more-modules.html) | Help, viewport look, Blender themes; materials and your kits; Sculpt, Simulation, Rig and Nature |
-| [Export & Studio QC](export-qc.html) | One-click exports for engines, print and film, with studio checks |
+| [Export & Studio QC](export-qc.html) | Bake Final, one-click exports for engines, print and film, with studio checks |
 | [Bake & UV](bake-uv.html) | Auto Seams + UV, Auto UV, Bake from Live, Bake High → Low |
 
 ## Conventions

@@ -13,7 +13,7 @@ The **Display** tab (second row of tabs) holds help, the viewport look and the p
 ![The Display tab.](img/panel/tab_visual_all.png "Display, expanded."){.narrow}
 
 :::tool modpro.tour
-**Take the Tour** opens the four first-run cards again; after an update it shows what's new.
+**Take the Tour** opens the first-run cards again: one for each part of the panel and each tab. After an update, one card shows what's new by itself.
 :::
 
 :::tool modpro.look_cycle
@@ -50,13 +50,15 @@ The **Library** tab uses the same two-row tile grid as every other tab, in two f
 
 ### My Kits
 
-- **Place** puts the active part on any surface under the mouse, standing on its normal — see [Place on Surface](measure-pivot.html#tool-attach).
+- **Place** puts the active part on any surface under the mouse, standing on its normal — see [Place](#tool-place_parts).
 - **Save as Kit** stores the selected parts in your own library — outside this file, available in every project. Your kits follow as tiles with a thumbnail (**+N** when there are more than fit); click one to add it at the 3D cursor.
 - Right-click a kit: **Rename**, **Delete** or open the kits **Folder**.
 
+:::tool modpro.place_parts
+:::
+
 :::tools
 modpro.lib_material
-modpro.place_parts
 modpro.kit_save
 modpro.kit_add
 modpro.kit_rename
