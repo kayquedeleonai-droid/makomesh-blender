@@ -123,7 +123,56 @@ def best_axis(ob, center):
     return 'XYZ'[max(range(3), key=score)]
 
 
+def _leans_on(ob, part, seen=None):
+    """ob is made with part (a cut, a boolean of a boolean, any modifier that reads it)."""
+    seen = set() if seen is None else seen
+    if ob in seen:
+        return False
+    seen.add(ob)
+    used = []
+    for m in ob.modifiers:
+        used += [v for p in m.bl_rna.properties if p.type == 'POINTER' for v in (getattr(m, p.identifier, None),)]
+        if m.type == 'NODES' and m.node_group is not None:
+            used += [get_input(m, s.name) for s in m.node_group.interface.items_tree
+                     if s.item_type == 'SOCKET' and s.in_out == 'INPUT' and s.socket_type in {'NodeSocketObject', 'NodeSocketCollection'}]
+            used += [s.default_value for n in m.node_group.nodes for s in n.inputs if s.type in {'OBJECT', 'COLLECTION'}]
+    parts = [x for v in used for x in ((v,) if isinstance(v, bpy.types.Object) else v.all_objects if isinstance(v, bpy.types.Collection) else ())]
+    return any(x is not None and (x == part or _leans_on(x, part, seen)) for x in parts)
+
+
+def middle_for(ob, center, target=None):
+    """What the ring of ob goes around. A cutter around the part it cuts would be a circle (each needs the other first, and
+    Blender then shows no cut), so it goes around a hidden point that sits on the origin of that part and follows it."""
+    if center.get("mako_middle") or not (_leans_on(center, ob) or target is not None and (center == target or _leans_on(center, target))):
+        return center
+    e = next((c for c in center.children if c.get("mako_middle")), None)
+    if e is None:
+        e = bpy.data.objects.new(f"{center.name} Middle", None)
+        e["mako_middle"] = 1
+        for c in center.users_collection or (bpy.context.scene.collection,):
+            c.objects.link(e)
+        e.parent = center
+        e.empty_display_size = max(max(center.dimensions), 1e-3) * 0.05
+        e.hide_select = e.hide_render = True
+        try:
+            e.hide_set(True)
+        except RuntimeError:
+            pass
+    return e
+
+
+def mend(ob, target=None):
+    """A part with a ring is (or, with target, is about to be) a cutter of what it goes around."""
+    v = values(ob)
+    if v and v["Center"] is not None:
+        c = middle_for(ob, v["Center"], target)
+        if c is not v["Center"]:
+            set_input(find(ob), "Center", c)
+            ob.update_tag()
+
+
 def ring(ob, center, copies=8, angle=math.tau, axis='Z', rise=0.0):
+    center = middle_for(ob, center)
     m = find(ob) or ob.modifiers.new(MOD, 'NODES')
     if m.node_group is None or not m.node_group.name.startswith(GROUP):
         m.node_group = group()
@@ -217,7 +266,8 @@ class MODPRO_OT_radial_around(bpy.types.Operator):
             self.copies, self.angle, self.rise = now["Copies"], now["Angle"], now["Rise"]
             self.axis = next((k for k, v in AXES.items() if all(abs(a - b) < 1e-4 for a, b in zip(v, now["Axis"]))), 'AUTO')
             if now["Center"] is not None and not self.center:
-                self.center = now["Center"].name
+                c = now["Center"]
+                self.center = (c.parent if c.get("mako_middle") and c.parent is not None else c).name
                 return self.execute(context)
         if self.center or context.region_data is None:
             return self.execute(context)

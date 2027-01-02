@@ -2,6 +2,10 @@
 
 The newest version is on top. The first line of each section (after the version) is the note the update banner shows in Blender.
 
+## 0.98.1
+
+- Fixed: **Radial Array** on a cutter, around the part that it cuts, made no holes at all. Now every copy cuts. In a file where this happened, select the cutter and run Radial Array once more.
+
 ## 0.98.0
 
 - **Mark Crease** has a **Softness**: the edge it holds becomes a clean round with the radius you set, live, and your mesh gets no extra edges. The flat faces beside it stay flat under a Subdivision. Crease Sets have it too.

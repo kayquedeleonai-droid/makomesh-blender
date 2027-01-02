@@ -314,6 +314,10 @@ def whats_new(version=None, n=5):
 
 # used when the changelog file isn't shipped next to the add-on
 WHATS_NEW = {          # baked from CHANGELOG.md (not shipped): "Headline: one line" each, newest version first
+    "0.98.1": ("A ring of cuts works", [
+        "Fixed: Radial Array on a cutter, around the part it cuts, now makes every hole.",
+        "In a file where the cuts went away: select the cutter and run Radial Array once more.",
+    ]),
     "0.98.0": ("Creases you can soften", [
         "Mark Crease has a Softness: the held edge becomes a clean round, live, with no edges added to your mesh.",
         "Bevel goes past loops on flat faces; when a short edge does stop it, the balloon shows the size it got.",

@@ -978,6 +978,8 @@ def _duplicate_part(context, target, suffix):
 def apply_cut_mode(context, target, cutter, mode, gap=0.02):
     """Cut / Union / Intersect, or Slice (two parts) or Panel (hole + panel with a gap)."""
     _cut_warnings.clear()
+    from . import pivotarray
+    pivotarray.mend(cutter, target)           # a ring around the part it is about to cut
     if mode in {'DIFFERENCE', 'UNION', 'INTERSECT'}:
         _add_boolean(target, cutter, mode)
         return None
