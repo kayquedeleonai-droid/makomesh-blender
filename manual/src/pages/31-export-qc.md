@@ -8,7 +8,7 @@ summary: One click to a file that's right for Unity, Unreal, Godot, the web, a 3
 
 ## Export Ready
 
-The **Export** family of the **Hard S** tab (**GLB**, **FBX Unity**, **FBX Unreal**, **OBJ**, **STL Print**, **USD Cage**, **Alembic Cage**) exports the selected parts (or everything visible). Cutters and other Mako helpers are left out, and modifiers are applied **in the file only** — your .blend keeps its History and live modifiers.
+The **Export** family of the **Hard S** tab starts with [Bake Final](finish.html#tool-bake_final), which makes one clean, closed mesh of the selected parts. The other tiles (**GLB**, **FBX Unity**, **FBX Unreal**, **OBJ**, **STL Print**, **USD Cage**, **Alembic Cage**) export the selected parts (or everything visible). Cutters and other Mako helpers are left out, and modifiers are applied **in the file only** — your .blend keeps its History and live modifiers.
 
 :::tools section=acabamento groups="Export"
 

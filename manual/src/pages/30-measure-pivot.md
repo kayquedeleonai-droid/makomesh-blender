@@ -96,9 +96,9 @@ The Section View is in [Cuts](cuts.html#section-view). **Maya Keys** is in the D
 
 ## The Align tab: line up, center, stack
 
-![The Align tab, all tools shown.](img/panel/tab_alinhar_all.png "Align, expanded: the 3×3 matrix, World, Distribute."){.narrow}
+![The Align tab, all tools shown.](img/panel/tab_alinhar_all.png "Align, expanded."){.narrow}
 
-The **Align** tab closes the second row of tabs. It has three families: **Align**, **World** and **Distribute**. Every tile does one thing in one click; [[F9]] (Adjust Last Operation) changes it afterwards with exact values.
+The **Align** tab closes the second row of tabs. It has four families: **Align**, **World**, **Distribute** and [**Place**](#place-on-a-surface). Every tile does one thing in one click; [[F9]] (Adjust Last Operation) changes it afterwards with exact values.
 
 ### Align: the 3×3 matrix
 
@@ -141,7 +141,7 @@ Why two kinds: **Center** asks "is it in the middle?" — the part's bounds, bec
 
 ## Place on a surface
 
-Origin and 3D Cursor live in the [Pivot card](#the-pivot-card) (Center, Base, Top, Cursor, Selection, World, Exact Point); **Top** and **Base** always mean the world's top and bottom, also on a part turned upside down. The Origin tab became **Scatter** in 0.80; its placing tools moved to the Align tab's **Place** family: Attach, Blend Detail, Blend + Skirt, Orient to Face, Part to Cursor and Straighten Up.
+Origin and 3D Cursor live in the [Pivot card](#the-pivot-card) (Center, Base, Top, Cursor, Selection, World, Exact Point); **Top** and **Base** always mean the world's top and bottom, also on a part turned upside down. The Origin tab became **Scatter** in 0.81; its placing tools moved to the Align tab's **Place** family: Attach, Blend Detail, Blend + Skirt, Orient to Face, Part to Cursor and Clear Rotation.
 
 :::tool modpro.attach
 :::

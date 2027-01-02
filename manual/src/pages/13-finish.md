@@ -6,7 +6,7 @@ cat: finish
 summary: Everything that makes a part read as hard surface — details placed where you point, patterns, grips and panel lines, Sharpen in one click, bevels per edge, chamfers turned into fillets and back, support loops and creases for Subdivision.
 ---
 
-Hard-surface tools live in the **Hard S** tab: **Panels**, **Repeat & move**, **Stencils**, **Surface**, **Panel lines**, **Sharpen**, **Bevel & fillet**, **Creases**, **SubD**, **Shading**, **Add modifier**, **UV & bake** and **Export**; weld beads, decals and the studio light wait in **Extras**. Bevel itself ([[Ctrl+B]]) is a History step in Edit Mode — see [Edit Mode tools](edit-mode.html).
+Hard-surface tools live in the **Hard S** tab: **Face grid**, **Panels**, **Repeat & move**, **Stencils**, **Surface**, **Panel lines**, **Sharpen**, **Bevel & fillet**, **Creases**, **SubD**, **Shading**, **Add modifier**, **UV & bake** and **Export**; weld beads, decals and the studio light wait in **Extras**. Bevel itself ([[Ctrl+B]]) is a History step in Edit Mode — see [Edit Mode tools](edit-mode.html).
 
 ![The Hard S tab, all tools shown.](img/panel/tab_acabamento_all.png "Hard S, expanded."){.narrow}
 
@@ -37,6 +37,7 @@ Point at a face: a grid lies on it. Draw, then take the drawing itself and push 
 | [[I]] | Turn it in or out |
 | [[T]] | Through the part |
 | [[N]] | A part of its own instead of joined to this one |
+| [[K]] | Keep the drawing as a [stencil of your own](#tool-save_stencil) |
 | [[Shift]] | Square block; lines in 45° steps; fine depth |
 | [[Ctrl]] | Snap to points of the face; depth in quarters of a cell |
 | [[RMB]] | One step back |
@@ -50,7 +51,7 @@ Point at a face: a grid lies on it. Draw, then take the drawing itself and push 
 
 ![One drawing, six times around; a part made with four of them.](img/models/face_grid_round.png "The round grid, and a wheel with pockets, bolt holes, teeth and notches.")
 
-:::tool modpro.face_grid|edit=True
+:::tool modpro.face_grid edit=True title="Edit Grid Drawing" id="tool-edit_grid_drawing" desc="Open the picked Grid Cut of the History again: change its shapes, holes, corners and depth."
 Pick the **Grid Cut** in the History and run it: the drawing is in your hand again, with its shapes, holes and corners.
 :::
 
@@ -74,7 +75,7 @@ The grid bends with the part. Around a cylinder, cone, ball or dome it has whole
 
 ## Stencils
 
-A stencil is a finished detail — a vent, a hatch, a triangle, a screw, a pipe in its channel — that you place on the part. It is a **live cut**: the part keeps its own topology, no loops run across it, and it follows flat faces, cylinders and spheres. Each one is a step of the [History](history.html#cuts-and-stencils) with its own depth, bevel, size and colour.
+A stencil is a finished detail — a vent, a hatch, a triangle, a screw, a pipe in its channel — that you place on the part. It is a **live cut**: the part keeps its own topology, no loops run across it, and it follows flat faces, cylinders and spheres. Each one is a step of the [History](history.html#cuts-and-stencils) with its own depth, bevel, size and tone.
 
 :::tool modpro.stencil_library
 Opens the pictures of every stencil by family. Click a picture, then click on the part, as many times as you like.
@@ -102,6 +103,8 @@ And how its edge looks: **Round**, **Flat** (a crisp, machined bevel) or **Sharp
 | [[Wheel]] | Size |
 | [[Shift+Wheel]], [[Q]] / [[E]] | Turn |
 | [[Ctrl]] | Snap to the middle of the face |
+| [[R]], then [[Ctrl+Wheel]] | Repeat it around the part, and how many |
+| [[V]] | The same one on the other side |
 | [[Backspace]] | Take the last one back |
 | [[Enter]] / [[Esc]] | Done |
 
@@ -128,7 +131,7 @@ The pattern's History step has its **Type** (sunk, raised, hole), **Depth**, **E
 :::
 
 :::tool modpro.edge_kit
-Select an edge loop or a few edges, then run it: screws, pins, slots or dashes walk along them at an even spacing, a little inside the face.
+Select an edge loop or a few edges, then run it: screws, pins, slots or dashes walk along them at an even spacing, a little inside the face. In *Adjust Last Operation*, **Any Stencil** uses any other shape.
 :::
 
 :::tool modpro.auto_panels
@@ -161,7 +164,7 @@ Blades around a hub, bolts around a flange, petals around a nozzle. Select the p
 
 The ring stays live. Move or turn the middle and it follows. **Copies**, **Angle** (less than a full turn for an arc), **Axis** and **Rise** (a spiral) are in the balloon. An Empty works as the middle too.
 
-To follow a drawn line instead, use **Curve Array** beside it.
+To follow a drawn line instead, use [Curve Array](curves-deform.html#tool-curve_array) in the Curves tab.
 :::
 
 :::tool modpro.hinge
@@ -219,7 +222,7 @@ Choose what to clear: **Sharp**, **Bevel Weight**, **Crease**, **Seam**, and **R
 #### Steps
 1. Edit Mode: select the edges.
 2. **Variable Bevel**, drag for the width, [[Wheel]] for segments.
-3. [[Alt+LMB]] an edge, then drag, to give that edge its own width.
+3. Press [[E]] with the mouse over an edge, then drag, to give that edge its own width.
 
 Off in the History hides its modifier; Delete removes it.
 :::

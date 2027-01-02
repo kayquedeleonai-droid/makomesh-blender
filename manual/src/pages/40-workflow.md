@@ -110,7 +110,7 @@ Turn the ring menus off with **Maya-Style Right-Click Menu** in [Preferences](pr
 
 ## Tour, What's new and About
 
-- **Tour**: the four cards from the first run. **What's new**: after an update, one card lists the top changes.
+- **Tour**: the cards from the first run, one for each part of the panel and each tab. **What's new**: after an update, one card lists the top changes.
 - Click the **MAKO Mesh** wordmark in the panel header for the **About** card: **What's New**, **Shortcut Sheet**, **Take the Tour**, **Profiles**, **Check for Updates**, **Report a Bug** and **Send Feedback**.
 
 ![The About card.](img/panel/about_card.png "Click the wordmark: the About card."){.narrow}

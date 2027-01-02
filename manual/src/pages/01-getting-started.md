@@ -3,7 +3,7 @@ title: Getting Started
 slug: getting-started
 group: Start
 cat: brand
-summary: Install Mako Mesh, take the four-card tour and learn the panel's anatomy. Five minutes, then you're modeling.
+summary: Install Mako Mesh, take the tour and learn the panel's anatomy. Five minutes, then you're modeling.
 ---
 
 ## Requirements
@@ -30,23 +30,21 @@ Updates install **with Blender open, no restart**: a Mako tool that is still run
 Blender lists the extension as **Mako Mesh**. Inside the zip, the add-on's folder and its settings keep the id `modpro`, so files and preferences from earlier versions keep working. You never need to type it.
 :::
 
-## The four-card tour
+## The tour
 
-The first time Mako starts, four cards explain the essentials: **the panel**, **favorites & keys**, **Quad Draw** and **Cuts & finish**. Skip it any time; open it again from the command palette ([[Alt+Space]], type “tour”) or from the About card (click the **MAKO Mesh** wordmark › **Tour**).
+The first time Mako starts, a short tour walks through the panel: a welcome card, the header, the Pivot card, favorites and favorite sets, then one card for each tab, the History, Search and Help. [[Enter]] or [[→]] goes on, [[←]] goes back, [[Esc]] skips it, and a click on a dot jumps to that card.
 
-<div class="row2" markdown="1">
-
-![Tour card 1: the panel.](img/ui/tour_1.png "Card 1 · The panel")
-
-![Tour card 2: favorites and keys.](img/ui/tour_2.png "Card 2 · Favorites & keys")
-
-</div>
+Open it again any time with **Take the Tour**: in *Display › Help*, in the command palette ([[Alt+Space]], type “tour”) or in the About card (click the **MAKO Mesh** wordmark).
 
 ## Panel anatomy
 
 The **Mako panel** is a compact card drawn inside every 3D view (it is not Blender's N sidebar). It docks to the right edge by default; drag its header to float it or dock it left.
 
-:::generated anatomy
+<div class="anatomy"><div class="an-img"><img src="img/panel/panel_black.png" alt="The Mako panel, Black tone"><span class="pin" style="left:4%;top:8%">1</span><span class="pin" style="left:4%;top:22%">2</span><span class="pin" style="left:4%;top:36.5%">3</span><span class="pin" style="left:4%;top:51%">4</span><span class="pin" style="left:4%;top:74%">5</span><span class="pin" style="left:4%;top:92%">6</span></div><ol class="an-legend"><li><span class='pin'>1</span><div><b>Header</b><span>MAKO Mesh wordmark (click: About), Search, Update, Settings, Dock / Float, Collapse.</span></div></li><li><span class='pin'>2</span><div><b>Pivot card</b><span>Pivot (origin, 3D cursor), Mirror X Y Z, Apply L R S; View, Snap, Flatten (Edit Mode), Gizmo, Align. A corner wedge = more options.</span></div></li><li><span class='pin'>3</span><div><b>Favorites</b><span>Eight fixed slots: drag any tool here, keys 1–8 run them. Hover the row for your favorite sets.</span></div></li><li><span class='pin'>4</span><div><b>Tabs</b><span>Create · Edit · Hard S · Cuts · Curves · Retopo, then Measure · Scatter · Deform · Display · Library · Align.</span></div></li><li><span class='pin'>5</span><div><b>Tool grid</b><span>Two rows of tiles; “+N More” shows every family of the tab. A dimmed tile needs a selection or another mode. Hover a tile: the tip line says what it does and its key.</span></div></li><li><span class='pin'>6</span><div><b>History bar</b><span>The steps of the active part. Click it to open the History card.</span></div></li></ol></div>
+
+:::note title="About the pictures"
+Some pictures of the panel in this manual show an earlier order of the tabs. The names and the order in the text are the ones of this version.
+:::
 
 ### Show, hide, dock
 
@@ -55,7 +53,7 @@ The **Mako panel** is a compact card drawn inside every 3D view (it is not Blend
 | Show / hide the panel | [[Ctrl+Alt+Shift+Space]] over the 3D view {op=modpro.panel_toggle key="Ctrl+Alt+Shift+Space"} |
 | Tuck it away in one viewport | **Collapse** (») in the header: a small tab stays on the edge; click it to bring the panel back |
 | Keep only the header and the Pivot card | Click the fin logo left of the **MAKO Mesh** wordmark; click it again to bring the tools back |
-| Dock or float | Drag the header: near the left or right edge it docks (a cyan bar shows where), anywhere else it floats. The **Dock** / **Float** button switches between docked (top right) and floating. |
+| Dock or float | Drag the header: near the left or right edge it docks, at the height you drop it (a blue preview shows where); anywhere else it floats. The **Dock** / **Float** button switches between docked (top right) and floating. |
 | Darker or lighter | [[Ctrl+Wheel]] over the panel, or **Panel Tone** (Black, Graphite, Abyss) and **Darkness** in Blender's sidebar ([[N]]) › *Mako › Display* |
 | Pull a tab out | Drag a tab out of the panel: it becomes a floating window. Rest it on a viewport edge to make an edge bar of icons; drop it back on the panel to put it back. **Reset Layout** (*Display* tab) puts everything back. |
 
@@ -80,7 +78,7 @@ The panel comes in three neutral tones. Text and category colors never change, o
 ### How the panel talks to you
 
 - **Hover any tile**: the tip line under the grid shows its name, what it does and its key. With **Animated tooltips** on, many tiles also play a short animation.
-- **Grey tile**: it can't run right now — it needs a selection, Edit Mode, or a second part. Hover it to see why.
+- **Dimmed tile**: it can't run right now — it needs a selection, Edit Mode, or a second part. Hover it to see why.
 - **Blue** always means *selected* or *primary* (the active tab underline, a toggle that is on, the picked History step). A **category color** only tells you which family a tool belongs to. **Amber and red** are only for warnings and destructive buttons.
 - **A small corner wedge** on a Pivot button means it has options: click the wedge (or right-click the button) to open its drawer.
 
